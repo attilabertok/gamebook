@@ -1,13 +1,12 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Gamebook.Desktop;
 
 public partial class App : Avalonia.Application
 {
-    private ServiceProvider? _serviceProvider;
+    private DesktopServiceProviderHost? _serviceProviderHost;
 
     public override void Initialize()
     {
@@ -19,12 +18,14 @@ public partial class App : Avalonia.Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var startup = DesktopComposition.CreateStartupResult(AppContext.BaseDirectory);
-            _serviceProvider = startup.ServiceProvider;
+            _serviceProviderHost = startup.ServiceProviderHost;
 
-            if (_serviceProvider is not null)
+            if (_serviceProviderHost is not null
+                && startup.Window is Window window)
             {
-                desktop.MainWindow = startup.Window;
-                desktop.Exit += OnDesktopExit;
+                desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                desktop.MainWindow = window;
+                window.Closed += OnMainWindowClosed;
             }
             else
             {
@@ -36,14 +37,35 @@ public partial class App : Avalonia.Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private void OnDesktopExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
+    private async void OnMainWindowClosed(object? sender, EventArgs e)
     {
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        if (sender is Window window)
         {
-            desktop.Exit -= OnDesktopExit;
+            window.Closed -= OnMainWindowClosed;
         }
 
-        _serviceProvider?.Dispose();
-        _serviceProvider = null;
+        if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            return;
+        }
+
+        var exitCode = 0;
+
+        try
+        {
+            if (_serviceProviderHost is not null)
+            {
+                await _serviceProviderHost.DisposeAsync();
+            }
+        }
+        catch
+        {
+            exitCode = 1;
+        }
+        finally
+        {
+            _serviceProviderHost = null;
+            desktop.Shutdown(exitCode);
+        }
     }
 }

@@ -20,32 +20,36 @@ public partial class MainWindow : Window
     private readonly MainWindowViewModel _viewModel;
     private readonly IRestartConfirmationService _restartConfirmationService;
     private readonly UiOperationGuard _uiOperationGuard;
-    private readonly CancellationTokenSource _windowLifetimeCancellation = new();
-    private readonly CancellationToken _windowLifetimeToken;
+    private readonly IWindowOperationLifetime _windowOperationLifetime;
     private readonly IClassicDesktopStyleApplicationLifetime? _desktopLifetime;
-    private bool _isShuttingDown;
+    private Task? _shutdownTask;
+    private bool _allowCloseAfterShutdown;
 
     public MainWindow()
+        : this(CreateDesignTimeDependencies())
+    {
+    }
+
+    private MainWindow(DesignTimeDependencies dependencies)
         : this(
-            new MainWindowViewModel(
-                new ReaderController(new DesignTimeEntrySource()),
-                new DesignTimeEntrySource(),
-                new DesignTimeStartEntryStore()),
-            new RestartConfirmationService(),
-            new UiOperationGuard(new ErrorDialogService()))
+            dependencies.ViewModel,
+            dependencies.RestartConfirmationService,
+            dependencies.UiOperationGuard,
+            dependencies.WindowOperationLifetime)
     {
     }
 
     public MainWindow(
         MainWindowViewModel viewModel,
         IRestartConfirmationService restartConfirmationService,
-        UiOperationGuard uiOperationGuard)
+        UiOperationGuard uiOperationGuard,
+        IWindowOperationLifetime windowOperationLifetime)
     {
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _restartConfirmationService = restartConfirmationService ?? throw new ArgumentNullException(nameof(restartConfirmationService));
         _uiOperationGuard = uiOperationGuard ?? throw new ArgumentNullException(nameof(uiOperationGuard));
-        _windowLifetimeToken = _windowLifetimeCancellation.Token;
-        _viewModel.SetOperationCancellationToken(_windowLifetimeToken);
+        _windowOperationLifetime = windowOperationLifetime ?? throw new ArgumentNullException(nameof(windowOperationLifetime));
+        _viewModel.SetOperationCancellationToken(_windowOperationLifetime.OperationCancellationToken);
         _desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
         _desktopLifetime?.Exit += OnDesktopExit;
         HomeCommand = new DelegateCommand(RestartFromHomeAsync, () => !IsShuttingDown() && _viewModel.HasStarted && !_viewModel.IsBusy);
@@ -62,7 +66,6 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        BeginShutdown();
         Closing -= OnClosing;
         Opened -= OnOpened;
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
@@ -71,15 +74,21 @@ public partial class MainWindow : Window
             _desktopLifetime.Exit -= OnDesktopExit;
         }
 
-        _windowLifetimeCancellation.Dispose();
         base.OnClosed(e);
     }
 
     private async Task RestartFromHomeAsync()
     {
-        await _uiOperationGuard.RunAsync(
-            ct => RestartFromHomeAsync(_restartConfirmationService, _viewModel.RestartAsync, this, RestartPrompt, ct),
-            cancellationToken: _windowLifetimeToken);
+        try
+        {
+            await _windowOperationLifetime.TrackAsync(
+                ct => _uiOperationGuard.RunAsync(
+                    innerCt => RestartFromHomeAsync(_restartConfirmationService, _viewModel.RestartAsync, this, RestartPrompt, innerCt),
+                    cancellationToken: ct));
+        }
+        catch (OperationCanceledException) when (IsShuttingDown())
+        {
+        }
     }
 
     internal static async Task RestartFromHomeAsync(
@@ -102,54 +111,68 @@ public partial class MainWindow : Window
     private async void OnOpened(object? sender, EventArgs e)
     {
         Opened -= OnOpened;
-        await _uiOperationGuard.RunAsync(
-            async ct =>
-            {
-                var pickerViewModel = await _viewModel.CreateEntryPickerAsync(ct);
-                if (IsShuttingDown())
-                {
-                    return;
-                }
+        try
+        {
+            await _windowOperationLifetime.TrackAsync(
+                ct => _uiOperationGuard.RunAsync(
+                    async innerCt =>
+                    {
+                        var pickerViewModel = await _viewModel.CreateEntryPickerAsync(innerCt);
+                        if (IsShuttingDown())
+                        {
+                            return;
+                        }
 
-                var dialog = new EntryPickerDialog
-                {
-                    DataContext = pickerViewModel
-                };
+                        var dialog = new EntryPickerDialog
+                        {
+                            DataContext = pickerViewModel
+                        };
 
-                var selectedEntryId = await DialogWindowHost.ShowDialogAsync<EntryId?>(dialog, this, ct);
-                if (IsShuttingDown())
-                {
-                    return;
-                }
+                        var selectedEntryId = await DialogWindowHost.ShowDialogAsync<EntryId?>(dialog, this, innerCt);
+                        if (IsShuttingDown())
+                        {
+                            return;
+                        }
 
-                if (selectedEntryId is not EntryId entryId)
-                {
-                    Close();
-                    return;
-                }
+                        if (selectedEntryId is not EntryId entryId)
+                        {
+                            Close();
+                            return;
+                        }
 
-                await _viewModel.InitializeAsync(entryId, ct);
-            },
-            onFailure: ct =>
-            {
-                if (IsShuttingDown())
-                {
-                    return Task.CompletedTask;
-                }
+                        await _viewModel.InitializeAsync(entryId, innerCt);
+                    },
+                    onFailure: innerCt =>
+                    {
+                        if (IsShuttingDown())
+                        {
+                            return Task.CompletedTask;
+                        }
 
-                Close();
-                return Task.CompletedTask;
-            },
-            cancellationToken: _windowLifetimeToken);
+                        Close();
+                        return Task.CompletedTask;
+                    },
+                    cancellationToken: ct));
+        }
+        catch (OperationCanceledException) when (IsShuttingDown())
+        {
+        }
     }
 
     private async void ChoiceButton_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: Choice choice })
         {
-            await _uiOperationGuard.RunAsync(
-                ct => _viewModel.FollowChoiceAsync(choice, ct),
-                cancellationToken: _windowLifetimeToken);
+            try
+            {
+                await _windowOperationLifetime.TrackAsync(
+                    ct => _uiOperationGuard.RunAsync(
+                        innerCt => _viewModel.FollowChoiceAsync(choice, innerCt),
+                        cancellationToken: ct));
+            }
+            catch (OperationCanceledException) when (IsShuttingDown())
+            {
+            }
         }
     }
 
@@ -175,19 +198,27 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnClosing(object? sender, WindowClosingEventArgs e) => BeginShutdown();
+    private void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_allowCloseAfterShutdown)
+        {
+            return;
+        }
+
+        e.Cancel = true;
+        BeginShutdown();
+    }
 
     private void OnDesktopExit(object? sender, ControlledApplicationLifetimeExitEventArgs e) => BeginShutdown();
 
     private void BeginShutdown()
     {
-        if (_isShuttingDown)
+        if (_shutdownTask is not null)
         {
             return;
         }
 
-        _isShuttingDown = true;
-        _windowLifetimeCancellation.Cancel();
+        _shutdownTask = CloseAfterShutdownAsync();
 
         if (HomeCommand is DelegateCommand command)
         {
@@ -195,7 +226,42 @@ public partial class MainWindow : Window
         }
     }
 
-    private bool IsShuttingDown() => _isShuttingDown || _windowLifetimeToken.IsCancellationRequested;
+    private async Task CloseAfterShutdownAsync()
+    {
+        await _windowOperationLifetime.ShutdownAsync();
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (_allowCloseAfterShutdown)
+            {
+                return;
+            }
+
+            _allowCloseAfterShutdown = true;
+            Close();
+        });
+    }
+
+    private bool IsShuttingDown() => _windowOperationLifetime.IsShutdownRequested;
+
+    private static DesignTimeDependencies CreateDesignTimeDependencies()
+    {
+        var windowOperationLifetime = new WindowOperationLifetime();
+        return new DesignTimeDependencies(
+            new MainWindowViewModel(
+                new ReaderController(new DesignTimeEntrySource()),
+                new DesignTimeEntrySource(),
+                new DesignTimeStartEntryStore(),
+                windowOperationLifetime),
+            new RestartConfirmationService(),
+            new UiOperationGuard(new ErrorDialogService()),
+            windowOperationLifetime);
+    }
+
+    private sealed record DesignTimeDependencies(
+        MainWindowViewModel ViewModel,
+        IRestartConfirmationService RestartConfirmationService,
+        UiOperationGuard UiOperationGuard,
+        IWindowOperationLifetime WindowOperationLifetime);
 }
 
 file sealed class DesignTimeEntrySource : IEntrySource

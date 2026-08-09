@@ -13,9 +13,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private readonly ReaderController _controller;
     private readonly IEntrySource _entrySource;
     private readonly IGamebookStartEntryStore _startEntryStore;
+    private readonly IWindowOperationLifetime _windowOperationLifetime;
     private readonly DelegateCommand _backCommand;
     private readonly DelegateCommand _forwardCommand;
-    private CancellationToken _operationCancellationToken;
     private CancellationTokenRegistration _operationCancellationRegistration;
     private bool _isOperationCancellationRequested;
     private bool _isBusy;
@@ -23,13 +23,19 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public MainWindowViewModel(
         ReaderController controller,
         IEntrySource entrySource,
-        IGamebookStartEntryStore startEntryStore)
+        IGamebookStartEntryStore startEntryStore,
+        IWindowOperationLifetime? windowOperationLifetime = null)
     {
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _entrySource = entrySource ?? throw new ArgumentNullException(nameof(entrySource));
         _startEntryStore = startEntryStore ?? throw new ArgumentNullException(nameof(startEntryStore));
-        _backCommand = new DelegateCommand(() => GoBackAsync(_operationCancellationToken), () => CanGoBack);
-        _forwardCommand = new DelegateCommand(() => GoForwardAsync(_operationCancellationToken), () => CanGoForward);
+        _windowOperationLifetime = windowOperationLifetime ?? new WindowOperationLifetime();
+        _backCommand = new DelegateCommand(
+            () => _windowOperationLifetime.TrackAsync(GoBackAsync),
+            () => CanGoBack);
+        _forwardCommand = new DelegateCommand(
+            () => _windowOperationLifetime.TrackAsync(GoForwardAsync),
+            () => CanGoForward);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -57,7 +63,6 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     internal void SetOperationCancellationToken(CancellationToken ct)
     {
         _operationCancellationRegistration.Dispose();
-        _operationCancellationToken = ct;
         _isOperationCancellationRequested = ct.IsCancellationRequested;
         _operationCancellationRegistration = ct.CanBeCanceled
             ? ct.Register(static state => ((MainWindowViewModel)state!).OnOperationCancellationRequested(), this)
@@ -307,7 +312,13 @@ internal sealed class DelegateCommand(Func<Task> executeAsync, Func<bool>? canEx
             return;
         }
 
-        await _executeAsync();
+        try
+        {
+            await _executeAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     public void RaiseCanExecuteChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);

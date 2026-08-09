@@ -212,6 +212,41 @@ public sealed class ReaderViewModelBehaviorTests
     }
 
     [Fact]
+    public async Task DesktopServiceProviderHost_waits_for_initialize_rollback_before_disposing_provider()
+    {
+        var opening = CreateEntry("1", ["Opening"]);
+        var branch = CreateEntry("2", ["Branch"]);
+        var events = new List<string>();
+        var source = new FakeEntrySource(opening, branch, events)
+            .WithDelayedEntry(branch.Id);
+        var provider = new FakeDisposableProvider(events);
+        var lifetime = new WindowOperationLifetime();
+        var providerHost = new DesktopServiceProviderHost(provider, lifetime);
+        var store = new BlockingRollbackStartEntryStore(opening.Id, provider, events);
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, store);
+        var initialization = lifetime.TrackAsync(ct => viewModel.InitializeAsync(branch.Id, ct));
+
+        await source.WaitForDelayedLoadToStartAsync(branch.Id, TestContext.Current.CancellationToken);
+
+        var disposal = providerHost.DisposeAsync().AsTask();
+        await store.WaitForRollbackToStartAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(provider.IsDisposed);
+        Assert.False(disposal.IsCompleted);
+        Assert.Equal(["save:2", "load:2", "save:1-start"], events);
+
+        store.ReleaseRollback();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => initialization);
+        await disposal;
+
+        Assert.True(provider.IsDisposed);
+        Assert.Equal(0, provider.DisposeCalls);
+        Assert.Equal(1, provider.DisposeAsyncCalls);
+        Assert.Equal(opening.Id, store.CurrentPersistedStart);
+        Assert.Equal(["save:2", "load:2", "save:1-start", "save:1-complete", "dispose-async"], events);
+    }
+
+    [Fact]
     public async Task Navigation_methods_expose_state_derived_transcript_choices_and_history_flags()
     {
         var opening = CreateEntry("1", ["Opening"], "2");
@@ -643,5 +678,70 @@ file sealed class FakeStartEntryStore(
             onNone: () => 0);
 
         return Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(startEntryId));
+    }
+}
+
+file sealed class BlockingRollbackStartEntryStore(
+    EntryId previousStart,
+    FakeDisposableProvider provider,
+    List<string> events) : IGamebookStartEntryStore
+{
+    private readonly TaskCompletionSource _rollbackStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _rollbackRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private Option<EntryId> _persistedStart = Option<EntryId>.Some(previousStart);
+
+    public EntryId? CurrentPersistedStart => _persistedStart.Match<EntryId?>(
+        onSome: static entryId => entryId,
+        onNone: static () => null);
+
+    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken ct) =>
+        Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(_persistedStart));
+
+    public async Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken ct)
+    {
+        var entryId = startEntryId.Match(
+            onSome: static value => value,
+            onNone: static () => throw new InvalidOperationException("This test expects a configured start entry."));
+
+        if (entryId == previousStart)
+        {
+            events.Add($"save:{entryId.Code.Value}-start");
+            Assert.False(provider.IsDisposed);
+            _rollbackStarted.TrySetResult();
+            await _rollbackRelease.Task.WaitAsync(ct);
+            _persistedStart = startEntryId;
+            events.Add($"save:{entryId.Code.Value}-complete");
+            return Result<Option<EntryId>, ReaderError>.Success(startEntryId);
+        }
+
+        _persistedStart = startEntryId;
+        events.Add($"save:{entryId.Code.Value}");
+        return Result<Option<EntryId>, ReaderError>.Success(startEntryId);
+    }
+
+    public Task WaitForRollbackToStartAsync(CancellationToken ct) => _rollbackStarted.Task.WaitAsync(ct);
+
+    public void ReleaseRollback() => _rollbackRelease.TrySetResult();
+}
+
+file sealed class FakeDisposableProvider(List<string> events) : IDisposable, IAsyncDisposable
+{
+    public bool IsDisposed { get; private set; }
+    public int DisposeCalls { get; private set; }
+    public int DisposeAsyncCalls { get; private set; }
+
+    public void Dispose()
+    {
+        DisposeCalls++;
+        IsDisposed = true;
+        events.Add("dispose");
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        DisposeAsyncCalls++;
+        IsDisposed = true;
+        events.Add("dispose-async");
+        return ValueTask.CompletedTask;
     }
 }

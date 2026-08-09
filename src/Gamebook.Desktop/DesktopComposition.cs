@@ -34,6 +34,7 @@ internal static class DesktopComposition
         services.AddTransient<IRestartConfirmationService, RestartConfirmationService>();
         services.AddTransient<IErrorDialogService, ErrorDialogService>();
         services.AddTransient<UiOperationGuard>();
+        services.AddSingleton<IWindowOperationLifetime, WindowOperationLifetime>();
         services.AddTransient<MainWindow>();
 
         return services.BuildServiceProvider(new ServiceProviderOptions
@@ -72,7 +73,12 @@ internal static class DesktopComposition
         {
             serviceProvider = createServiceProvider();
             initializeDatabase(serviceProvider);
-            return DesktopStartupResult<TWindow>.Success(serviceProvider, resolveMainWindow(serviceProvider));
+            var window = resolveMainWindow(serviceProvider);
+            var windowLifetime = serviceProvider.GetRequiredService<IWindowOperationLifetime>();
+            return DesktopStartupResult<TWindow>.Success(
+                serviceProvider,
+                new DesktopServiceProviderHost(serviceProvider, windowLifetime),
+                window);
         }
         catch (Exception exception)
         {
@@ -134,19 +140,27 @@ internal static class DesktopComposition
     }
 }
 
-internal sealed record DesktopStartupResult<TWindow>(ServiceProvider? ServiceProvider, TWindow? Window, string? FailureMessage)
+internal sealed record DesktopStartupResult<TWindow>(
+    ServiceProvider? ServiceProvider,
+    DesktopServiceProviderHost? ServiceProviderHost,
+    TWindow? Window,
+    string? FailureMessage)
 {
-    public bool Succeeded => ServiceProvider is not null;
+    public bool Succeeded => ServiceProviderHost is not null;
 
-    public static DesktopStartupResult<TWindow> Success(ServiceProvider serviceProvider, TWindow window)
+    public static DesktopStartupResult<TWindow> Success(
+        ServiceProvider serviceProvider,
+        DesktopServiceProviderHost serviceProviderHost,
+        TWindow window)
     {
         ArgumentNullException.ThrowIfNull(serviceProvider);
-        return new DesktopStartupResult<TWindow>(serviceProvider, window, null);
+        ArgumentNullException.ThrowIfNull(serviceProviderHost);
+        return new DesktopStartupResult<TWindow>(serviceProvider, serviceProviderHost, window, null);
     }
 
     public static DesktopStartupResult<TWindow> Failure(string message)
     {
         ArgumentNullException.ThrowIfNull(message);
-        return new DesktopStartupResult<TWindow>(null, default, message);
+        return new DesktopStartupResult<TWindow>(null, null, default, message);
     }
 }
