@@ -41,9 +41,10 @@ work and hand off the active root. It then atomically persists the new
 preference. Candidate or handoff failure disposes the candidate and preserves
 the active root and prior preference. Preference-write failure keeps the newly
 activated database for this session while retaining the prior preference for
-the next launch. Reader then returns to its entry-picker startup flow; a valid
-entry-empty database displays an actionable “no entries yet” state. Editor
-reloads its tree and editor state.
+the next launch. Reader then returns to its entry-picker startup flow for a
+database with a valid configured start. It rejects an entry-empty database or
+one without a valid configured start, preserving its active database and
+displaying an actionable message. Editor reloads its tree and editor state.
 
 ## Validation and Safety
 
@@ -51,7 +52,7 @@ Open validation opens the chosen file through SQLite, verifies it is a readable
 and writable SQLite database with the current gamebook schema, and rejects
 files requiring migrations or files newer than the supported schema. A valid
 schema with no entries is openable in Editor; Reader requires a configured
-start entry and presents its empty-gamebook state when none exists. It never
+start entry and rejects a missing or dangling start. It never
 migrates, seeds, copies, or replaces an opened file. New Database is the only
 workflow that applies migrations; it leaves story entries empty while creating
 required schema/configuration data.
@@ -68,8 +69,9 @@ before replacing a database.
 Tests cover preference load/save/corruption/deletion/concurrent writes,
 invalid/missing paths, picker cancellation/unavailability/non-local files,
 validation failure preservation, schema/newer-file rejection, successful
-persistence, New Database migrations without sample entries, Reader empty-state
-and one-time picker behavior, Editor empty-database loading/dirty confirmation,
+persistence, New Database migrations without sample entries, Reader empty,
+missing-start, and dangling-start rejection plus one-time picker behavior,
+Editor empty-database loading/dirty confirmation,
 New Database existing-destination error without migration or overwrite, and composition
 disposal/replacement safety. The README documents selection persistence, Open
 and New Database behavior, the supported `.db` filter, and the exact
