@@ -55,8 +55,10 @@ Both desktop applications will use the shared repository-root database:
 
 A small shared path resolver will walk upward from `AppContext.BaseDirectory`
 until it finds `Gamebook.slnx`; that directory is the repository root. If the
-marker is absent, application startup reports a clear configuration error and
-does not create a database in an arbitrary location.
+marker is absent, the application is a published install and uses the existing
+executable-relative `data\gamebook.db` path. This keeps deployment
+self-contained while making repository builds stable across redirected output
+directories.
 
 Before normal migrations or sample seeding, startup will migrate a legacy
 executable-relative database when the repository-root destination does not
@@ -78,8 +80,11 @@ The lock holder opens the selected legacy source through SQLite and uses the
 SQLite backup API to create a consistent staged snapshot. This includes data
 that is currently in a WAL without copying `-wal` or `-shm` files. The staged
 database must pass `PRAGMA integrity_check` before it is atomically published
-to `data\gamebook.db`. An existing destination always wins, making migration
-one-time and non-destructive. An existing `data\` directory without
+to `data\gamebook.db`. Staging occurs in a sibling directory on the same
+volume as `data\`; publishing uses an atomic no-replace rename, so a competing
+process cannot overwrite a database it did not create. An existing destination
+always wins, making migration one-time and non-destructive. An existing `data\`
+directory without
 `gamebook.db` is not a destination: it is retained and receives the published
 database file.
 
@@ -96,8 +101,8 @@ Validation will restore, build, and test the complete solution from a clean
 artifact layout:
 
 ```powershell
-Remove-Item -Recurse -Force .\bin
-Remove-Item -Recurse -Force .\obj
+if (Test-Path .\bin) { Remove-Item -Recurse -Force .\bin }
+if (Test-Path .\obj) { Remove-Item -Recurse -Force .\obj }
 dotnet restore Gamebook.slnx
 dotnet build Gamebook.slnx --no-restore
 dotnet test Gamebook.slnx --no-build
@@ -138,10 +143,11 @@ Tests cover repository-root resolution, a missing repository marker,
 destination-wins behavior, newest-candidate and timestamp-tie selection,
 consistent WAL-backed backup migration, concurrent startup and lock timeout,
 staging/publish failures, migration fallback to normal initialization, and
-preservation of the legacy source. File system, clock, lock, and
+preservation of the legacy source. They also cover markerless published-install
+resolution to the executable-relative database path. File system, clock, lock,
 SQLite-backup/publish operations will have injectable seams for deterministic
 failure tests.
 
 `README.md` and the solution design's deployment/database guidance will be
-updated to replace the executable-relative database location with the
-repository-root path and its migration behavior.
+updated to explain the repository-root development path and migration behavior,
+and the executable-relative published-install fallback.
