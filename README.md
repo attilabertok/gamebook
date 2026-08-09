@@ -1,0 +1,92 @@
+# Gamebook
+
+## Prerequisites
+
+- Windows desktop environment.
+- .NET 10 SDK.
+- Avalonia desktop workloads are consumed through NuGet; no separate IDE-specific setup is required to build from the CLI.
+
+All projects in this solution currently target `net10.0`, and the reader/editor are Avalonia desktop apps (`WinExe`).
+
+## Build and test
+
+Run these commands from the repository root:
+
+```powershell
+dotnet build Gamebook.sln
+dotnet test Gamebook.sln
+```
+
+## Run the desktop apps
+
+### Reader
+
+```powershell
+dotnet run --project .\src\Gamebook.Desktop\Gamebook.Desktop.csproj
+```
+
+The reader applies pending EF Core migrations on startup and then runs sample-data seeding.
+
+### Editor
+
+```powershell
+dotnet run --project .\src\Gamebook.Editor\Gamebook.Editor.csproj
+```
+
+The editor project is present as an Avalonia desktop app in this branch, but it is still a basic shell window and does not currently perform database startup work.
+
+## Database location and startup behavior
+
+`Gamebook.Desktop` resolves the SQLite database from the desktop app base directory with:
+
+```csharp
+Path.Combine(AppContext.BaseDirectory, "data", "gamebook.db")
+```
+
+That means the reader uses `data\gamebook.db` beside its built or published executable directory. The current deployment assumption is that desktop executables that need the shared gamebook data are distributed from the same base directory layout so they point at the same `data\gamebook.db`. During local development, separate `dotnet run` commands use each project's own output directory, so sharing only happens when the executables are deployed together.
+
+On reader startup:
+
+1. `DatabaseInitializer` calls `context.Database.Migrate()`.
+2. `SampleDataSeeder` checks whether any entries already exist.
+3. If the database is empty, the seeder inserts the sample gamebook inside an immediate SQLite transaction and re-checks before writing.
+
+Because of that re-check, repeated startups do not duplicate sample data, and competing first-run seed attempts are designed to remain safe.
+
+## How gamebook data maps to the database
+
+The infrastructure stores gamebook content in four tables:
+
+- `Entries`: one row per domain `Entry`, keyed by `Act`, `Chapter`, `Scene`, and `Code`.
+- `Paragraphs`: ordered paragraph rows for an entry, keyed by `Act`, `Chapter`, `Scene`, `EntryCode`, and `Ordinal`.
+- `Choices`: ordered outgoing choices for an entry, keyed by `SourceAct`, `SourceChapter`, `SourceScene`, `SourceEntryCode`, and `Ordinal`, with target entry columns (`TargetAct`, `TargetChapter`, `TargetScene`, `TargetEntryCode`).
+- `GamebookConfiguration`: singleton configuration row (`Id = 1`) holding the configured start entry in nullable `StartAct`, `StartChapter`, `StartScene`, and `StartEntryCode` columns. Those four columns are treated as all-null or all-populated together.
+
+`EfEntrySource` reconstructs a domain `Entry` by loading one `Entries` row plus its related `Paragraphs` and outgoing `Choices`, ordered by `Ordinal`.
+
+## Start entry selection and restart behavior
+
+When the reader opens, it loads all available entry IDs and shows an entry picker dialog. If a persisted configured start exists in `GamebookConfiguration` and is still present in the available entry list, that entry is preselected; otherwise the first available entry is selected.
+
+When the user confirms startup, the selected entry is saved as the configured start before the reader loads it. If that initial load fails, the previous configured start is restored. Later, `Restart` uses the currently persisted start entry; if no persisted start exists, it falls back to the entry that originally started the current session.
+
+## Creating and applying EF Core migrations
+
+Run migration commands from the repository root and target the Infrastructure project while using the Desktop project as the startup project. These commands assume the `dotnet ef` tool is available:
+
+```powershell
+dotnet ef migrations add <MigrationName> `
+  --project .\src\Gamebook.Infrastructure\Gamebook.Infrastructure.csproj `
+  --startup-project .\src\Gamebook.Desktop\Gamebook.Desktop.csproj `
+  --output-dir Persistence\Migrations
+```
+
+```powershell
+dotnet ef database update `
+  --project .\src\Gamebook.Infrastructure\Gamebook.Infrastructure.csproj `
+  --startup-project .\src\Gamebook.Desktop\Gamebook.Desktop.csproj
+```
+
+Migrations live under `src\Gamebook.Infrastructure\Persistence\Migrations`. The infrastructure project also contains a design-time `GamebookDbContextFactory` for EF tooling.
+
+The EF CLI tooling path is separate from the reader runtime database path: `GamebookDbContextFactory` points design-time operations at `Persistence\gamebook.design.db` under the tooling base directory, while the running reader uses `data\gamebook.db` under the desktop app base directory.
