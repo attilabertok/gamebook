@@ -84,7 +84,15 @@ public static class EditorComposition
         }
         catch (Exception exception)
         {
-            serviceProvider?.Dispose();
+            try
+            {
+                serviceProvider?.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+            catch
+            {
+                // Preserve the startup exception when cleanup also fails.
+            }
+
             return EditorStartupResult<TWindow>.Failure(exception.GetBaseException().Message);
         }
     }

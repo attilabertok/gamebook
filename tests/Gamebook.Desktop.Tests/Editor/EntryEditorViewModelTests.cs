@@ -224,6 +224,38 @@ public sealed class EntryEditorViewModelTests
     }
 
     [Fact]
+    public async Task RefreshAsync_does_not_allow_an_older_load_to_overwrite_a_newly_saved_entry()
+    {
+        var existing = CreateEntry("Act A", "Chapter 1", "Scene East", "2A", "Existing entry.");
+        var store = new FakeGamebookStore(existing);
+        var editor = CreateEditor(store);
+        var viewModel = new MainWindowViewModel(store, editor);
+        await viewModel.RefreshAsync(TestContext.Current.CancellationToken);
+        store.DelayNextEntriesLoad();
+
+        var olderRefresh = viewModel.RefreshAsync(TestContext.Current.CancellationToken);
+        await store.WaitForDelayedEntriesLoadToStartAsync(TestContext.Current.CancellationToken);
+
+        viewModel.NewEntry();
+        editor.Act = "Act A";
+        editor.Chapter = "Chapter 1";
+        editor.Scene = "Scene East";
+        editor.Code = "2B";
+        editor.Prose = "Newly saved entry.";
+
+        Assert.True(await viewModel.SaveAsync(TestContext.Current.CancellationToken));
+        var savedId = CreateEntryId("Act A", "Chapter 1", "Scene East", "2B");
+        Assert.Equal(savedId, viewModel.SelectedEntryId);
+        Assert.Equal(["2A", "2B"], GetEntryCodes(viewModel).ToArray());
+
+        store.ReleaseDelayedEntriesLoad();
+        await olderRefresh;
+
+        Assert.Equal(savedId, viewModel.SelectedEntryId);
+        Assert.Equal(["2A", "2B"], GetEntryCodes(viewModel).ToArray());
+    }
+
+    [Fact]
     public async Task SaveAsync_does_not_override_a_selection_made_while_the_save_is_in_flight()
     {
         var first = CreateEntry("Act A", "Chapter 1", "Scene East", "2A", "First entry.");
@@ -265,6 +297,12 @@ public sealed class EntryEditorViewModelTests
 
     private static EntryId CreateEntryId(string act, string chapter, string scene, string code) =>
         new(new ActId(act), new ChapterId(chapter), new SceneId(scene), new EntryCode(code));
+
+    private static IEnumerable<string> GetEntryCodes(MainWindowViewModel viewModel) =>
+        viewModel.Acts.SelectMany(
+            act => act.Children.SelectMany(
+                chapter => chapter.Children.SelectMany(
+                    scene => scene.Children.Select(entry => entry.Label))));
 }
 
 internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
@@ -275,6 +313,9 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
     private TaskCompletionSource? _delayedLoadReleased;
     private TaskCompletionSource? _delayedSaveStarted;
     private TaskCompletionSource? _delayedSaveReleased;
+    private TaskCompletionSource? _delayedEntriesLoadStarted;
+    private TaskCompletionSource? _delayedEntriesLoadReleased;
+    private int _delayNextEntriesLoad;
 
     public List<Entry> SavedEntries { get; } = [];
 
@@ -303,6 +344,21 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
 
     public void ReleaseDelayedLoad() =>
         (_delayedLoadReleased ?? throw new InvalidOperationException("No delayed load was configured."))
+        .TrySetResult();
+
+    public void DelayNextEntriesLoad()
+    {
+        _delayedEntriesLoadStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _delayedEntriesLoadReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Volatile.Write(ref _delayNextEntriesLoad, 1);
+    }
+
+    public Task WaitForDelayedEntriesLoadToStartAsync(CancellationToken ct) =>
+        (_delayedEntriesLoadStarted ?? throw new InvalidOperationException("No delayed entries load was configured."))
+        .Task.WaitAsync(ct);
+
+    public void ReleaseDelayedEntriesLoad() =>
+        (_delayedEntriesLoadReleased ?? throw new InvalidOperationException("No delayed entries load was configured."))
         .TrySetResult();
 
     public void DelaySave()
@@ -361,8 +417,18 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
     public Task<Result<Unit, EditorError>> DeleteEntry(EntryId id, CancellationToken ct) =>
         Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
 
-    public Task<Result<ImmutableArray<Entry>, EditorError>> LoadEntries(CancellationToken ct) =>
-        Task.FromResult(Result<ImmutableArray<Entry>, EditorError>.Success(_entries.Values.ToImmutableArray()));
+    public async Task<Result<ImmutableArray<Entry>, EditorError>> LoadEntries(CancellationToken ct)
+    {
+        var entries = _entries.Values.ToImmutableArray();
+
+        if (Interlocked.Exchange(ref _delayNextEntriesLoad, 0) != 0)
+        {
+            _delayedEntriesLoadStarted!.TrySetResult();
+            await _delayedEntriesLoadReleased!.Task.WaitAsync(ct);
+        }
+
+        return Result<ImmutableArray<Entry>, EditorError>.Success(entries);
+    }
 }
 
 internal sealed class FakeStartEntryStore : IGamebookStartEntryStore

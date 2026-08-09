@@ -107,6 +107,29 @@ public sealed class EditorStartupCompositionTests
         Assert.True(disposable!.IsDisposed);
     }
 
+    [Fact]
+    public void CreateStartupResult_async_disposes_async_only_services_without_masking_the_startup_error()
+    {
+        AsyncOnlyDisposableService? disposable = null;
+        var serviceProvider = new ServiceCollection()
+            .AddSingleton<AsyncOnlyDisposableService>()
+            .BuildServiceProvider();
+
+        var startup = EditorComposition.CreateStartupResult<string>(
+            createServiceProvider: () => serviceProvider,
+            initializeDatabase: provider =>
+            {
+                disposable = provider.GetRequiredService<AsyncOnlyDisposableService>();
+                throw new InvalidOperationException("migration failed");
+            },
+            resolveMainWindow: static _ => "unused");
+
+        Assert.Null(startup.ServiceProvider);
+        Assert.Null(startup.ServiceProviderHost);
+        Assert.Equal("migration failed", startup.FailureMessage);
+        Assert.True(disposable!.IsAsyncDisposed);
+    }
+
     private static string CreateBaseDirectory() =>
         Path.Combine(
             AppContext.BaseDirectory,
@@ -131,5 +154,16 @@ public sealed class EditorStartupCompositionTests
         public bool IsDisposed { get; private set; }
 
         public void Dispose() => IsDisposed = true;
+    }
+
+    private sealed class AsyncOnlyDisposableService : IAsyncDisposable
+    {
+        public bool IsAsyncDisposed { get; private set; }
+
+        public ValueTask DisposeAsync()
+        {
+            IsAsyncDisposed = true;
+            return ValueTask.CompletedTask;
+        }
     }
 }

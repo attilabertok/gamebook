@@ -12,6 +12,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private EntryId? _selectedEntryId;
     private long _selectionVersion;
     private long _completedSelectionVersion;
+    private long _refreshGeneration;
 
     public MainWindowViewModel(
         IGamebookStore gamebookStore,
@@ -39,12 +40,20 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     public async Task RefreshAsync(CancellationToken ct)
     {
+        var refreshGeneration = Interlocked.Increment(ref _refreshGeneration);
         var result = await _gamebookStore.LoadEntries(ct);
         var entries = result.Match(
             onSuccess: static value => value,
             onFailure: error => throw new InvalidOperationException(FormatError(error)));
 
-        Acts = BuildTree(entries);
+        var acts = BuildTree(entries);
+
+        if (!IsCurrentRefresh(refreshGeneration))
+        {
+            return;
+        }
+
+        Acts = acts;
 
         var selectionVersion = Volatile.Read(ref _selectionVersion);
         if (selectionVersion != Volatile.Read(ref _completedSelectionVersion))
@@ -61,6 +70,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             }
             else
             {
+                if (!IsCurrentRefresh(refreshGeneration))
+                {
+                    return;
+                }
+
                 SelectedEntryId = null;
             }
         }
@@ -149,6 +163,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         error is EditorDatabaseFailure failure
             ? failure.Message
             : error.ToString() ?? "Unknown editor error.";
+
+    private bool IsCurrentRefresh(long refreshGeneration) =>
+        refreshGeneration == Volatile.Read(ref _refreshGeneration);
 
     private bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
     {
