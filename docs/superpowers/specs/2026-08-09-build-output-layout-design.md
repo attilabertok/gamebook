@@ -63,9 +63,23 @@ executable-relative database when the repository-root destination does not
 already exist. It will inspect the former Reader and Editor output locations
 below `src\Gamebook.Desktop\bin\` and `src\Gamebook.Editor\bin\` for valid
 `data\gamebook.db` files. If more than one valid candidate exists, it uses the
-most recently modified one. It copies the database and any present SQLite
-`-wal` and `-shm` sidecar files to the new location. An existing destination
-always wins, making migration one-time and non-destructive.
+most recently modified one; an equal timestamp resolves deterministically to
+the Reader path. A valid candidate is readable by SQLite and passes
+`PRAGMA integrity_check`.
+
+Reader and Editor startup share a repository-specific cross-process migration
+lock. The lock holder stages the database and any present SQLite `-wal` and
+`-shm` sidecar files in a sibling temporary directory, validates the staged
+database, then atomically publishes the whole staged `data\` directory only if
+the destination still does not exist. Other startup processes wait, then use
+the published destination. An existing destination always wins, making
+migration one-time and non-destructive.
+
+If no candidate is valid, the source cannot be copied, staging validation
+fails, or publish fails, migration is skipped. The legacy source is left
+untouched and normal initialization creates and seeds a new repository-root
+database. Failed staging data is removed. Startup must record or present a
+clear warning that the legacy data was not migrated.
 
 The runtime-created root `data\` directory is ignored by Git.
 
@@ -80,8 +94,12 @@ dotnet build Gamebook.slnx --no-restore
 dotnet test Gamebook.slnx --no-build
 ```
 
-Before running the cleanup commands, inspect the resolved root `bin\` and
-`obj\` directories and remove only those two build-artifact directories.
+The migration test runs before cleanup: it creates legacy database fixtures,
+starts the application, and verifies the new root database has the expected
+data. A separate clean-output validation then runs in an environment without
+legacy project-local artifacts. Before running its cleanup commands, inspect
+the resolved root `bin\` and `obj\` directories and remove only those two
+build-artifact directories.
 
 The validation will confirm the exact nine project directories exist directly
 below both root output directories:
@@ -106,3 +124,12 @@ git check-ignore -q bin\Gamebook.Domain
 git check-ignore -q obj\Gamebook.Domain
 git check-ignore -q data\gamebook.db
 ```
+
+Tests cover repository-root resolution, a missing repository marker,
+destination-wins behavior, newest-candidate and timestamp-tie selection,
+sidecar migration, concurrent startup, staging/publish failures, migration
+fallback to normal initialization, and preservation of the legacy source.
+
+`README.md` and the solution design's deployment/database guidance will be
+updated to replace the executable-relative database location with the
+repository-root path and its migration behavior.
