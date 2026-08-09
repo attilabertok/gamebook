@@ -159,11 +159,12 @@
   invalid draft avoiding persistence, missing-target save failure returned by
   the final save operation, creating a valid persisted empty placeholder via
   create-if-absent, placeholder collision preserving an existing entry,
-  conditional delete failures for inbound references and configured start,
-  deleting an unreferenced non-start entry, validation using the persisted
-  start, and validation requesting/persisting a start when none exists. Also
-  assert start-store `ReaderError` failures are mapped to the corresponding
-  authoring error value rather than leaking a reader error.
+  conditional delete failures for inbound references and a configured start
+  detected by the store at atomic delete time, deleting an unreferenced
+  non-start entry, validation using the persisted start, and validation
+  requesting/persisting a start when none exists. Also assert start-store
+  `ReaderError` failures are mapped to the corresponding authoring error value
+  rather than leaking a reader error during validation.
 
 - [ ] **Step 2: Run service tests**
 
@@ -177,10 +178,11 @@
   types. Map start-store `ReaderError` values to authoring `EditorError`
   values at this Application boundary. Validate and save commands through the
   store's atomic target-validating save; create placeholders through
-  create-if-absent so existing entries survive collisions; load the configured
-  start through `IGamebookStartEntryStore` and pass it into a conditional
-  atomic store delete; and require an explicit selected start to persist
-  before graph validation when configuration is empty.
+  create-if-absent so existing entries survive collisions; invoke conditional
+  atomic store delete without preloading configured start so the store can
+  return `EntryIsConfiguredStart` from the same transactional delete check;
+  and require an explicit selected start to persist before graph validation
+  when configuration is empty.
 
 - [ ] **Step 4: Run service tests and commit**
 
@@ -206,7 +208,8 @@
   Cover create, update prose, Unicode, ordered paragraphs/choices, all-entry
   and ID loading, collision-safe placeholder creation, atomic target-validating
   save that returns `EntryDoesNotExist`, conditional delete outcomes for
-  inbound references and configured start, deletion of an unreferenced entry,
+  inbound references and configured start based on `GamebookConfiguration`
+  read inside the delete transaction, deletion of an unreferenced entry,
   transaction rollback on an invalid child write, and expected provider-error
   translation.
 
@@ -221,9 +224,11 @@
   Use `IDbContextFactory<GamebookDbContext>` for every operation and
   `AsNoTracking()` for reads. Explicitly map entities to immutable entries.
   Implement create-if-absent, target-validating save, and conditional delete
-  so each final business condition is enforced inside one transaction; replace
-  child rows only inside that transaction. Return authoring error values
-  rather than EF types or `IQueryable`.
+  so each final business condition is enforced inside one transaction; read
+  `GamebookConfiguration` in that delete transaction before removing an entry
+  so configured-start protection is authoritative; replace child rows only
+  inside that transaction. Return authoring error values rather than EF types
+  or `IQueryable`.
 
 - [ ] **Step 4: Run store tests and commit**
 

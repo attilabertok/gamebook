@@ -40,13 +40,8 @@ public sealed class EditorAuthoringService
             onFailure: error => Task.FromResult(Result<Entry, EditorError>.Failure(error)));
     }
 
-    public async Task<Result<Unit, EditorError>> DeleteEntryAsync(EntryId id, CancellationToken ct)
-    {
-        var configuredStartResult = await LoadStartEntryAsync(ct);
-        return await configuredStartResult.Match(
-            onSuccess: configuredStartEntryId => _gamebookStore.DeleteEntry(id, configuredStartEntryId, ct),
-            onFailure: error => Task.FromResult(Result<Unit, EditorError>.Failure(error)));
-    }
+    public Task<Result<Unit, EditorError>> DeleteEntryAsync(EntryId id, CancellationToken ct) =>
+        _gamebookStore.DeleteEntry(id, ct);
 
     public async Task<Result<ImmutableArray<ValidationIssue>, EditorError>> ValidateGamebookAsync(
         Option<EntryId> selectedStartEntryId,

@@ -13,10 +13,7 @@ public interface IGamebookStore
 
     Task<Result<Unit, EditorError>> SaveEntry(Entry entry, CancellationToken ct);
 
-    Task<Result<Unit, EditorError>> DeleteEntry(
-        EntryId id,
-        Option<EntryId> configuredStartEntryId,
-        CancellationToken ct);
+    Task<Result<Unit, EditorError>> DeleteEntry(EntryId id, CancellationToken ct);
 
     Task<Result<ImmutableArray<Entry>, EditorError>> LoadEntries(CancellationToken ct);
 }

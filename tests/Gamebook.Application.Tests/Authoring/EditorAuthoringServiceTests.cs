@@ -151,15 +151,13 @@ public sealed class EditorAuthoringServiceTests
     {
         var operationLog = new List<string>();
         var targetId = CreateEntryId("4A");
-        var configuredStart = CreateEntryId("4B");
         var references = ImmutableArray.Create(
             new EntryReference(CreateEntryId("3B"), "Enter the library"),
             new EntryReference(CreateEntryId("5C"), "Go back downstairs"));
         var store = new FakeGamebookStore(operationLog)
             .WithEntries(CreateEntry("4A"))
             .WithInboundReferences(targetId, references);
-        var startStore = new FakeStartEntryStore(operationLog)
-            .WithLoadedStart(Option<EntryId>.Some(configuredStart));
+        var startStore = new FakeStartEntryStore(operationLog);
         var service = new EditorAuthoringService(store, startStore);
 
         var error = AssertFailure(
@@ -170,23 +168,23 @@ public sealed class EditorAuthoringServiceTests
         Assert.Equal(references, blocked.References);
         var request = Assert.Single(store.DeleteRequests);
         Assert.Equal(targetId, request.Id);
-        AssertOptionSome(request.ConfiguredStartEntryId, configuredStart);
-        Assert.Equal(1, startStore.LoadCallCount);
+        Assert.Equal(0, startStore.LoadCallCount);
         Assert.True(store.ContainsEntry(targetId));
         Assert.Equal(
-            ["load-start", "delete-entry:1/2/3/4A:start:1/2/3/4B"],
+            ["delete-entry:1/2/3/4A"],
             operationLog);
     }
 
     [Fact]
-    public async Task DeleteEntryAsync_WhenEntryIsConfiguredStart_ReturnsSpecificFailureFromAtomicDelete()
+    public async Task DeleteEntryAsync_WhenEntryBecomesConfiguredStartAtAtomicDelete_ReturnsSpecificFailureAndRetainsTarget()
     {
         var operationLog = new List<string>();
         var targetId = CreateEntryId("4A");
         var store = new FakeGamebookStore(operationLog)
-            .WithEntries(CreateEntry("4A"));
+            .WithEntries(CreateEntry("4A"))
+            .WithConfiguredStartAtDelete(targetId);
         var startStore = new FakeStartEntryStore(operationLog)
-            .WithLoadedStart(Option<EntryId>.Some(targetId));
+            .WithLoadedStart(Option<EntryId>.None());
         var service = new EditorAuthoringService(store, startStore);
 
         var error = AssertFailure(
@@ -196,10 +194,10 @@ public sealed class EditorAuthoringServiceTests
         Assert.Equal(targetId, configuredStart.Id);
         var request = Assert.Single(store.DeleteRequests);
         Assert.Equal(targetId, request.Id);
-        AssertOptionSome(request.ConfiguredStartEntryId, targetId);
         Assert.True(store.ContainsEntry(targetId));
+        Assert.Equal(0, startStore.LoadCallCount);
         Assert.Equal(
-            ["load-start", "delete-entry:1/2/3/4A:start:1/2/3/4A"],
+            ["delete-entry:1/2/3/4A"],
             operationLog);
     }
 
@@ -208,11 +206,9 @@ public sealed class EditorAuthoringServiceTests
     {
         var operationLog = new List<string>();
         var targetId = CreateEntryId("4A");
-        var configuredStart = CreateEntryId("4B");
         var store = new FakeGamebookStore(operationLog)
             .WithEntries(CreateEntry("4A"));
-        var startStore = new FakeStartEntryStore(operationLog)
-            .WithLoadedStart(Option<EntryId>.Some(CreateEntryId("4B")));
+        var startStore = new FakeStartEntryStore(operationLog);
         var service = new EditorAuthoringService(store, startStore);
 
         var deleted = AssertSuccess(
@@ -221,29 +217,30 @@ public sealed class EditorAuthoringServiceTests
         Assert.Equal(Unit.Value, deleted);
         var request = Assert.Single(store.DeleteRequests);
         Assert.Equal(targetId, request.Id);
-        AssertOptionSome(request.ConfiguredStartEntryId, configuredStart);
+        Assert.Equal(0, startStore.LoadCallCount);
         Assert.False(store.ContainsEntry(targetId));
         Assert.Equal(
-            ["load-start", "delete-entry:1/2/3/4A:start:1/2/3/4B"],
+            ["delete-entry:1/2/3/4A"],
             operationLog);
     }
 
-    [Theory]
-    [MemberData(nameof(StartStoreReaderErrors))]
-    public async Task DeleteEntryAsync_StartStoreLoadFailure_IsMappedToEditorError(ReaderError readerError)
+    [Fact]
+    public async Task DeleteEntryAsync_WhenStartStoreWouldFail_StillUsesAtomicStoreDelete()
     {
         var targetId = CreateEntryId("4A");
         var store = new FakeGamebookStore()
-            .WithInboundReferences(targetId, []);
+            .WithEntries(CreateEntry("4A"));
         var startStore = new FakeStartEntryStore()
-            .WithLoadFailure(readerError);
+            .WithLoadFailure(new DatabaseFailure("delete should not read start store"));
         var service = new EditorAuthoringService(store, startStore);
 
-        var error = AssertFailure(
+        var deleted = AssertSuccess(
             await service.DeleteEntryAsync(targetId, TestContext.Current.CancellationToken));
 
-        AssertMappedReaderError(readerError, error);
-        Assert.Empty(store.DeleteRequests);
+        Assert.Equal(Unit.Value, deleted);
+        Assert.Equal(0, startStore.LoadCallCount);
+        Assert.Single(store.DeleteRequests);
+        Assert.False(store.ContainsEntry(targetId));
     }
 
     [Theory]
@@ -336,24 +333,22 @@ public sealed class EditorAuthoringServiceTests
     }
 
     [Fact]
-    public async Task DeleteEntryAsync_PropagatesCancellationTokenToStartLookupAndAtomicDelete()
+    public async Task DeleteEntryAsync_PropagatesCancellationTokenToAtomicDelete()
     {
         using var cancellation = new CancellationTokenSource();
         var targetId = CreateEntryId("4A");
-        var configuredStart = CreateEntryId("4B");
         var store = new FakeGamebookStore()
             .WithEntries(CreateEntry("4A"));
         var startStore = new FakeStartEntryStore()
-            .WithLoadedStart(Option<EntryId>.Some(configuredStart));
+            .WithLoadFailure(new DatabaseFailure("delete should not read start store"));
         var service = new EditorAuthoringService(store, startStore);
 
         var deleted = AssertSuccess(await service.DeleteEntryAsync(targetId, cancellation.Token));
 
         Assert.Equal(Unit.Value, deleted);
-        Assert.Equal([cancellation.Token], startStore.LoadCancellationTokens);
+        Assert.Empty(startStore.LoadCancellationTokens);
         var request = Assert.Single(store.DeleteRequests);
         Assert.Equal(cancellation.Token, request.CancellationToken);
-        AssertOptionSome(request.ConfiguredStartEntryId, configuredStart);
     }
 
     private static ValidationIssue AssertIssue(
@@ -443,6 +438,7 @@ file sealed class FakeGamebookStore(List<string>? operationLog = null) : IGamebo
     private readonly Dictionary<EntryId, Entry> _entries = [];
     private readonly HashSet<EntryId> _existingEntryIds = [];
     private readonly Dictionary<EntryId, ImmutableArray<EntryReference>> _inboundReferences = [];
+    private EntryId? _configuredStartEntryIdAtDelete;
     private Result<Unit, EditorError>? _saveFailure;
     private Result<Unit, EditorError>? _createFailure;
     private Result<Unit, EditorError>? _deleteFailure;
@@ -475,6 +471,12 @@ file sealed class FakeGamebookStore(List<string>? operationLog = null) : IGamebo
     public FakeGamebookStore WithInboundReferences(EntryId id, ImmutableArray<EntryReference> references)
     {
         _inboundReferences[id] = references;
+        return this;
+    }
+
+    public FakeGamebookStore WithConfiguredStartAtDelete(EntryId id)
+    {
+        _configuredStartEntryIdAtDelete = id;
         return this;
     }
 
@@ -550,14 +552,11 @@ file sealed class FakeGamebookStore(List<string>? operationLog = null) : IGamebo
         return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
     }
 
-    public Task<Result<Unit, EditorError>> DeleteEntry(
-        EntryId id,
-        Option<EntryId> configuredStartEntryId,
-        CancellationToken ct)
+    public Task<Result<Unit, EditorError>> DeleteEntry(EntryId id, CancellationToken ct)
     {
-        var request = new DeleteEntryRequest(id, configuredStartEntryId, ct);
+        var request = new DeleteEntryRequest(id, ct);
         DeleteRequests.Add(request);
-        _operationLog?.Add($"delete-entry:{FormatEntryId(id)}:start:{FormatOption(configuredStartEntryId)}");
+        _operationLog?.Add($"delete-entry:{FormatEntryId(id)}");
 
         if (_deleteFailure is { } failure)
         {
@@ -570,9 +569,9 @@ file sealed class FakeGamebookStore(List<string>? operationLog = null) : IGamebo
             return Task.FromResult(Result<Unit, EditorError>.Failure(new EntryHasInboundReferences(id, references)));
         }
 
-        var isConfiguredStart = configuredStartEntryId.Match(
-            onSome: entryId => entryId == id,
-            onNone: static () => false);
+        var isConfiguredStart = _configuredStartEntryIdAtDelete is { } configuredStartAtDelete
+            ? configuredStartAtDelete == id
+            : false;
 
         if (isConfiguredStart)
         {
@@ -594,10 +593,6 @@ file sealed class FakeGamebookStore(List<string>? operationLog = null) : IGamebo
     private static string FormatEntryId(EntryId entryId) =>
         $"{entryId.Act.Value}/{entryId.Chapter.Value}/{entryId.Scene.Value}/{entryId.Code.Value}";
 
-    private static string FormatOption(Option<EntryId> option) =>
-        option.Match(
-            onSome: FormatEntryId,
-            onNone: static () => "<none>");
 }
 
 file sealed class FakeStartEntryStore(List<string>? operationLog = null) : IGamebookStartEntryStore
@@ -661,5 +656,4 @@ file sealed class FakeStartEntryStore(List<string>? operationLog = null) : IGame
 
 file sealed record DeleteEntryRequest(
     EntryId Id,
-    Option<EntryId> ConfiguredStartEntryId,
     CancellationToken CancellationToken);
