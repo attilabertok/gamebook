@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.ExceptionServices;
 using Gamebook.Domain;
 
 namespace Gamebook.Application.Tests;
@@ -163,6 +164,93 @@ public sealed class ReaderControllerTests
         Assert.Equal(cancellation.Token, source.LoadCancellationTokens[^1]);
     }
 
+    [Fact]
+    public async Task DispatchAsync_UnexpectedLoadException_RestoresPriorStateAndRethrows()
+    {
+        var entryA = CreateEntry("A", ["A-1"], "B");
+        var entryB = CreateEntry("B", ["B-1"]);
+        var exception = new InvalidOperationException("boom");
+        var source = new FakeEntrySource()
+            .WithEntry(entryA)
+            .WithEntry(entryB)
+            .WithThrownException(entryB.Id, exception);
+        var controller = new ReaderController(source);
+
+        await controller.DispatchAsync(new StartReading(entryA.Id), TestContext.Current.CancellationToken);
+
+        var priorState = controller.State;
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => controller.DispatchAsync(new FollowEntry(entryB.Id), TestContext.Current.CancellationToken));
+
+        Assert.Same(exception, thrown);
+        Assert.Equal(priorState, controller.State);
+        Assert.False(controller.State.IsLoading);
+        Assert.Equal([entryA.Id, entryB.Id], source.LoadedIds);
+    }
+
+    [Fact]
+    public async Task DispatchAsync_ConcurrentDispatches_AreSerializedWithoutCorruptingStateOrHistory()
+    {
+        var entryA = CreateEntry("A", ["A-1"], "B");
+        var entryB = CreateEntry("B", ["B-1"], "C");
+        var entryC = CreateEntry("C", ["C-1"]);
+        var source = new FakeEntrySource()
+            .WithEntry(entryA)
+            .WithDelayedEntry(entryB)
+            .WithEntry(entryC);
+        var controller = new ReaderController(source);
+
+        await controller.DispatchAsync(new StartReading(entryA.Id), TestContext.Current.CancellationToken);
+
+        var followBTask = controller.DispatchAsync(new FollowEntry(entryB.Id), TestContext.Current.CancellationToken);
+        await source.WaitForDelayedLoadToStartAsync(entryB.Id, TestContext.Current.CancellationToken);
+
+        var followCTask = controller.DispatchAsync(new FollowEntry(entryC.Id), TestContext.Current.CancellationToken);
+
+        source.ReleaseDelayedEntry(entryB.Id);
+
+        await Task.WhenAll(followBTask, followCTask);
+
+        Assert.False(controller.State.IsLoading);
+        AssertTrail(controller.State.Current, "A", "B", "C");
+        Assert.Equal(["A->B", "A"], StackTrails(controller.State.Back));
+        Assert.Empty(StackTrails(controller.State.Forward));
+        Assert.Equal([entryA.Id, entryB.Id, entryC.Id], source.LoadedIds);
+    }
+
+    [Fact]
+    public async Task DispatchAsync_CancelledWhileQueued_DoesNotMutateStateOrStartAnotherLoad()
+    {
+        var entryA = CreateEntry("A", ["A-1"], "B");
+        var entryB = CreateEntry("B", ["B-1"], "C");
+        var entryC = CreateEntry("C", ["C-1"]);
+        var source = new FakeEntrySource()
+            .WithEntry(entryA)
+            .WithDelayedEntry(entryB)
+            .WithEntry(entryC);
+        var controller = new ReaderController(source);
+
+        await controller.DispatchAsync(new StartReading(entryA.Id), TestContext.Current.CancellationToken);
+
+        var followBTask = controller.DispatchAsync(new FollowEntry(entryB.Id), TestContext.Current.CancellationToken);
+        await source.WaitForDelayedLoadToStartAsync(entryB.Id, TestContext.Current.CancellationToken);
+
+        using var cancellation = new CancellationTokenSource();
+        var queuedFollowTask = controller.DispatchAsync(new FollowEntry(entryC.Id), cancellation.Token);
+        await cancellation.CancelAsync();
+
+        source.ReleaseDelayedEntry(entryB.Id);
+
+        await followBTask;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queuedFollowTask);
+
+        Assert.False(controller.State.IsLoading);
+        AssertTrail(controller.State.Current, "A", "B");
+        Assert.Equal(["A"], StackTrails(controller.State.Back));
+        Assert.Empty(StackTrails(controller.State.Forward));
+        Assert.Equal([entryA.Id, entryB.Id], source.LoadedIds);
+    }
+
     private static Entry CreateEntry(string code, string[] paragraphs, params string[] targetCodes)
     {
         var id = CreateEntryId(code);
@@ -195,6 +283,8 @@ file sealed class FakeEntrySource : IEntrySource
 {
     private readonly Dictionary<EntryId, Result<Entry, ReaderError>> _entries = [];
     private readonly HashSet<EntryId> _cancellableEntries = [];
+    private readonly Dictionary<EntryId, Exception> _thrownExceptions = [];
+    private readonly Dictionary<EntryId, DelayedLoad> _delayedLoads = [];
 
     public List<EntryId> LoadedIds { get; } = [];
 
@@ -219,22 +309,60 @@ file sealed class FakeEntrySource : IEntrySource
         return this;
     }
 
-    public Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken ct)
+    public FakeEntrySource WithThrownException(EntryId id, Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        _thrownExceptions[id] = exception;
+        return this;
+    }
+
+    public FakeEntrySource WithDelayedEntry(Entry entry)
+    {
+        _entries[entry.Id] = Result<Entry, ReaderError>.Success(entry);
+        _delayedLoads[entry.Id] = new DelayedLoad();
+        return this;
+    }
+
+    public Task WaitForDelayedLoadToStartAsync(EntryId id, CancellationToken ct) =>
+        _delayedLoads[id].Started.Task.WaitAsync(ct);
+
+    public void ReleaseDelayedEntry(EntryId id) =>
+        _delayedLoads[id].Release.TrySetResult();
+
+    public async Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken ct)
     {
         LoadedIds.Add(id);
         LoadCancellationTokens.Add(ct);
+
+        if (_thrownExceptions.TryGetValue(id, out var exception))
+        {
+            ExceptionDispatchInfo.Capture(exception).Throw();
+        }
+
+        if (_delayedLoads.TryGetValue(id, out var delayedLoad))
+        {
+            delayedLoad.Started.TrySetResult();
+            await delayedLoad.Release.Task.WaitAsync(ct);
+        }
 
         if (_cancellableEntries.Contains(id))
         {
             ct.ThrowIfCancellationRequested();
         }
 
-        return Task.FromResult(
+        return
             _entries.TryGetValue(id, out var result)
                 ? result
-                : Result<Entry, ReaderError>.Failure(new EntryNotFound(id)));
+                : Result<Entry, ReaderError>.Failure(new EntryNotFound(id));
     }
 
     public Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken ct) =>
         Task.FromResult(Result<ImmutableArray<EntryId>, ReaderError>.Success(ImmutableArray<EntryId>.Empty));
+
+    private sealed class DelayedLoad
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
 }
