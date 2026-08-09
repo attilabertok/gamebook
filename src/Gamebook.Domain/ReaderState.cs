@@ -74,6 +74,36 @@ public sealed record ReaderState
 
     internal ReaderState WithPending(PendingReaderLoad? pendingLoad) =>
         new(Current, Back, Forward, pendingLoad);
+
+    public bool Equals(ReaderState? other)
+    {
+        return ReferenceEquals(this, other)
+            || other is not null
+            && Current == other.Current
+            && _pendingLoad == other._pendingLoad
+            && Back.SequenceEqual(other.Back)
+            && Forward.SequenceEqual(other.Forward);
+    }
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Current);
+        hash.Add(_pendingLoad);
+        AddHistoryToHash(ref hash, Back);
+        AddHistoryToHash(ref hash, Forward);
+        return hash.ToHashCode();
+    }
+
+    private static void AddHistoryToHash(ref HashCode hash, ImmutableStack<ReadingFrame> history)
+    {
+        hash.Add(history.Count());
+
+        foreach (var frame in history)
+        {
+            hash.Add(frame);
+        }
+    }
 }
 
 internal abstract record PendingReaderLoad(EntryId Target);

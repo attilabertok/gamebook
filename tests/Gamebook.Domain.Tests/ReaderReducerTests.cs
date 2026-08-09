@@ -106,6 +106,40 @@ public sealed class ReaderReducerTests
     }
 
     [Fact]
+    public void FollowEntry_IgnoresTargetsThatAreNotCurrentChoices()
+    {
+        var entryA = CreateEntry("A", ["A-1"], "B");
+        var invalidTarget = CreateEntryId("C");
+        var state = StartWith(entryA);
+
+        var update = ReaderReducer.Update(state, new FollowEntry(invalidTarget));
+
+        Assert.Same(state, update.State);
+        Assert.False(update.State.IsLoading);
+        AssertTrail(update.State.Current, "A");
+        Assert.Equal(["Choose B"], ChoiceTexts(update.State.Current.CurrentChoices));
+        AssertNoEffect(update.Effect);
+    }
+
+    [Fact]
+    public void FollowEntry_IgnoresTargetsWhenCurrentEntryIsAnEnding()
+    {
+        var entryA = CreateEntry("A", ["A-1"], "B");
+        var entryB = CreateEntry("B", ["B-1"]);
+        var invalidTarget = CreateEntryId("C");
+        var state = StartWith(entryA);
+        state = FollowTo(state, entryB);
+
+        var update = ReaderReducer.Update(state, new FollowEntry(invalidTarget));
+
+        Assert.Same(state, update.State);
+        Assert.False(update.State.IsLoading);
+        AssertTrail(update.State.Current, "A", "B");
+        Assert.Empty(update.State.Current.CurrentChoices);
+        AssertNoEffect(update.Effect);
+    }
+
+    [Fact]
     public void GoBackAndGoForward_AreSafeWhenHistoryStacksAreEmpty()
     {
         var entryA = CreateEntry("A", ["A-1"], "B");
@@ -150,6 +184,26 @@ public sealed class ReaderReducerTests
         Assert.Empty(StackTrails(completed.State.Back));
         Assert.Empty(StackTrails(completed.State.Forward));
         AssertNoEffect(completed.Effect);
+    }
+
+    [Fact]
+    public void ReaderStateEquality_IsStructuralAcrossBackForwardRoundTrip()
+    {
+        var entryA = CreateEntry("A", ["A-1"], "B");
+        var entryB = CreateEntry("B", ["B-1"], "C");
+        var entryC = CreateEntry("C", ["C-1"]);
+
+        var state = StartWith(entryA);
+        state = FollowTo(state, entryB);
+        state = FollowTo(state, entryC);
+
+        var roundTripped = ReaderReducer.Update(
+            ReaderReducer.Update(state, new GoBack()).State,
+            new GoForward()).State;
+
+        Assert.NotSame(state, roundTripped);
+        Assert.Equal(state, roundTripped);
+        Assert.Equal(state.GetHashCode(), roundTripped.GetHashCode());
     }
 
     [Fact]

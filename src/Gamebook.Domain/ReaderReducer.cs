@@ -39,7 +39,7 @@ public static class ReaderReducer
         ReaderState state,
         EntryId target)
     {
-        if (state.IsLoading || state.Current.Trail.IsEmpty)
+        if (state.IsLoading || state.Current.Trail.IsEmpty || !CanFollowTo(state.Current, target))
         {
             return NoEffect(state);
         }
@@ -128,4 +128,7 @@ public static class ReaderReducer
 
     private static (ReaderState State, Option<ReaderEffect> Effect) NoEffect(ReaderState state) =>
         (state, Option<ReaderEffect>.None());
+
+    private static bool CanFollowTo(ReadingFrame current, EntryId target) =>
+        current.CurrentChoices.Any(choice => choice.Target == target);
 }
