@@ -38,6 +38,7 @@ public sealed class ReaderController
                 while (nextEffect.Match<ReaderEffect?>(some => some, static () => null) is { } effect)
                 {
                     var completion = await _effectRunner.RunAsync(effect, ct);
+                    ct.ThrowIfCancellationRequested();
                     nextEffect = Dispatch(completion);
                 }
             }

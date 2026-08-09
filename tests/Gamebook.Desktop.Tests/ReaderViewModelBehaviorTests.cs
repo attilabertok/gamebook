@@ -212,6 +212,33 @@ public sealed class ReaderViewModelBehaviorTests
     }
 
     [Fact]
+    public async Task InitializeAsync_restores_previous_start_when_initial_load_is_cancelled_after_the_load_succeeds()
+    {
+        var opening = CreateEntry("1", ["Opening"]);
+        var branch = CreateEntry("2", ["Branch"]);
+        var events = new List<string>();
+        using var shutdown = new CancellationTokenSource();
+        var source = new FakeEntrySource(opening, branch, events)
+            .WithDelayedEntry(branch.Id)
+            .WithCancellationRequestedAfterSuccessfulLoad(branch.Id, shutdown);
+        var store = new FakeStartEntryStore(
+            Option<EntryId>.Some(opening.Id),
+            events,
+            cancelSaveWhenTokenIsCancelled: true);
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, store);
+
+        var initialization = viewModel.InitializeAsync(branch.Id, shutdown.Token);
+        await source.WaitForDelayedLoadToStartAsync(branch.Id, TestContext.Current.CancellationToken);
+
+        source.ReleaseDelayedEntry(branch.Id);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => initialization);
+
+        Assert.False(viewModel.HasStarted);
+        Assert.Equal(opening.Id, store.CurrentPersistedStart);
+        Assert.Equal(["save:2", "load:2", "save:1"], events);
+    }
+
+    [Fact]
     public async Task DesktopServiceProviderHost_waits_for_initialize_rollback_before_disposing_provider()
     {
         var opening = CreateEntry("1", ["Opening"]);
@@ -565,6 +592,7 @@ file sealed class FakeEntrySource : IEntrySource
     private readonly Dictionary<EntryId, Entry> _entries;
     private readonly List<string> _events;
     private readonly Dictionary<EntryId, DelayedLoad> _delayedLoads = [];
+    private readonly Dictionary<EntryId, Action> _afterSuccessfulLoads = [];
 
     public FakeEntrySource(params Entry[] entries)
         : this(entries, [])
@@ -595,6 +623,15 @@ file sealed class FakeEntrySource : IEntrySource
         return this;
     }
 
+    public FakeEntrySource WithCancellationRequestedAfterSuccessfulLoad(
+        EntryId entryId,
+        CancellationTokenSource cancellation)
+    {
+        ArgumentNullException.ThrowIfNull(cancellation);
+        _afterSuccessfulLoads[entryId] = cancellation.Cancel;
+        return this;
+    }
+
     public Task WaitForDelayedLoadToStartAsync(EntryId entryId, CancellationToken ct) =>
         _delayedLoads[entryId].Started.Task.WaitAsync(ct);
 
@@ -617,19 +654,35 @@ file sealed class FakeEntrySource : IEntrySource
             return WaitForReleaseAsync(delayedLoad, id, ct);
         }
 
-        return Task.FromResult(
-            _entries.TryGetValue(id, out var entry)
-                ? Result<Entry, ReaderError>.Success(entry)
-                : Result<Entry, ReaderError>.Failure(new EntryNotFound(id)));
+        return Task.FromResult(CreateLoadResult(id));
     }
 
     private async Task<Result<Entry, ReaderError>> WaitForReleaseAsync(DelayedLoad delayedLoad, EntryId id, CancellationToken ct)
     {
         await delayedLoad.Release.Task.WaitAsync(ct);
 
-        return _entries.TryGetValue(id, out var entry)
+        return CreateLoadResult(id);
+    }
+
+    private Result<Entry, ReaderError> CreateLoadResult(EntryId id)
+    {
+        var loadResult = _entries.TryGetValue(id, out var entry)
             ? Result<Entry, ReaderError>.Success(entry)
             : Result<Entry, ReaderError>.Failure(new EntryNotFound(id));
+
+        loadResult.Match(
+            _ =>
+            {
+                if (_afterSuccessfulLoads.TryGetValue(id, out var onSuccess))
+                {
+                    onSuccess();
+                }
+
+                return 0;
+            },
+            _ => 0);
+
+        return loadResult;
     }
 
     private sealed class DelayedLoad
