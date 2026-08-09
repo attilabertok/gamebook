@@ -1,4 +1,7 @@
+using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Principal;
+using System.Runtime.Versioning;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -51,9 +54,11 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
 
-        if (!Path.IsPathFullyQualified(databasePath))
+        if (!IsSupportedDatabasePath(databasePath))
         {
-            throw new ArgumentException("The database path must be absolute.", nameof(databasePath));
+            throw new ArgumentException(
+                "The database path must be a well-formed absolute path with a .db extension.",
+                nameof(databasePath));
         }
 
         _exclusiveAccess.Execute(
@@ -131,6 +136,39 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
     private static bool IsMissingPreference(Exception exception) =>
         exception is FileNotFoundException or DirectoryNotFoundException;
 
+    private static bool IsSupportedDatabasePath(string databasePath)
+    {
+        try
+        {
+            var fullPath = Path.GetFullPath(databasePath);
+
+            return Path.IsPathFullyQualified(databasePath)
+                && HasValidPathSegments(fullPath)
+                && string.Equals(
+                    Path.GetExtension(databasePath),
+                    ".db",
+                    StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception exception) when (
+            exception is ArgumentException
+                or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private static bool HasValidPathSegments(string fullPath)
+    {
+        var root = Path.GetPathRoot(fullPath);
+
+        return root is not null
+            && fullPath[root.Length..]
+                .Split(
+                    [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+                    StringSplitOptions.RemoveEmptyEntries)
+                .All(segment => segment.IndexOfAny(Path.GetInvalidFileNameChars()) < 0);
+    }
+
     private static bool IsInvalidPreference(Exception exception) =>
         exception is IOException
             or UnauthorizedAccessException
@@ -149,47 +187,85 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
                 PreferenceFileName);
     }
 
-    private sealed class PerUserNamedMutex : IDatabaseSelectionPreferenceStoreExclusiveAccess
+    internal sealed class PerUserNamedMutex : IDatabaseSelectionPreferenceStoreExclusiveAccess
     {
         public void Execute(Action action)
         {
             ArgumentNullException.ThrowIfNull(action);
 
-            using var mutex = new Mutex(false, GetMutexName());
-            var ownsMutex = false;
-
-            try
+            if (OperatingSystem.IsWindows())
             {
+                ExecuteOnWindows(action);
+                return;
+            }
+
+            ExecuteWithMutex(new Mutex(false, GetNonWindowsMutexName()), action);
+        }
+
+        [SupportedOSPlatform("windows")]
+        private static void ExecuteOnWindows(Action action)
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            var userSid = identity.User
+                ?? throw new InvalidOperationException("The current Windows user has no security identifier.");
+            var security = new MutexSecurity();
+            security.AddAccessRule(
+                new MutexAccessRule(
+                    userSid,
+                    MutexRights.FullControl,
+                    AccessControlType.Allow));
+            using var mutex = MutexAcl.Create(
+                initiallyOwned: false,
+                name: GetMutexName(userSid.Value),
+                createdNew: out _,
+                mutexSecurity: security);
+            ExecuteWithMutex(mutex, action);
+        }
+
+        private static void ExecuteWithMutex(Mutex mutex, Action action)
+        {
+            using (mutex)
+            {
+                var ownsMutex = false;
+
                 try
                 {
-                    ownsMutex = mutex.WaitOne();
-                }
-                catch (AbandonedMutexException)
-                {
-                    ownsMutex = true;
-                }
+                    try
+                    {
+                        ownsMutex = mutex.WaitOne();
+                    }
+                    catch (AbandonedMutexException)
+                    {
+                        ownsMutex = true;
+                    }
 
-                action();
-            }
-            finally
-            {
-                if (ownsMutex)
+                    action();
+                }
+                finally
                 {
-                    mutex.ReleaseMutex();
+                    if (ownsMutex)
+                    {
+                        mutex.ReleaseMutex();
+                    }
                 }
             }
         }
 
-        private static string GetMutexName()
+        internal static string GetMutexName(string userSid)
         {
-            var userIdentity = string.Concat(
-                Environment.UserDomainName,
-                "\\",
-                Environment.UserName);
+            ArgumentException.ThrowIfNullOrWhiteSpace(userSid);
             var userHash = Convert.ToHexString(
-                SHA256.HashData(Encoding.UTF8.GetBytes(userIdentity)));
+                SHA256.HashData(Encoding.UTF8.GetBytes(userSid)));
 
-            return $@"Local\Gamebook.DatabaseSelectionPreferenceStore.v1.{userHash}";
+            return $@"Global\Gamebook.DatabaseSelectionPreferenceStore.v1.{userHash}";
+        }
+
+        private static string GetNonWindowsMutexName()
+        {
+            var userHash = Convert.ToHexString(
+                SHA256.HashData(Encoding.UTF8.GetBytes(Environment.UserName)));
+
+            return $"Gamebook.DatabaseSelectionPreferenceStore.v1.{userHash}";
         }
     }
 }

@@ -44,6 +44,49 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
     }
 
     [Fact]
+    public void Save_rejects_a_relative_database_path()
+    {
+        var store = CreateStore();
+
+        Assert.Throws<ArgumentException>(() => store.Save("story.db"));
+    }
+
+    [Fact]
+    public void Save_rejects_a_malformed_database_path()
+    {
+        var files = new InMemoryPreferenceFileSystem();
+        var store = CreateStore(files);
+        var malformedPath = Path.Combine(_preferenceDirectory, "story\0.db");
+
+        Assert.Throws<ArgumentException>(() => store.Save(malformedPath));
+        Assert.Empty(files.StoredPaths);
+    }
+
+    [Theory]
+    [InlineData("story")]
+    [InlineData("story.sqlite")]
+    [InlineData("story.dbx")]
+    [InlineData("story?.db")]
+    public void Save_rejects_an_invalid_absolute_database_path(string fileName)
+    {
+        var store = CreateStore();
+        var invalidPath = Path.Combine(_preferenceDirectory, fileName);
+
+        Assert.Throws<ArgumentException>(() => store.Save(invalidPath));
+    }
+
+    [Fact]
+    public void Save_accepts_an_absolute_path_with_an_uppercase_db_extension()
+    {
+        var expected = Path.Combine(_preferenceDirectory, "story.DB");
+        var store = CreateStore();
+
+        store.Save(expected);
+
+        Assert.Equal(expected, store.Load());
+    }
+
+    [Fact]
     public void Save_replaces_an_existing_physical_preference()
     {
         var store = CreateStore();
@@ -103,6 +146,22 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
     }
 
     [Fact]
+    public void Save_when_atomic_replacement_fails_retains_existing_preference_and_removes_staging()
+    {
+        var files = new InMemoryPreferenceFileSystem();
+        var store = CreateStore(files);
+        var existing = Path.Combine(_preferenceDirectory, "existing.db");
+        var replacement = Path.Combine(_preferenceDirectory, "replacement.db");
+        store.Save(existing);
+        files.FailNextAtomicReplacement = true;
+
+        Assert.Throws<IOException>(() => store.Save(replacement));
+
+        Assert.Equal(existing, store.Load());
+        Assert.Empty(files.StagingPaths);
+    }
+
+    [Fact]
     public async Task Concurrent_writers_are_serialized()
     {
         var files = new InMemoryPreferenceFileSystem();
@@ -129,6 +188,49 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
         Assert.Contains(store.Load(), paths);
     }
 
+    [Fact]
+    public void Per_user_mutex_name_uses_a_global_namespace_and_stable_user_specific_suffix()
+    {
+        var firstUserName = DatabaseSelectionPreferenceStore.PerUserNamedMutex.GetMutexName(
+            "S-1-5-21-100-200-300-400");
+        var sameUserName = DatabaseSelectionPreferenceStore.PerUserNamedMutex.GetMutexName(
+            "S-1-5-21-100-200-300-400");
+        var otherUserName = DatabaseSelectionPreferenceStore.PerUserNamedMutex.GetMutexName(
+            "S-1-5-21-500-600-700-800");
+
+        Assert.StartsWith(@"Global\Gamebook.DatabaseSelectionPreferenceStore.v1.", firstUserName);
+        Assert.Equal(firstUserName, sameUserName);
+        Assert.NotEqual(firstUserName, otherUserName);
+        Assert.DoesNotContain("S-1-5-21-100-200-300-400", firstUserName, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Per_user_mutex_releases_exclusive_access_when_the_action_fails()
+    {
+        var exclusiveAccess = CreateProductionMutex();
+
+        Assert.Throws<InvalidOperationException>(
+            () => exclusiveAccess.Execute(() => throw new InvalidOperationException("expected")));
+
+        var executed = false;
+        exclusiveAccess.Execute(() => executed = true);
+
+        Assert.True(executed);
+    }
+
+    [Fact]
+    public void Per_user_mutex_grants_its_owner_access_to_an_existing_mutex()
+    {
+        var firstMutex = CreateProductionMutex();
+        var secondMutex = CreateProductionMutex();
+        var secondActionExecuted = false;
+
+        firstMutex.Execute(
+            () => secondMutex.Execute(() => secondActionExecuted = true));
+
+        Assert.True(secondActionExecuted);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_preferenceDirectory))
@@ -144,6 +246,9 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
             new FixedPreferencePath(_preferencePath),
             access ?? new TrackingExclusiveAccess(),
             files ?? new PhysicalPreferenceFileSystem());
+
+    private static IDatabaseSelectionPreferenceStoreExclusiveAccess CreateProductionMutex()
+        => new DatabaseSelectionPreferenceStore.PerUserNamedMutex();
 
     private sealed class FixedPreferencePath(string preferencePath) : IDatabaseSelectionPreferenceStorePath
     {
@@ -203,7 +308,14 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
 
         public int AtomicReplacementCount { get; private set; }
 
+        public bool FailNextAtomicReplacement { get; set; }
+
         public List<string> TemporaryPaths { get; } = [];
+
+        public IReadOnlyCollection<string> StoredPaths => _files.Keys.ToArray();
+
+        public IEnumerable<string> StagingPaths => _files.Keys.Where(
+            path => path.EndsWith(".tmp", StringComparison.Ordinal));
 
         public string ReadAllText(string path) => _files[path];
 
@@ -217,6 +329,13 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
         {
             TemporaryPaths.Add(temporaryPath);
             AtomicReplacementCount++;
+
+            if (FailNextAtomicReplacement)
+            {
+                FailNextAtomicReplacement = false;
+                throw new IOException("Simulated atomic replacement failure.");
+            }
+
             _files[destinationPath] = _files[temporaryPath];
             _files.TryRemove(temporaryPath, out _);
         }
