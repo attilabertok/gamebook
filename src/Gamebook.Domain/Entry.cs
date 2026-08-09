@@ -97,6 +97,33 @@ public sealed record Entry
         }
     }
 
+    public bool Equals(Entry? other)
+    {
+        return ReferenceEquals(this, other)
+            || other is not null
+            && Id == other.Id
+            && Paragraphs.AsSpan().SequenceEqual(other.Paragraphs.AsSpan())
+            && Choices.AsSpan().SequenceEqual(other.Choices.AsSpan());
+    }
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Id);
+
+        foreach (var paragraph in Paragraphs)
+        {
+            hash.Add(paragraph);
+        }
+
+        foreach (var choice in Choices)
+        {
+            hash.Add(choice);
+        }
+
+        return hash.ToHashCode();
+    }
+
     private static void ValidateItems<T>(ImmutableArray<T> items, string paramName)
         where T : class
     {

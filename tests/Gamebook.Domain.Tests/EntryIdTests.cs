@@ -73,6 +73,33 @@ public sealed class EntryIdTests
     }
 
     [Fact]
+    public void Entry_WithEquivalentParagraphsAndChoices_IsEqual()
+    {
+        var firstId = new EntryId(new ActId("1"), new ChapterId("2"), new SceneId("3"), new EntryCode("4A"));
+        var secondId = new EntryId(new ActId("1"), new ChapterId("2"), new SceneId("3"), new EntryCode("4A"));
+
+        var first = new Entry(
+            firstId,
+            ImmutableArray.Create(
+                new Paragraph("You wake in a library."),
+                new Paragraph("A lantern flickers nearby.")),
+            ImmutableArray.Create(
+                new Choice("Take the lantern", firstId),
+                new Choice("Keep walking", secondId)));
+        var second = new Entry(
+            secondId,
+            ImmutableArray.Create(
+                new Paragraph("You wake in a library."),
+                new Paragraph("A lantern flickers nearby.")),
+            ImmutableArray.Create(
+                new Choice("Take the lantern", firstId),
+                new Choice("Keep walking", secondId)));
+
+        Assert.Equal(first, second);
+        Assert.Equal(first.GetHashCode(), second.GetHashCode());
+    }
+
+    [Fact]
     public void EntryCode_RejectsNullText()
     {
         Assert.Throws<ArgumentNullException>(() => new EntryCode(null!));
