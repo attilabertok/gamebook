@@ -29,3 +29,5 @@ public sealed record EntryNotFound : ReaderError
         }
     }
 }
+
+public sealed record DatabaseFailure(string Message) : ReaderError;

@@ -1,0 +1,131 @@
+using Gamebook.Domain;
+using Gamebook.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Gamebook.Infrastructure.Tests;
+
+public sealed class StartEntryStoreTests
+{
+    [Fact]
+    public async Task LoadStartEntry_returns_none_when_no_start_is_configured()
+    {
+        using var database = new SqliteTestDatabase(nameof(LoadStartEntry_returns_none_when_no_start_is_configured));
+
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+        }
+
+        var store = new EfGamebookStartEntryStore(database.CreateFactory());
+
+        var result = await store.LoadStartEntry(TestContext.Current.CancellationToken);
+
+        var startEntry = PersistenceTestData.UnwrapSuccess(result);
+
+        Assert.Null(PersistenceTestData.UnwrapEntryIdOption(startEntry));
+    }
+
+    [Fact]
+    public async Task SaveStartEntry_persists_and_loads_configured_start()
+    {
+        using var database = new SqliteTestDatabase(nameof(SaveStartEntry_persists_and_loads_configured_start));
+
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+            context.Entries.Add(PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "4A"));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var store = new EfGamebookStartEntryStore(database.CreateFactory());
+        var expected = PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "4A");
+
+        var saveResult = await store.SaveStartEntry(
+            Option<EntryId>.Some(expected),
+            TestContext.Current.CancellationToken);
+        var loadResult = await store.LoadStartEntry(TestContext.Current.CancellationToken);
+
+        _ = PersistenceTestData.UnwrapSuccess(saveResult);
+        var loaded = PersistenceTestData.UnwrapSuccess(loadResult);
+
+        Assert.Equal(expected, PersistenceTestData.UnwrapEntryIdOption(loaded));
+    }
+
+    [Fact]
+    public async Task SaveStartEntry_can_clear_an_existing_start()
+    {
+        using var database = new SqliteTestDatabase(nameof(SaveStartEntry_can_clear_an_existing_start));
+
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+            context.Entries.Add(PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "4A"));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var store = new EfGamebookStartEntryStore(database.CreateFactory());
+        var configuredStart = Option<EntryId>.Some(
+            PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "4A"));
+
+        _ = PersistenceTestData.UnwrapSuccess(
+            await store.SaveStartEntry(configuredStart, TestContext.Current.CancellationToken));
+        var clearResult = await store.SaveStartEntry(Option<EntryId>.None(), TestContext.Current.CancellationToken);
+        var loadResult = await store.LoadStartEntry(TestContext.Current.CancellationToken);
+
+        Assert.Null(PersistenceTestData.UnwrapEntryIdOption(PersistenceTestData.UnwrapSuccess(clearResult)));
+        Assert.Null(PersistenceTestData.UnwrapEntryIdOption(PersistenceTestData.UnwrapSuccess(loadResult)));
+    }
+
+    [Fact]
+    public async Task LoadStartEntry_returns_database_failure_for_provider_open_error()
+    {
+        var missingDirectory = Path.Combine(
+            AppContext.BaseDirectory,
+            "MissingStartStorePath",
+            Guid.NewGuid().ToString("N"),
+            "gamebook.db");
+        var options = new DbContextOptionsBuilder<GamebookDbContext>()
+            .UseSqlite($"Data Source={missingDirectory};Pooling=False")
+            .Options;
+        var store = new EfGamebookStartEntryStore(new TestDbContextFactory(options));
+
+        var result = await store.LoadStartEntry(TestContext.Current.CancellationToken);
+
+        Assert.IsType<DatabaseFailure>(PersistenceTestData.UnwrapFailure(result));
+    }
+
+    [Fact]
+    public async Task SaveStartEntry_returns_database_failure_when_configured_entry_is_missing()
+    {
+        using var database = new SqliteTestDatabase(nameof(SaveStartEntry_returns_database_failure_when_configured_entry_is_missing));
+
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+        }
+
+        var store = new EfGamebookStartEntryStore(database.CreateFactory());
+
+        var result = await store.SaveStartEntry(
+            Option<EntryId>.Some(PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "4A")),
+            TestContext.Current.CancellationToken);
+
+        Assert.IsType<DatabaseFailure>(PersistenceTestData.UnwrapFailure(result));
+    }
+
+    [Fact]
+    public async Task DatabaseInitializer_applies_pending_migrations()
+    {
+        using var database = new SqliteTestDatabase(nameof(DatabaseInitializer_applies_pending_migrations));
+        var initializer = new DatabaseInitializer(database.CreateFactory());
+
+        await initializer.Initialize(TestContext.Current.CancellationToken);
+
+        await using var verificationContext = database.CreateContext();
+        var appliedMigrations = await verificationContext.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
+        var entryCount = await verificationContext.Entries.CountAsync(TestContext.Current.CancellationToken);
+
+        Assert.NotEmpty(appliedMigrations);
+        Assert.Equal(0, entryCount);
+    }
+}

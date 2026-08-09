@@ -1,0 +1,296 @@
+using System.Collections.Immutable;
+using Gamebook.Domain;
+using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.Persistence.Entities;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using SQLitePCL;
+
+namespace Gamebook.Infrastructure.Tests;
+
+public sealed class EfEntrySourceTests
+{
+    [Fact]
+    public async Task LoadEntry_reconstructs_entry_with_ordered_unicode_paragraphs_and_choices()
+    {
+        using var database = new SqliteTestDatabase(nameof(LoadEntry_reconstructs_entry_with_ordered_unicode_paragraphs_and_choices));
+
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+
+            context.Entries.AddRange(
+                PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "1"),
+                PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "2A"),
+                PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "2B"));
+            context.Paragraphs.AddRange(
+                new ParagraphEntity
+                {
+                    Act = "Act 1",
+                    Chapter = "Chapter 1",
+                    Scene = "Scene 1",
+                    EntryCode = "1",
+                    Ordinal = 2,
+                    Text = "第二段：灯笼在风中轻轻摇晃。"
+                },
+                new ParagraphEntity
+                {
+                    Act = "Act 1",
+                    Chapter = "Chapter 1",
+                    Scene = "Scene 1",
+                    EntryCode = "1",
+                    Ordinal = 1,
+                    Text = "Первый абзац: шаги гулко звучат в пустом зале."
+                });
+            context.Choices.AddRange(
+                new ChoiceEntity
+                {
+                    SourceAct = "Act 1",
+                    SourceChapter = "Chapter 1",
+                    SourceScene = "Scene 1",
+                    SourceEntryCode = "1",
+                    Ordinal = 2,
+                    Text = "Follow the silver thread",
+                    TargetAct = "Act 1",
+                    TargetChapter = "Chapter 1",
+                    TargetScene = "Scene 1",
+                    TargetEntryCode = "2B"
+                },
+                new ChoiceEntity
+                {
+                    SourceAct = "Act 1",
+                    SourceChapter = "Chapter 1",
+                    SourceScene = "Scene 1",
+                    SourceEntryCode = "1",
+                    Ordinal = 1,
+                    Text = "Open the cedar door",
+                    TargetAct = "Act 1",
+                    TargetChapter = "Chapter 1",
+                    TargetScene = "Scene 1",
+                    TargetEntryCode = "2A"
+                });
+
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var source = new EfEntrySource(database.CreateFactory());
+
+        var result = await source.LoadEntry(
+            PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "1"),
+            TestContext.Current.CancellationToken);
+
+        var entry = PersistenceTestData.UnwrapSuccess(result);
+
+        Assert.Equal(
+            new Entry(
+                PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "1"),
+                [
+                    new Paragraph("Первый абзац: шаги гулко звучат в пустом зале."),
+                    new Paragraph("第二段：灯笼在风中轻轻摇晃。")
+                ],
+                [
+                    new Choice("Open the cedar door", PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "2A")),
+                    new Choice("Follow the silver thread", PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "2B"))
+                ]),
+            entry);
+    }
+
+    [Fact]
+    public async Task LoadEntry_returns_entry_not_found_when_absent()
+    {
+        using var database = new SqliteTestDatabase(nameof(LoadEntry_returns_entry_not_found_when_absent));
+
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+        }
+
+        var source = new EfEntrySource(database.CreateFactory());
+        var missingId = PersistenceTestData.CreateEntryId("Act 9", "Chapter 9", "Scene 9", "404");
+
+        var result = await source.LoadEntry(missingId, TestContext.Current.CancellationToken);
+
+        var error = PersistenceTestData.UnwrapFailure(result);
+
+        Assert.Equal(new EntryNotFound(missingId), error);
+    }
+
+    [Fact]
+    public async Task GetEntryIds_returns_ordered_ids_including_alphanumeric_codes()
+    {
+        using var database = new SqliteTestDatabase(nameof(GetEntryIds_returns_ordered_ids_including_alphanumeric_codes));
+
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+
+            context.Entries.AddRange(
+                PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 2", "Scene 1", "3"),
+                PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "4A"),
+                PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "1"),
+                PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "2B"),
+                PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "2A"),
+                PersistenceTestData.CreateEntryEntity("Act 2", "Chapter 1", "Scene 1", "1"));
+
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var source = new EfEntrySource(database.CreateFactory());
+
+        var result = await source.GetEntryIds(TestContext.Current.CancellationToken);
+
+        var ids = PersistenceTestData.UnwrapSuccess(result);
+
+        Assert.Equal(
+            ImmutableArray.Create(
+                PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "1"),
+                PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "2A"),
+                PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "2B"),
+                PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "4A"),
+                PersistenceTestData.CreateEntryId("Act 1", "Chapter 2", "Scene 1", "3"),
+                PersistenceTestData.CreateEntryId("Act 2", "Chapter 1", "Scene 1", "1")),
+            ids);
+    }
+
+    [Fact]
+    public async Task GetEntryIds_returns_database_failure_for_provider_open_error()
+    {
+        var missingDirectory = Path.Combine(
+            AppContext.BaseDirectory,
+            "MissingProviderPath",
+            Guid.NewGuid().ToString("N"),
+            "gamebook.db");
+        var connectionString = $"Data Source={missingDirectory};Pooling=False";
+        var options = new DbContextOptionsBuilder<GamebookDbContext>()
+            .UseSqlite(connectionString)
+            .Options;
+        var source = new EfEntrySource(new TestDbContextFactory(options));
+
+        var result = await source.GetEntryIds(TestContext.Current.CancellationToken);
+
+        var error = PersistenceTestData.UnwrapFailure(result);
+
+        Assert.IsType<DatabaseFailure>(error);
+    }
+
+    [Fact]
+    public async Task SeedSampleData_is_idempotent_and_loads_documented_topology()
+    {
+        using var database = new SqliteTestDatabase(nameof(SeedSampleData_is_idempotent_and_loads_documented_topology));
+        var initializer = new DatabaseInitializer(database.CreateFactory());
+        var seeder = new SampleDataSeeder(database.CreateFactory());
+
+        await initializer.Initialize(TestContext.Current.CancellationToken);
+        await seeder.Seed(TestContext.Current.CancellationToken);
+        await seeder.Seed(TestContext.Current.CancellationToken);
+
+        var source = new EfEntrySource(database.CreateFactory());
+        var ids = PersistenceTestData.UnwrapSuccess(
+            await source.GetEntryIds(TestContext.Current.CancellationToken));
+        var opening = PersistenceTestData.UnwrapSuccess(
+            await source.LoadEntry(
+                PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "1"),
+                TestContext.Current.CancellationToken));
+        var branch = PersistenceTestData.UnwrapSuccess(
+            await source.LoadEntry(
+                PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "2A"),
+                TestContext.Current.CancellationToken));
+
+        Assert.Equal(6, ids.Length);
+        Assert.Contains(PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "4A"), ids);
+        Assert.Equal(2, opening.Choices.Length);
+        Assert.Equal(
+            [
+                PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "3"),
+                PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "4A")
+            ],
+            branch.Choices.Select(choice => choice.Target).ToImmutableArray());
+    }
+}
+
+internal sealed class SqliteTestDatabase : IDisposable
+{
+    private readonly string _databaseDirectory;
+    private readonly DbContextOptions<GamebookDbContext> _options;
+
+    static SqliteTestDatabase()
+    {
+        Batteries_V2.Init();
+    }
+
+    public SqliteTestDatabase(string testName)
+    {
+        _databaseDirectory = Path.Combine(
+            AppContext.BaseDirectory,
+            testName,
+            Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_databaseDirectory);
+
+        DatabasePath = Path.Combine(_databaseDirectory, "gamebook.db");
+        ConnectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = DatabasePath,
+            Pooling = false
+        }.ToString();
+
+        _options = new DbContextOptionsBuilder<GamebookDbContext>()
+            .UseSqlite(ConnectionString)
+            .Options;
+    }
+
+    public string ConnectionString { get; }
+
+    public string DatabasePath { get; }
+
+    public IDbContextFactory<GamebookDbContext> CreateFactory() => new TestDbContextFactory(_options);
+
+    public GamebookDbContext CreateContext() => new(_options);
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+
+        if (Directory.Exists(_databaseDirectory))
+        {
+            Directory.Delete(_databaseDirectory, recursive: true);
+        }
+    }
+}
+
+internal sealed class TestDbContextFactory(DbContextOptions<GamebookDbContext> options) : IDbContextFactory<GamebookDbContext>
+{
+    public GamebookDbContext CreateDbContext() => new(options);
+
+    public Task<GamebookDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(CreateDbContext());
+}
+
+internal static class PersistenceTestData
+{
+    public static EntryEntity CreateEntryEntity(string act, string chapter, string scene, string code) =>
+        new()
+        {
+            Act = act,
+            Chapter = chapter,
+            Scene = scene,
+            Code = code
+        };
+
+    public static EntryId CreateEntryId(string act, string chapter, string scene, string code) =>
+        new(new ActId(act), new ChapterId(chapter), new SceneId(scene), new EntryCode(code));
+
+    public static T UnwrapSuccess<T>(Result<T, ReaderError> result) =>
+        result.Match(
+            onSuccess: static value => value,
+            onFailure: error => throw new Xunit.Sdk.XunitException($"Expected success but received {error.GetType().Name}."));
+
+    public static TError UnwrapFailure<T, TError>(Result<T, TError> result) =>
+        result.Match(
+            onSuccess: _ => throw new Xunit.Sdk.XunitException("Expected failure but received success."),
+            onFailure: error => error);
+
+    public static EntryId? UnwrapEntryIdOption(Option<EntryId> option) =>
+        option.Match<EntryId?>(
+            onSome: static value => value,
+            onNone: static () => null);
+}
