@@ -69,7 +69,8 @@ before replacing a database.
 Tests cover preference load/save/corruption/deletion/concurrent writes,
 invalid/missing paths, picker cancellation/unavailability/non-local files,
 validation failure preservation, schema/newer-file rejection, successful
-persistence, New Database migrations without sample entries, Reader empty,
+persistence, preference-write failure retaining the new active session root and
+the prior saved path, New Database migrations without sample entries, Reader empty,
 missing-start, and dangling-start rejection plus one-time picker behavior,
 Editor empty-database loading/dirty confirmation,
 New Database existing-destination error without migration or overwrite, and composition
