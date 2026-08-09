@@ -43,19 +43,66 @@ recreate project-local `obj\` directories.
 ## Compatibility and Validation
 
 The change does not alter project names, target frameworks, package management,
-or runtime database behavior. Existing commands continue to use
-`Gamebook.slnx`.
+or solution commands. Existing commands continue to use `Gamebook.slnx`.
+
+## Database Location and Migration
+
+Both desktop applications will use the shared repository-root database:
+
+```text
+<repository>\data\gamebook.db
+```
+
+A small shared path resolver will walk upward from `AppContext.BaseDirectory`
+until it finds `Gamebook.slnx`; that directory is the repository root. If the
+marker is absent, application startup reports a clear configuration error and
+does not create a database in an arbitrary location.
+
+Before normal migrations or sample seeding, startup will migrate a legacy
+executable-relative database when the repository-root destination does not
+already exist. It will inspect the former Reader and Editor output locations
+below `src\Gamebook.Desktop\bin\` and `src\Gamebook.Editor\bin\` for valid
+`data\gamebook.db` files. If more than one valid candidate exists, it uses the
+most recently modified one. It copies the database and any present SQLite
+`-wal` and `-shm` sidecar files to the new location. An existing destination
+always wins, making migration one-time and non-destructive.
+
+The runtime-created root `data\` directory is ignored by Git.
 
 Validation will restore, build, and test the complete solution from a clean
 artifact layout:
 
 ```powershell
+Remove-Item -Recurse -Force .\bin
+Remove-Item -Recurse -Force .\obj
 dotnet restore Gamebook.slnx
 dotnet build Gamebook.slnx --no-restore
 dotnet test Gamebook.slnx --no-build
 ```
 
-It will confirm root `bin\` and `obj\` contain one directory for every project,
-no `bin\` or `obj\` directory is created below any project directory, and
-`git check-ignore` confirms that the existing root `bin/` and `obj/` rules
-ignore the artifacts.
+Before running the cleanup commands, inspect the resolved root `bin\` and
+`obj\` directories and remove only those two build-artifact directories.
+
+The validation will confirm the exact nine project directories exist directly
+below both root output directories:
+
+```text
+Gamebook.Application
+Gamebook.Desktop
+Gamebook.Domain
+Gamebook.Editor
+Gamebook.Infrastructure
+Gamebook.Application.Tests
+Gamebook.Desktop.Tests
+Gamebook.Domain.Tests
+Gamebook.Infrastructure.Tests
+```
+
+It will verify no `bin\` or `obj\` directory exists below any project directory
+under `src\`, and run:
+
+```powershell
+git check-ignore -q bin\Gamebook.Domain
+git check-ignore -q obj\Gamebook.Domain
+git check-ignore -q data\gamebook.db
+```
