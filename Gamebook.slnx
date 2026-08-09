@@ -1,0 +1,20 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/Gamebook.Application/Gamebook.Application.csproj" />
+    <Project Path="src/Gamebook.Desktop/Gamebook.Desktop.csproj" />
+    <Project Path="src/Gamebook.Domain/Gamebook.Domain.csproj" />
+    <Project Path="src/Gamebook.Editor/Gamebook.Editor.csproj" />
+    <Project Path="src/Gamebook.Infrastructure/Gamebook.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Gamebook.Application.Tests/Gamebook.Application.Tests.csproj" />
+    <Project Path="tests/Gamebook.Desktop.Tests/Gamebook.Desktop.Tests.csproj" />
+    <Project Path="tests/Gamebook.Domain.Tests/Gamebook.Domain.Tests.csproj" />
+    <Project Path="tests/Gamebook.Infrastructure.Tests/Gamebook.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>

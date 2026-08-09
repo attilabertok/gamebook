@@ -13,8 +13,9 @@ All projects in this solution currently target `net10.0`, and the reader/editor 
 Run these commands from the repository root:
 
 ```powershell
-dotnet build Gamebook.sln
-dotnet test Gamebook.sln
+dotnet restore Gamebook.slnx
+dotnet build Gamebook.slnx
+dotnet test Gamebook.slnx
 ```
 
 ## Run the desktop apps
