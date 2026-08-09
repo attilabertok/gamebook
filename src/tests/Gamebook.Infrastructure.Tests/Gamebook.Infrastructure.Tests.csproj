@@ -21,9 +21,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Gamebook.Infrastructure\Gamebook.Infrastructure.csproj" />
-    <ProjectReference Include="..\..\src\Gamebook.Application\Gamebook.Application.csproj" />
-    <ProjectReference Include="..\..\src\Gamebook.Domain\Gamebook.Domain.csproj" />
+    <ProjectReference Include="..\..\Gamebook.Infrastructure\Gamebook.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Gamebook.Application\Gamebook.Application.csproj" />
+    <ProjectReference Include="..\..\Gamebook.Domain\Gamebook.Domain.csproj" />
   </ItemGroup>
 
 </Project>

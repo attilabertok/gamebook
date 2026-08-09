@@ -10,6 +10,8 @@ All projects in this solution currently target `net10.0`, and the reader/editor 
 
 ## Build and test
 
+All project source, including tests, lives under `src\`; generated artifacts are written to `bin\<ProjectName>\...` and `obj\<ProjectName>\...` at the repository root.
+
 Run these commands from the repository root:
 
 ```powershell

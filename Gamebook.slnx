@@ -11,10 +11,10 @@
     <Project Path="src/Gamebook.Editor/Gamebook.Editor.csproj" />
     <Project Path="src/Gamebook.Infrastructure/Gamebook.Infrastructure.csproj" />
   </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/Gamebook.Application.Tests/Gamebook.Application.Tests.csproj" />
-    <Project Path="tests/Gamebook.Desktop.Tests/Gamebook.Desktop.Tests.csproj" />
-    <Project Path="tests/Gamebook.Domain.Tests/Gamebook.Domain.Tests.csproj" />
-    <Project Path="tests/Gamebook.Infrastructure.Tests/Gamebook.Infrastructure.Tests.csproj" />
+  <Folder Name="/src/tests/">
+    <Project Path="src/tests/Gamebook.Application.Tests/Gamebook.Application.Tests.csproj" />
+    <Project Path="src/tests/Gamebook.Desktop.Tests/Gamebook.Desktop.Tests.csproj" />
+    <Project Path="src/tests/Gamebook.Domain.Tests/Gamebook.Domain.Tests.csproj" />
+    <Project Path="src/tests/Gamebook.Infrastructure.Tests/Gamebook.Infrastructure.Tests.csproj" />
   </Folder>
 </Solution>
