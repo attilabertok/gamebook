@@ -289,6 +289,35 @@ public sealed class EfEntrySourceTests
     }
 
     [Fact]
+    public async Task SeedSampleData_async_skips_acquiring_a_write_lock_when_the_database_is_already_populated()
+    {
+        using var database = new SqliteTestDatabase(nameof(SeedSampleData_async_skips_acquiring_a_write_lock_when_the_database_is_already_populated));
+        var initializer = new DatabaseInitializer(database.CreateFactory());
+        var seeder = new SampleDataSeeder(database.CreateFactory());
+
+        await initializer.Initialize(TestContext.Current.CancellationToken);
+
+        await using (var context = database.CreateContext())
+        {
+            context.Entries.Add(PersistenceTestData.CreateEntryEntity("Act 9", "Chapter 9", "Scene 9", "99"));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var blockingConnection = database.CreateConnection();
+        await blockingConnection.OpenAsync(TestContext.Current.CancellationToken);
+        using var blockingTransaction = blockingConnection.BeginTransaction(deferred: false);
+
+        var exception = await Record.ExceptionAsync(() => seeder.Seed(TestContext.Current.CancellationToken));
+
+        Assert.Null(exception);
+
+        await using var verificationContext = database.CreateContext();
+        Assert.Equal(1, await verificationContext.Entries.CountAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(0, await verificationContext.Paragraphs.CountAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(0, await verificationContext.Choices.CountAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task SeedSampleData_allows_competing_async_seed_attempts_without_duplicates()
     {
         using var database = new SqliteTestDatabase(nameof(SeedSampleData_allows_competing_async_seed_attempts_without_duplicates));
@@ -355,6 +384,8 @@ internal sealed class SqliteTestDatabase : IDisposable
     public string ConnectionString { get; }
 
     public string DatabasePath { get; }
+
+    public SqliteConnection CreateConnection() => new(ConnectionString);
 
     public IDbContextFactory<GamebookDbContext> CreateFactory() => new TestDbContextFactory(_options);
 

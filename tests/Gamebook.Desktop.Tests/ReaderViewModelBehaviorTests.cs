@@ -185,6 +185,33 @@ public sealed class ReaderViewModelBehaviorTests
     }
 
     [Fact]
+    public async Task InitializeAsync_restores_previous_start_when_initial_load_is_cancelled()
+    {
+        var opening = CreateEntry("1", ["Opening"]);
+        var branch = CreateEntry("2", ["Branch"]);
+        var events = new List<string>();
+        var source = new FakeEntrySource(opening, branch, events)
+            .WithDelayedEntry(branch.Id);
+        var store = new FakeStartEntryStore(
+            Option<EntryId>.Some(opening.Id),
+            events,
+            cancelSaveWhenTokenIsCancelled: true);
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, store);
+        using var shutdown = new CancellationTokenSource();
+
+        var initialization = viewModel.InitializeAsync(branch.Id, shutdown.Token);
+        await source.WaitForDelayedLoadToStartAsync(branch.Id, TestContext.Current.CancellationToken);
+
+        shutdown.Cancel();
+        source.ReleaseDelayedEntry(branch.Id);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => initialization);
+
+        Assert.False(viewModel.HasStarted);
+        Assert.Equal(opening.Id, store.CurrentPersistedStart);
+        Assert.Equal(["save:2", "load:2", "save:1"], events);
+    }
+
+    [Fact]
     public async Task Navigation_methods_expose_state_derived_transcript_choices_and_history_flags()
     {
         var opening = CreateEntry("1", ["Opening"], "2");
@@ -578,7 +605,10 @@ file sealed class FakeEntrySource : IEntrySource
     }
 }
 
-file sealed class FakeStartEntryStore(Option<EntryId> persistedStart, List<string>? events = null) : IGamebookStartEntryStore
+file sealed class FakeStartEntryStore(
+    Option<EntryId> persistedStart,
+    List<string>? events = null,
+    bool cancelSaveWhenTokenIsCancelled = false) : IGamebookStartEntryStore
 {
     private readonly List<string> _events = events ?? [];
     private Option<EntryId> _persistedStart = persistedStart;
@@ -596,6 +626,11 @@ file sealed class FakeStartEntryStore(Option<EntryId> persistedStart, List<strin
 
     public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken ct)
     {
+        if (cancelSaveWhenTokenIsCancelled)
+        {
+            ct.ThrowIfCancellationRequested();
+        }
+
         _persistedStart = startEntryId;
 
         startEntryId.Match(

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Windows.Input;
 using Gamebook.Application;
 using Gamebook.Domain;
@@ -89,6 +90,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                     await _startEntryStore.SaveStartEntry(Option<EntryId>.Some(selectedStartEntryId), ct),
                     "Could not save the configured start entry.");
 
+                ExceptionDispatchInfo? initializationFailure = null;
+
                 try
                 {
                     await DispatchAndEnsureStateAsync(
@@ -97,13 +100,18 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                         $"Could not load the configured start entry {FormatEntryId(selectedStartEntryId)}.",
                         ct);
                 }
-                catch
+                catch (Exception exception)
                 {
-                    _ = ExpectSuccess(
-                        await _startEntryStore.SaveStartEntry(previousStart, ct),
-                        "Could not restore the previous configured start entry.");
-                    throw;
+                    initializationFailure = ExceptionDispatchInfo.Capture(exception);
                 }
+
+                if (initializationFailure is null)
+                {
+                    return;
+                }
+
+                await RestorePreviousStartEntryWithoutMaskingFailureAsync(previousStart, initializationFailure.SourceException);
+                initializationFailure.Throw();
             });
     }
 
@@ -198,6 +206,24 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         finally
         {
             SetBusy(false);
+        }
+    }
+
+    private async Task RestorePreviousStartEntryWithoutMaskingFailureAsync(
+        Option<EntryId> previousStart,
+        Exception initializationFailure)
+    {
+        ArgumentNullException.ThrowIfNull(initializationFailure);
+
+        try
+        {
+            _ = ExpectSuccess(
+                await _startEntryStore.SaveStartEntry(previousStart, CancellationToken.None),
+                "Could not restore the previous configured start entry.");
+        }
+        catch (Exception rollbackFailure)
+        {
+            initializationFailure.Data["StartEntryRollbackFailure"] = rollbackFailure;
         }
     }
 

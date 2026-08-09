@@ -11,21 +11,37 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
 
     public void Seed()
     {
-        using var context = _dbContextFactory.CreateDbContext();
-        SeedCore(context);
+        using (var readContext = _dbContextFactory.CreateDbContext())
+        {
+            if (ContainsEntries(readContext))
+            {
+                return;
+            }
+        }
+
+        using var writeContext = _dbContextFactory.CreateDbContext();
+        SeedCore(writeContext);
     }
 
     public async Task Seed(CancellationToken ct)
     {
-        await using var context = await _dbContextFactory.CreateDbContextAsync(ct);
-        await SeedCoreAsync(context, ct);
+        await using (var readContext = await _dbContextFactory.CreateDbContextAsync(ct))
+        {
+            if (await ContainsEntriesAsync(readContext, ct))
+            {
+                return;
+            }
+        }
+
+        await using var writeContext = await _dbContextFactory.CreateDbContextAsync(ct);
+        await SeedCoreAsync(writeContext, ct);
     }
 
     private static void SeedCore(GamebookDbContext context)
     {
         using var transaction = BeginImmediateSeedTransaction(context);
 
-        if (context.Entries.AsNoTracking().Any())
+        if (ContainsEntries(context))
         {
             transaction.Commit();
             return;
@@ -40,7 +56,7 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
     {
         await using var transaction = await BeginImmediateSeedTransactionAsync(context, ct);
 
-        if (await context.Entries.AsNoTracking().AnyAsync(ct))
+        if (await ContainsEntriesAsync(context, ct))
         {
             await transaction.CommitAsync(ct);
             return;
@@ -84,6 +100,12 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
     private static SqliteConnection GetSqliteConnection(GamebookDbContext context) =>
         context.Database.GetDbConnection() as SqliteConnection
         ?? throw new InvalidOperationException("Sample data seeding requires a SQLite database connection.");
+
+    private static bool ContainsEntries(GamebookDbContext context) =>
+        context.Entries.AsNoTracking().Any();
+
+    private static Task<bool> ContainsEntriesAsync(GamebookDbContext context, CancellationToken ct) =>
+        context.Entries.AsNoTracking().AnyAsync(ct);
 
     private static void AddSampleData(GamebookDbContext context)
     {

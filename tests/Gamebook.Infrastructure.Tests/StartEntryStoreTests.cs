@@ -1,5 +1,6 @@
 using Gamebook.Domain;
 using Gamebook.Infrastructure.Persistence;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace Gamebook.Infrastructure.Tests;
@@ -162,6 +163,32 @@ public sealed class StartEntryStoreTests
 
         using var verificationContext = database.CreateContext();
         Assert.Equal(6, verificationContext.Entries.Count());
+    }
+
+    [Fact]
+    public void SampleDataSeeder_skips_acquiring_a_write_lock_when_the_database_is_already_populated()
+    {
+        using var database = new SqliteTestDatabase(nameof(SampleDataSeeder_skips_acquiring_a_write_lock_when_the_database_is_already_populated));
+        using (var context = database.CreateContext())
+        {
+            context.Database.Migrate();
+            context.Entries.Add(PersistenceTestData.CreateEntryEntity("Act 9", "Chapter 9", "Scene 9", "99"));
+            context.SaveChanges();
+        }
+
+        using var blockingConnection = database.CreateConnection();
+        blockingConnection.Open();
+        using var blockingTransaction = blockingConnection.BeginTransaction(deferred: false);
+
+        var seeder = new SampleDataSeeder(database.CreateFactory());
+        var exception = Record.Exception(() => seeder.Seed());
+
+        Assert.Null(exception);
+
+        using var verificationContext = database.CreateContext();
+        Assert.Equal(1, verificationContext.Entries.Count());
+        Assert.Equal(0, verificationContext.Paragraphs.Count());
+        Assert.Equal(0, verificationContext.Choices.Count());
     }
 
     [Fact]
