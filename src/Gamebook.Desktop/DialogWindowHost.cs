@@ -4,6 +4,15 @@ namespace Gamebook.Desktop;
 
 internal static class DialogWindowHost
 {
+    public static async Task<TResult> ShowDialogAsync<TResult>(Window dialog, Window owner, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(dialog);
+        ArgumentNullException.ThrowIfNull(owner);
+
+        using var registration = ct.Register(() => dialog.Close(default(TResult)));
+        return await dialog.ShowDialog<TResult>(owner).WaitAsync(ct);
+    }
+
     public static async Task ShowMessageAsync(Window dialog, Window? owner, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(dialog);

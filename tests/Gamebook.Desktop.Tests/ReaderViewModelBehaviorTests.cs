@@ -70,6 +70,31 @@ public sealed class ReaderViewModelBehaviorTests
     }
 
     [Fact]
+    public async Task UiOperationGuard_treats_shutdown_cancellation_during_error_reporting_as_a_harmless_exit()
+    {
+        var events = new List<string>();
+        var errorDialog = new BlockingErrorDialogService(events);
+        var guard = new UiOperationGuard(errorDialog);
+        using var shutdown = new CancellationTokenSource();
+
+        var completion = guard.RunAsync(
+            ct => throw new InvalidOperationException("reader crashed"),
+            onFailure: ct =>
+            {
+                events.Add("failure");
+                return Task.CompletedTask;
+            },
+            cancellationToken: shutdown.Token);
+
+        await errorDialog.WaitUntilShownAsync(TestContext.Current.CancellationToken);
+        shutdown.Cancel();
+        var completed = await completion;
+
+        Assert.False(completed);
+        Assert.Equal(["error:reader crashed"], events);
+    }
+
+    [Fact]
     public async Task RestartFromHomeAsync_does_not_dispatch_restart_when_confirmation_is_cancelled()
     {
         var events = new List<string>();
@@ -282,6 +307,56 @@ public sealed class ReaderViewModelBehaviorTests
         Assert.Equal([opening.Id, branch.Id, ending.Id, branch.Id], source.LoadedIds.ToArray());
     }
 
+    [Fact]
+    public async Task GoBackAsync_does_not_change_navigation_state_when_shutdown_has_already_started()
+    {
+        var opening = CreateEntry("1", ["Opening"], "2");
+        var branch = CreateEntry("2", ["Branch"]);
+        var source = new FakeEntrySource(opening, branch);
+        var viewModel = new MainWindowViewModel(
+            new ReaderController(source),
+            source,
+            new FakeStartEntryStore(Option<EntryId>.None()));
+        using var shutdown = new CancellationTokenSource();
+
+        await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
+        await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
+        shutdown.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => viewModel.GoBackAsync(shutdown.Token));
+
+        Assert.Equal(["Opening", "Branch"], ParagraphTexts(viewModel.Transcript));
+        Assert.True(viewModel.CanGoBack);
+        Assert.False(viewModel.CanGoForward);
+    }
+
+    [Fact]
+    public async Task FollowChoiceAsync_cancellation_does_not_append_transcript_after_shutdown_begins()
+    {
+        var opening = CreateEntry("1", ["Opening"], "2");
+        var ending = CreateEntry("2", ["Ending"]);
+        var source = new FakeEntrySource(opening, ending)
+            .WithDelayedEntry(ending.Id);
+        var viewModel = new MainWindowViewModel(
+            new ReaderController(source),
+            source,
+            new FakeStartEntryStore(Option<EntryId>.None()));
+        using var shutdown = new CancellationTokenSource();
+
+        await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
+
+        var followTask = viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], shutdown.Token);
+        await source.WaitForDelayedLoadToStartAsync(ending.Id, TestContext.Current.CancellationToken);
+
+        shutdown.Cancel();
+        source.ReleaseDelayedEntry(ending.Id);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => followTask);
+        await WaitUntilAsync(() => !viewModel.IsBusy, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Opening"], ParagraphTexts(viewModel.Transcript));
+        Assert.Equal(["Choose 2"], ChoiceTexts(viewModel.CurrentChoices));
+    }
+
     private static Entry CreateEntry(string code, string[] paragraphs, params string[] targets)
     {
         var id = CreateEntryId(code);
@@ -302,6 +377,14 @@ public sealed class ReaderViewModelBehaviorTests
 
     private static string[] ChoiceTexts(ImmutableArray<Choice> choices) =>
         choices.Select(choice => choice.Text).ToArray();
+
+    private static async Task WaitUntilAsync(Func<bool> condition, CancellationToken ct)
+    {
+        while (!condition())
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(10), ct);
+        }
+    }
 }
 
 file sealed class FakeErrorDialogService(List<string> errors) : IErrorDialogService

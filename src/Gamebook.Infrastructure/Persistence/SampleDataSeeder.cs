@@ -1,4 +1,6 @@
+using System.Data;
 using Gamebook.Infrastructure.Persistence.Entities;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace Gamebook.Infrastructure.Persistence;
@@ -21,25 +23,67 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
 
     private static void SeedCore(GamebookDbContext context)
     {
+        using var transaction = BeginImmediateSeedTransaction(context);
+
         if (context.Entries.AsNoTracking().Any())
         {
+            transaction.Commit();
             return;
         }
 
         AddSampleData(context);
         context.SaveChanges();
+        transaction.Commit();
     }
 
     private static async Task SeedCoreAsync(GamebookDbContext context, CancellationToken ct)
     {
+        await using var transaction = await BeginImmediateSeedTransactionAsync(context, ct);
+
         if (await context.Entries.AsNoTracking().AnyAsync(ct))
         {
+            await transaction.CommitAsync(ct);
             return;
         }
 
         AddSampleData(context);
         await context.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
     }
+
+    private static SqliteTransaction BeginImmediateSeedTransaction(GamebookDbContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        var connection = GetSqliteConnection(context);
+        if (connection.State != ConnectionState.Open)
+        {
+            connection.Open();
+        }
+
+        var transaction = connection.BeginTransaction(deferred: false);
+        context.Database.UseTransaction(transaction);
+        return transaction;
+    }
+
+    private static async Task<SqliteTransaction> BeginImmediateSeedTransactionAsync(GamebookDbContext context, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        var connection = GetSqliteConnection(context);
+        if (connection.State != ConnectionState.Open)
+        {
+            await connection.OpenAsync(ct);
+        }
+
+        var transaction = connection.BeginTransaction(deferred: false);
+        context.Database.UseTransaction(transaction);
+        return transaction;
+    }
+
+    private static SqliteConnection GetSqliteConnection(GamebookDbContext context) =>
+        context.Database.GetDbConnection() as SqliteConnection
+        ?? throw new InvalidOperationException("Sample data seeding requires a SQLite database connection.");
 
     private static void AddSampleData(GamebookDbContext context)
     {

@@ -23,14 +23,11 @@ public sealed class ReaderController
     {
         ArgumentNullException.ThrowIfNull(message);
 
-        var waitedForDispatch = await WaitForDispatchAsync(ct);
+        _ = await WaitForDispatchAsync(ct);
 
         try
         {
-            if (waitedForDispatch)
-            {
-                ct.ThrowIfCancellationRequested();
-            }
+            ct.ThrowIfCancellationRequested();
 
             var originalState = State;
 

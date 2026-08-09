@@ -163,5 +163,36 @@ public sealed class StartEntryStoreTests
         using var verificationContext = database.CreateContext();
         Assert.Equal(6, verificationContext.Entries.Count());
     }
+
+    [Fact]
+    public async Task SampleDataSeeder_allows_competing_initial_seed_attempts_without_startup_failure()
+    {
+        using var database = new SqliteTestDatabase(nameof(SampleDataSeeder_allows_competing_initial_seed_attempts_without_startup_failure));
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+        }
+
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var seedAttempts = Enumerable.Range(0, 2)
+            .Select(_ => Task.Run(
+                async () =>
+                {
+                    await start.Task.WaitAsync(TestContext.Current.CancellationToken);
+                    new SampleDataSeeder(database.CreateFactory()).Seed();
+                },
+                TestContext.Current.CancellationToken))
+            .ToArray();
+
+        start.TrySetResult();
+        var exception = await Record.ExceptionAsync(() => Task.WhenAll(seedAttempts));
+
+        Assert.Null(exception);
+
+        await using var verificationContext = database.CreateContext();
+        Assert.Equal(6, await verificationContext.Entries.CountAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(10, await verificationContext.Paragraphs.CountAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(5, await verificationContext.Choices.CountAsync(TestContext.Current.CancellationToken));
+    }
     #pragma warning restore xUnit1051
 }

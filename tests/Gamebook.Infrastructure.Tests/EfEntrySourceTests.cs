@@ -288,6 +288,36 @@ public sealed class EfEntrySourceTests
         Assert.Equal(0, await verificationContext.Choices.CountAsync(TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task SeedSampleData_allows_competing_async_seed_attempts_without_duplicates()
+    {
+        using var database = new SqliteTestDatabase(nameof(SeedSampleData_allows_competing_async_seed_attempts_without_duplicates));
+        var initializer = new DatabaseInitializer(database.CreateFactory());
+
+        await initializer.Initialize(TestContext.Current.CancellationToken);
+
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var seedAttempts = Enumerable.Range(0, 2)
+            .Select(_ => Task.Run(
+                async () =>
+                {
+                    await start.Task.WaitAsync(TestContext.Current.CancellationToken);
+                    await new SampleDataSeeder(database.CreateFactory()).Seed(TestContext.Current.CancellationToken);
+                },
+                TestContext.Current.CancellationToken))
+            .ToArray();
+
+        start.TrySetResult();
+        var exception = await Record.ExceptionAsync(() => Task.WhenAll(seedAttempts));
+
+        Assert.Null(exception);
+
+        await using var context = database.CreateContext();
+        Assert.Equal(6, await context.Entries.CountAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(10, await context.Paragraphs.CountAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(5, await context.Choices.CountAsync(TestContext.Current.CancellationToken));
+    }
+
     private static EntryId CreateSeededEntryId(string code) =>
         PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", code);
 }

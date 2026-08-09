@@ -14,6 +14,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private readonly IGamebookStartEntryStore _startEntryStore;
     private readonly DelegateCommand _backCommand;
     private readonly DelegateCommand _forwardCommand;
+    private CancellationToken _operationCancellationToken;
     private bool _isBusy;
 
     public MainWindowViewModel(
@@ -24,8 +25,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _entrySource = entrySource ?? throw new ArgumentNullException(nameof(entrySource));
         _startEntryStore = startEntryStore ?? throw new ArgumentNullException(nameof(startEntryStore));
-        _backCommand = new DelegateCommand(() => GoBackAsync(CancellationToken.None), () => CanGoBack);
-        _forwardCommand = new DelegateCommand(() => GoForwardAsync(CancellationToken.None), () => CanGoForward);
+        _backCommand = new DelegateCommand(() => GoBackAsync(_operationCancellationToken), () => CanGoBack);
+        _forwardCommand = new DelegateCommand(() => GoForwardAsync(_operationCancellationToken), () => CanGoForward);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -49,6 +50,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public ICommand BackCommand => _backCommand;
 
     public ICommand ForwardCommand => _forwardCommand;
+
+    internal void SetOperationCancellationToken(CancellationToken ct) => _operationCancellationToken = ct;
 
     public async Task<EntryPickerViewModel> CreateEntryPickerAsync(CancellationToken ct)
     {

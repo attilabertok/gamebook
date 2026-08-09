@@ -32,11 +32,30 @@ public sealed class UiOperationGuard(IErrorDialogService errorDialogService)
         }
         catch (Exception exception)
         {
-            await _errorDialogService.ShowErrorAsync(exception.GetBaseException().Message, cancellationToken);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
+
+            try
+            {
+                await _errorDialogService.ShowErrorAsync(exception.GetBaseException().Message, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
 
             if (onFailure is not null)
             {
-                await onFailure(cancellationToken);
+                try
+                {
+                    await onFailure(cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    return false;
+                }
             }
 
             return false;

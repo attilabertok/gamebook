@@ -141,7 +141,7 @@ public sealed class ReaderControllerTests
     }
 
     [Fact]
-    public async Task DispatchAsync_CancelledLoad_RestoresPriorStateAndPassesThroughCancellationToken()
+    public async Task DispatchAsync_AlreadyCancelledLoad_RestoresPriorStateWithoutStartingAnotherLoad()
     {
         var entryA = CreateEntry("A", ["A-1"], "B");
         var entryB = CreateEntry("B", ["B-1"]);
@@ -161,7 +161,8 @@ public sealed class ReaderControllerTests
 
         Assert.Equal(priorState, controller.State);
         Assert.False(controller.State.IsLoading);
-        Assert.Equal(cancellation.Token, source.LoadCancellationTokens[^1]);
+        Assert.Equal([entryA.Id], source.LoadedIds);
+        Assert.Equal([TestContext.Current.CancellationToken], source.LoadCancellationTokens);
     }
 
     [Fact]
