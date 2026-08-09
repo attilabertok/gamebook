@@ -2,8 +2,40 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        xmlns:vm="using:Gamebook.Editor.ViewModels"
+        xmlns:views="using:Gamebook.Editor.Views"
+        mc:Ignorable="d" d:DesignWidth="960" d:DesignHeight="720"
         x:Class="Gamebook.Editor.MainWindow"
-        Title="Gamebook.Editor">
-    Welcome to Avalonia!
+        x:CompileBindings="False"
+        Title="Gamebook Editor">
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Top"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    Margin="0,0,0,16">
+            <Button Content="New" Click="NewButton_Click" />
+            <Button Content="Save" Click="SaveButton_Click" />
+        </StackPanel>
+
+        <Grid ColumnDefinitions="260,*" ColumnSpacing="16">
+            <StackPanel Grid.Column="0" Spacing="8">
+                <TextBlock Text="Entries" FontWeight="SemiBold" />
+                <TreeView ItemsSource="{Binding Acts}"
+                          SelectionChanged="EntryTree_SelectionChanged">
+                    <TreeView.DataTemplates>
+                        <TreeDataTemplate DataType="vm:EntryTreeNodeViewModel"
+                                          ItemsSource="{Binding Children}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <TextBlock Text="⚠" IsVisible="{Binding IsPlaceholder}" />
+                                <TextBlock Text="{Binding Label}" />
+                            </StackPanel>
+                        </TreeDataTemplate>
+                    </TreeView.DataTemplates>
+                </TreeView>
+            </StackPanel>
+
+            <views:EntryEditorView Grid.Column="1"
+                                   DataContext="{Binding EntryEditor}" />
+        </Grid>
+    </DockPanel>
 </Window>

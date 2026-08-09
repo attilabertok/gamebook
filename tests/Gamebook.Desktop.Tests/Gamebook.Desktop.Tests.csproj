@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Gamebook.Desktop\Gamebook.Desktop.csproj" />
+    <ProjectReference Include="..\..\src\Gamebook.Editor\Gamebook.Editor.csproj" />
     <ProjectReference Include="..\..\src\Gamebook.Application\Gamebook.Application.csproj" />
     <ProjectReference Include="..\..\src\Gamebook.Domain\Gamebook.Domain.csproj" />
   </ItemGroup>

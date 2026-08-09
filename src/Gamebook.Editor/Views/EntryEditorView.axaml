@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Gamebook.Editor.Views.EntryEditorView"
+             x:CompileBindings="False">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto"
+          ColumnDefinitions="Auto,*"
+          RowSpacing="8"
+          ColumnSpacing="8">
+        <TextBlock Grid.Row="0" Grid.Column="0" Text="Act:" VerticalAlignment="Center" />
+        <TextBox Grid.Row="0" Grid.Column="1"
+                 Text="{Binding Act}"
+                 IsReadOnly="{Binding IsIdentityReadOnly}" />
+
+        <TextBlock Grid.Row="1" Grid.Column="0" Text="Chapter:" VerticalAlignment="Center" />
+        <TextBox Grid.Row="1" Grid.Column="1"
+                 Text="{Binding Chapter}"
+                 IsReadOnly="{Binding IsIdentityReadOnly}" />
+
+        <TextBlock Grid.Row="2" Grid.Column="0" Text="Scene:" VerticalAlignment="Center" />
+        <TextBox Grid.Row="2" Grid.Column="1"
+                 Text="{Binding Scene}"
+                 IsReadOnly="{Binding IsIdentityReadOnly}" />
+
+        <TextBlock Grid.Row="3" Grid.Column="0" Text="Entry:" VerticalAlignment="Center" />
+        <TextBox Grid.Row="3" Grid.Column="1"
+                 Text="{Binding Code}"
+                 IsReadOnly="{Binding IsIdentityReadOnly}" />
+
+        <TextBlock Grid.Row="4" Grid.ColumnSpan="2" Text="Text" Margin="0,8,0,0" />
+        <TextBox Grid.Row="5" Grid.ColumnSpan="2"
+                 Text="{Binding Prose}"
+                 AcceptsReturn="True"
+                 TextWrapping="Wrap"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 MinHeight="260"
+                 VerticalAlignment="Stretch" />
+
+        <TextBlock Grid.Row="6" Grid.ColumnSpan="2"
+                   Text="{Binding ErrorMessage}"
+                   Foreground="IndianRed"
+                   TextWrapping="Wrap" />
+    </Grid>
+</UserControl>

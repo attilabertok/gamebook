@@ -1,0 +1,184 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Collections.Immutable;
+using Gamebook.Application.Authoring;
+using Gamebook.Domain;
+
+namespace Gamebook.Editor.ViewModels;
+
+public sealed class EntryEditorViewModel : INotifyPropertyChanged
+{
+    private readonly EditorAuthoringService _authoringService;
+    private readonly IGamebookStore _gamebookStore;
+    private string _act = string.Empty;
+    private string _chapter = string.Empty;
+    private string _scene = string.Empty;
+    private string _code = string.Empty;
+    private string _prose = string.Empty;
+    private string _errorMessage = string.Empty;
+    private EntryId? _currentEntryId;
+    private bool _isExistingEntry;
+    private bool _isPlaceholder;
+
+    public EntryEditorViewModel(
+        EditorAuthoringService authoringService,
+        IGamebookStore gamebookStore)
+    {
+        _authoringService = authoringService ?? throw new ArgumentNullException(nameof(authoringService));
+        _gamebookStore = gamebookStore ?? throw new ArgumentNullException(nameof(gamebookStore));
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public string Act
+    {
+        get => _act;
+        set => SetProperty(ref _act, value ?? string.Empty);
+    }
+
+    public string Chapter
+    {
+        get => _chapter;
+        set => SetProperty(ref _chapter, value ?? string.Empty);
+    }
+
+    public string Scene
+    {
+        get => _scene;
+        set => SetProperty(ref _scene, value ?? string.Empty);
+    }
+
+    public string Code
+    {
+        get => _code;
+        set => SetProperty(ref _code, value ?? string.Empty);
+    }
+
+    public string Prose
+    {
+        get => _prose;
+        set => SetProperty(ref _prose, value ?? string.Empty);
+    }
+
+    public string ErrorMessage
+    {
+        get => _errorMessage;
+        private set => SetProperty(ref _errorMessage, value);
+    }
+
+    public EntryId? CurrentEntryId
+    {
+        get => _currentEntryId;
+        private set => SetProperty(ref _currentEntryId, value);
+    }
+
+    public bool IsExistingEntry
+    {
+        get => _isExistingEntry;
+        private set
+        {
+            if (SetProperty(ref _isExistingEntry, value))
+            {
+                OnPropertyChanged(nameof(IsIdentityReadOnly));
+            }
+        }
+    }
+
+    public bool IsIdentityReadOnly => IsExistingEntry;
+
+    public bool IsPlaceholder
+    {
+        get => _isPlaceholder;
+        private set => SetProperty(ref _isPlaceholder, value);
+    }
+
+    public async Task LoadAsync(EntryId id, CancellationToken ct)
+    {
+        var result = await _gamebookStore.LoadEntry(id, ct);
+        _ = result.Match(
+            onSuccess: entry =>
+            {
+                LoadExistingEntry(entry);
+                return Unit.Value;
+            },
+            onFailure: error => throw new InvalidOperationException(FormatError(error)));
+    }
+
+    public void NewEntry()
+    {
+        CurrentEntryId = null;
+        IsExistingEntry = false;
+        IsPlaceholder = false;
+        Act = string.Empty;
+        Chapter = string.Empty;
+        Scene = string.Empty;
+        Code = string.Empty;
+        Prose = string.Empty;
+        ErrorMessage = string.Empty;
+    }
+
+    public async Task<bool> SaveAsync(CancellationToken ct)
+    {
+        var command = new SaveEntryCommand(
+            Act,
+            Chapter,
+            Scene,
+            Code,
+            Prose,
+            ImmutableArray<SaveChoiceCommand>.Empty);
+        var result = await _authoringService.SaveEntryAsync(command, ct);
+
+        return result.Match(
+            onSuccess: entry =>
+            {
+                LoadExistingEntry(entry);
+                return true;
+            },
+            onFailure: error =>
+            {
+                ErrorMessage = FormatError(error);
+                return false;
+            });
+    }
+
+    private void LoadExistingEntry(Entry entry)
+    {
+        CurrentEntryId = entry.Id;
+        IsExistingEntry = true;
+        IsPlaceholder = entry.Paragraphs.IsEmpty;
+        Act = entry.Id.Act.Value;
+        Chapter = entry.Id.Chapter.Value;
+        Scene = entry.Id.Scene.Value;
+        Code = entry.Id.Code.Value;
+        Prose = EntryDraftParser.FormatParagraphs(entry.Paragraphs);
+        ErrorMessage = string.Empty;
+    }
+
+    private static string FormatError(EditorError error) =>
+        error switch
+        {
+            EditorDatabaseFailure failure => failure.Message,
+            InvalidEntryDraft invalidDraft => string.Join(Environment.NewLine, invalidDraft.Issues),
+            EntryDoesNotExist missing => $"Entry {FormatEntryId(missing.Id)} does not exist.",
+            EntryAlreadyExists existing => $"Entry {FormatEntryId(existing.Id)} already exists.",
+            _ => error.ToString() ?? "Unknown editor error."
+        };
+
+    private static string FormatEntryId(EntryId id) =>
+        $"{id.Act.Value}/{id.Chapter.Value}/{id.Scene.Value}/{id.Code.Value}";
+
+    private bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value))
+        {
+            return false;
+        }
+
+        field = value;
+        OnPropertyChanged(propertyName);
+        return true;
+    }
+
+    private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+}

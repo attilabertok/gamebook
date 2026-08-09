@@ -1,0 +1,153 @@
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Gamebook.Application;
+using Gamebook.Application.Authoring;
+using Gamebook.Editor.Services;
+using Gamebook.Editor.ViewModels;
+using Gamebook.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Gamebook.Editor;
+
+public static class EditorComposition
+{
+    public static ServiceProvider CreateServiceProvider(string baseDirectory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(baseDirectory);
+
+        var databasePath = Path.Combine(baseDirectory, "data", "gamebook.db");
+        var dataDirectory = Path.GetDirectoryName(databasePath)
+            ?? throw new InvalidOperationException("Could not determine the editor data directory.");
+        Directory.CreateDirectory(dataDirectory);
+
+        var services = new ServiceCollection();
+        services.AddDbContextFactory<GamebookDbContext>(
+            options => options.UseSqlite($"Data Source={databasePath}"),
+            ServiceLifetime.Transient);
+        services.AddTransient<IGamebookStore, EfGamebookStore>();
+        services.AddTransient<IGamebookStartEntryStore, EfGamebookStartEntryStore>();
+        services.AddTransient<EditorAuthoringService>();
+        services.AddTransient<DatabaseInitializer>();
+        services.AddTransient<SampleDataSeeder>();
+        services.AddTransient<EntryEditorViewModel>();
+        services.AddTransient<MainWindowViewModel>();
+        services.AddTransient<EditorNavigationService>();
+        services.AddTransient<IDialogService, DialogService>();
+        services.AddTransient<MainWindow>();
+
+        return services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true,
+            ValidateScopes = true
+        });
+    }
+
+    public static void InitializeDatabase(IServiceProvider serviceProvider)
+    {
+        ArgumentNullException.ThrowIfNull(serviceProvider);
+
+        serviceProvider.GetRequiredService<DatabaseInitializer>().Initialize();
+        serviceProvider.GetRequiredService<SampleDataSeeder>().Seed();
+    }
+
+    public static EditorStartupResult<Window> CreateStartupResult(string baseDirectory) =>
+        CreateStartupResult(
+            () => CreateServiceProvider(baseDirectory),
+            InitializeDatabase,
+            static serviceProvider => (Window)serviceProvider.GetRequiredService<MainWindow>());
+
+    public static EditorStartupResult<TWindow> CreateStartupResult<TWindow>(
+        Func<ServiceProvider> createServiceProvider,
+        Action<IServiceProvider> initializeDatabase,
+        Func<IServiceProvider, TWindow> resolveMainWindow)
+    {
+        ArgumentNullException.ThrowIfNull(createServiceProvider);
+        ArgumentNullException.ThrowIfNull(initializeDatabase);
+        ArgumentNullException.ThrowIfNull(resolveMainWindow);
+
+        ServiceProvider? serviceProvider = null;
+
+        try
+        {
+            serviceProvider = createServiceProvider();
+            initializeDatabase(serviceProvider);
+            var window = resolveMainWindow(serviceProvider);
+            return EditorStartupResult<TWindow>.Success(serviceProvider, window);
+        }
+        catch (Exception exception)
+        {
+            serviceProvider?.Dispose();
+            return EditorStartupResult<TWindow>.Failure(exception.GetBaseException().Message);
+        }
+    }
+
+    public static Window CreateStartupFailureWindow(string message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        var window = new Window
+        {
+            Title = "Gamebook Editor",
+            Width = 440,
+            Height = 220,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen
+        };
+        var closeButton = new Button
+        {
+            Content = "Close",
+            IsDefault = true,
+            MinWidth = 96
+        };
+        closeButton.Click += (_, _) => window.Close();
+
+        window.Content = new StackPanel
+        {
+            Margin = new Avalonia.Thickness(16),
+            Spacing = 16,
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = "The editor could not start.",
+                    FontWeight = FontWeight.SemiBold
+                },
+                new TextBlock
+                {
+                    Text = message,
+                    TextWrapping = TextWrapping.Wrap
+                },
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    Children = { closeButton }
+                }
+            }
+        };
+
+        return window;
+    }
+}
+
+public sealed record EditorStartupResult<TWindow>(
+    ServiceProvider? ServiceProvider,
+    TWindow? Window,
+    string? FailureMessage)
+{
+    public bool Succeeded => ServiceProvider is not null;
+
+    public static EditorStartupResult<TWindow> Success(ServiceProvider serviceProvider, TWindow window)
+    {
+        ArgumentNullException.ThrowIfNull(serviceProvider);
+        return new EditorStartupResult<TWindow>(serviceProvider, window, null);
+    }
+
+    public static EditorStartupResult<TWindow> Failure(string message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        return new EditorStartupResult<TWindow>(null, default, message);
+    }
+}
