@@ -113,6 +113,26 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
         Assert.False(File.Exists(_preferencePath));
     }
 
+    [Theory]
+    [InlineData("story")]
+    [InlineData("story.sqlite")]
+    [InlineData("story.dbx")]
+    public void Load_when_preference_contains_an_unsupported_absolute_database_path_deletes_it_and_returns_no_selection(
+        string fileName)
+    {
+        var persistedPath = Path.Combine(_preferenceDirectory, fileName);
+        Directory.CreateDirectory(_preferenceDirectory);
+        File.WriteAllText(
+            _preferencePath,
+            JsonSerializer.Serialize(new { version = 1, databasePath = persistedPath }));
+        var store = CreateStore();
+
+        var selection = store.Load();
+
+        Assert.Null(selection);
+        Assert.False(File.Exists(_preferencePath));
+    }
+
     [Fact]
     public void Load_when_preference_is_inaccessible_deletes_it_and_returns_no_selection()
     {
@@ -123,6 +143,14 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
 
         Assert.Null(selection);
         Assert.Equal(1, files.DeleteAttempts);
+    }
+
+    [Fact]
+    public void Load_when_exclusive_access_times_out_returns_no_selection()
+    {
+        var store = CreateStore(access: new TimingOutExclusiveAccess());
+
+        Assert.Null(store.Load());
     }
 
     [Fact]
@@ -231,6 +259,82 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
         Assert.True(secondActionExecuted);
     }
 
+    [Fact]
+    public async Task Per_user_mutex_on_windows_times_out_while_another_instance_holds_it_then_releases_access()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var firstMutex = CreateProductionMutex();
+        var secondMutex = CreateProductionMutex();
+        using var firstActionStarted = new ManualResetEventSlim();
+        using var releaseFirstAction = new ManualResetEventSlim();
+        var firstExecution = Task.Run(
+            () => firstMutex.Execute(
+                () =>
+                {
+                    firstActionStarted.Set();
+                    releaseFirstAction.Wait(TestContext.Current.CancellationToken);
+                }),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(
+            firstActionStarted.Wait(
+                TimeSpan.FromSeconds(5),
+                TestContext.Current.CancellationToken));
+
+        try
+        {
+            var secondActionExecuted = false;
+            var timedExecution = Task.Run(
+                () => Record.Exception(
+                    () => secondMutex.Execute(() => secondActionExecuted = true)));
+
+            var completedTask = await Task.WhenAny(
+                timedExecution,
+                Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            Assert.Same(timedExecution, completedTask);
+            Assert.IsType<TimeoutException>(await timedExecution);
+            Assert.False(secondActionExecuted);
+
+            releaseFirstAction.Set();
+            await firstExecution;
+
+            secondMutex.Execute(() => secondActionExecuted = true);
+
+            Assert.True(secondActionExecuted);
+        }
+        finally
+        {
+            releaseFirstAction.Set();
+            await firstExecution;
+        }
+    }
+
+    [Fact]
+    public void Save_on_windows_when_physical_replace_target_is_locked_retains_preference_and_cleans_staging()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var store = CreateStore();
+        var existing = Path.Combine(_preferenceDirectory, "existing.db");
+        var replacement = Path.Combine(_preferenceDirectory, "replacement.db");
+        store.Save(existing);
+
+        using (File.Open(_preferencePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.Throws<IOException>(() => store.Save(replacement));
+        }
+
+        Assert.Equal(existing, store.Load());
+        Assert.Empty(Directory.GetFiles(_preferenceDirectory, "*.tmp"));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_preferenceDirectory))
@@ -280,6 +384,12 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
                 }
             }
         }
+    }
+
+    private sealed class TimingOutExclusiveAccess : IDatabaseSelectionPreferenceStoreExclusiveAccess
+    {
+        public void Execute(Action action) =>
+            throw new TimeoutException("Simulated preference access timeout.");
     }
 
     private sealed class UnreadablePreferenceFileSystem(string preferencePath)

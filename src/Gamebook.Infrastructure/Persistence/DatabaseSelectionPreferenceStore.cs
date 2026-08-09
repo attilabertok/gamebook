@@ -11,6 +11,7 @@ namespace Gamebook.Infrastructure.Persistence;
 public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPreferenceStore
 {
     private const string PreferenceFileName = "database-selection.v1.json";
+    private static readonly TimeSpan MutexWaitTimeout = TimeSpan.FromSeconds(1);
 
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
@@ -44,8 +45,15 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
     {
         string? selection = null;
 
-        _exclusiveAccess.Execute(
-            () => selection = LoadCore());
+        try
+        {
+            _exclusiveAccess.Execute(
+                () => selection = LoadCore());
+        }
+        catch (TimeoutException)
+        {
+            return null;
+        }
 
         return selection;
     }
@@ -79,8 +87,7 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
                 {
                     Version: 1,
                     DatabasePath: { Length: > 0 } databasePath
-                } &&
-                Path.IsPathFullyQualified(databasePath))
+                } && IsSupportedDatabasePath(databasePath))
             {
                 return databasePath;
             }
@@ -199,7 +206,8 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
                 return;
             }
 
-            ExecuteWithMutex(new Mutex(false, GetNonWindowsMutexName()), action);
+            using var mutex = new Mutex(false, GetNonWindowsMutexName());
+            ExecuteWithMutex(mutex, action);
         }
 
         [SupportedOSPlatform("windows")]
@@ -224,29 +232,32 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
 
         private static void ExecuteWithMutex(Mutex mutex, Action action)
         {
-            using (mutex)
-            {
-                var ownsMutex = false;
+            var ownsMutex = false;
 
+            try
+            {
                 try
                 {
-                    try
-                    {
-                        ownsMutex = mutex.WaitOne();
-                    }
-                    catch (AbandonedMutexException)
-                    {
-                        ownsMutex = true;
-                    }
+                    ownsMutex = mutex.WaitOne(MutexWaitTimeout);
 
-                    action();
-                }
-                finally
-                {
-                    if (ownsMutex)
+                    if (!ownsMutex)
                     {
-                        mutex.ReleaseMutex();
+                        throw new TimeoutException(
+                            $"Timed out waiting {MutexWaitTimeout} for database selection preference access.");
                     }
+                }
+                catch (AbandonedMutexException)
+                {
+                    ownsMutex = true;
+                }
+
+                action();
+            }
+            finally
+            {
+                if (ownsMutex)
+                {
+                    mutex.ReleaseMutex();
                 }
             }
         }
