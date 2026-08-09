@@ -8,45 +8,63 @@ change it.
 
 ## Database Selection
 
-Both applications share one per-user JSON preference under LocalAppData. The
-preference contains the absolute path of the last successfully opened
-`.db` file; it is separate from gamebook data and never writes application
-metadata into the selected database.
+Both applications share `%LocalAppData%\Gamebook\database-selection.v1.json`.
+The versioned JSON object contains only the absolute path of the last
+successfully activated `.db` file; it is separate from gamebook data and never
+writes application metadata into the selected database. Preference writes use a
+same-directory temporary file and atomic replacement, protected by a
+per-user cross-process lock. A missing preference is normal; a corrupt,
+unreadable, or concurrently unrecoverable preference is deleted and the
+application uses its default database.
 
 At startup, an application uses the remembered path when it exists and passes
 database validation. Otherwise it uses the existing default database location.
-An invalid/missing remembered database produces an actionable startup message
-and leaves the preference unchanged.
+An invalid or missing remembered database produces an actionable startup
+message and leaves no remembered path.
 
 ## Open Workflow
 
 Each main window exposes an **Open…** toolbar action. Avalonia's native file
-picker filters SQLite database files (`*.db`) while allowing the user to select
-another matching file. The application validates the selection before
-persisting it.
+picker (`Window.StorageProvider`) filters local SQLite database files (`*.db`).
+Unavailable storage providers, cancellation, and non-local selected files leave
+the current session unchanged.
 
-On success, the application persists the new preference and recreates its
-database-backed composition root against the selected path. Reader returns to
-its entry-picker startup flow; Editor reloads its entry tree and editor state.
-Failed validation or user cancellation preserves the currently active
-database/session and preference.
+The Editor also exposes **New Database…** through a save-file picker. It creates
+only a new destination, applies all EF migrations and required infrastructure
+records, and does not add sample story entries. It rejects an existing
+destination rather than overwriting it.
+
+For Open and New, the application first initializes and validates a candidate
+composition root. Only after that succeeds does it cancel/await current window
+work, hand off the active root, and atomically persist the new preference. Any
+candidate, handoff, or preference failure disposes the candidate and preserves
+the active root and prior preference. Reader then returns to its entry-picker
+startup flow; a valid empty database instead displays an actionable “no entries
+yet” state. Editor reloads its tree and editor state.
 
 ## Validation and Safety
 
-Validation opens the chosen file through SQLite, verifies it is a readable
-SQLite database, and confirms the gamebook schema is compatible by applying
-the existing EF migrations before startup. The selected file must be writable
-because migrations and authoring may update it. No database is copied or
-silently replaced.
+Open validation opens the chosen file through SQLite, verifies it is a readable
+and writable SQLite database with the current gamebook schema, and rejects
+files requiring migrations, files newer than the supported schema, and empty
+gamebooks. It never migrates, seeds, copies, or replaces an opened file. New
+Database is the only workflow that applies migrations; it leaves story entries
+empty while creating required schema/configuration data.
 
 Switching databases is serialized with window operations. The current
 composition root is disposed only after its outstanding work is cancelled and
-awaited; on replacement failure the existing active root remains usable.
+awaited; on replacement failure the existing active root remains usable. The
+Reader's initial `Opened` picker must run only once and must not reappear during
+a database handoff; the Editor uses its existing dirty-draft confirmation
+before replacing a database.
 
 ## Testing and Documentation
 
-Tests cover preference load/save, invalid/missing paths, picker cancellation,
-validation failure preservation, successful persistence, Reader re-entry to
-entry selection, Editor reload, and composition disposal/replacement safety.
-The README documents selection persistence, the supported `.db` filter, and
-how to reset the LocalAppData preference.
+Tests cover preference load/save/corruption/deletion/concurrent writes,
+invalid/missing paths, picker cancellation/unavailability/non-local files,
+validation failure preservation, schema/empty/newer-file rejection, successful
+persistence, New Database migrations without sample entries, Reader empty-state
+and one-time picker behavior, Editor reload/dirty confirmation, and composition
+disposal/replacement safety. The README documents selection persistence, Open
+and New Database behavior, the supported `.db` filter, and the exact
+LocalAppData preference reset path.
