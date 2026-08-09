@@ -180,7 +180,7 @@ namespace Gamebook.Infrastructure.Persistence.Migrations
                     b.HasOne("Gamebook.Infrastructure.Persistence.Entities.EntryEntity", "StartEntry")
                         .WithMany("ConfiguredStarts")
                         .HasForeignKey("StartAct", "StartChapter", "StartScene", "StartEntryCode")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("StartEntry");
                 });

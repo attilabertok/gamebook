@@ -98,6 +98,54 @@ public sealed class SchemaTests : IDisposable
             StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task Deleting_configured_start_entry_in_tracked_context_fails_and_preserves_start()
+    {
+        await using (var setupContext = CreateContext())
+        {
+            await setupContext.Database.MigrateAsync(TestContext.Current.CancellationToken);
+
+            setupContext.Entries.Add(CreateEntry("Act 1", "Chapter 1", "Scene 1", "Start"));
+            setupContext.GamebookConfiguration.Add(new GamebookConfigurationEntity
+            {
+                StartAct = "Act 1",
+                StartChapter = "Chapter 1",
+                StartScene = "Scene 1",
+                StartEntryCode = "Start"
+            });
+
+            await setupContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using (var context = CreateContext())
+        {
+            var configuration = await context.GamebookConfiguration
+                .Include(configuration => configuration.StartEntry)
+                .SingleAsync(TestContext.Current.CancellationToken);
+
+            Assert.NotNull(configuration.StartEntry);
+
+            context.Entries.Remove(configuration.StartEntry);
+
+            var exception = await Assert.ThrowsAsync<DbUpdateException>(
+                () => context.SaveChangesAsync(TestContext.Current.CancellationToken));
+
+            Assert.Contains(
+                "FOREIGN KEY",
+                exception.InnerException?.Message ?? exception.Message,
+                StringComparison.OrdinalIgnoreCase);
+        }
+
+        await using var verificationContext = CreateContext();
+        var persistedConfiguration = await verificationContext.GamebookConfiguration
+            .SingleAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("Act 1", persistedConfiguration.StartAct);
+        Assert.Equal("Chapter 1", persistedConfiguration.StartChapter);
+        Assert.Equal("Scene 1", persistedConfiguration.StartScene);
+        Assert.Equal("Start", persistedConfiguration.StartEntryCode);
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

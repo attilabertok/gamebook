@@ -79,6 +79,6 @@ internal sealed class EntryEntityConfiguration : IEntityTypeConfiguration<EntryE
                 configuration.StartScene,
                 configuration.StartEntryCode
             })
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.ClientNoAction);
     }
 }
