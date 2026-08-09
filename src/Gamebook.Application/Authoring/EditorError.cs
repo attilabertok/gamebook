@@ -45,6 +45,58 @@ public sealed record EntryDoesNotExist : EditorError
     }
 }
 
+public sealed record EntryHasInboundReferences : EditorError
+{
+    private EntryId _id;
+    private ImmutableArray<EntryReference> _references;
+
+    public EntryHasInboundReferences(EntryId id, ImmutableArray<EntryReference> references)
+    {
+        Id = id;
+        References = references;
+    }
+
+    public EntryId Id
+    {
+        get => _id;
+        init
+        {
+            EditorErrorGuards.ValidateEntryId(value, nameof(value));
+            _id = value;
+        }
+    }
+
+    public ImmutableArray<EntryReference> References
+    {
+        get => _references;
+        init
+        {
+            EditorErrorGuards.ValidateReferences(value, nameof(value));
+            _references = value;
+        }
+    }
+}
+
+public sealed record EntryIsConfiguredStart : EditorError
+{
+    private EntryId _id;
+
+    public EntryIsConfiguredStart(EntryId id)
+    {
+        Id = id;
+    }
+
+    public EntryId Id
+    {
+        get => _id;
+        init
+        {
+            EditorErrorGuards.ValidateEntryId(value, nameof(value));
+            _id = value;
+        }
+    }
+}
+
 public sealed record InvalidEntryDraft : EditorError
 {
     private ImmutableArray<EntryValidationIssue> _issues;
@@ -64,6 +116,8 @@ public sealed record InvalidEntryDraft : EditorError
         }
     }
 }
+
+public sealed record StartEntrySelectionRequired : EditorError;
 
 public sealed record EditorDatabaseFailure(string Message) : EditorError;
 
@@ -89,6 +143,19 @@ file static class EditorErrorGuards
         }
 
         if (issues.Any(issue => issue is null))
+        {
+            throw new ArgumentException("Collection must not contain null items.", paramName);
+        }
+    }
+
+    public static void ValidateReferences(ImmutableArray<EntryReference> references, string paramName)
+    {
+        if (references.IsDefault)
+        {
+            throw new ArgumentException("Collection must not be default.", paramName);
+        }
+
+        if (references.Any(reference => reference is null))
         {
             throw new ArgumentException("Collection must not contain null items.", paramName);
         }
