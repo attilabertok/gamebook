@@ -35,14 +35,16 @@ public sealed class EditorAuthoringService
             string.Empty,
             ImmutableArray<SaveChoiceCommand>.Empty);
 
-        return SaveEntryAsync(command, ct);
+        return EntryValidation.ValidateAndBuild(command).Match(
+            onSuccess: entry => CreatePlaceholderEntryAsync(entry, ct),
+            onFailure: error => Task.FromResult(Result<Entry, EditorError>.Failure(error)));
     }
 
     public async Task<Result<Unit, EditorError>> DeleteEntryAsync(EntryId id, CancellationToken ct)
     {
-        var inboundReferencesResult = await _gamebookStore.GetInboundReferences(id, ct);
-        return await inboundReferencesResult.Match(
-            onSuccess: inboundReferences => DeleteUnreferencedEntryAsync(id, inboundReferences, ct),
+        var configuredStartResult = await LoadStartEntryAsync(ct);
+        return await configuredStartResult.Match(
+            onSuccess: configuredStartEntryId => _gamebookStore.DeleteEntry(id, configuredStartEntryId, ct),
             onFailure: error => Task.FromResult(Result<Unit, EditorError>.Failure(error)));
     }
 
@@ -56,45 +58,11 @@ public sealed class EditorAuthoringService
             onFailure: error => Task.FromResult(Result<ImmutableArray<ValidationIssue>, EditorError>.Failure(error)));
     }
 
-    private async Task<Result<Entry, EditorError>> SaveValidatedEntryAsync(Entry entry, CancellationToken ct)
-    {
-        foreach (var target in entry.Choices.Select(choice => choice.Target).Distinct())
-        {
-            if (target == entry.Id)
-            {
-                continue;
-            }
+    private async Task<Result<Entry, EditorError>> SaveValidatedEntryAsync(Entry entry, CancellationToken ct) =>
+        (await _gamebookStore.SaveEntry(entry, ct)).Map(_ => entry);
 
-            var missingTargetOrFailure = (await _gamebookStore.EntryExists(target, ct)).Match<EditorError?>(
-                onSuccess: exists => exists ? null : new EntryDoesNotExist(target),
-                onFailure: static error => error);
-
-            if (missingTargetOrFailure is { } error)
-            {
-                return Result<Entry, EditorError>.Failure(error);
-            }
-        }
-
-        return (await _gamebookStore.SaveEntry(entry, ct)).Map(_ => entry);
-    }
-
-    private async Task<Result<Unit, EditorError>> DeleteUnreferencedEntryAsync(
-        EntryId id,
-        ImmutableArray<EntryReference> inboundReferences,
-        CancellationToken ct)
-    {
-        if (!inboundReferences.IsEmpty)
-        {
-            return Result<Unit, EditorError>.Failure(new EntryHasInboundReferences(id, inboundReferences));
-        }
-
-        var configuredStartResult = await LoadStartEntryAsync(ct);
-        return await configuredStartResult.Match(
-            onSuccess: startEntryId => IsConfiguredStart(startEntryId, id)
-                ? Task.FromResult(Result<Unit, EditorError>.Failure(new EntryIsConfiguredStart(id)))
-                : _gamebookStore.DeleteEntry(id, ct),
-            onFailure: error => Task.FromResult(Result<Unit, EditorError>.Failure(error)));
-    }
+    private async Task<Result<Entry, EditorError>> CreatePlaceholderEntryAsync(Entry entry, CancellationToken ct) =>
+        (await _gamebookStore.CreateEntryIfAbsent(entry, ct)).Map(_ => entry);
 
     private async Task<Result<ImmutableArray<ValidationIssue>, EditorError>> ResolveStartAndValidateAsync(
         Option<EntryId> configuredStartEntryId,
@@ -150,9 +118,4 @@ public sealed class EditorAuthoringService
             DatabaseFailure failure => new EditorDatabaseFailure(failure.Message),
             _ => new EditorDatabaseFailure(error.ToString() ?? "Unknown reader error.")
         };
-
-    private static bool IsConfiguredStart(Option<EntryId> configuredStartEntryId, EntryId candidate) =>
-        configuredStartEntryId.Match(
-            onSome: entryId => entryId == candidate,
-            onNone: static () => false);
 }
