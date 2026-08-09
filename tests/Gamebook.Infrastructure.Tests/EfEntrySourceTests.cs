@@ -174,9 +174,9 @@ public sealed class EfEntrySourceTests
     }
 
     [Fact]
-    public async Task SeedSampleData_is_idempotent_and_loads_documented_topology()
+    public async Task SeedSampleData_is_idempotent_and_loads_complete_documented_topology()
     {
-        using var database = new SqliteTestDatabase(nameof(SeedSampleData_is_idempotent_and_loads_documented_topology));
+        using var database = new SqliteTestDatabase(nameof(SeedSampleData_is_idempotent_and_loads_complete_documented_topology));
         var initializer = new DatabaseInitializer(database.CreateFactory());
         var seeder = new SampleDataSeeder(database.CreateFactory());
 
@@ -189,23 +189,107 @@ public sealed class EfEntrySourceTests
             await source.GetEntryIds(TestContext.Current.CancellationToken));
         var opening = PersistenceTestData.UnwrapSuccess(
             await source.LoadEntry(
-                PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "1"),
+                CreateSeededEntryId("1"),
                 TestContext.Current.CancellationToken));
-        var branch = PersistenceTestData.UnwrapSuccess(
+        var cedarDoor = PersistenceTestData.UnwrapSuccess(
             await source.LoadEntry(
-                PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "2A"),
+                CreateSeededEntryId("2A"),
+                TestContext.Current.CancellationToken));
+        var silverThread = PersistenceTestData.UnwrapSuccess(
+            await source.LoadEntry(
+                CreateSeededEntryId("2B"),
+                TestContext.Current.CancellationToken));
+        var endingThree = PersistenceTestData.UnwrapSuccess(
+            await source.LoadEntry(
+                CreateSeededEntryId("3"),
+                TestContext.Current.CancellationToken));
+        var endingFourA = PersistenceTestData.UnwrapSuccess(
+            await source.LoadEntry(
+                CreateSeededEntryId("4A"),
+                TestContext.Current.CancellationToken));
+        var endingFourB = PersistenceTestData.UnwrapSuccess(
+            await source.LoadEntry(
+                CreateSeededEntryId("4B"),
                 TestContext.Current.CancellationToken));
 
-        Assert.Equal(6, ids.Length);
-        Assert.Contains(PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "4A"), ids);
-        Assert.Equal(2, opening.Choices.Length);
         Assert.Equal(
-            [
-                PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "3"),
-                PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "4A")
-            ],
-            branch.Choices.Select(choice => choice.Target).ToImmutableArray());
+            ImmutableArray.Create(
+                CreateSeededEntryId("1"),
+                CreateSeededEntryId("2A"),
+                CreateSeededEntryId("2B"),
+                CreateSeededEntryId("3"),
+                CreateSeededEntryId("4A"),
+                CreateSeededEntryId("4B")),
+            ids);
+        Assert.Equal(
+            [CreateSeededEntryId("2A"), CreateSeededEntryId("2B")],
+            opening.Choices.Select(choice => choice.Target).ToImmutableArray());
+        Assert.Equal(
+            [CreateSeededEntryId("3"), CreateSeededEntryId("4A")],
+            cedarDoor.Choices.Select(choice => choice.Target).ToImmutableArray());
+        Assert.Equal(
+            [CreateSeededEntryId("4B")],
+            silverThread.Choices.Select(choice => choice.Target).ToImmutableArray());
+        Assert.Empty(endingThree.Choices);
+        Assert.Empty(endingFourA.Choices);
+        Assert.Empty(endingFourB.Choices);
+
+        await using var context = database.CreateContext();
+        Assert.Equal(6, await context.Entries.CountAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(5, await context.Choices.CountAsync(TestContext.Current.CancellationToken));
     }
+
+    [Fact]
+    public async Task SeedSampleData_does_not_add_or_overwrite_sample_entries_when_custom_entry_exists()
+    {
+        using var database = new SqliteTestDatabase(nameof(SeedSampleData_does_not_add_or_overwrite_sample_entries_when_custom_entry_exists));
+        var initializer = new DatabaseInitializer(database.CreateFactory());
+        var seeder = new SampleDataSeeder(database.CreateFactory());
+        var customEntryId = CreateSeededEntryId("1");
+
+        await initializer.Initialize(TestContext.Current.CancellationToken);
+
+        await using (var context = database.CreateContext())
+        {
+            context.Entries.Add(PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "1"));
+            context.Paragraphs.Add(
+                new ParagraphEntity
+                {
+                    Act = "Act 1",
+                    Chapter = "Chapter 1",
+                    Scene = "Scene 1",
+                    EntryCode = "1",
+                    Ordinal = 1,
+                    Text = "A custom beginning that must stay untouched."
+                });
+
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await seeder.Seed(TestContext.Current.CancellationToken);
+
+        var source = new EfEntrySource(database.CreateFactory());
+        var ids = PersistenceTestData.UnwrapSuccess(
+            await source.GetEntryIds(TestContext.Current.CancellationToken));
+        var customEntry = PersistenceTestData.UnwrapSuccess(
+            await source.LoadEntry(customEntryId, TestContext.Current.CancellationToken));
+
+        Assert.Equal([customEntryId], ids);
+        Assert.Equal(
+            new Entry(
+                customEntryId,
+                [new Paragraph("A custom beginning that must stay untouched.")],
+                []),
+            customEntry);
+
+        await using var verificationContext = database.CreateContext();
+        Assert.Equal(1, await verificationContext.Entries.CountAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(1, await verificationContext.Paragraphs.CountAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(0, await verificationContext.Choices.CountAsync(TestContext.Current.CancellationToken));
+    }
+
+    private static EntryId CreateSeededEntryId(string code) =>
+        PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", code);
 }
 
 internal sealed class SqliteTestDatabase : IDisposable
