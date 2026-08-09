@@ -31,25 +31,30 @@ the current session unchanged.
 
 The Editor also exposes **New Database…** through a save-file picker. It creates
 only a new destination, applies all EF migrations and required infrastructure
-records, and does not add sample story entries. It rejects an existing
-destination rather than overwriting it.
+records, and does not add sample story entries. If the selected destination
+already exists, it displays an error that the database already exists and asks
+the user to choose a new name; it never migrates or overwrites that file.
 
 For Open and New, the application first initializes and validates a candidate
 composition root. Only after that succeeds does it cancel/await current window
-work, hand off the active root, and atomically persist the new preference. Any
-candidate, handoff, or preference failure disposes the candidate and preserves
-the active root and prior preference. Reader then returns to its entry-picker
-startup flow; a valid empty database instead displays an actionable “no entries
-yet” state. Editor reloads its tree and editor state.
+work and hand off the active root. It then atomically persists the new
+preference. Candidate or handoff failure disposes the candidate and preserves
+the active root and prior preference. Preference-write failure keeps the newly
+activated database for this session while retaining the prior preference for
+the next launch. Reader then returns to its entry-picker startup flow; a valid
+entry-empty database displays an actionable “no entries yet” state. Editor
+reloads its tree and editor state.
 
 ## Validation and Safety
 
 Open validation opens the chosen file through SQLite, verifies it is a readable
 and writable SQLite database with the current gamebook schema, and rejects
-files requiring migrations, files newer than the supported schema, and empty
-gamebooks. It never migrates, seeds, copies, or replaces an opened file. New
-Database is the only workflow that applies migrations; it leaves story entries
-empty while creating required schema/configuration data.
+files requiring migrations or files newer than the supported schema. A valid
+schema with no entries is openable in Editor; Reader requires a configured
+start entry and presents its empty-gamebook state when none exists. It never
+migrates, seeds, copies, or replaces an opened file. New Database is the only
+workflow that applies migrations; it leaves story entries empty while creating
+required schema/configuration data.
 
 Switching databases is serialized with window operations. The current
 composition root is disposed only after its outstanding work is cancelled and
@@ -62,9 +67,10 @@ before replacing a database.
 
 Tests cover preference load/save/corruption/deletion/concurrent writes,
 invalid/missing paths, picker cancellation/unavailability/non-local files,
-validation failure preservation, schema/empty/newer-file rejection, successful
+validation failure preservation, schema/newer-file rejection, successful
 persistence, New Database migrations without sample entries, Reader empty-state
-and one-time picker behavior, Editor reload/dirty confirmation, and composition
+and one-time picker behavior, Editor empty-database loading/dirty confirmation,
+New Database existing-destination error without migration or overwrite, and composition
 disposal/replacement safety. The README documents selection persistence, Open
 and New Database behavior, the supported `.db` filter, and the exact
 LocalAppData preference reset path.
