@@ -16,6 +16,7 @@ public sealed class DialogService : IDialogService
     public async Task ShowErrorAsync(string message, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
+        ct.ThrowIfCancellationRequested();
 
         var dialog = new Window
         {
@@ -54,10 +55,12 @@ public sealed class DialogService : IDialogService
 
         var owner = (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
         using var registration = ct.Register(dialog.Close);
+        ct.ThrowIfCancellationRequested();
 
         if (owner is not null && owner.IsVisible)
         {
             dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            ct.ThrowIfCancellationRequested();
             await dialog.ShowDialog(owner);
             return;
         }
@@ -65,6 +68,7 @@ public sealed class DialogService : IDialogService
         dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         dialog.Closed += (_, _) => closed.TrySetResult();
+        ct.ThrowIfCancellationRequested();
         dialog.Show();
         await closed.Task.WaitAsync(ct);
     }

@@ -10,6 +10,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private readonly IGamebookStore _gamebookStore;
     private IReadOnlyList<EntryTreeNodeViewModel> _acts = [];
     private EntryId? _selectedEntryId;
+    private long _selectionVersion;
+    private long _completedSelectionVersion;
 
     public MainWindowViewModel(
         IGamebookStore gamebookStore,
@@ -44,7 +46,14 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
         Acts = BuildTree(entries);
 
-        if (SelectedEntryId is EntryId selectedId)
+        var selectionVersion = Volatile.Read(ref _selectionVersion);
+        if (selectionVersion != Volatile.Read(ref _completedSelectionVersion))
+        {
+            return;
+        }
+
+        if (SelectedEntryId is EntryId selectedId
+            && selectionVersion == Volatile.Read(ref _selectionVersion))
         {
             if (entries.Any(entry => entry.Id == selectedId))
             {
@@ -59,24 +68,47 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     public async Task SelectEntryAsync(EntryId id, CancellationToken ct)
     {
-        await EntryEditor.LoadAsync(id, ct);
-        SelectedEntryId = id;
+        var selectionVersion = Interlocked.Increment(ref _selectionVersion);
+
+        try
+        {
+            await EntryEditor.LoadAsync(id, ct);
+
+            if (selectionVersion == Volatile.Read(ref _selectionVersion))
+            {
+                SelectedEntryId = id;
+            }
+        }
+        finally
+        {
+            if (selectionVersion == Volatile.Read(ref _selectionVersion))
+            {
+                Volatile.Write(ref _completedSelectionVersion, selectionVersion);
+            }
+        }
     }
 
     public void NewEntry()
     {
+        var selectionVersion = Interlocked.Increment(ref _selectionVersion);
+        Volatile.Write(ref _completedSelectionVersion, selectionVersion);
         SelectedEntryId = null;
         EntryEditor.NewEntry();
     }
 
     public async Task<bool> SaveAsync(CancellationToken ct)
     {
+        var selectionVersion = Volatile.Read(ref _selectionVersion);
         if (!await EntryEditor.SaveAsync(ct))
         {
             return false;
         }
 
-        SelectedEntryId = EntryEditor.CurrentEntryId;
+        if (selectionVersion == Volatile.Read(ref _selectionVersion))
+        {
+            SelectedEntryId = EntryEditor.CurrentEntryId;
+        }
+
         await RefreshAsync(ct);
         return true;
     }

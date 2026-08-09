@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 
@@ -6,7 +7,7 @@ namespace Gamebook.Editor;
 
 public partial class App : Avalonia.Application
 {
-    private IDisposable? _serviceProvider;
+    private EditorServiceProviderHost? _serviceProviderHost;
 
     public override void Initialize()
     {
@@ -18,10 +19,12 @@ public partial class App : Avalonia.Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var startup = EditorComposition.CreateStartupResult(AppContext.BaseDirectory);
-            _serviceProvider = startup.ServiceProvider;
+            _serviceProviderHost = startup.ServiceProviderHost;
 
-            if (startup.Window is MainWindow window)
+            if (_serviceProviderHost is not null
+                && startup.Window is MainWindow window)
             {
+                desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 desktop.MainWindow = window;
                 window.Closed += OnMainWindowClosed;
             }
@@ -35,14 +38,35 @@ public partial class App : Avalonia.Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private void OnMainWindowClosed(object? sender, EventArgs e)
+    private async void OnMainWindowClosed(object? sender, EventArgs e)
     {
         if (sender is MainWindow window)
         {
             window.Closed -= OnMainWindowClosed;
         }
 
-        _serviceProvider?.Dispose();
-        _serviceProvider = null;
+        if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            return;
+        }
+
+        var exitCode = 0;
+
+        try
+        {
+            if (_serviceProviderHost is not null)
+            {
+                await _serviceProviderHost.DisposeAsync();
+            }
+        }
+        catch
+        {
+            exitCode = 1;
+        }
+        finally
+        {
+            _serviceProviderHost = null;
+            desktop.Shutdown(exitCode);
+        }
     }
 }

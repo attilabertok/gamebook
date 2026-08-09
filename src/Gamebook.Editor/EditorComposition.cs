@@ -35,6 +35,8 @@ public static class EditorComposition
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<EditorNavigationService>();
         services.AddTransient<IDialogService, DialogService>();
+        services.AddTransient<UiOperationGuard>();
+        services.AddSingleton<IEditorWindowOperationLifetime, EditorWindowOperationLifetime>();
         services.AddTransient<MainWindow>();
 
         return services.BuildServiceProvider(new ServiceProviderOptions
@@ -74,7 +76,11 @@ public static class EditorComposition
             serviceProvider = createServiceProvider();
             initializeDatabase(serviceProvider);
             var window = resolveMainWindow(serviceProvider);
-            return EditorStartupResult<TWindow>.Success(serviceProvider, window);
+            var windowLifetime = serviceProvider.GetRequiredService<IEditorWindowOperationLifetime>();
+            return EditorStartupResult<TWindow>.Success(
+                serviceProvider,
+                new EditorServiceProviderHost(serviceProvider, windowLifetime),
+                window);
         }
         catch (Exception exception)
         {
@@ -134,20 +140,25 @@ public static class EditorComposition
 
 public sealed record EditorStartupResult<TWindow>(
     ServiceProvider? ServiceProvider,
+    EditorServiceProviderHost? ServiceProviderHost,
     TWindow? Window,
     string? FailureMessage)
 {
-    public bool Succeeded => ServiceProvider is not null;
+    public bool Succeeded => ServiceProviderHost is not null;
 
-    public static EditorStartupResult<TWindow> Success(ServiceProvider serviceProvider, TWindow window)
+    public static EditorStartupResult<TWindow> Success(
+        ServiceProvider serviceProvider,
+        EditorServiceProviderHost serviceProviderHost,
+        TWindow window)
     {
         ArgumentNullException.ThrowIfNull(serviceProvider);
-        return new EditorStartupResult<TWindow>(serviceProvider, window, null);
+        ArgumentNullException.ThrowIfNull(serviceProviderHost);
+        return new EditorStartupResult<TWindow>(serviceProvider, serviceProviderHost, window, null);
     }
 
     public static EditorStartupResult<TWindow> Failure(string message)
     {
         ArgumentNullException.ThrowIfNull(message);
-        return new EditorStartupResult<TWindow>(null, default, message);
+        return new EditorStartupResult<TWindow>(null, null, default, message);
     }
 }

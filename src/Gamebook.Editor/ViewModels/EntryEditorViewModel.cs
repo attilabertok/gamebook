@@ -19,6 +19,8 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
     private EntryId? _currentEntryId;
     private bool _isExistingEntry;
     private bool _isPlaceholder;
+    private ImmutableArray<SaveChoiceCommand> _loadedChoices = ImmutableArray<SaveChoiceCommand>.Empty;
+    private long _loadVersion;
 
     public EntryEditorViewModel(
         EditorAuthoringService authoringService,
@@ -94,7 +96,14 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     public async Task LoadAsync(EntryId id, CancellationToken ct)
     {
+        var loadVersion = Interlocked.Increment(ref _loadVersion);
         var result = await _gamebookStore.LoadEntry(id, ct);
+
+        if (loadVersion != Volatile.Read(ref _loadVersion))
+        {
+            return;
+        }
+
         _ = result.Match(
             onSuccess: entry =>
             {
@@ -106,6 +115,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     public void NewEntry()
     {
+        Interlocked.Increment(ref _loadVersion);
         CurrentEntryId = null;
         IsExistingEntry = false;
         IsPlaceholder = false;
@@ -115,23 +125,29 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         Code = string.Empty;
         Prose = string.Empty;
         ErrorMessage = string.Empty;
+        _loadedChoices = ImmutableArray<SaveChoiceCommand>.Empty;
     }
 
     public async Task<bool> SaveAsync(CancellationToken ct)
     {
+        var loadVersion = Volatile.Read(ref _loadVersion);
         var command = new SaveEntryCommand(
             Act,
             Chapter,
             Scene,
             Code,
             Prose,
-            ImmutableArray<SaveChoiceCommand>.Empty);
+            _loadedChoices);
         var result = await _authoringService.SaveEntryAsync(command, ct);
 
         return result.Match(
             onSuccess: entry =>
             {
-                LoadExistingEntry(entry);
+                if (loadVersion == Volatile.Read(ref _loadVersion))
+                {
+                    LoadExistingEntry(entry);
+                }
+
                 return true;
             },
             onFailure: error =>
@@ -151,6 +167,9 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         Scene = entry.Id.Scene.Value;
         Code = entry.Id.Code.Value;
         Prose = EntryDraftParser.FormatParagraphs(entry.Paragraphs);
+        _loadedChoices = entry.Choices
+            .Select(choice => new SaveChoiceCommand(choice.Text, choice.Target))
+            .ToImmutableArray();
         ErrorMessage = string.Empty;
     }
 

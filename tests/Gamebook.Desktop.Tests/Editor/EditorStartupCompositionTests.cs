@@ -87,15 +87,24 @@ public sealed class EditorStartupCompositionTests
     [Fact]
     public void CreateStartupResult_surfaces_initialization_errors()
     {
-        using var serviceProvider = new ServiceCollection().BuildServiceProvider();
+        DisposableService? disposable = null;
+        var serviceProvider = new ServiceCollection()
+            .AddSingleton<DisposableService>()
+            .BuildServiceProvider();
 
         var startup = EditorComposition.CreateStartupResult<string>(
             createServiceProvider: () => serviceProvider,
-            initializeDatabase: static _ => throw new InvalidOperationException("migration failed"),
+            initializeDatabase: provider =>
+            {
+                disposable = provider.GetRequiredService<DisposableService>();
+                throw new InvalidOperationException("migration failed");
+            },
             resolveMainWindow: static _ => "unused");
 
         Assert.Null(startup.ServiceProvider);
+        Assert.Null(startup.ServiceProviderHost);
         Assert.Equal("migration failed", startup.FailureMessage);
+        Assert.True(disposable!.IsDisposed);
     }
 
     private static string CreateBaseDirectory() =>
@@ -115,5 +124,12 @@ public sealed class EditorStartupCompositionTests
         GC.Collect();
         GC.WaitForPendingFinalizers();
         Directory.Delete(baseDirectory, recursive: true);
+    }
+
+    private sealed class DisposableService : IDisposable
+    {
+        public bool IsDisposed { get; private set; }
+
+        public void Dispose() => IsDisposed = true;
     }
 }
