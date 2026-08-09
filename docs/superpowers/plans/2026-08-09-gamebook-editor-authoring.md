@@ -131,8 +131,8 @@
 - [ ] **Step 3: Implement contract and pure analyzer**
 
   Define narrow methods for entry IDs, entries, atomic create-if-absent,
-  target-validating save, conditional delete that accepts the configured
-  start, and all-entry graph loading. Define structured issue
+  target-validating save, conditional delete that reads the configured start
+  inside its transaction, and all-entry graph loading. Define structured issue
   severity/code/message/optional `EntryId`. Implement iterative reachability
   that handles cycles without mutation.
 
