@@ -68,18 +68,27 @@ the Reader path. A valid candidate is readable by SQLite and passes
 `PRAGMA integrity_check`.
 
 Reader and Editor startup share a repository-specific cross-process migration
-lock. The lock holder stages the database and any present SQLite `-wal` and
-`-shm` sidecar files in a sibling temporary directory, validates the staged
-database, then atomically publishes the whole staged `data\` directory only if
-the destination still does not exist. Other startup processes wait, then use
-the published destination. An existing destination always wins, making
-migration one-time and non-destructive.
+and initialization lock. The lock covers legacy discovery, migration fallback,
+EF migrations, and sample seeding, even when the root destination already
+exists. It waits for a bounded 30 seconds; an abandoned lock is acquired and
+initialization continues, while a timeout becomes a clear startup error rather
+than a concurrent fallback initialization.
 
-If no candidate is valid, the source cannot be copied, staging validation
+The lock holder opens the selected legacy source through SQLite and uses the
+SQLite backup API to create a consistent staged snapshot. This includes data
+that is currently in a WAL without copying `-wal` or `-shm` files. The staged
+database must pass `PRAGMA integrity_check` before it is atomically published
+to `data\gamebook.db`. An existing destination always wins, making migration
+one-time and non-destructive. An existing `data\` directory without
+`gamebook.db` is not a destination: it is retained and receives the published
+database file.
+
+If no candidate is valid, the source cannot be backed up, staging validation
 fails, or publish fails, migration is skipped. The legacy source is left
 untouched and normal initialization creates and seeds a new repository-root
-database. Failed staging data is removed. Startup must record or present a
-clear warning that the legacy data was not migrated.
+database while still holding the initialization lock. Failed staging data is
+removed. Startup must record or present a clear warning that the legacy data
+was not migrated.
 
 The runtime-created root `data\` directory is ignored by Git.
 
@@ -127,8 +136,11 @@ git check-ignore -q data\gamebook.db
 
 Tests cover repository-root resolution, a missing repository marker,
 destination-wins behavior, newest-candidate and timestamp-tie selection,
-sidecar migration, concurrent startup, staging/publish failures, migration
-fallback to normal initialization, and preservation of the legacy source.
+consistent WAL-backed backup migration, concurrent startup and lock timeout,
+staging/publish failures, migration fallback to normal initialization, and
+preservation of the legacy source. File system, clock, lock, and
+SQLite-backup/publish operations will have injectable seams for deterministic
+failure tests.
 
 `README.md` and the solution design's deployment/database guidance will be
 updated to replace the executable-relative database location with the
