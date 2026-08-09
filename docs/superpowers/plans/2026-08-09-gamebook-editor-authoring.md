@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED: Use superpowers:subagent-driven-development (if subagents available) or superpowers:executing-plans to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add an Avalonia authoring application over the shared gamebook domain and SQLite database.
+**Goal:** Build the editor application for creating, linking, validating, and safely maintaining entries in the shared gamebook SQLite database.
 
-**Architecture:** The editor owns mutable ViewModel drafts but delegates parsing, validation, and persistence to Application use cases. Infrastructure implements a gamebook-specific transactional store using the existing EF model; the editor never accesses a `DbContext`.
+**Architecture:** Mutable Avalonia draft ViewModels convert to UI-independent Application commands. `EditorAuthoringService` owns save, delete, placeholder, and validation orchestration over `IGamebookStore` and `IGamebookStartEntryStore`; Infrastructure alone maps those contracts to EF Core. The editor owns dialogs and dirty navigation but no DbContext or EF entities.
 
-**Tech Stack:** .NET 10, Avalonia, EF Core SQLite, immutable shared domain, xUnit v3.
+**Tech Stack:** .NET 10, Avalonia, EF Core SQLite, Central Package Management, immutable Domain records, xUnit v3.
 
 ---
 
@@ -14,17 +14,56 @@
 
 | Path | Responsibility |
 | --- | --- |
-| `src/Gamebook.Application/Authoring/**` | Commands, parser, structured validation, graph analysis, errors, and store contract. |
-| `src/Gamebook.Infrastructure/Persistence/EfGamebookStore.cs` | Transactional EF implementation of editor operations. |
-| `src/Gamebook.Editor/ViewModels/**` | Mutable entry/choice drafts, editor navigation, and result presentation. |
-| `src/Gamebook.Editor/Views/**` | Tree, editor form, dialogs, target picker, and validation result views. |
-| `tests/Gamebook.Application.Tests/Authoring/**` | Parser, validation, graph, and orchestration tests using fakes. |
-| `tests/Gamebook.Infrastructure.Tests/Authoring/**` | Real SQLite authoring integration tests. |
-| `tests/Gamebook.Desktop.Tests/Editor/**` | Editor ViewModel behavior tests. |
+| `src/Gamebook.Application/Authoring/SaveEntryCommand.cs` | UI-independent entry text/choice input. |
+| `src/Gamebook.Application/Authoring/EntryDraftParser.cs` | Pure prose paragraph parsing and formatting. |
+| `src/Gamebook.Application/Authoring/EntryValidation.cs` | Pure entry-draft construction and validation. |
+| `src/Gamebook.Application/Authoring/EditorAuthoringService.cs` | Save/delete/placeholder/whole-gamebook orchestration. |
+| `src/Gamebook.Application/Authoring/IGamebookStore.cs` | Specific authoring persistence boundary. |
+| `src/Gamebook.Application/Authoring/GamebookValidation.cs` | Pure, cycle-safe graph analysis. |
+| `src/Gamebook.Infrastructure/Persistence/EfGamebookStore.cs` | Short-lived EF Core transactional store implementation. |
+| `src/Gamebook.Editor/ViewModels/` | Mutable drafts, tree selection, choice editing, history, and validation presentation. |
+| `src/Gamebook.Editor/Services/` | Avalonia dialog and dirty-navigation coordination. |
+| `src/Gamebook.Editor/Views/` | Editor form, picker, confirmation, validation, and reference dialogs. |
+| `tests/Gamebook.Application.Tests/Authoring/` | Pure logic and fake-store orchestration tests. |
+| `tests/Gamebook.Infrastructure.Tests/Authoring/` | Real isolated SQLite store integration tests. |
+| `tests/Gamebook.Desktop.Tests/Editor/` | UI-independent editor ViewModel and dialog-coordination tests. |
 
-## Chunk 1: Authoring Application Model
+## Chunk 1: Application Authoring Model and Orchestration
 
-### Task 1: Implement paragraph conversion and draft construction
+### Task 1: Add a shared successful-void result value
+
+**Files:**
+- Create: `src/Gamebook.Domain/Unit.cs`
+- Test: `tests/Gamebook.Domain.Tests/UnitTests.cs`
+
+- [ ] **Step 1: Write a failing `Unit` value test**
+
+  Assert independently obtained `Unit.Value` instances compare equal and have
+  a stable hash code.
+
+- [ ] **Step 2: Run the test to verify failure**
+
+  Run: `dotnet test Gamebook.slnx --filter FullyQualifiedName~UnitTests`
+
+  Expected: failure because `Unit` does not exist.
+
+- [ ] **Step 3: Implement `Unit`**
+
+  Add a small immutable Domain value representing a successful operation with
+  no payload, for use in `Result<Unit, TError>`.
+
+- [ ] **Step 4: Run the test and commit**
+
+  Run the Step 2 command.
+
+  Expected: pass.
+
+  ```powershell
+  git add src\Gamebook.Domain tests\Gamebook.Domain.Tests
+  git commit -m "feat: add unit result value"
+  ```
+
+### Task 2: Add paragraph conversion and immutable draft construction
 
 **Files:**
 - Create: `src/Gamebook.Application/Authoring/SaveEntryCommand.cs`
@@ -34,23 +73,30 @@
 - Test: `tests/Gamebook.Application.Tests/Authoring/EntryDraftParserTests.cs`
 - Test: `tests/Gamebook.Application.Tests/Authoring/EntryValidationTests.cs`
 
-- [ ] **Step 1: Write failing parser tests**
+- [ ] **Step 1: Write failing parser and construction tests**
 
-  Cover empty input, single/multiple paragraphs, repeated blank separators, LF/CRLF, Unicode, leading/trailing blank lines, and formatting round trips.
+  Test empty input, one paragraph, repeated blank separators, CRLF/LF,
+  Unicode, leading/trailing separators, stable formatting, blank metadata,
+  blank choice text, missing target, zero choices, self-target, and preserved
+  choice order.
 
-- [ ] **Step 2: Run the parser tests**
+- [ ] **Step 2: Run the tests to verify failure**
 
-  Run: `dotnet test tests\Gamebook.Application.Tests --filter FullyQualifiedName~EntryDraftParserTests`
+  Run: `dotnet test Gamebook.slnx --filter "FullyQualifiedName~EntryDraftParserTests|FullyQualifiedName~EntryValidationTests"`
 
-  Expected: fail because the parser is absent.
+  Expected: failure because authoring types do not exist.
 
-- [ ] **Step 3: Implement pure parser/formatter and draft validation**
+- [ ] **Step 3: Implement pure parsing and validation**
 
-  Normalize line endings, split on one-or-more blank lines, preserve meaningful whitespace, and emit no empty paragraphs. Validate IDs, choice text/target, and choice order; allow zero paragraphs, self-links, and cycles.
+  Implement `ParseParagraphs` and `FormatParagraphs` using normalized line
+  endings and one-or-more whitespace-only blank lines as separators. Define a
+  choice command DTO with nullable target. Construct immutable `Entry` only
+  from a valid command. Zero paragraphs is valid for placeholders; self-links
+  and cycles are not rejected.
 
-- [ ] **Step 4: Run parser and validation tests**
+- [ ] **Step 4: Run focused tests**
 
-  Run: `dotnet test tests\Gamebook.Application.Tests --filter "FullyQualifiedName~EntryDraftParserTests|FullyQualifiedName~EntryValidationTests"`
+  Run the Step 2 command.
 
   Expected: pass.
 
@@ -61,31 +107,37 @@
   git commit -m "feat: add editor draft parsing and validation"
   ```
 
-### Task 2: Define authoring store and graph validation
+### Task 3: Define authoring contracts and pure graph validation
 
 **Files:**
 - Create: `src/Gamebook.Application/Authoring/IGamebookStore.cs`
+- Create: `src/Gamebook.Application/Authoring/EntryReference.cs`
 - Create: `src/Gamebook.Application/Authoring/GamebookValidation.cs`
 - Create: `src/Gamebook.Application/Authoring/ValidationIssue.cs`
 - Test: `tests/Gamebook.Application.Tests/Authoring/GamebookValidationTests.cs`
 
-- [ ] **Step 1: Write failing graph-validation tests**
+- [ ] **Step 1: Write failing graph-analysis tests**
 
-  Cover reachable content, unreachable/disconnected entries, cycles, self-cycles, endings, empty placeholders, no inbound references excluding configured start, and malformed/broken targets.
+  Cover all reachable entries, unreachable and disconnected entries, cycles,
+  self-cycles, endings, empty placeholders, no inbound references excluding
+  the configured start, invalid choice data, and broken targets.
 
 - [ ] **Step 2: Run graph tests**
 
-  Run: `dotnet test tests\Gamebook.Application.Tests --filter FullyQualifiedName~GamebookValidationTests`
+  Run: `dotnet test Gamebook.slnx --filter FullyQualifiedName~GamebookValidationTests`
 
-  Expected: fail because graph validation is absent.
+  Expected: failure because the contracts and graph analyzer are absent.
 
-- [ ] **Step 3: Implement the narrow store contract and pure traversal**
+- [ ] **Step 3: Implement contract and pure analyzer**
 
-  Define load IDs/entries, save, delete, existence, inbound-reference, and graph-load operations. Return structured issue severity/code/message/optional entry. Traverse iteratively and never reject valid cycles.
+  Define narrow methods for entry IDs, entries, save, delete, existence,
+  inbound references, and all-entry graph loading. Define structured issue
+  severity/code/message/optional `EntryId`. Implement iterative reachability
+  that handles cycles without mutation.
 
 - [ ] **Step 4: Run graph tests and commit**
 
-  Run: `dotnet test tests\Gamebook.Application.Tests --filter FullyQualifiedName~GamebookValidationTests`
+  Run the Step 2 command.
 
   Expected: pass.
 
@@ -94,9 +146,53 @@
   git commit -m "feat: add gamebook graph validation"
   ```
 
-## Chunk 2: EF Authoring Persistence
+### Task 4: Add authoring use-case orchestration
 
-### Task 3: Implement and test transactional authoring store
+**Files:**
+- Create: `src/Gamebook.Application/Authoring/EditorAuthoringService.cs`
+- Test: `tests/Gamebook.Application.Tests/Authoring/EditorAuthoringServiceTests.cs`
+
+- [ ] **Step 1: Write failing fake-store orchestration tests**
+
+  Cover successful save, invalid draft avoiding persistence, missing-target
+  save failure, creating a valid persisted empty placeholder, delete blocked
+  by inbound references, delete blocked for configured start, deleting an
+  unreferenced non-start entry, validation using the persisted start, and
+  validation requesting/persisting a start when none exists. Also assert
+  start-store `ReaderError` failures are mapped to the corresponding
+  authoring error value rather than leaking a reader error.
+
+- [ ] **Step 2: Run service tests**
+
+  Run: `dotnet test Gamebook.slnx --filter FullyQualifiedName~EditorAuthoringServiceTests`
+
+  Expected: failure because the service is absent.
+
+- [ ] **Step 3: Implement `EditorAuthoringService`**
+
+  Depend only on `IGamebookStore`, `IGamebookStartEntryStore`, and Domain
+  types. Map start-store `ReaderError` values to authoring `EditorError`
+  values at this Application boundary. Validate and save commands; check
+  targets before final persistence;
+  create placeholders through the same valid `Entry` model; query inbound
+  references before delete; query the configured start before delete; and
+  require an explicit selected start to persist before graph validation when
+  configuration is empty.
+
+- [ ] **Step 4: Run service tests and commit**
+
+  Run the Step 2 command.
+
+  Expected: pass.
+
+  ```powershell
+  git add src\Gamebook.Application tests\Gamebook.Application.Tests
+  git commit -m "feat: add editor authoring use cases"
+  ```
+
+## Chunk 2: EF Core Authoring Store
+
+### Task 5: Implement transactional `IGamebookStore`
 
 **Files:**
 - Create: `src/Gamebook.Infrastructure/Persistence/EfGamebookStore.cs`
@@ -104,21 +200,28 @@
 
 - [ ] **Step 1: Write failing real-SQLite integration tests**
 
-  Cover create/update prose, paragraph and choice order, Unicode, placeholder creation, target foreign keys, inbound lookup, unreferenced delete, configured-start delete blocking, and rollback when child persistence fails.
+  Cover create, update prose, Unicode, ordered paragraphs/choices, all-entry
+  and ID loading, placeholder creation, source/target foreign-key integrity,
+  inbound-reference lookup, deletion of an unreferenced entry, transaction
+  rollback on an invalid child write, and expected provider-error translation.
 
-- [ ] **Step 2: Run integration tests**
+- [ ] **Step 2: Run store tests**
 
-  Run: `dotnet test tests\Gamebook.Infrastructure.Tests --filter FullyQualifiedName~EfGamebookStoreTests`
+  Run: `dotnet test Gamebook.slnx --filter FullyQualifiedName~EfGamebookStoreTests`
 
-  Expected: fail because the store is absent.
+  Expected: failure because the store is absent.
 
-- [ ] **Step 3: Implement `EfGamebookStore`**
+- [ ] **Step 3: Implement transactional mapping**
 
-  Use `IDbContextFactory`, no-tracking reads, explicit mapping, and one transaction per save. Replace child rows only inside the transaction. Translate expected EF/provider failures to `EditorError`; do not expose EF entities or `IQueryable`.
+  Use `IDbContextFactory<GamebookDbContext>` for every operation and
+  `AsNoTracking()` for reads. Explicitly map entities to immutable entries.
+  Save each aggregate in one transaction; replace child rows only inside that
+  transaction. Return authoring error values rather than EF types or
+  `IQueryable`.
 
-- [ ] **Step 4: Run integration tests and commit**
+- [ ] **Step 4: Run store tests and commit**
 
-  Run: `dotnet test tests\Gamebook.Infrastructure.Tests --filter FullyQualifiedName~EfGamebookStoreTests`
+  Run the Step 2 command.
 
   Expected: pass.
 
@@ -127,37 +230,52 @@
   git commit -m "feat: add transactional editor persistence"
   ```
 
-## Chunk 3: Editor Shell and Authoring Workflows
+## Chunk 3: Basic Editor Shell and Dirty Navigation
 
-### Task 4: Implement tree, entry drafts, save, and dirty navigation
+### Task 6: Compose the editor and render editable entry drafts
 
 **Files:**
 - Create: `src/Gamebook.Editor/ViewModels/MainWindowViewModel.cs`
 - Create: `src/Gamebook.Editor/ViewModels/EntryEditorViewModel.cs`
+- Create: `src/Gamebook.Editor/EditorComposition.cs`
 - Create: `src/Gamebook.Editor/Services/DialogService.cs`
 - Create: `src/Gamebook.Editor/Services/EditorNavigationService.cs`
 - Create: `src/Gamebook.Editor/Views/EntryEditorView.axaml`
-- Modify: `src/Gamebook.Editor/MainWindow.axaml`
+- Create: `src/Gamebook.Editor/Views/EntryEditorView.axaml.cs`
 - Modify: `src/Gamebook.Editor/App.axaml.cs`
+- Modify: `src/Gamebook.Editor/MainWindow.axaml`
+- Modify: `src/Gamebook.Editor/MainWindow.axaml.cs`
+- Modify: `tests/Gamebook.Desktop.Tests/Gamebook.Desktop.Tests.csproj`
 - Test: `tests/Gamebook.Desktop.Tests/Editor/EntryEditorViewModelTests.cs`
+- Test: `tests/Gamebook.Desktop.Tests/Editor/EditorStartupCompositionTests.cs`
 
-- [ ] **Step 1: Write failing ViewModel tests**
+- [ ] **Step 1: Write failing ViewModel and composition tests**
 
-  Cover loading/formatting entries, new unsaved drafts, immutable existing IDs, save success/failure, tree refresh retaining selection, and Save/Discard/Cancel navigation.
+  Cover executable-relative database composition, editor service registration,
+  initialization/seeding startup, startup-error surfacing, entry-tree grouping,
+  entry-load formatting, empty placeholder indication, new unsaved drafts,
+  existing identity read-only behavior, save success/failure, and refresh
+  retaining selected entry where present.
 
-- [ ] **Step 2: Run editor ViewModel tests**
+- [ ] **Step 2: Run editor-shell tests**
 
-  Run: `dotnet test tests\Gamebook.Desktop.Tests --filter FullyQualifiedName~EntryEditorViewModelTests`
+  Run: `dotnet test Gamebook.slnx --filter "FullyQualifiedName~EntryEditorViewModelTests|FullyQualifiedName~EditorStartupCompositionTests"`
 
-  Expected: fail because the editor ViewModels are absent.
+  Expected: failure because editor shell types are absent.
 
-- [ ] **Step 3: Implement editor composition and basic shell**
+- [ ] **Step 3: Implement composition and editable shell**
 
-  Register the same executable-directory SQLite path and `EfGamebookStore`, migrate/seed safely, then bind an Act/Chapter/Scene/Entry tree, metadata draft fields, multiline text box, Save/New, and dirty guard. Existing IDs remain read-only.
+  Add `Gamebook.Editor` as a test-project reference. Use the same
+  `AppContext.BaseDirectory\data\gamebook.db` convention and
+  initialization/seeding behavior as the reader. Register
+  `EfGamebookStore`, `EfGamebookStartEntryStore`, and
+  `EditorAuthoringService`; never retain a DbContext in a ViewModel. Render
+  Act/Chapter/Scene/Entry hierarchy, read-only existing IDs, editable new IDs,
+  multiline wrapped prose, New, and Save.
 
-- [ ] **Step 4: Run ViewModel tests and commit**
+- [ ] **Step 4: Run tests and commit**
 
-  Run: `dotnet test tests\Gamebook.Desktop.Tests --filter FullyQualifiedName~EntryEditorViewModelTests`
+  Run the Step 2 command.
 
   Expected: pass.
 
@@ -166,40 +284,182 @@
   git commit -m "feat: add basic gamebook editor"
   ```
 
-### Task 5: Implement choices, target picker, delete, preview, and validation
+### Task 7: Implement dirty-state decision and entry navigation
+
+**Files:**
+- Modify: `src/Gamebook.Editor/ViewModels/EntryEditorViewModel.cs`
+- Modify: `src/Gamebook.Editor/Services/DialogService.cs`
+- Modify: `src/Gamebook.Editor/Services/EditorNavigationService.cs`
+- Modify: `src/Gamebook.Editor/MainWindow.axaml.cs`
+- Test: `tests/Gamebook.Desktop.Tests/Editor/EditorNavigationTests.cs`
+
+- [ ] **Step 1: Write failing dirty-navigation tests**
+
+  Test Save/Discard/Cancel when changing tree selection, New, reload, and
+  closing; Save must navigate only after success and Cancel must retain the
+  draft. Test editor Back/Forward and branch-after-Back clearing Forward.
+
+- [ ] **Step 2: Run navigation tests**
+
+  Run: `dotnet test Gamebook.slnx --filter FullyQualifiedName~EditorNavigationTests`
+
+  Expected: failure because dirty-navigation orchestration is incomplete.
+
+- [ ] **Step 3: Implement draft snapshots and guarded navigation**
+
+  Compare drafts against loaded/saved snapshots to expose `IsDirty`. Route
+  all entry-changing actions through one decision service. Keep lightweight
+  editor history distinct from reader story history.
+
+- [ ] **Step 4: Run tests and commit**
+
+  Run the Step 2 command.
+
+  Expected: pass.
+
+  ```powershell
+  git add src\Gamebook.Editor tests\Gamebook.Desktop.Tests
+  git commit -m "feat: guard editor navigation with dirty state"
+  ```
+
+## Chunk 4: Choices, Delete, Preview, and Validation
+
+### Task 8: Implement choice drafts and target selection
 
 **Files:**
 - Create: `src/Gamebook.Editor/ViewModels/ChoiceDraftViewModel.cs`
 - Create: `src/Gamebook.Editor/ViewModels/TargetPickerViewModel.cs`
-- Create: `src/Gamebook.Editor/ViewModels/ValidationResultsViewModel.cs`
 - Create: `src/Gamebook.Editor/Views/TargetPickerDialog.axaml`
-- Create: `src/Gamebook.Editor/Views/ValidationResultsView.axaml`
-- Create: `src/Gamebook.Editor/Views/ConfirmationDialog.axaml`
-- Test: `tests/Gamebook.Desktop.Tests/Editor/ChoiceAndNavigationTests.cs`
+- Create: `src/Gamebook.Editor/Views/TargetPickerDialog.axaml.cs`
+- Modify: `src/Gamebook.Editor/ViewModels/EntryEditorViewModel.cs`
+- Modify: `src/Gamebook.Editor/Views/EntryEditorView.axaml`
+- Test: `tests/Gamebook.Desktop.Tests/Editor/ChoiceEditingTests.cs`
 
-- [ ] **Step 1: Write failing workflow tests**
+- [ ] **Step 1: Write failing choice-editing tests**
 
-  Cover add/remove/reorder choices, case-insensitive target search, placeholder creation, open target with dirty guard, editor Back/Forward branch clearing, preview draft rendering, delete inbound-reference display/open, and validation-result navigation.
+  Cover add/remove, Move Up/Down, draft ordering, case-insensitive composite
+  target search, selecting target, open target through dirty guard, and
+  immediate creation of a valid missing-target placeholder.
 
-- [ ] **Step 2: Run workflow tests**
+- [ ] **Step 2: Run choice tests**
 
-  Run: `dotnet test tests\Gamebook.Desktop.Tests --filter FullyQualifiedName~ChoiceAndNavigationTests`
+  Run: `dotnet test Gamebook.slnx --filter FullyQualifiedName~ChoiceEditingTests`
 
-  Expected: fail because choice/navigation workflows are absent.
+  Expected: failure because choice workflows are absent.
 
-- [ ] **Step 3: Implement the workflows**
+- [ ] **Step 3: Implement choice workflow**
 
-  Add mutable choice drafts, searchable picker, immediate valid placeholder save, Move Up/Down, preview, editor history, inbound-reference dialog, and structured validation list. Mark empty tree entries unobtrusively. Use the existing dirty guard for every navigation.
+  Add mutable choice rows, target dialog filtering across all ID components,
+  order controls, Open Target, and missing-target placeholder creation through
+  `EditorAuthoringService`. Visually distinguish empty tree entries.
 
-- [ ] **Step 4: Run all tests, update README, and commit**
+- [ ] **Step 4: Run tests and commit**
 
-  Run:
+  Run the Step 2 command.
+
+  Expected: pass.
+
   ```powershell
-  dotnet test Gamebook.sln
-  dotnet build Gamebook.sln
+  git add src\Gamebook.Editor tests\Gamebook.Desktop.Tests
+  git commit -m "feat: add editor choice workflows"
   ```
 
-  Update `README.md` with editor launch instructions and paragraph/choice-to-SQLite mapping.
+### Task 9: Implement safe deletion and preview
+
+**Files:**
+- Create: `src/Gamebook.Editor/Views/ConfirmationDialog.axaml`
+- Create: `src/Gamebook.Editor/Views/ConfirmationDialog.axaml.cs`
+- Create: `src/Gamebook.Editor/Views/InboundReferencesDialog.axaml`
+- Create: `src/Gamebook.Editor/Views/InboundReferencesDialog.axaml.cs`
+- Modify: `src/Gamebook.Editor/ViewModels/EntryEditorViewModel.cs`
+- Modify: `src/Gamebook.Editor/Services/DialogService.cs`
+- Modify: `src/Gamebook.Editor/MainWindow.axaml`
+- Test: `tests/Gamebook.Desktop.Tests/Editor/DeleteAndPreviewTests.cs`
+
+- [ ] **Step 1: Write failing delete and preview tests**
+
+  Test unreferenced deletion, inbound-reference blocking that displays each
+  source entry and its choice text, opening a reference, start-entry deletion
+  blocking, preview rendering current unsaved paragraphs and choices, and
+  preview-choice navigation through the dirty guard.
+
+- [ ] **Step 2: Run delete/preview tests**
+
+  Run: `dotnet test Gamebook.slnx --filter FullyQualifiedName~DeleteAndPreviewTests`
+
+  Expected: failure because those workflows are absent.
+
+- [ ] **Step 3: Implement delete and preview workflow**
+
+  Use `EditorAuthoringService` delete results to display references; never
+  remove inbound choices. Show unsaved preview without a reader session and
+  use normal guarded editor navigation for preview choices. Add Delete and
+  Preview toolbar actions in `MainWindow.axaml`.
+
+- [ ] **Step 4: Run tests and commit**
+
+  Run the Step 2 command.
+
+  Expected: pass.
+
+  ```powershell
+  git add src\Gamebook.Editor tests\Gamebook.Desktop.Tests
+  git commit -m "feat: add editor deletion and preview"
+  ```
+
+### Task 10: Implement whole-gamebook validation and complete delivery
+
+**Files:**
+- Create: `src/Gamebook.Editor/ViewModels/ValidationResultsViewModel.cs`
+- Create: `src/Gamebook.Editor/Views/ValidationResultsView.axaml`
+- Create: `src/Gamebook.Editor/Views/ValidationResultsView.axaml.cs`
+- Modify: `src/Gamebook.Editor/ViewModels/MainWindowViewModel.cs`
+- Modify: `src/Gamebook.Editor/Services/DialogService.cs`
+- Modify: `src/Gamebook.Editor/MainWindow.axaml`
+- Modify: `README.md`
+- Test: `tests\Gamebook.Desktop.Tests\Editor\ValidationResultsViewModelTests.cs`
+
+- [ ] **Step 1: Write failing validation-presentation tests**
+
+  Test validation requests a selected/persisted start when missing, displays
+  severity/code/message/entry, and opens the related entry through the dirty
+  guard.
+
+- [ ] **Step 2: Run validation tests**
+
+  Run: `dotnet test Gamebook.slnx --filter FullyQualifiedName~ValidationResultsViewModelTests`
+
+  Expected: failure because result presentation is absent.
+
+- [ ] **Step 3: Implement results UI and start selection**
+
+  Present structured graph issues without mutation. If no start is configured,
+  request it through the existing searchable entry-selection pattern and
+  persist it before analysis. Support result Open/double-click through guarded
+  navigation. Add the Validate Gamebook toolbar action in `MainWindow.axaml`.
+
+- [ ] **Step 4: Update documentation and run full validation**
+
+  Document editor run instructions plus prose/choice storage mapping in
+  `README.md`. Run:
+  ```powershell
+  dotnet restore Gamebook.slnx
+  dotnet build Gamebook.slnx --no-restore
+  dotnet test Gamebook.slnx --no-build
+  $process = Start-Process '.\src\Gamebook.Editor\bin\Debug\net10.0\Gamebook.Editor.exe' -PassThru
+  Start-Sleep -Seconds 8
+  if ($process.HasExited) { throw 'Editor exited during startup.' }
+  Stop-Process -Id $process.Id
+  ```
+
+  For the editor run, perform a bounded manual smoke check: confirm the editor
+  opens without a startup error, the seeded Act/Chapter/Scene/Entry tree is
+  populated, select entry `1`, confirm its ordered prose and choices render,
+  then close it through the window UI. If it is still running after eight
+  seconds, stop the specific `$process.Id`. Record only behavior actually
+  observed.
+
+- [ ] **Step 5: Commit**
 
   ```powershell
   git add src\Gamebook.Editor tests README.md
