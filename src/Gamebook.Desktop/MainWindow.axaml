@@ -2,8 +2,67 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        mc:Ignorable="d"
+        d:DesignWidth="960"
+        d:DesignHeight="720"
         x:Class="Gamebook.Desktop.MainWindow"
-        Title="Gamebook.Desktop">
-    Welcome to Avalonia!
+        x:Name="RootWindow"
+        x:CompileBindings="False"
+        Title="Gamebook Reader">
+    <DockPanel Margin="16" LastChildFill="True">
+        <StackPanel DockPanel.Dock="Top"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    Margin="0,0,0,16">
+            <Button Content="Back"
+                    Command="{Binding BackCommand}"
+                    IsEnabled="{Binding CanGoBack}" />
+            <Button Content="Forward"
+                    Command="{Binding ForwardCommand}"
+                    IsEnabled="{Binding CanGoForward}" />
+            <Button Content="Home"
+                    Command="{Binding HomeCommand, ElementName=RootWindow}" />
+        </StackPanel>
+
+        <Grid RowDefinitions="*,Auto"
+              RowSpacing="16">
+            <ScrollViewer Grid.Row="0"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="12">
+                    <ItemsControl ItemsSource="{Binding Transcript}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Text}"
+                                           TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="The story ends here."
+                               IsVisible="{Binding IsEnding}"
+                               FontStyle="Italic"
+                               Opacity="0.75" />
+
+                    <Border x:Name="TranscriptEndAnchor"
+                            Height="1"
+                            Opacity="0" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <ItemsControl Grid.Row="1"
+                          ItemsSource="{Binding CurrentChoices}"
+                          IsEnabled="{Binding CanChoose}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Content="{Binding Text}"
+                                Tag="{Binding}"
+                                HorizontalAlignment="Stretch"
+                                Margin="0,0,0,8"
+                                Click="ChoiceButton_Click" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Grid>
+    </DockPanel>
 </Window>

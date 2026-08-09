@@ -23,10 +23,15 @@ public sealed class ReaderController
     {
         ArgumentNullException.ThrowIfNull(message);
 
-        await WaitForDispatchAsync(ct);
+        var waitedForDispatch = await WaitForDispatchAsync(ct);
 
         try
         {
+            if (waitedForDispatch)
+            {
+                ct.ThrowIfCancellationRequested();
+            }
+
             var originalState = State;
 
             try
@@ -65,13 +70,14 @@ public sealed class ReaderController
         return update.Effect;
     }
 
-    private async Task WaitForDispatchAsync(CancellationToken ct)
+    private async Task<bool> WaitForDispatchAsync(CancellationToken ct)
     {
         if (await _dispatchLock.WaitAsync(0))
         {
-            return;
+            return false;
         }
 
         await _dispatchLock.WaitAsync(ct);
+        return true;
     }
 }

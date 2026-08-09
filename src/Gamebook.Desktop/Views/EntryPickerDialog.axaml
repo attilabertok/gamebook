@@ -1,0 +1,40 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        d:DesignWidth="460"
+        d:DesignHeight="180"
+        x:Class="Gamebook.Desktop.Views.EntryPickerDialog"
+        x:CompileBindings="False"
+        Title="Choose starting entry"
+        Width="460"
+        Height="180"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="16"
+                Spacing="12">
+        <TextBlock Text="Choose the entry where the reader should begin."
+                   TextWrapping="Wrap" />
+
+        <ComboBox ItemsSource="{Binding EntryOptions}"
+                  SelectedItem="{Binding SelectedOption}">
+            <ComboBox.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding DisplayText}" />
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8">
+            <Button Content="Cancel"
+                    Click="CancelButton_Click" />
+            <Button Content="Start"
+                    IsDefault="True"
+                    IsEnabled="{Binding CanConfirm}"
+                    Click="StartButton_Click" />
+        </StackPanel>
+    </StackPanel>
+</Window>

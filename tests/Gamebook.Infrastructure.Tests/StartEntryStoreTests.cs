@@ -128,4 +128,40 @@ public sealed class StartEntryStoreTests
         Assert.NotEmpty(appliedMigrations);
         Assert.Equal(0, entryCount);
     }
+
+    #pragma warning disable xUnit1051
+    [Fact]
+    public void DatabaseInitializer_applies_pending_migrations_synchronously()
+    {
+        using var database = new SqliteTestDatabase(nameof(DatabaseInitializer_applies_pending_migrations_synchronously));
+        var initializer = new DatabaseInitializer(database.CreateFactory());
+
+        initializer.Initialize();
+
+        using var verificationContext = database.CreateContext();
+        var appliedMigrations = verificationContext.Database.GetAppliedMigrations();
+        var entryCount = verificationContext.Entries.Count();
+
+        Assert.NotEmpty(appliedMigrations);
+        Assert.Equal(0, entryCount);
+    }
+
+    [Fact]
+    public void SampleDataSeeder_seeds_sample_entries_synchronously_without_duplicates()
+    {
+        using var database = new SqliteTestDatabase(nameof(SampleDataSeeder_seeds_sample_entries_synchronously_without_duplicates));
+        using (var context = database.CreateContext())
+        {
+            context.Database.Migrate();
+        }
+
+        var seeder = new SampleDataSeeder(database.CreateFactory());
+
+        seeder.Seed();
+        seeder.Seed();
+
+        using var verificationContext = database.CreateContext();
+        Assert.Equal(6, verificationContext.Entries.Count());
+    }
+    #pragma warning restore xUnit1051
 }

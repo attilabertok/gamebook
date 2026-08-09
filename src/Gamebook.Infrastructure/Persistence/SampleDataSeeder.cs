@@ -7,15 +7,42 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
 {
     private readonly IDbContextFactory<GamebookDbContext> _dbContextFactory = dbContextFactory;
 
+    public void Seed()
+    {
+        using var context = _dbContextFactory.CreateDbContext();
+        SeedCore(context);
+    }
+
     public async Task Seed(CancellationToken ct)
     {
         await using var context = await _dbContextFactory.CreateDbContextAsync(ct);
+        await SeedCoreAsync(context, ct);
+    }
 
+    private static void SeedCore(GamebookDbContext context)
+    {
+        if (context.Entries.AsNoTracking().Any())
+        {
+            return;
+        }
+
+        AddSampleData(context);
+        context.SaveChanges();
+    }
+
+    private static async Task SeedCoreAsync(GamebookDbContext context, CancellationToken ct)
+    {
         if (await context.Entries.AsNoTracking().AnyAsync(ct))
         {
             return;
         }
 
+        AddSampleData(context);
+        await context.SaveChangesAsync(ct);
+    }
+
+    private static void AddSampleData(GamebookDbContext context)
+    {
         context.Entries.AddRange(
             CreateEntry("Act 1", "Chapter 1", "Scene 1", "1"),
             CreateEntry("Act 1", "Chapter 1", "Scene 1", "2A"),
@@ -42,8 +69,6 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
             CreateChoice("2A", 1, "Inspect the catalogued clue", "3"),
             CreateChoice("2A", 2, "Climb to the skylight", "4A"),
             CreateChoice("2B", 1, "Cross the last bridge", "4B"));
-
-        await context.SaveChangesAsync(ct);
     }
 
     private static EntryEntity CreateEntry(string act, string chapter, string scene, string code) =>
