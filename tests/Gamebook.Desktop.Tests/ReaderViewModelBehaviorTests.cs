@@ -232,6 +232,81 @@ public sealed class ReaderViewModelBehaviorTests
     }
 
     [Fact]
+    public async Task BackCommand_and_ForwardCommand_execute_navigation_when_available()
+    {
+        var opening = CreateEntry("1", ["Opening"], "2");
+        var branch = CreateEntry("2", ["Branch"], "3");
+        var ending = CreateEntry("3", ["Ending"]);
+        var source = new FakeEntrySource(opening, branch, ending);
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeStartEntryStore(Option<EntryId>.None()));
+
+        await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
+        await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
+        await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
+
+        Assert.True(viewModel.BackCommand.CanExecute(null));
+        Assert.False(viewModel.ForwardCommand.CanExecute(null));
+
+        viewModel.BackCommand.Execute(null);
+        await WaitUntilAsync(() => viewModel.CanGoForward, TestContext.Current.CancellationToken);
+
+        Assert.True(viewModel.CanGoBack);
+        Assert.True(viewModel.CanGoForward);
+        Assert.Equal(["Opening", "Branch"], ParagraphTexts(viewModel.Transcript));
+        Assert.Equal(["Choose 3"], ChoiceTexts(viewModel.CurrentChoices));
+
+        viewModel.ForwardCommand.Execute(null);
+        await WaitUntilAsync(
+            () => viewModel.IsEnding && !viewModel.CanGoForward && viewModel.Transcript.Length == 3,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(viewModel.CanGoBack);
+        Assert.False(viewModel.CanGoForward);
+        Assert.True(viewModel.IsEnding);
+        Assert.Equal(["Opening", "Branch", "Ending"], ParagraphTexts(viewModel.Transcript));
+    }
+
+    [Fact]
+    public async Task BackCommand_and_ForwardCommand_raise_CanExecuteChanged_and_ignore_execution_after_shutdown_cancellation()
+    {
+        var opening = CreateEntry("1", ["Opening"], "2");
+        var branch = CreateEntry("2", ["Branch"], "3");
+        var ending = CreateEntry("3", ["Ending"]);
+        var source = new FakeEntrySource(opening, branch, ending);
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeStartEntryStore(Option<EntryId>.None()));
+        using var shutdown = new CancellationTokenSource();
+        var notifications = new List<string>();
+
+        viewModel.SetOperationCancellationToken(shutdown.Token);
+        viewModel.BackCommand.CanExecuteChanged += (_, _) => notifications.Add("back");
+        viewModel.ForwardCommand.CanExecuteChanged += (_, _) => notifications.Add("forward");
+
+        await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
+        await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
+        await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
+        await viewModel.GoBackAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(viewModel.BackCommand.CanExecute(null));
+        Assert.True(viewModel.ForwardCommand.CanExecute(null));
+
+        shutdown.Cancel();
+        await WaitUntilAsync(
+            () => notifications.Count(notification => notification == "back") > 0
+                && notifications.Count(notification => notification == "forward") > 0,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(viewModel.BackCommand.CanExecute(null));
+        Assert.False(viewModel.ForwardCommand.CanExecute(null));
+
+        viewModel.BackCommand.Execute(null);
+        viewModel.ForwardCommand.Execute(null);
+
+        Assert.Equal(["Opening", "Branch"], ParagraphTexts(viewModel.Transcript));
+        Assert.Equal(["Choose 3"], ChoiceTexts(viewModel.CurrentChoices));
+        Assert.Equal([opening.Id, branch.Id, ending.Id], source.LoadedIds);
+    }
+
+    [Fact]
     public async Task FollowChoiceAsync_throws_when_target_entry_cannot_be_loaded()
     {
         var missingTarget = CreateEntryId("2");

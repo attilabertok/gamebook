@@ -15,6 +15,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private readonly DelegateCommand _backCommand;
     private readonly DelegateCommand _forwardCommand;
     private CancellationToken _operationCancellationToken;
+    private CancellationTokenRegistration _operationCancellationRegistration;
+    private bool _isOperationCancellationRequested;
     private bool _isBusy;
 
     public MainWindowViewModel(
@@ -35,9 +37,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     public ImmutableArray<Choice> CurrentChoices => _controller.State.Current.CurrentChoices;
 
-    public bool CanGoBack => !IsBusy && _controller.State.CanGoBack;
+    public bool CanGoBack => !_isOperationCancellationRequested && !IsBusy && _controller.State.CanGoBack;
 
-    public bool CanGoForward => !IsBusy && _controller.State.CanGoForward;
+    public bool CanGoForward => !_isOperationCancellationRequested && !IsBusy && _controller.State.CanGoForward;
 
     public bool HasStarted => !_controller.State.Current.Trail.IsEmpty;
 
@@ -45,13 +47,22 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     public bool IsEnding => HasStarted && CurrentChoices.IsEmpty;
 
-    public bool CanChoose => !IsBusy && !CurrentChoices.IsEmpty;
+    public bool CanChoose => !_isOperationCancellationRequested && !IsBusy && !CurrentChoices.IsEmpty;
 
     public ICommand BackCommand => _backCommand;
 
     public ICommand ForwardCommand => _forwardCommand;
 
-    internal void SetOperationCancellationToken(CancellationToken ct) => _operationCancellationToken = ct;
+    internal void SetOperationCancellationToken(CancellationToken ct)
+    {
+        _operationCancellationRegistration.Dispose();
+        _operationCancellationToken = ct;
+        _isOperationCancellationRequested = ct.IsCancellationRequested;
+        _operationCancellationRegistration = ct.CanBeCanceled
+            ? ct.Register(static state => ((MainWindowViewModel)state!).OnOperationCancellationRequested(), this)
+            : default;
+        OnOperationAvailabilityChanged();
+    }
 
     public async Task<EntryPickerViewModel> CreateEntryPickerAsync(CancellationToken ct)
     {
@@ -213,6 +224,21 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
         _isBusy = isBusy;
         OnReaderStateChanged();
+    }
+
+    private void OnOperationCancellationRequested()
+    {
+        _isOperationCancellationRequested = true;
+        OnOperationAvailabilityChanged();
+    }
+
+    private void OnOperationAvailabilityChanged()
+    {
+        OnPropertyChanged(nameof(CanGoBack));
+        OnPropertyChanged(nameof(CanGoForward));
+        OnPropertyChanged(nameof(CanChoose));
+        _backCommand.RaiseCanExecuteChanged();
+        _forwardCommand.RaiseCanExecuteChanged();
     }
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
