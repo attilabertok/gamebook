@@ -23,7 +23,7 @@ public sealed class EditorNavigationTests
     }
 
     [Fact]
-    public async Task NavigateToAsync_saves_a_dirty_draft_before_loading_the_target()
+    public async Task Tree_selection_saves_a_dirty_draft_before_loading_the_target()
     {
         var first = CreateEntry("2A", "Original.");
         var second = CreateEntry("2B", "Second.");
@@ -50,7 +50,7 @@ public sealed class EditorNavigationTests
     }
 
     [Fact]
-    public async Task NavigateToAsync_keeps_the_dirty_draft_when_its_save_fails()
+    public async Task Tree_selection_keeps_the_dirty_draft_when_its_save_fails()
     {
         var first = CreateEntry("2A", "Original.");
         var second = CreateEntry("2B", "Second.");
@@ -80,7 +80,63 @@ public sealed class EditorNavigationTests
     }
 
     [Fact]
-    public async Task CreateNewEntryAsync_discards_the_dirty_draft_only_after_confirmation()
+    public async Task Tree_selection_discards_the_dirty_draft_before_loading_the_target()
+    {
+        var first = CreateEntry("2A", "Original.");
+        var second = CreateEntry("2B", "Second.");
+        var store = new FakeGamebookStore(first, second);
+        var editor = CreateEditor(store);
+        var viewModel = new MainWindowViewModel(store, editor);
+        var navigation = new EditorNavigationService(
+            editor,
+            new FakeDraftConfirmationService(UnsavedChangesDecision.Discard));
+        await viewModel.SelectEntryAsync(first.Id, TestContext.Current.CancellationToken);
+        editor.Prose = "Unsaved.";
+
+        var navigated = await navigation.NavigateToAsync(
+            second.Id,
+            LoadWith(viewModel),
+            viewModel.SaveAsync,
+            owner: null,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(navigated);
+        Assert.Equal(second.Id, viewModel.SelectedEntryId);
+        Assert.Equal("Second.", editor.Prose);
+        Assert.False(editor.IsDirty);
+        Assert.Empty(store.SavedEntries);
+    }
+
+    [Fact]
+    public async Task Tree_selection_cancels_without_replacing_the_dirty_draft()
+    {
+        var first = CreateEntry("2A", "Original.");
+        var second = CreateEntry("2B", "Second.");
+        var store = new FakeGamebookStore(first, second);
+        var editor = CreateEditor(store);
+        var viewModel = new MainWindowViewModel(store, editor);
+        var navigation = new EditorNavigationService(
+            editor,
+            new FakeDraftConfirmationService(UnsavedChangesDecision.Cancel));
+        await viewModel.SelectEntryAsync(first.Id, TestContext.Current.CancellationToken);
+        editor.Prose = "Unsaved.";
+
+        var navigated = await navigation.NavigateToAsync(
+            second.Id,
+            LoadWith(viewModel),
+            viewModel.SaveAsync,
+            owner: null,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(navigated);
+        Assert.Equal(first.Id, viewModel.SelectedEntryId);
+        Assert.Equal("Unsaved.", editor.Prose);
+        Assert.True(editor.IsDirty);
+        Assert.Empty(store.SavedEntries);
+    }
+
+    [Fact]
+    public async Task New_entry_discards_the_dirty_draft_only_after_confirmation()
     {
         var first = CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first);
@@ -109,7 +165,195 @@ public sealed class EditorNavigationTests
     }
 
     [Fact]
-    public async Task ReloadAsync_cancels_without_replacing_the_dirty_draft()
+    public async Task New_entry_saves_the_dirty_draft_before_creating_a_new_entry()
+    {
+        var first = CreateEntry("2A", "Original.");
+        var store = new FakeGamebookStore(first);
+        var editor = CreateEditor(store);
+        var viewModel = new MainWindowViewModel(store, editor);
+        var navigation = new EditorNavigationService(
+            editor,
+            new FakeDraftConfirmationService(UnsavedChangesDecision.Save));
+        await viewModel.SelectEntryAsync(first.Id, TestContext.Current.CancellationToken);
+        editor.Prose = "Updated.";
+
+        var created = await navigation.CreateNewEntryAsync(
+            _ =>
+            {
+                viewModel.NewEntry();
+                return Task.FromResult(true);
+            },
+            viewModel.SaveAsync,
+            owner: null,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(created);
+        Assert.Null(viewModel.SelectedEntryId);
+        Assert.False(editor.IsDirty);
+        Assert.Equal(["Updated."], Assert.Single(store.SavedEntries).Paragraphs.Select(paragraph => paragraph.Text));
+    }
+
+    [Fact]
+    public async Task New_entry_keeps_the_dirty_draft_when_its_save_fails()
+    {
+        var first = CreateEntry("2A", "Original.");
+        var store = new FakeGamebookStore(first)
+        {
+            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked"))
+        };
+        var editor = CreateEditor(store);
+        var viewModel = new MainWindowViewModel(store, editor);
+        var navigation = new EditorNavigationService(
+            editor,
+            new FakeDraftConfirmationService(UnsavedChangesDecision.Save));
+        await viewModel.SelectEntryAsync(first.Id, TestContext.Current.CancellationToken);
+        editor.Prose = "Updated.";
+
+        var created = await navigation.CreateNewEntryAsync(
+            _ =>
+            {
+                viewModel.NewEntry();
+                return Task.FromResult(true);
+            },
+            viewModel.SaveAsync,
+            owner: null,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(created);
+        Assert.Equal(first.Id, viewModel.SelectedEntryId);
+        Assert.Equal("Updated.", editor.Prose);
+        Assert.True(editor.IsDirty);
+    }
+
+    [Fact]
+    public async Task New_entry_cancels_without_replacing_the_dirty_draft()
+    {
+        var first = CreateEntry("2A", "Original.");
+        var store = new FakeGamebookStore(first);
+        var editor = CreateEditor(store);
+        var viewModel = new MainWindowViewModel(store, editor);
+        var navigation = new EditorNavigationService(
+            editor,
+            new FakeDraftConfirmationService(UnsavedChangesDecision.Cancel));
+        await viewModel.SelectEntryAsync(first.Id, TestContext.Current.CancellationToken);
+        editor.Prose = "Unsaved.";
+        var created = false;
+
+        var navigated = await navigation.CreateNewEntryAsync(
+            _ =>
+            {
+                created = true;
+                viewModel.NewEntry();
+                return Task.FromResult(true);
+            },
+            viewModel.SaveAsync,
+            owner: null,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(navigated);
+        Assert.False(created);
+        Assert.Equal(first.Id, viewModel.SelectedEntryId);
+        Assert.Equal("Unsaved.", editor.Prose);
+        Assert.True(editor.IsDirty);
+        Assert.Empty(store.SavedEntries);
+    }
+
+    [Fact]
+    public async Task Reload_saves_the_dirty_draft_before_reloading()
+    {
+        var first = CreateEntry("2A", "Original.");
+        var store = new FakeGamebookStore(first);
+        var editor = CreateEditor(store);
+        var viewModel = new MainWindowViewModel(store, editor);
+        var navigation = new EditorNavigationService(
+            editor,
+            new FakeDraftConfirmationService(UnsavedChangesDecision.Save));
+        await viewModel.SelectEntryAsync(first.Id, TestContext.Current.CancellationToken);
+        editor.Prose = "Updated.";
+        var reloadCalls = 0;
+
+        var reloaded = await navigation.ReloadAsync(
+            _ =>
+            {
+                reloadCalls++;
+                return Task.FromResult(true);
+            },
+            viewModel.SaveAsync,
+            owner: null,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(reloaded);
+        Assert.Equal(1, reloadCalls);
+        Assert.False(editor.IsDirty);
+        Assert.Equal(["Updated."], Assert.Single(store.SavedEntries).Paragraphs.Select(paragraph => paragraph.Text));
+    }
+
+    [Fact]
+    public async Task Reload_keeps_the_dirty_draft_when_its_save_fails()
+    {
+        var first = CreateEntry("2A", "Original.");
+        var store = new FakeGamebookStore(first)
+        {
+            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked"))
+        };
+        var editor = CreateEditor(store);
+        var viewModel = new MainWindowViewModel(store, editor);
+        var navigation = new EditorNavigationService(
+            editor,
+            new FakeDraftConfirmationService(UnsavedChangesDecision.Save));
+        await viewModel.SelectEntryAsync(first.Id, TestContext.Current.CancellationToken);
+        editor.Prose = "Updated.";
+        var reloadCalls = 0;
+
+        var reloaded = await navigation.ReloadAsync(
+            _ =>
+            {
+                reloadCalls++;
+                return Task.FromResult(true);
+            },
+            viewModel.SaveAsync,
+            owner: null,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(reloaded);
+        Assert.Equal(0, reloadCalls);
+        Assert.Equal("Updated.", editor.Prose);
+        Assert.True(editor.IsDirty);
+    }
+
+    [Fact]
+    public async Task Reload_discards_the_dirty_draft_before_reloading()
+    {
+        var first = CreateEntry("2A", "Original.");
+        var store = new FakeGamebookStore(first);
+        var editor = CreateEditor(store);
+        var viewModel = new MainWindowViewModel(store, editor);
+        var navigation = new EditorNavigationService(
+            editor,
+            new FakeDraftConfirmationService(UnsavedChangesDecision.Discard));
+        await viewModel.SelectEntryAsync(first.Id, TestContext.Current.CancellationToken);
+        editor.Prose = "Unsaved.";
+        var reloadCalls = 0;
+
+        var reloaded = await navigation.ReloadAsync(
+            _ =>
+            {
+                reloadCalls++;
+                return Task.FromResult(true);
+            },
+            viewModel.SaveAsync,
+            owner: null,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(reloaded);
+        Assert.Equal(1, reloadCalls);
+        Assert.Equal("Unsaved.", editor.Prose);
+        Assert.True(editor.IsDirty);
+        Assert.Empty(store.SavedEntries);
+    }
+
+    [Fact]
+    public async Task Reload_cancels_without_replacing_the_dirty_draft()
     {
         var first = CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first);
@@ -139,7 +383,76 @@ public sealed class EditorNavigationTests
     }
 
     [Fact]
-    public async Task CanCloseAsync_cancels_without_discarding_the_dirty_draft()
+    public async Task Close_saves_the_dirty_draft_before_closing()
+    {
+        var first = CreateEntry("2A", "Original.");
+        var store = new FakeGamebookStore(first);
+        var editor = CreateEditor(store);
+        var viewModel = new MainWindowViewModel(store, editor);
+        var navigation = new EditorNavigationService(
+            editor,
+            new FakeDraftConfirmationService(UnsavedChangesDecision.Save));
+        await viewModel.SelectEntryAsync(first.Id, TestContext.Current.CancellationToken);
+        editor.Prose = "Updated.";
+
+        var canClose = await navigation.CanCloseAsync(
+            viewModel.SaveAsync,
+            owner: null,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(canClose);
+        Assert.False(editor.IsDirty);
+        Assert.Equal(["Updated."], Assert.Single(store.SavedEntries).Paragraphs.Select(paragraph => paragraph.Text));
+    }
+
+    [Fact]
+    public async Task Close_keeps_the_dirty_draft_when_its_save_fails()
+    {
+        var first = CreateEntry("2A", "Original.");
+        var store = new FakeGamebookStore(first)
+        {
+            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked"))
+        };
+        var editor = CreateEditor(store);
+        var viewModel = new MainWindowViewModel(store, editor);
+        var navigation = new EditorNavigationService(
+            editor,
+            new FakeDraftConfirmationService(UnsavedChangesDecision.Save));
+        await viewModel.SelectEntryAsync(first.Id, TestContext.Current.CancellationToken);
+        editor.Prose = "Updated.";
+
+        var canClose = await navigation.CanCloseAsync(
+            viewModel.SaveAsync,
+            owner: null,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(canClose);
+        Assert.Equal("Updated.", editor.Prose);
+        Assert.True(editor.IsDirty);
+    }
+
+    [Fact]
+    public async Task Close_discards_the_dirty_draft_after_confirmation()
+    {
+        var editor = CreateEditor(new FakeGamebookStore());
+        var navigation = new EditorNavigationService(
+            editor,
+            new FakeDraftConfirmationService(UnsavedChangesDecision.Discard));
+        editor.NewEntry();
+        editor.Prose = "Unsaved.";
+
+        var canClose = await navigation.CanCloseAsync(
+            _ => Task.FromResult(true),
+            owner: null,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(canClose);
+        Assert.Equal("Unsaved.", editor.Prose);
+        Assert.True(editor.IsDirty);
+    }
+
+    [Fact]
+    public async Task Close_cancels_without_discarding_the_dirty_draft()
     {
         var editor = CreateEditor(new FakeGamebookStore());
         var navigation = new EditorNavigationService(

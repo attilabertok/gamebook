@@ -23,7 +23,6 @@ public partial class MainWindow : Window
     private Task? _shutdownTask;
     private Task? _closeConfirmationTask;
     private bool _allowCloseAfterShutdown;
-    private bool _isSwitchingDatabase;
     private Func<string, CancellationToken, Task>? _switchDatabaseAsync;
 
     public MainWindow()
@@ -280,20 +279,12 @@ public partial class MainWindow : Window
             return;
         }
 
-        _isSwitchingDatabase = true;
-        try
-        {
-            await _uiOperationGuard.RunAsync(
-                ct => (_switchDatabaseAsync
-                    ?? throw new InvalidOperationException("Database switching is not available."))(
-                    databasePath,
-                    ct),
-                _windowOperationLifetime.OperationCancellationToken);
-        }
-        finally
-        {
-            _isSwitchingDatabase = false;
-        }
+        await _uiOperationGuard.RunAsync(
+            ct => (_switchDatabaseAsync
+                ?? throw new InvalidOperationException("Database switching is not available."))(
+                databasePath,
+                ct),
+            _windowOperationLifetime.OperationCancellationToken);
     }
 
     private async void EntryTree_SelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -430,13 +421,6 @@ public partial class MainWindow : Window
         }
 
         e.Cancel = true;
-
-        if (_isSwitchingDatabase)
-        {
-            BeginShutdown();
-            return;
-        }
-
         BeginCloseConfirmation();
     }
 
