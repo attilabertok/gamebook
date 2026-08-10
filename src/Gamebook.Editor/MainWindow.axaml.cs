@@ -437,7 +437,7 @@ public partial class MainWindow : Window
         Func<string, Task> selectDatabaseAsync,
         CancellationToken ct) =>
         new EditorDatabaseSelectionWorkflow(
-            new AvaloniaEditorDatabaseFilePicker(StorageProvider),
+            new AvaloniaDatabaseFilePicker(StorageProvider),
             databaseValidator,
             databaseCreator)
         .OpenAsync(
@@ -450,7 +450,7 @@ public partial class MainWindow : Window
         Func<string, Task> selectDatabaseAsync,
         CancellationToken ct) =>
         new EditorDatabaseSelectionWorkflow(
-            new AvaloniaEditorDatabaseFilePicker(StorageProvider),
+            new AvaloniaDatabaseFilePicker(StorageProvider),
             databaseValidator,
             databaseCreator)
         .NewAsync(

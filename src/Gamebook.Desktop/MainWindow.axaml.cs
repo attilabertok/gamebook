@@ -231,7 +231,7 @@ public partial class MainWindow : Window
         Func<string, Task> selectDatabaseAsync,
         CancellationToken ct) =>
         new ReaderDatabaseSelectionWorkflow(
-            new AvaloniaReaderDatabaseFilePicker(StorageProvider),
+            new AvaloniaDatabaseFilePicker(StorageProvider),
             databaseValidator)
         .OpenAsync(
             (databasePath, _) => selectDatabaseAsync(databasePath),

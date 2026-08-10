@@ -3,6 +3,7 @@ using Gamebook.Editor;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;
+using Gamebook.UI;
 
 namespace Gamebook.Desktop.Tests;
 
@@ -268,21 +269,33 @@ public sealed class DatabaseSelectionWorkflowTests
         Assert.False(authorization.IsAuthorized);
     }
 
-    private sealed class ReaderPicker(string? databasePath) : IReaderDatabaseFilePicker
+    private sealed class ReaderPicker(string? databasePath) : IDatabaseFilePicker
     {
-        public Task<string?> PickExistingDatabaseAsync(CancellationToken ct) =>
-            Task.FromResult(databasePath);
+        public Task<DatabaseFilePickerResult> PickExistingDatabaseAsync(string title, CancellationToken ct) =>
+            Task.FromResult<DatabaseFilePickerResult>(
+                databasePath is null
+                    ? new DatabaseFilePickerResult.Cancelled()
+                    : new DatabaseFilePickerResult.Selected(databasePath));
+
+        public Task<DatabaseFilePickerResult> PickNewDatabaseAsync(string title, CancellationToken ct) =>
+            throw new Xunit.Sdk.XunitException("Creating should not be available in the reader.");
     }
 
     private sealed class EditorPicker(
         string? existingDatabasePath = null,
-        string? newDatabasePath = null) : IEditorDatabaseFilePicker
+        string? newDatabasePath = null) : IDatabaseFilePicker
     {
-        public Task<string?> PickExistingDatabaseAsync(CancellationToken ct) =>
-            Task.FromResult(existingDatabasePath);
+        public Task<DatabaseFilePickerResult> PickExistingDatabaseAsync(string title, CancellationToken ct) =>
+            Task.FromResult<DatabaseFilePickerResult>(
+                existingDatabasePath is null
+                    ? new DatabaseFilePickerResult.Cancelled()
+                    : new DatabaseFilePickerResult.Selected(existingDatabasePath));
 
-        public Task<string?> PickNewDatabaseAsync(CancellationToken ct) =>
-            Task.FromResult(newDatabasePath);
+        public Task<DatabaseFilePickerResult> PickNewDatabaseAsync(string title, CancellationToken ct) =>
+            Task.FromResult<DatabaseFilePickerResult>(
+                newDatabasePath is null
+                    ? new DatabaseFilePickerResult.Cancelled()
+                    : new DatabaseFilePickerResult.Selected(newDatabasePath));
     }
 
     private sealed class ReplacementConfirmation(params UnsavedChangesDecision[] decisions)

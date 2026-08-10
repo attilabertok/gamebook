@@ -1,63 +1,26 @@
 using Gamebook.Infrastructure.Persistence;
-using Avalonia.Platform.Storage;
+using Gamebook.UI;
 
 namespace Gamebook.Desktop;
 
-public interface IReaderDatabaseFilePicker
-{
-    Task<string?> PickExistingDatabaseAsync(CancellationToken ct);
-}
-
-public sealed class AvaloniaReaderDatabaseFilePicker(IStorageProvider storageProvider) : IReaderDatabaseFilePicker
-{
-    private readonly IStorageProvider storageProvider =
-        storageProvider ?? throw new ArgumentNullException(nameof(storageProvider));
-
-    public async Task<string?> PickExistingDatabaseAsync(CancellationToken ct)
-    {
-        if (!storageProvider.CanOpen)
-        {
-            throw new InvalidOperationException("Opening database files is not available on this system.");
-        }
-
-        var files = await storageProvider.OpenFilePickerAsync(
-            new FilePickerOpenOptions
-            {
-                Title = "Open Gamebook database",
-                AllowMultiple = false,
-                FileTypeFilter = [DatabaseFileType]
-            });
-        ct.ThrowIfCancellationRequested();
-
-        if (files.Count == 0)
-        {
-            return null;
-        }
-
-        return files[0].TryGetLocalPath()
-            ?? throw new InvalidOperationException("The selected database must be a local file.");
-    }
-
-    private static FilePickerFileType DatabaseFileType { get; } = new("Gamebook databases")
-    {
-        Patterns = ["*.db"]
-    };
-}
-
 public sealed class ReaderDatabaseSelectionWorkflow
 {
-    private readonly IReaderDatabaseFilePicker filePicker;
+    private const string OpenDatabaseTitle = "Open Gamebook database";
+    private const string OpeningUnavailableMessage = "Opening database files is not available on this system.";
+    private const string NonLocalSelectionMessage = "The selected database must be a local file.";
+
+    private readonly IDatabaseFilePicker filePicker;
     private readonly Func<string, CancellationToken, Task<GamebookDatabaseValidationResult>> validateDatabaseAsync;
 
     public ReaderDatabaseSelectionWorkflow(
-        IReaderDatabaseFilePicker filePicker,
+        IDatabaseFilePicker filePicker,
         GamebookDatabaseValidator databaseValidator)
         : this(filePicker, GetValidator(databaseValidator))
     {
     }
 
     internal ReaderDatabaseSelectionWorkflow(
-        IReaderDatabaseFilePicker filePicker,
+        IDatabaseFilePicker filePicker,
         Func<string, CancellationToken, Task<GamebookDatabaseValidationResult>> validateDatabaseAsync)
     {
         this.filePicker = filePicker ?? throw new ArgumentNullException(nameof(filePicker));
@@ -78,7 +41,8 @@ public sealed class ReaderDatabaseSelectionWorkflow
     {
         ArgumentNullException.ThrowIfNull(activateDatabaseAsync);
 
-        var databasePath = await filePicker.PickExistingDatabaseAsync(ct);
+        var databasePath = GetSelectedPath(
+            await filePicker.PickExistingDatabaseAsync(OpenDatabaseTitle, ct));
         if (databasePath is null)
         {
             return;
@@ -92,4 +56,14 @@ public sealed class ReaderDatabaseSelectionWorkflow
 
         await activateDatabaseAsync(databasePath, ct);
     }
+
+    private static string? GetSelectedPath(DatabaseFilePickerResult selection) =>
+        selection switch
+        {
+            DatabaseFilePickerResult.Selected selected => selected.Path,
+            DatabaseFilePickerResult.Cancelled => null,
+            DatabaseFilePickerResult.Unavailable => throw new InvalidOperationException(OpeningUnavailableMessage),
+            DatabaseFilePickerResult.NonLocal => throw new InvalidOperationException(NonLocalSelectionMessage),
+            _ => throw new InvalidOperationException("The database selection result is not recognized.")
+        };
 }
