@@ -63,7 +63,7 @@ public sealed class ReaderController(ReaderEffectRunner effectRunner)
 
     private async Task<bool> WaitForDispatchAsync(CancellationToken ct)
     {
-        if (await dispatchLock.WaitAsync(0, ct))
+        if (dispatchLock.Wait(0))
         {
             return false;
         }
