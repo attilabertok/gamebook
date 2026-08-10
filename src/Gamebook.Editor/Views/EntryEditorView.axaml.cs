@@ -8,8 +8,6 @@ public partial class EntryEditorView : UserControl
 {
     public event EventHandler<ChoiceDraftEventArgs>? TargetPickerRequested;
 
-    public event EventHandler<ChoiceDraftEventArgs>? OpenTargetRequested;
-
     public EntryEditorView()
     {
         InitializeComponent();
@@ -60,9 +58,10 @@ public partial class EntryEditorView : UserControl
 
     private void OpenTargetButton_Click(object? sender, RoutedEventArgs e)
     {
-        if ((sender as Button)?.Tag is ChoiceDraftViewModel choice)
+        if (DataContext is EntryEditorViewModel editor
+            && (sender as Button)?.Tag is ChoiceDraftViewModel choice)
         {
-            OpenTargetRequested?.Invoke(this, new ChoiceDraftEventArgs(choice));
+            editor.RequestTargetOpen(choice);
         }
     }
 }

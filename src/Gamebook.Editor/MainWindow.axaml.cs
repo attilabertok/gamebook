@@ -108,7 +108,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = _viewModel;
         EntryEditor.TargetPickerRequested += EntryEditor_TargetPickerRequested;
-        EntryEditor.OpenTargetRequested += EntryEditor_OpenTargetRequested;
+        _viewModel.EntryEditor.TargetOpenRequested += EntryEditor_TargetOpenRequested;
         Closing += OnClosing;
         Opened += OnOpened;
     }
@@ -121,7 +121,7 @@ public partial class MainWindow : Window
         Closing -= OnClosing;
         Opened -= OnOpened;
         EntryEditor.TargetPickerRequested -= EntryEditor_TargetPickerRequested;
-        EntryEditor.OpenTargetRequested -= EntryEditor_OpenTargetRequested;
+        _viewModel.EntryEditor.TargetOpenRequested -= EntryEditor_TargetOpenRequested;
         if (_desktopLifetime is not null)
         {
             _desktopLifetime.Exit -= OnDesktopExit;
@@ -268,35 +268,27 @@ public partial class MainWindow : Window
             return;
         }
 
-        using var editingLock = _viewModel.EntryEditor.DisableEditing();
+        Gamebook.Domain.EntryId? targetId = null;
         try
         {
-            await _windowOperationLifetime.TrackAsync(
-                ct => _uiOperationGuard.RunAsync(
-                    async innerCt =>
-                    {
-                        var target = await _dialogService.ShowPreviewAsync(
-                            this,
-                            _viewModel.EntryEditor.CreatePreview(),
-                            innerCt);
-                        if (target is not { } targetId)
+            using (_viewModel.EntryEditor.DisableEditing())
+            {
+                await _windowOperationLifetime.TrackAsync(
+                    ct => _uiOperationGuard.RunAsync(
+                        async innerCt =>
                         {
-                            return;
-                        }
+                            targetId = await _dialogService.ShowPreviewAsync(
+                                this,
+                                _viewModel.EntryEditor.CreatePreview(),
+                                innerCt);
+                        },
+                        ct));
+            }
 
-                        var opened = await _viewModel.EntryEditor.OpenPreviewChoiceAsync(
-                            new PreviewChoice(string.Empty, targetId),
-                            _editorNavigationService,
-                            LoadEntryAsync,
-                            _viewModel.SaveAsync,
-                            this,
-                            innerCt);
-                        if (opened)
-                        {
-                            SynchronizeTreeSelection();
-                        }
-                    },
-                    ct));
+            if (targetId is { } target)
+            {
+                _viewModel.EntryEditor.RequestTargetOpen(new PreviewChoice(string.Empty, target));
+            }
         }
         catch (OperationCanceledException) when (IsShuttingDown())
         {
@@ -545,7 +537,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void EntryEditor_OpenTargetRequested(object? sender, ChoiceDraftEventArgs e)
+    private async void EntryEditor_TargetOpenRequested(Gamebook.Domain.EntryId targetId)
     {
         if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
         {
@@ -559,9 +551,8 @@ public partial class MainWindow : Window
                 ct => _uiOperationGuard.RunAsync(
                     async innerCt =>
                     {
-                        opened = await _viewModel.EntryEditor.OpenTargetAsync(
-                            e.Choice,
-                            _editorNavigationService,
+                        opened = await _editorNavigationService.NavigateToAsync(
+                            targetId,
                             LoadEntryAsync,
                             _viewModel.SaveAsync,
                             this,

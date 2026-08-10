@@ -1,8 +1,11 @@
 using System.Collections.Immutable;
+using Avalonia.Headless.XUnit;
 using Gamebook.Application.Authoring;
 using Gamebook.Domain;
+using Gamebook.Editor;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
+using Gamebook.Infrastructure.Persistence;
 
 namespace Gamebook.Desktop.Tests.Editor;
 
@@ -115,7 +118,43 @@ public sealed class ChoiceEditingTests
     }
 
     [Fact]
-    public async Task OpenTargetAsync_routes_through_the_dirty_navigation_guard()
+    public void RequestTargetOpen_emits_a_choice_target_entry_id_intent_only_when_present()
+    {
+        var target = CreateEntryId("Act A", "Chapter 1", "Scene East", "2B");
+        var editor = CreateEditor(new FakeGamebookStore());
+        var choice = editor.AddChoice();
+        EntryId? requestedTarget = null;
+        editor.TargetOpenRequested += entryId => requestedTarget = entryId;
+
+        editor.RequestTargetOpen(choice);
+
+        Assert.Null(requestedTarget);
+
+        editor.SetChoiceTarget(choice, target);
+        editor.RequestTargetOpen(choice);
+
+        Assert.Equal(target, requestedTarget);
+    }
+
+    [Fact]
+    public void RequestTargetOpen_emits_a_preview_target_entry_id_intent_only_when_present()
+    {
+        var target = CreateEntryId("Act A", "Chapter 1", "Scene East", "2B");
+        var editor = CreateEditor(new FakeGamebookStore());
+        EntryId? requestedTarget = null;
+        editor.TargetOpenRequested += entryId => requestedTarget = entryId;
+
+        editor.RequestTargetOpen(new PreviewChoice("Continue", null));
+
+        Assert.Null(requestedTarget);
+
+        editor.RequestTargetOpen(new PreviewChoice("Continue", target));
+
+        Assert.Equal(target, requestedTarget);
+    }
+
+    [AvaloniaFact]
+    public async Task MainWindow_routes_a_choice_target_intent_through_the_dirty_navigation_guard()
     {
         var source = CreateEntry("2A", "Source.");
         var target = CreateEntry("2B", "Target.");
@@ -124,20 +163,25 @@ public sealed class ChoiceEditingTests
         var viewModel = new MainWindowViewModel(store, editor);
         var confirmation = new FakeDraftConfirmationService(UnsavedChangesDecision.Discard);
         var navigation = new EditorNavigationService(editor, confirmation);
+        var lifetime = new RecordingWindowOperationLifetime();
+        var dialogs = new NoOpDialogService();
+        _ = new Gamebook.Editor.MainWindow(
+            viewModel,
+            dialogs,
+            new Gamebook.Editor.UiOperationGuard(dialogs),
+            lifetime,
+            new GamebookDatabaseValidator(),
+            new GamebookDatabaseCreator(),
+            confirmation,
+            navigation);
         await viewModel.SelectEntryAsync(source.Id, TestContext.Current.CancellationToken);
         var choice = editor.AddChoice();
         editor.SetChoiceTarget(choice, target.Id);
         editor.Prose = "Unsaved.";
 
-        var opened = await editor.OpenTargetAsync(
-            choice,
-            navigation,
-            (id, ct) => viewModel.SelectEntryAsync(id, ct),
-            viewModel.SaveAsync,
-            owner: null,
-            TestContext.Current.CancellationToken);
+        editor.RequestTargetOpen(choice);
+        await lifetime.WaitForTrackedOperationAsync(TestContext.Current.CancellationToken);
 
-        Assert.True(opened);
         Assert.Equal(target.Id, viewModel.SelectedEntryId);
         Assert.Equal("Target.", editor.Prose);
         Assert.Equal(1, confirmation.Calls);
@@ -212,6 +256,36 @@ public sealed class ChoiceEditingTests
         {
             Calls++;
             return Task.FromResult(_decisions.Dequeue());
+        }
+    }
+
+    private sealed class NoOpDialogService : IDialogService
+    {
+        public Task ShowErrorAsync(string message, CancellationToken ct) => Task.CompletedTask;
+    }
+
+    private sealed class RecordingWindowOperationLifetime : IEditorWindowOperationLifetime
+    {
+        private readonly TaskCompletionSource<Task> _trackedOperation =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public CancellationToken OperationCancellationToken => CancellationToken.None;
+
+        public bool IsShutdownRequested => false;
+
+        public Task TrackAsync(Func<CancellationToken, Task> operation)
+        {
+            var trackedOperation = operation(CancellationToken.None);
+            _trackedOperation.TrySetResult(trackedOperation);
+            return trackedOperation;
+        }
+
+        public Task ShutdownAsync() => Task.CompletedTask;
+
+        public async Task WaitForTrackedOperationAsync(CancellationToken ct)
+        {
+            var operation = await _trackedOperation.Task.WaitAsync(ct);
+            await operation.WaitAsync(ct);
         }
     }
 }

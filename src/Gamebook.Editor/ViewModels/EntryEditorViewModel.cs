@@ -2,10 +2,8 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
-using Avalonia.Controls;
 using Gamebook.Application.Authoring;
 using Gamebook.Domain;
-using Gamebook.Editor.Services;
 
 namespace Gamebook.Editor.ViewModels;
 
@@ -39,6 +37,8 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    public event Action<EntryId>? TargetOpenRequested;
 
     public string Act
     {
@@ -329,40 +329,26 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
             });
     }
 
-    public Task<bool> OpenTargetAsync(
-        ChoiceDraftViewModel choice,
-        EditorNavigationService navigation,
-        Func<EntryId, CancellationToken, Task<bool>> loadEntryAsync,
-        Func<CancellationToken, Task<bool>> saveAsync,
-        Window? owner,
-        CancellationToken ct)
+    public void RequestTargetOpen(ChoiceDraftViewModel choice)
     {
         ArgumentNullException.ThrowIfNull(choice);
-        ArgumentNullException.ThrowIfNull(navigation);
-        ArgumentNullException.ThrowIfNull(loadEntryAsync);
-        ArgumentNullException.ThrowIfNull(saveAsync);
 
-        return choice.Target is EntryId target
-            ? navigation.NavigateToAsync(target, loadEntryAsync, saveAsync, owner, ct)
-            : Task.FromResult(false);
+        RequestTargetOpen(choice.Target);
     }
 
-    public Task<bool> OpenPreviewChoiceAsync(
-        PreviewChoice choice,
-        EditorNavigationService navigation,
-        Func<EntryId, CancellationToken, Task<bool>> loadEntryAsync,
-        Func<CancellationToken, Task<bool>> saveAsync,
-        Window? owner,
-        CancellationToken ct)
+    public void RequestTargetOpen(PreviewChoice choice)
     {
         ArgumentNullException.ThrowIfNull(choice);
-        ArgumentNullException.ThrowIfNull(navigation);
-        ArgumentNullException.ThrowIfNull(loadEntryAsync);
-        ArgumentNullException.ThrowIfNull(saveAsync);
 
-        return choice.Target is EntryId target
-            ? navigation.NavigateToAsync(target, loadEntryAsync, saveAsync, owner, ct)
-            : Task.FromResult(false);
+        RequestTargetOpen(choice.Target);
+    }
+
+    private void RequestTargetOpen(EntryId? target)
+    {
+        if (target is EntryId targetId)
+        {
+            TargetOpenRequested?.Invoke(targetId);
+        }
     }
 
     private static string FormatError(EditorError error) =>
