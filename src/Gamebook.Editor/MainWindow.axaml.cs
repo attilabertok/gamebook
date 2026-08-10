@@ -378,7 +378,7 @@ public partial class MainWindow : Window
                     {
                         var picker = await _viewModel.EntryEditor.CreateTargetPickerAsync(innerCt);
                         var dialog = new TargetPickerDialog { DataContext = picker };
-                        var result = await dialog.ShowDialog<TargetPickerDialogResult?>(this);
+                        var result = await dialog.ShowDialogAsync(this, innerCt);
                         if (result is not { } selection)
                         {
                             return;

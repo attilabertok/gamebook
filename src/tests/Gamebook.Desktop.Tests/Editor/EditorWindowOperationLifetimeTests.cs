@@ -1,11 +1,78 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Gamebook.Application;
 using Gamebook.Editor;
 using Gamebook.Editor.Services;
+using Gamebook.Editor.Views;
 
 namespace Gamebook.Desktop.Tests.Editor;
 
 public sealed class EditorWindowOperationLifetimeTests
 {
+    [Fact]
+    public async Task TargetPickerDialog_user_cancellation_returns_no_selection_without_a_close_request()
+    {
+        var dialogCompletion = new TaskCompletionSource<TargetPickerDialogResult?>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var closeRequests = 0;
+
+        var selection = TargetPickerDialog.AwaitResultAsync(
+            dialogCompletion.Task,
+            () => closeRequests++,
+            TestContext.Current.CancellationToken);
+
+        dialogCompletion.TrySetResult(null);
+
+        Assert.Null(await selection);
+        Assert.Equal(0, closeRequests);
+    }
+
+    [Fact]
+    public async Task TargetPickerDialog_shutdown_cancellation_closes_the_picker_and_releases_the_tracked_operation()
+    {
+        var dialogCompletion = new TaskCompletionSource<TargetPickerDialogResult?>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        using var lifetime = new EditorWindowOperationLifetime();
+        var closeRequests = 0;
+        var pickerOperation = lifetime.TrackAsync(
+            ct => TargetPickerDialog.AwaitResultAsync(
+                dialogCompletion.Task,
+                () =>
+                {
+                    closeRequests++;
+                    dialogCompletion.TrySetResult(null);
+                },
+                ct));
+
+        var shutdown = lifetime.ShutdownAsync();
+
+        await shutdown.WaitAsync(TestContext.Current.CancellationToken);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pickerOperation);
+        Assert.Equal(1, closeRequests);
+    }
+
+    [AvaloniaFact]
+    public async Task TargetPickerDialog_shutdown_closes_an_open_picker_without_user_action()
+    {
+        using var lifetime = new EditorWindowOperationLifetime();
+        var owner = new Window();
+        var dialog = new TargetPickerDialog();
+
+        owner.Show();
+        var pickerOperation = lifetime.TrackAsync(ct => dialog.ShowDialogAsync(owner, ct));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(dialog.IsVisible);
+
+        await lifetime.ShutdownAsync();
+        Dispatcher.UIThread.RunJobs();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pickerOperation);
+        Assert.False(dialog.IsVisible);
+        owner.Close();
+    }
+
     [Fact]
     public async Task SessionRootSwitchCoordinator_retains_the_active_root_on_candidate_failure_and_quiesces_an_inflight_save_before_promoting()
     {
