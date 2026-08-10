@@ -231,6 +231,49 @@ public sealed class GamebookDatabaseValidatorTests
         }
     }
 
+    [Theory]
+    [InlineData("view")]
+    [InlineData("foreign-key")]
+    [InlineData("primary-key")]
+    [InlineData("check-constraint")]
+    [InlineData("check-constraint-comment")]
+    [InlineData("partial-index")]
+    public async Task Validate_rejects_forged_current_migration_history_with_invalid_schema_metadata_without_mutating_database(
+        string corruption)
+    {
+        var testCases = new[] { false, true };
+
+        foreach (var forReader in testCases)
+        {
+            using var database = new SqliteTestDatabase(
+                $"InvalidSchemaMetadata_{corruption}_{forReader}");
+            await using (var context = database.CreateContext())
+            {
+                await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+            }
+
+            var appliedMigrations = await GetAppliedMigrationsAsync(database.DatabasePath);
+            await ApplySchemaCorruptionAsync(database.DatabasePath, corruption);
+            var schemaBeforeValidation = await GetSchemaAsync(database.DatabasePath);
+            var contentsBeforeValidation = await File.ReadAllBytesAsync(
+                database.DatabasePath,
+                TestContext.Current.CancellationToken);
+
+            var validator = new GamebookDatabaseValidator();
+            var result = forReader
+                ? await validator.ValidateForReader(database.DatabasePath, TestContext.Current.CancellationToken)
+                : await validator.ValidateForEditor(database.DatabasePath, TestContext.Current.CancellationToken);
+
+            var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
+            Assert.IsType<GamebookDatabaseInvalidSchema>(invalid.Error);
+            Assert.Equal(appliedMigrations, await GetAppliedMigrationsAsync(database.DatabasePath));
+            Assert.Equal(schemaBeforeValidation, await GetSchemaAsync(database.DatabasePath));
+            Assert.Equal(
+                contentsBeforeValidation,
+                await File.ReadAllBytesAsync(database.DatabasePath, TestContext.Current.CancellationToken));
+        }
+    }
+
     [Fact]
     public async Task ValidateForReader_rejects_a_current_schema_database_without_entries()
     {
@@ -307,6 +350,138 @@ public sealed class GamebookDatabaseValidatorTests
             StartEntryCode = "Start"
         });
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static async Task ApplySchemaCorruptionAsync(string databasePath, string corruption)
+    {
+        switch (corruption)
+        {
+            case "view":
+                await ExecuteAsync(databasePath, "DROP TABLE \"Entries\"", foreignKeys: false);
+                await ExecuteAsync(
+                    databasePath,
+                    """
+                    CREATE VIEW "Entries" AS
+                    SELECT
+                        '' AS "Act",
+                        '' AS "Chapter",
+                        '' AS "Scene",
+                        '' AS "Code"
+                    WHERE 0;
+                    """,
+                    foreignKeys: false);
+                return;
+
+            case "foreign-key":
+                await ExecuteAsync(databasePath, "DROP TABLE \"Paragraphs\"", foreignKeys: false);
+                await ExecuteAsync(
+                    databasePath,
+                    """
+                    CREATE TABLE "Paragraphs" (
+                        "Act" TEXT NOT NULL,
+                        "Chapter" TEXT NOT NULL,
+                        "Scene" TEXT NOT NULL,
+                        "EntryCode" TEXT NOT NULL,
+                        "Ordinal" INTEGER NOT NULL,
+                        "Text" TEXT NOT NULL,
+                        CONSTRAINT "PK_Paragraphs" PRIMARY KEY ("Act", "Chapter", "Scene", "EntryCode", "Ordinal")
+                    );
+                    """,
+                    foreignKeys: false);
+                return;
+
+            case "primary-key":
+                await RebuildGamebookConfigurationAsync(
+                    databasePath,
+                    includePrimaryKey: false,
+                    includeSingletonCheck: true);
+                return;
+
+            case "check-constraint":
+                await RebuildGamebookConfigurationAsync(
+                    databasePath,
+                    includePrimaryKey: true,
+                    includeSingletonCheck: false,
+                    includeSingletonCheckComment: false);
+                return;
+
+            case "check-constraint-comment":
+                await RebuildGamebookConfigurationAsync(
+                    databasePath,
+                    includePrimaryKey: true,
+                    includeSingletonCheck: false,
+                    includeSingletonCheckComment: true);
+                return;
+
+            case "partial-index":
+                await ExecuteAsync(
+                    databasePath,
+                    "DROP INDEX \"IX_Choices_TargetAct_TargetChapter_TargetScene_TargetEntryCode\"",
+                    foreignKeys: false);
+                await ExecuteAsync(
+                    databasePath,
+                    """
+                    CREATE INDEX "IX_Choices_TargetAct_TargetChapter_TargetScene_TargetEntryCode"
+                    ON "Choices" ("TargetAct", "TargetChapter", "TargetScene", "TargetEntryCode")
+                    WHERE "TargetAct" IS NOT NULL;
+                    """,
+                    foreignKeys: false);
+                return;
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(corruption));
+        }
+    }
+
+    private static async Task RebuildGamebookConfigurationAsync(
+        string databasePath,
+        bool includePrimaryKey,
+        bool includeSingletonCheck,
+        bool includeSingletonCheckComment = false)
+    {
+        await ExecuteAsync(databasePath, "DROP TABLE \"GamebookConfiguration\"", foreignKeys: false);
+
+        var primaryKey = includePrimaryKey
+            ? ", CONSTRAINT \"PK_GamebookConfiguration\" PRIMARY KEY (\"Id\")"
+            : string.Empty;
+        var singletonCheck = includeSingletonCheck
+            ? ", CONSTRAINT \"CK_GamebookConfiguration_Singleton\" CHECK (\"Id\" = 1)"
+            : string.Empty;
+        var singletonCheckComment = includeSingletonCheckComment
+            ? """
+              , -- CONSTRAINT "CK_GamebookConfiguration_Singleton" CHECK ("Id" = 1)
+              """
+            : string.Empty;
+        var startEntryConstraintSeparator = includeSingletonCheckComment ? string.Empty : ",";
+
+        await ExecuteAsync(
+            databasePath,
+            $"""
+            CREATE TABLE "GamebookConfiguration" (
+                "Id" INTEGER NOT NULL,
+                "StartAct" TEXT NULL,
+                "StartChapter" TEXT NULL,
+                "StartScene" TEXT NULL,
+                "StartEntryCode" TEXT NULL
+                {primaryKey}
+                {singletonCheck}{singletonCheckComment}{startEntryConstraintSeparator}
+                CONSTRAINT "CK_GamebookConfiguration_StartEntry" CHECK (
+                    ("StartAct" IS NULL AND "StartChapter" IS NULL AND "StartScene" IS NULL AND "StartEntryCode" IS NULL)
+                    OR ("StartAct" IS NOT NULL AND "StartChapter" IS NOT NULL AND "StartScene" IS NOT NULL AND "StartEntryCode" IS NOT NULL)
+                ),
+                CONSTRAINT "FK_GamebookConfiguration_Entries_StartAct_StartChapter_StartScene_StartEntryCode"
+                    FOREIGN KEY ("StartAct", "StartChapter", "StartScene", "StartEntryCode")
+                    REFERENCES "Entries" ("Act", "Chapter", "Scene", "Code") ON DELETE NO ACTION
+            );
+            """,
+            foreignKeys: false);
+        await ExecuteAsync(
+            databasePath,
+            """
+            CREATE INDEX "IX_GamebookConfiguration_StartAct_StartChapter_StartScene_StartEntryCode"
+            ON "GamebookConfiguration" ("StartAct", "StartChapter", "StartScene", "StartEntryCode");
+            """,
+            foreignKeys: false);
     }
 
     private static async Task<IReadOnlyList<string>> RemoveLastAppliedMigration(string databasePath)

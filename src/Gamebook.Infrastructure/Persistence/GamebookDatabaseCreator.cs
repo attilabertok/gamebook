@@ -6,6 +6,25 @@ namespace Gamebook.Infrastructure.Persistence;
 
 public sealed class GamebookDatabaseCreator
 {
+    private readonly Func<GamebookDbContext, CancellationToken, Task> _initializeDatabaseAsync;
+    private readonly Action<string> _cleanupPrivateDatabaseArtifacts;
+
+    public GamebookDatabaseCreator()
+        : this(InitializeDatabaseAsync, DeletePrivateDatabaseArtifacts)
+    {
+    }
+
+    internal GamebookDatabaseCreator(
+        Func<GamebookDbContext, CancellationToken, Task> initializeDatabaseAsync,
+        Action<string>? cleanupPrivateDatabaseArtifacts = null)
+    {
+        ArgumentNullException.ThrowIfNull(initializeDatabaseAsync);
+
+        _initializeDatabaseAsync = initializeDatabaseAsync;
+        _cleanupPrivateDatabaseArtifacts =
+            cleanupPrivateDatabaseArtifacts ?? DeletePrivateDatabaseArtifacts;
+    }
+
     public async Task<GamebookDatabaseCreationResult> Create(
         string databasePath,
         CancellationToken ct = default)
@@ -18,62 +37,96 @@ public sealed class GamebookDatabaseCreator
                 new GamebookDatabaseAlreadyExists(databasePath));
         }
 
-        var fileWasCreated = false;
+        string? privateDatabasePath = null;
+        var published = false;
 
         try
         {
-            await using (new FileStream(
-                databasePath,
-                FileMode.CreateNew,
-                FileAccess.ReadWrite,
-                FileShare.None,
-                bufferSize: 1,
-                FileOptions.Asynchronous))
-            {
-                fileWasCreated = true;
-            }
-        }
-        catch (IOException) when (File.Exists(databasePath))
-        {
-            return new GamebookDatabaseCreationResult.Failed(
-                new GamebookDatabaseAlreadyExists(databasePath));
-        }
-        catch (Exception)
-        {
-            return new GamebookDatabaseCreationResult.Failed(
-                new GamebookDatabaseCreationFailed(databasePath));
-        }
-
-        try
-        {
+            privateDatabasePath = CreatePrivateDatabase(databasePath);
             ct.ThrowIfCancellationRequested();
 
-            await using var context = CreateContext(databasePath);
-            await context.Database.MigrateAsync(ct);
-
-            var configuration = await context.GamebookConfiguration
-                .SingleOrDefaultAsync(
-                    entity => entity.Id == GamebookConfigurationEntity.SingletonId,
-                    ct);
-
-            if (configuration is null)
+            await using (var context = CreateContext(privateDatabasePath))
             {
-                context.GamebookConfiguration.Add(new GamebookConfigurationEntity());
-                await context.SaveChangesAsync(ct);
+                await _initializeDatabaseAsync(context, ct);
             }
 
+            ct.ThrowIfCancellationRequested();
+
+            try
+            {
+                File.Move(privateDatabasePath, databasePath, overwrite: false);
+            }
+            catch (IOException) when (File.Exists(databasePath))
+            {
+                return new GamebookDatabaseCreationResult.Failed(
+                    new GamebookDatabaseAlreadyExists(databasePath));
+            }
+
+            published = true;
             return new GamebookDatabaseCreationResult.Created(databasePath);
         }
         catch (OperationCanceledException)
         {
-            DeleteIncompleteDatabase(databasePath, fileWasCreated);
             throw;
         }
         catch (Exception)
         {
-            DeleteIncompleteDatabase(databasePath, fileWasCreated);
             return new GamebookDatabaseCreationResult.Failed(
                 new GamebookDatabaseCreationFailed(databasePath));
+        }
+        finally
+        {
+            if (!published && privateDatabasePath is not null)
+            {
+                TryDeletePrivateDatabaseArtifacts(privateDatabasePath);
+            }
+        }
+    }
+
+    private static async Task InitializeDatabaseAsync(GamebookDbContext context, CancellationToken ct)
+    {
+        await context.Database.MigrateAsync(ct);
+
+        var configuration = await context.GamebookConfiguration
+            .SingleOrDefaultAsync(
+                entity => entity.Id == GamebookConfigurationEntity.SingletonId,
+                ct);
+
+        if (configuration is null)
+        {
+            context.GamebookConfiguration.Add(new GamebookConfigurationEntity());
+            await context.SaveChangesAsync(ct);
+        }
+    }
+
+    private static string CreatePrivateDatabase(string databasePath)
+    {
+        var destinationPath = Path.GetFullPath(databasePath);
+        var directoryPath = Path.GetDirectoryName(destinationPath)!;
+
+        while (true)
+        {
+            var privateDatabasePath = Path.Combine(
+                directoryPath,
+                $".{Guid.NewGuid():N}.tmp");
+
+            try
+            {
+                using (new FileStream(
+                           privateDatabasePath,
+                           FileMode.CreateNew,
+                           FileAccess.ReadWrite,
+                           FileShare.None,
+                           bufferSize: 1,
+                           FileOptions.Asynchronous))
+                {
+                }
+
+                return privateDatabasePath;
+            }
+            catch (IOException) when (File.Exists(privateDatabasePath))
+            {
+            }
         }
     }
 
@@ -93,17 +146,35 @@ public sealed class GamebookDatabaseCreator
         return new GamebookDbContext(options);
     }
 
-    private static void DeleteIncompleteDatabase(string databasePath, bool fileWasCreated)
+    private void TryDeletePrivateDatabaseArtifacts(string privateDatabasePath)
     {
-        if (!fileWasCreated)
+        try
         {
-            return;
+            _cleanupPrivateDatabaseArtifacts(privateDatabasePath);
         }
+        catch
+        {
+        }
+    }
 
-        File.Delete(databasePath);
-        File.Delete($"{databasePath}-journal");
-        File.Delete($"{databasePath}-shm");
-        File.Delete($"{databasePath}-wal");
+    private static void DeletePrivateDatabaseArtifacts(string privateDatabasePath)
+    {
+        foreach (var artifactPath in new[]
+                 {
+                     privateDatabasePath,
+                     $"{privateDatabasePath}-journal",
+                     $"{privateDatabasePath}-shm",
+                     $"{privateDatabasePath}-wal"
+                 })
+        {
+            try
+            {
+                File.Delete(artifactPath);
+            }
+            catch
+            {
+            }
+        }
     }
 }
 
