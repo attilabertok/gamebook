@@ -19,9 +19,9 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
     private EntryId? _currentEntryId;
     private bool _isExistingEntry;
     private bool _isPlaceholder;
-    private bool _hasUnsavedChanges;
     private bool _suppressUnsavedChangeTracking;
     private ImmutableArray<SaveChoiceCommand> _loadedChoices = ImmutableArray<SaveChoiceCommand>.Empty;
+    private EntryDraftSnapshot _savedDraft = EntryDraftSnapshot.Empty;
     private long _loadVersion;
 
     public EntryEditorViewModel(
@@ -96,11 +96,9 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         private set => SetProperty(ref _isPlaceholder, value);
     }
 
-    public bool HasUnsavedChanges
-    {
-        get => _hasUnsavedChanges;
-        private set => SetProperty(ref _hasUnsavedChanges, value);
-    }
+    public bool IsDirty => !DraftsMatch(_savedDraft, CaptureDraft());
+
+    public bool HasUnsavedChanges => IsDirty;
 
     public async Task LoadAsync(EntryId id, CancellationToken ct)
     {
@@ -124,6 +122,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
     public void NewEntry()
     {
         Interlocked.Increment(ref _loadVersion);
+        var wasDirty = IsDirty;
         _suppressUnsavedChangeTracking = true;
         try
         {
@@ -141,7 +140,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         finally
         {
             _suppressUnsavedChangeTracking = false;
-            HasUnsavedChanges = false;
+            SetSavedDraft(CaptureDraft(), wasDirty);
         }
     }
 
@@ -176,6 +175,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     private void LoadExistingEntry(Entry entry)
     {
+        var wasDirty = IsDirty;
         _suppressUnsavedChangeTracking = true;
         try
         {
@@ -195,7 +195,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         finally
         {
             _suppressUnsavedChangeTracking = false;
-            HasUnsavedChanges = false;
+            SetSavedDraft(CaptureDraft(), wasDirty);
         }
     }
 
@@ -219,6 +219,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
             return false;
         }
 
+        var wasDirty = IsDirty;
         field = value;
         OnPropertyChanged(propertyName);
 
@@ -229,7 +230,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
                 or nameof(Code)
                 or nameof(Prose))
         {
-            HasUnsavedChanges = true;
+            NotifyDirtyStateChange(wasDirty);
         }
 
         return true;
@@ -237,4 +238,49 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+
+    private EntryDraftSnapshot CaptureDraft() =>
+        new(Act, Chapter, Scene, Code, Prose, _loadedChoices);
+
+    private void SetSavedDraft(EntryDraftSnapshot savedDraft, bool wasDirty)
+    {
+        _savedDraft = savedDraft;
+        NotifyDirtyStateChange(wasDirty);
+    }
+
+    private void NotifyDirtyStateChange(bool wasDirty)
+    {
+        if (wasDirty == IsDirty)
+        {
+            return;
+        }
+
+        OnPropertyChanged(nameof(IsDirty));
+        OnPropertyChanged(nameof(HasUnsavedChanges));
+    }
+
+    private static bool DraftsMatch(EntryDraftSnapshot left, EntryDraftSnapshot right) =>
+        left.Act == right.Act
+        && left.Chapter == right.Chapter
+        && left.Scene == right.Scene
+        && left.Code == right.Code
+        && left.Prose == right.Prose
+        && left.Choices.SequenceEqual(right.Choices);
+
+    private sealed record EntryDraftSnapshot(
+        string Act,
+        string Chapter,
+        string Scene,
+        string Code,
+        string Prose,
+        ImmutableArray<SaveChoiceCommand> Choices)
+    {
+        public static EntryDraftSnapshot Empty { get; } = new(
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            ImmutableArray<SaveChoiceCommand>.Empty);
+    }
 }

@@ -80,7 +80,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }
     }
 
-    public async Task SelectEntryAsync(EntryId id, CancellationToken ct)
+    public async Task<bool> SelectEntryAsync(EntryId id, CancellationToken ct)
     {
         var selectionVersion = Interlocked.Increment(ref _selectionVersion);
 
@@ -91,7 +91,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             if (selectionVersion == Volatile.Read(ref _selectionVersion))
             {
                 SelectedEntryId = id;
+                return true;
             }
+
+            return false;
         }
         finally
         {

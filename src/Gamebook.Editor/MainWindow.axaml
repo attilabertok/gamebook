@@ -13,6 +13,8 @@
                     Orientation="Horizontal"
                     Spacing="8"
                     Margin="0,0,0,16">
+            <Button Content="Back" Click="BackButton_Click" />
+            <Button Content="Forward" Click="ForwardButton_Click" />
             <Button Content="New" Click="NewButton_Click" />
             <Button Content="Save" Click="SaveButton_Click" />
             <Button Content="Open…" Click="OpenDatabaseButton_Click" />
@@ -22,7 +24,8 @@
         <Grid ColumnDefinitions="260,*" ColumnSpacing="16">
             <StackPanel Grid.Column="0" Spacing="8">
                 <TextBlock Text="Entries" FontWeight="SemiBold" />
-                <TreeView ItemsSource="{Binding Acts}"
+                <TreeView x:Name="EntryTree"
+                          ItemsSource="{Binding Acts}"
                           SelectionChanged="EntryTree_SelectionChanged">
                     <TreeView.DataTemplates>
                         <TreeDataTemplate DataType="vm:EntryTreeNodeViewModel"

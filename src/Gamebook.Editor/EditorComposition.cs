@@ -40,7 +40,7 @@ public static class EditorComposition
         services.AddTransient<SampleDataSeeder>();
         services.AddTransient<GamebookDatabaseValidator>();
         services.AddTransient<GamebookDatabaseCreator>();
-        services.AddTransient<EntryEditorViewModel>();
+        services.AddSingleton<EntryEditorViewModel>();
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<EditorNavigationService>();
         services.AddTransient<IDialogService, DialogService>();
