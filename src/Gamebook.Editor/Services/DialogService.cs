@@ -94,23 +94,28 @@ public sealed class DialogService : IDialogService
         };
 
         var owner = (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
-        using var registration = ct.Register(dialog.Close);
         ct.ThrowIfCancellationRequested();
 
         if (owner is not null && owner.IsVisible)
         {
             dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             ct.ThrowIfCancellationRequested();
-            await dialog.ShowDialog(owner);
+            _ = await ModalDialogOperation.AwaitResultAsync(
+                dialog.ShowDialog<object?>(owner),
+                () => Dispatcher.UIThread.Post(dialog.Close),
+                ct);
             return;
         }
 
         dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        dialog.Closed += (_, _) => closed.TrySetResult();
+        var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        dialog.Closed += (_, _) => closed.TrySetResult(true);
         ct.ThrowIfCancellationRequested();
         dialog.Show();
-        await closed.Task.WaitAsync(ct);
+        _ = await ModalDialogOperation.AwaitResultAsync(
+            closed.Task,
+            () => Dispatcher.UIThread.Post(dialog.Close),
+            ct);
     }
 
     public Task<bool> ConfirmDeleteEntryAsync(Window? owner, EntryId entryId, CancellationToken ct)

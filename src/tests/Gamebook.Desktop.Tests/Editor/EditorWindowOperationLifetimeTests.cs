@@ -6,6 +6,7 @@ using Gamebook.Application.Authoring;
 using Gamebook.Domain;
 using Gamebook.Editor;
 using Gamebook.Editor.Services;
+using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
 
 namespace Gamebook.Desktop.Tests.Editor;
@@ -102,7 +103,8 @@ public sealed class EditorWindowOperationLifetimeTests
     {
         var dialogCompletion = new TaskCompletionSource<TargetPickerDialogResult?>(
             TaskCreationOptions.RunContinuationsAsynchronously);
-        var queuedClose = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var closeQueued = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var closeExecuted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var lifetime = new EditorWindowOperationLifetime();
         Task<TargetPickerDialogResult?>? dialogOperation = null;
         var pickerOperation = lifetime.TrackAsync(
@@ -110,12 +112,16 @@ public sealed class EditorWindowOperationLifetimeTests
             {
                 dialogOperation = ModalDialogOperation.AwaitResultAsync(
                     dialogCompletion.Task,
-                    () => Dispatcher.UIThread.Post(
-                        () =>
-                        {
-                            queuedClose.TrySetResult();
-                            dialogCompletion.TrySetResult(null);
-                        }),
+                    () =>
+                    {
+                        closeQueued.TrySetResult();
+                        Dispatcher.UIThread.Post(
+                            () =>
+                            {
+                                closeExecuted.TrySetResult();
+                                dialogCompletion.TrySetResult(null);
+                            });
+                    },
                     ct);
                 return dialogOperation;
             });
@@ -123,14 +129,80 @@ public sealed class EditorWindowOperationLifetimeTests
         var shutdown = lifetime.ShutdownAsync();
 
         Assert.NotNull(dialogOperation);
+        Assert.True(closeQueued.Task.IsCompleted);
+        Assert.False(closeExecuted.Task.IsCompleted);
         Assert.False(dialogOperation.IsCompleted);
         Assert.False(shutdown.IsCompleted);
 
         Dispatcher.UIThread.RunJobs();
 
-        await queuedClose.Task.WaitAsync(TestContext.Current.CancellationToken);
+        await closeExecuted.Task.WaitAsync(TestContext.Current.CancellationToken);
         await shutdown.WaitAsync(TestContext.Current.CancellationToken);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pickerOperation);
+    }
+
+    [AvaloniaFact]
+    public async Task ShowErrorAsync_shutdown_waits_for_the_screen_dialog_to_close()
+    {
+        using var lifetime = new EditorWindowOperationLifetime();
+        var operation = lifetime.TrackAsync(
+            ct => new DialogService().ShowErrorAsync("Database locked.", ct));
+
+        Dispatcher.UIThread.RunJobs();
+
+        var shutdown = lifetime.ShutdownAsync();
+
+        Assert.False(shutdown.IsCompleted);
+
+        Dispatcher.UIThread.RunJobs();
+
+        await shutdown.WaitAsync(TestContext.Current.CancellationToken);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation);
+    }
+
+    [AvaloniaFact]
+    public async Task PreviewDialog_shutdown_waits_for_the_dialog_to_close()
+    {
+        using var lifetime = new EditorWindowOperationLifetime();
+        var owner = new Window();
+        owner.Show();
+        var operation = lifetime.TrackAsync(
+            ct => new DialogService().ShowPreviewAsync(
+                owner,
+                new EntryPreview(["Preview."], []),
+                ct));
+        Dispatcher.UIThread.RunJobs();
+
+        var shutdown = lifetime.ShutdownAsync();
+
+        Assert.False(shutdown.IsCompleted);
+
+        Dispatcher.UIThread.RunJobs();
+
+        await shutdown.WaitAsync(TestContext.Current.CancellationToken);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation);
+        owner.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task UnsavedChangesDialog_shutdown_waits_for_the_dialog_to_close()
+    {
+        using var lifetime = new EditorWindowOperationLifetime();
+        var owner = new Window();
+        owner.Show();
+        var operation = lifetime.TrackAsync(
+            ct => new EditorDraftConfirmationService().ConfirmUnsavedChangesAsync(owner, ct));
+        Dispatcher.UIThread.RunJobs();
+
+        var shutdown = lifetime.ShutdownAsync();
+
+        Assert.False(shutdown.IsCompleted);
+
+        Dispatcher.UIThread.RunJobs();
+
+        await shutdown.WaitAsync(TestContext.Current.CancellationToken);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation);
+        owner.Close();
     }
 
     [AvaloniaFact]
