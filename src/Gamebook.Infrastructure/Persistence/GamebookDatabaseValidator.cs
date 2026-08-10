@@ -60,6 +60,8 @@ public sealed class GamebookDatabaseValidator
                     new GamebookDatabaseMigrationsPending(pendingMigrations));
             }
 
+            await ValidateMappedSchemaAsync(context, ct);
+
             if (consumer is GamebookDatabaseConsumer.Reader)
             {
                 var readerValidation = await ValidateReaderDataAsync(context, ct);
@@ -156,6 +158,60 @@ public sealed class GamebookDatabaseValidator
         }
 
         return migrations;
+    }
+
+    private static async Task ValidateMappedSchemaAsync(GamebookDbContext context, CancellationToken ct)
+    {
+        _ = await context.Entries
+            .AsNoTracking()
+            .Select(entry => new { entry.Act, entry.Chapter, entry.Scene, entry.Code })
+            .Take(1)
+            .ToListAsync(ct);
+
+        _ = await context.Paragraphs
+            .AsNoTracking()
+            .Select(paragraph => new
+            {
+                paragraph.Act,
+                paragraph.Chapter,
+                paragraph.Scene,
+                paragraph.EntryCode,
+                paragraph.Ordinal,
+                paragraph.Text
+            })
+            .Take(1)
+            .ToListAsync(ct);
+
+        _ = await context.Choices
+            .AsNoTracking()
+            .Select(choice => new
+            {
+                choice.SourceAct,
+                choice.SourceChapter,
+                choice.SourceScene,
+                choice.SourceEntryCode,
+                choice.Ordinal,
+                choice.Text,
+                choice.TargetAct,
+                choice.TargetChapter,
+                choice.TargetScene,
+                choice.TargetEntryCode
+            })
+            .Take(1)
+            .ToListAsync(ct);
+
+        _ = await context.GamebookConfiguration
+            .AsNoTracking()
+            .Select(configuration => new
+            {
+                configuration.Id,
+                configuration.StartAct,
+                configuration.StartChapter,
+                configuration.StartScene,
+                configuration.StartEntryCode
+            })
+            .Take(1)
+            .ToListAsync(ct);
     }
 
     private static async Task<GamebookDatabaseValidationError?> ValidateReaderDataAsync(

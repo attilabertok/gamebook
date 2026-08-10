@@ -143,6 +143,44 @@ public sealed class GamebookDatabaseValidatorTests
     }
 
     [Fact]
+    public async Task Validate_rejects_current_migration_history_with_missing_mapped_tables_without_migrating_or_seeding()
+    {
+        var testCases = new[]
+        {
+            (ForReader: false, TableName: "Entries"),
+            (ForReader: false, TableName: "Paragraphs"),
+            (ForReader: false, TableName: "Choices"),
+            (ForReader: true, TableName: "Entries"),
+            (ForReader: true, TableName: "Paragraphs"),
+            (ForReader: true, TableName: "Choices")
+        };
+
+        foreach (var (forReader, tableName) in testCases)
+        {
+            using var database = new SqliteTestDatabase(
+                $"MissingMappedTable_{forReader}_{tableName}");
+            IReadOnlyList<string> appliedMigrations;
+            await using (var context = database.CreateContext())
+            {
+                await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+                appliedMigrations = (await context.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken)).ToArray();
+            }
+
+            await ExecuteAsync(database.DatabasePath, $"DROP TABLE \"{tableName}\"", foreignKeys: false);
+
+            var validator = new GamebookDatabaseValidator();
+            var result = forReader
+                ? await validator.ValidateForReader(database.DatabasePath, TestContext.Current.CancellationToken)
+                : await validator.ValidateForEditor(database.DatabasePath, TestContext.Current.CancellationToken);
+
+            var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
+            Assert.IsType<GamebookDatabaseInvalidSchema>(invalid.Error);
+            Assert.Equal(appliedMigrations, await GetAppliedMigrationsAsync(database.DatabasePath));
+            Assert.False(await TableExistsAsync(database.DatabasePath, tableName));
+        }
+    }
+
+    [Fact]
     public async Task ValidateForReader_rejects_a_current_schema_database_without_entries()
     {
         using var database = new SqliteTestDatabase(nameof(ValidateForReader_rejects_a_current_schema_database_without_entries));
@@ -241,6 +279,41 @@ public sealed class GamebookDatabaseValidatorTests
         await deleteCommand.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
 
         return migrations;
+    }
+
+    private static async Task<IReadOnlyList<string>> GetAppliedMigrationsAsync(string databasePath)
+    {
+        var migrations = new List<string>();
+        await using var connection = CreateConnection(databasePath, foreignKeys: true);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT \"MigrationId\" FROM \"__EFMigrationsHistory\" ORDER BY \"MigrationId\"";
+        await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
+
+        while (await reader.ReadAsync(TestContext.Current.CancellationToken))
+        {
+            migrations.Add(reader.GetString(0));
+        }
+
+        return migrations;
+    }
+
+    private static async Task<bool> TableExistsAsync(string databasePath, string tableName)
+    {
+        await using var connection = CreateConnection(databasePath, foreignKeys: true);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT EXISTS (
+                SELECT 1
+                FROM sqlite_master
+                WHERE type = 'table' AND name = $tableName
+            );
+            """;
+        command.Parameters.AddWithValue("$tableName", tableName);
+
+        return Convert.ToInt64(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken)) == 1;
     }
 
     private static async Task ExecuteAsync(
