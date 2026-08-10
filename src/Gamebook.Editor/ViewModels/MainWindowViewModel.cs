@@ -86,6 +86,20 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }
     }
 
+    public async Task RefreshTreeAsync(CancellationToken ct)
+    {
+        var refreshGeneration = Interlocked.Increment(ref _refreshGeneration);
+        var result = await _gamebookStore.LoadEntries(ct);
+        var entries = result.Match(
+            onSuccess: static value => value,
+            onFailure: error => throw new InvalidOperationException(FormatError(error)));
+
+        if (IsCurrentRefresh(refreshGeneration))
+        {
+            Acts = BuildTree(entries);
+        }
+    }
+
     public async Task<bool> SelectEntryAsync(EntryId id, CancellationToken ct)
     {
         var selectionVersion = Interlocked.Increment(ref _selectionVersion);

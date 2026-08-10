@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Views;
 using Gamebook.Infrastructure.Persistence;
 
 namespace Gamebook.Editor;
@@ -105,6 +106,8 @@ public partial class MainWindow : Window
         _desktopLifetime?.Exit += OnDesktopExit;
         InitializeComponent();
         DataContext = _viewModel;
+        EntryEditor.TargetPickerRequested += EntryEditor_TargetPickerRequested;
+        EntryEditor.OpenTargetRequested += EntryEditor_OpenTargetRequested;
         Closing += OnClosing;
         Opened += OnOpened;
     }
@@ -116,6 +119,8 @@ public partial class MainWindow : Window
     {
         Closing -= OnClosing;
         Opened -= OnOpened;
+        EntryEditor.TargetPickerRequested -= EntryEditor_TargetPickerRequested;
+        EntryEditor.OpenTargetRequested -= EntryEditor_OpenTargetRequested;
         if (_desktopLifetime is not null)
         {
             _desktopLifetime.Exit -= OnDesktopExit;
@@ -348,6 +353,84 @@ public partial class MainWindow : Window
                     ct));
 
             if (!navigated && !IsShuttingDown())
+            {
+                SynchronizeTreeSelection();
+            }
+        }
+        catch (OperationCanceledException) when (IsShuttingDown())
+        {
+        }
+    }
+
+    private async void EntryEditor_TargetPickerRequested(object? sender, ChoiceDraftEventArgs e)
+    {
+        if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
+        {
+            return;
+        }
+
+        using var editingLock = _viewModel.EntryEditor.DisableEditing();
+        try
+        {
+            await _windowOperationLifetime.TrackAsync(
+                ct => _uiOperationGuard.RunAsync(
+                    async innerCt =>
+                    {
+                        var picker = await _viewModel.EntryEditor.CreateTargetPickerAsync(innerCt);
+                        var dialog = new TargetPickerDialog { DataContext = picker };
+                        var result = await dialog.ShowDialog<TargetPickerDialogResult?>(this);
+                        if (result is not { } selection)
+                        {
+                            return;
+                        }
+
+                        if (selection.CreatePlaceholder)
+                        {
+                            if (await _viewModel.EntryEditor.CreateMissingTargetAsync(
+                                e.Choice,
+                                selection.EntryId,
+                                innerCt))
+                            {
+                                await _viewModel.RefreshTreeAsync(innerCt);
+                            }
+
+                            return;
+                        }
+
+                        _viewModel.EntryEditor.SetChoiceTarget(e.Choice, selection.EntryId);
+                    },
+                    ct));
+        }
+        catch (OperationCanceledException) when (IsShuttingDown())
+        {
+        }
+    }
+
+    private async void EntryEditor_OpenTargetRequested(object? sender, ChoiceDraftEventArgs e)
+    {
+        if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
+        {
+            return;
+        }
+
+        try
+        {
+            var opened = false;
+            await _windowOperationLifetime.TrackAsync(
+                ct => _uiOperationGuard.RunAsync(
+                    async innerCt =>
+                    {
+                        opened = await _viewModel.EntryEditor.OpenTargetAsync(
+                            e.Choice,
+                            _editorNavigationService,
+                            LoadEntryAsync,
+                            _viewModel.SaveAsync,
+                            this,
+                            innerCt);
+                    },
+                    ct));
+
+            if (opened)
             {
                 SynchronizeTreeSelection();
             }

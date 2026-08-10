@@ -434,8 +434,11 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
     public Task<Result<ImmutableArray<EntryId>, EditorError>> GetEntryIds(CancellationToken ct) =>
         Task.FromResult(Result<ImmutableArray<EntryId>, EditorError>.Success(_entries.Keys.ToImmutableArray()));
 
-    public Task<Result<Unit, EditorError>> CreateEntryIfAbsent(Entry entry, CancellationToken ct) =>
-        Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
+    public Task<Result<Unit, EditorError>> CreateEntryIfAbsent(Entry entry, CancellationToken ct)
+    {
+        _entries.TryAdd(entry.Id, entry);
+        return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
+    }
 
     public async Task<Result<Unit, EditorError>> SaveEntry(Entry entry, CancellationToken ct)
     {

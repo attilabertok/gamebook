@@ -40,7 +40,8 @@
                 </TreeView>
             </StackPanel>
 
-            <views:EntryEditorView Grid.Column="1"
+            <views:EntryEditorView x:Name="EntryEditor"
+                                   Grid.Column="1"
                                    DataContext="{Binding EntryEditor}" />
         </Grid>
     </DockPanel>
