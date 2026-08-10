@@ -30,13 +30,15 @@ public partial class ConfirmationDialog : Window
 
     public string ConfirmationText { get; private set; } = string.Empty;
 
-    internal async Task<bool> ShowDialogAsync(Window owner, CancellationToken ct)
+    internal Task<bool> ShowDialogAsync(Window owner, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ct.ThrowIfCancellationRequested();
 
-        using var registration = ct.Register(() => Dispatcher.UIThread.Post(() => Close(false)));
-        return await ShowDialog<bool>(owner).WaitAsync(ct);
+        return TargetPickerDialog.AwaitResultAsync(
+            ShowDialog<bool>(owner),
+            () => Dispatcher.UIThread.Post(() => Close(false)),
+            ct);
     }
 
     private void ConfirmButton_Click(object? sender, RoutedEventArgs e) => Close(true);

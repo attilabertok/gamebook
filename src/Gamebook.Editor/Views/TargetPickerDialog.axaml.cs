@@ -42,8 +42,8 @@ public partial class TargetPickerDialog : Window
             ct);
     }
 
-    internal static Task<TargetPickerDialogResult?> AwaitResultAsync(
-        Task<TargetPickerDialogResult?> dialogTask,
+    internal static Task<T> AwaitResultAsync<T>(
+        Task<T> dialogTask,
         Action requestClose,
         CancellationToken ct)
     {
@@ -55,18 +55,18 @@ public partial class TargetPickerDialog : Window
             return dialogTask;
         }
 
-        var completion = new TaskCompletionSource<TargetPickerDialogResult?>(
+        var completion = new TaskCompletionSource<T>(
             TaskCreationOptions.RunContinuationsAsynchronously);
-        var state = new CancellationAwareDialogState(dialogTask, completion, requestClose, ct);
+        var state = new CancellationAwareDialogState<T>(dialogTask, completion, requestClose, ct);
 
         state.Registration = ct.Register(
-            static stateObject => ((CancellationAwareDialogState)stateObject!).Cancel(),
+            static stateObject => ((CancellationAwareDialogState<T>)stateObject!).Cancel(),
             state);
 
         dialogTask.ContinueWith(
             static (task, stateObject) =>
             {
-                var state = (CancellationAwareDialogState)stateObject!;
+                var state = (CancellationAwareDialogState<T>)stateObject!;
                 state.Registration.Dispose();
 
                 if (!state.TryComplete())
@@ -97,17 +97,17 @@ public partial class TargetPickerDialog : Window
         return completion.Task;
     }
 
-    private sealed class CancellationAwareDialogState(
-        Task<TargetPickerDialogResult?> dialogTask,
-        TaskCompletionSource<TargetPickerDialogResult?> completion,
+    private sealed class CancellationAwareDialogState<T>(
+        Task<T> dialogTask,
+        TaskCompletionSource<T> completion,
         Action requestClose,
         CancellationToken cancellationToken)
     {
         private int _completionGate;
 
-        public Task<TargetPickerDialogResult?> DialogTask { get; } = dialogTask;
+        public Task<T> DialogTask { get; } = dialogTask;
 
-        public TaskCompletionSource<TargetPickerDialogResult?> Completion { get; } = completion;
+        public TaskCompletionSource<T> Completion { get; } = completion;
 
         public Action RequestClose { get; } = requestClose;
 

@@ -48,13 +48,15 @@ public partial class InboundReferencesDialog : Window
         Close(reference.SourceEntryId);
     }
 
-    internal async Task<EntryId?> ShowDialogAsync(Window owner, CancellationToken ct)
+    internal Task<EntryId?> ShowDialogAsync(Window owner, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ct.ThrowIfCancellationRequested();
 
-        using var registration = ct.Register(() => Dispatcher.UIThread.Post(Close));
-        return await ShowDialog<EntryId?>(owner).WaitAsync(ct);
+        return TargetPickerDialog.AwaitResultAsync(
+            ShowDialog<EntryId?>(owner),
+            () => Dispatcher.UIThread.Post(Close),
+            ct);
     }
 
     private void OpenReferenceButton_Click(object? sender, RoutedEventArgs e)

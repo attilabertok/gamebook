@@ -2,6 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Gamebook.Application;
+using Gamebook.Application.Authoring;
+using Gamebook.Domain;
 using Gamebook.Editor;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.Views;
@@ -69,6 +71,60 @@ public sealed class EditorWindowOperationLifetimeTests
         Dispatcher.UIThread.RunJobs();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pickerOperation);
+        Assert.False(dialog.IsVisible);
+        owner.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task ConfirmationDialog_shutdown_closes_an_open_dialog_and_releases_the_tracked_operation()
+    {
+        using var lifetime = new EditorWindowOperationLifetime();
+        var owner = new Window();
+        var dialog = new ConfirmationDialog("Delete entry", "Delete this entry?", "Delete");
+
+        owner.Show();
+        var confirmationOperation = lifetime.TrackAsync(ct => dialog.ShowDialogAsync(owner, ct));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(dialog.IsVisible);
+
+        await lifetime.ShutdownAsync();
+        Dispatcher.UIThread.RunJobs();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => confirmationOperation);
+        Assert.False(dialog.IsVisible);
+        owner.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task InboundReferencesDialog_shutdown_closes_an_open_dialog_and_releases_the_tracked_operation()
+    {
+        using var lifetime = new EditorWindowOperationLifetime();
+        var owner = new Window();
+        var target = new EntryId(
+            new ActId("Act A"),
+            new ChapterId("Chapter 1"),
+            new SceneId("Scene East"),
+            new EntryCode("2A"));
+        var source = new EntryId(
+            new ActId("Act A"),
+            new ChapterId("Chapter 1"),
+            new SceneId("Scene East"),
+            new EntryCode("2B"));
+        var dialog = new InboundReferencesDialog(
+            target,
+            [new EntryReference(source, "Open the library")]);
+
+        owner.Show();
+        var inboundReferencesOperation = lifetime.TrackAsync(ct => dialog.ShowDialogAsync(owner, ct));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(dialog.IsVisible);
+
+        await lifetime.ShutdownAsync();
+        Dispatcher.UIThread.RunJobs();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => inboundReferencesOperation);
         Assert.False(dialog.IsVisible);
         owner.Close();
     }
