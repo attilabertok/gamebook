@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Gamebook.Editor;
 
 namespace Gamebook.Editor.Views;
 
@@ -35,7 +36,7 @@ public partial class ConfirmationDialog : Window
         ArgumentNullException.ThrowIfNull(owner);
         ct.ThrowIfCancellationRequested();
 
-        return TargetPickerDialog.AwaitResultAsync(
+        return ModalDialogOperation.AwaitResultAsync(
             ShowDialog<bool>(owner),
             () => Dispatcher.UIThread.Post(() => Close(false)),
             ct);

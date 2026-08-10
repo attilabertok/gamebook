@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Gamebook.Editor;
 using Gamebook.Editor.ViewModels;
 
 namespace Gamebook.Editor.Views;
@@ -36,104 +37,10 @@ public partial class TargetPickerDialog : Window
         ArgumentNullException.ThrowIfNull(owner);
         ct.ThrowIfCancellationRequested();
 
-        return AwaitResultAsync(
+        return ModalDialogOperation.AwaitResultAsync(
             ShowDialog<TargetPickerDialogResult?>(owner),
             () => Dispatcher.UIThread.Post(() => Close()),
             ct);
-    }
-
-    internal static Task<T> AwaitResultAsync<T>(
-        Task<T> dialogTask,
-        Action requestClose,
-        CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(dialogTask);
-        ArgumentNullException.ThrowIfNull(requestClose);
-
-        if (!ct.CanBeCanceled || dialogTask.IsCompleted)
-        {
-            return dialogTask;
-        }
-
-        var completion = new TaskCompletionSource<T>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var state = new CancellationAwareDialogState<T>(dialogTask, completion, requestClose, ct);
-
-        state.Registration = ct.Register(
-            static stateObject => ((CancellationAwareDialogState<T>)stateObject!).Cancel(),
-            state);
-
-        dialogTask.ContinueWith(
-            static (task, stateObject) =>
-            {
-                var state = (CancellationAwareDialogState<T>)stateObject!;
-                state.Registration.Dispose();
-
-                if (!state.TryComplete())
-                {
-                    _ = task.Exception;
-                    return;
-                }
-
-                if (task.IsFaulted)
-                {
-                    state.Completion.TrySetException(task.Exception!.InnerExceptions);
-                    return;
-                }
-
-                if (task.IsCanceled)
-                {
-                    state.Completion.TrySetCanceled();
-                    return;
-                }
-
-                state.Completion.TrySetResult(task.Result);
-            },
-            state,
-            CancellationToken.None,
-            TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
-
-        return completion.Task;
-    }
-
-    private sealed class CancellationAwareDialogState<T>(
-        Task<T> dialogTask,
-        TaskCompletionSource<T> completion,
-        Action requestClose,
-        CancellationToken cancellationToken)
-    {
-        private int _completionGate;
-
-        public Task<T> DialogTask { get; } = dialogTask;
-
-        public TaskCompletionSource<T> Completion { get; } = completion;
-
-        public Action RequestClose { get; } = requestClose;
-
-        public CancellationToken CancellationToken { get; } = cancellationToken;
-
-        public CancellationTokenRegistration Registration { get; set; }
-
-        public bool TryComplete() =>
-            Interlocked.CompareExchange(ref _completionGate, 1, 0) == 0;
-
-        public void Cancel()
-        {
-            if (DialogTask.IsCompleted || !TryComplete())
-            {
-                return;
-            }
-
-            try
-            {
-                RequestClose();
-            }
-            finally
-            {
-                Completion.TrySetCanceled(CancellationToken);
-            }
-        }
     }
 }
 

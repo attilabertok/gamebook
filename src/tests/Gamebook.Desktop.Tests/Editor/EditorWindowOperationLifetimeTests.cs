@@ -19,12 +19,32 @@ public sealed class EditorWindowOperationLifetimeTests
             TaskCreationOptions.RunContinuationsAsynchronously);
         var closeRequests = 0;
 
-        var selection = TargetPickerDialog.AwaitResultAsync(
+        var selection = ModalDialogOperation.AwaitResultAsync(
             dialogCompletion.Task,
             () => closeRequests++,
             TestContext.Current.CancellationToken);
 
         dialogCompletion.TrySetResult(null);
+
+        Assert.Null(await selection);
+        Assert.Equal(0, closeRequests);
+    }
+
+    [Fact]
+    public async Task TargetPickerDialog_user_close_wins_over_later_shutdown_cancellation()
+    {
+        var dialogCompletion = new TaskCompletionSource<TargetPickerDialogResult?>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        using var shutdown = new CancellationTokenSource();
+        var closeRequests = 0;
+
+        var selection = ModalDialogOperation.AwaitResultAsync(
+            dialogCompletion.Task,
+            () => closeRequests++,
+            shutdown.Token);
+
+        dialogCompletion.TrySetResult(null);
+        shutdown.Cancel();
 
         Assert.Null(await selection);
         Assert.Equal(0, closeRequests);
@@ -38,7 +58,7 @@ public sealed class EditorWindowOperationLifetimeTests
         using var lifetime = new EditorWindowOperationLifetime();
         var closeRequests = 0;
         var pickerOperation = lifetime.TrackAsync(
-            ct => TargetPickerDialog.AwaitResultAsync(
+            ct => ModalDialogOperation.AwaitResultAsync(
                 dialogCompletion.Task,
                 () =>
                 {
@@ -52,6 +72,65 @@ public sealed class EditorWindowOperationLifetimeTests
         await shutdown.WaitAsync(TestContext.Current.CancellationToken);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pickerOperation);
         Assert.Equal(1, closeRequests);
+    }
+
+    [Fact]
+    public async Task TargetPickerDialog_shutdown_cancellation_completes_after_the_dialog_closes()
+    {
+        var dialogCompletion = new TaskCompletionSource<TargetPickerDialogResult?>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        using var shutdown = new CancellationTokenSource();
+        var closeRequests = 0;
+
+        var selection = ModalDialogOperation.AwaitResultAsync(
+            dialogCompletion.Task,
+            () => closeRequests++,
+            shutdown.Token);
+
+        shutdown.Cancel();
+
+        Assert.Equal(1, closeRequests);
+        Assert.False(selection.IsCompleted);
+
+        dialogCompletion.TrySetResult(null);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => selection);
+    }
+
+    [AvaloniaFact]
+    public async Task TargetPickerDialog_shutdown_waits_for_a_queued_close_before_releasing_the_tracked_operation()
+    {
+        var dialogCompletion = new TaskCompletionSource<TargetPickerDialogResult?>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var queuedClose = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var lifetime = new EditorWindowOperationLifetime();
+        Task<TargetPickerDialogResult?>? dialogOperation = null;
+        var pickerOperation = lifetime.TrackAsync(
+            ct =>
+            {
+                dialogOperation = ModalDialogOperation.AwaitResultAsync(
+                    dialogCompletion.Task,
+                    () => Dispatcher.UIThread.Post(
+                        () =>
+                        {
+                            queuedClose.TrySetResult();
+                            dialogCompletion.TrySetResult(null);
+                        }),
+                    ct);
+                return dialogOperation;
+            });
+
+        var shutdown = lifetime.ShutdownAsync();
+
+        Assert.NotNull(dialogOperation);
+        Assert.False(dialogOperation.IsCompleted);
+        Assert.False(shutdown.IsCompleted);
+
+        Dispatcher.UIThread.RunJobs();
+
+        await queuedClose.Task.WaitAsync(TestContext.Current.CancellationToken);
+        await shutdown.WaitAsync(TestContext.Current.CancellationToken);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pickerOperation);
     }
 
     [AvaloniaFact]

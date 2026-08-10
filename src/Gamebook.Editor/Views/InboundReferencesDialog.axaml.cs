@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Gamebook.Application.Authoring;
 using Gamebook.Domain;
+using Gamebook.Editor;
 
 namespace Gamebook.Editor.Views;
 
@@ -53,7 +54,7 @@ public partial class InboundReferencesDialog : Window
         ArgumentNullException.ThrowIfNull(owner);
         ct.ThrowIfCancellationRequested();
 
-        return TargetPickerDialog.AwaitResultAsync(
+        return ModalDialogOperation.AwaitResultAsync(
             ShowDialog<EntryId?>(owner),
             () => Dispatcher.UIThread.Post(Close),
             ct);

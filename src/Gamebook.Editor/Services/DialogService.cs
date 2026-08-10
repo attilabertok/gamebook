@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Gamebook.Application.Authoring;
 using Gamebook.Domain;
+using Gamebook.Editor;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
 
@@ -229,8 +230,10 @@ public sealed class DialogService : IDialogService
             }
         };
 
-        using var registration = ct.Register(() => Dispatcher.UIThread.Post(dialog.Close));
-        return await dialog.ShowDialog<EntryId?>(owner).WaitAsync(ct);
+        return await ModalDialogOperation.AwaitResultAsync(
+            dialog.ShowDialog<EntryId?>(owner),
+            () => Dispatcher.UIThread.Post(dialog.Close),
+            ct);
     }
 
     private static string FormatEntryId(EntryId id) =>
@@ -301,21 +304,26 @@ internal sealed class EditorDraftConfirmationService : IEditorDraftConfirmationS
             }
         };
 
-        using var registration = ct.Register(() => dialog.Close(false));
         ct.ThrowIfCancellationRequested();
 
         if (owner is not null && owner.IsVisible)
         {
             dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            _ = await dialog.ShowDialog<bool>(owner).WaitAsync(ct);
+            _ = await ModalDialogOperation.AwaitResultAsync(
+                dialog.ShowDialog<bool>(owner),
+                () => Dispatcher.UIThread.Post(() => dialog.Close(false)),
+                ct);
             return decision;
         }
 
         dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        dialog.Closed += (_, _) => closed.TrySetResult();
+        var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        dialog.Closed += (_, _) => closed.TrySetResult(true);
         dialog.Show();
-        await closed.Task.WaitAsync(ct);
+        _ = await ModalDialogOperation.AwaitResultAsync(
+            closed.Task,
+            () => Dispatcher.UIThread.Post(() => dialog.Close(false)),
+            ct);
         return decision;
     }
 
@@ -369,21 +377,26 @@ internal sealed class EditorDraftConfirmationService : IEditorDraftConfirmationS
             }
         };
 
-        using var registration = ct.Register(() => dialog.Close(false));
         ct.ThrowIfCancellationRequested();
 
         if (owner is not null && owner.IsVisible)
         {
             dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            _ = await dialog.ShowDialog<bool>(owner).WaitAsync(ct);
+            _ = await ModalDialogOperation.AwaitResultAsync(
+                dialog.ShowDialog<bool>(owner),
+                () => Dispatcher.UIThread.Post(() => dialog.Close(false)),
+                ct);
             return discard;
         }
 
         dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        dialog.Closed += (_, _) => closed.TrySetResult();
+        var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        dialog.Closed += (_, _) => closed.TrySetResult(true);
         dialog.Show();
-        await closed.Task.WaitAsync(ct);
+        _ = await ModalDialogOperation.AwaitResultAsync(
+            closed.Task,
+            () => Dispatcher.UIThread.Post(() => dialog.Close(false)),
+            ct);
         return discard;
     }
 }
