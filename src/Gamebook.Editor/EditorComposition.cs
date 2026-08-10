@@ -6,6 +6,7 @@ using Gamebook.Application.Authoring;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;
+using Gamebook.UI;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -46,7 +47,7 @@ public static class EditorComposition
         services.AddTransient<IDialogService, DialogService>();
         services.AddTransient<IEditorDraftConfirmationService, EditorDraftConfirmationService>();
         services.AddTransient<UiOperationGuard>();
-        services.AddSingleton<IEditorWindowOperationLifetime, EditorWindowOperationLifetime>();
+        services.AddSingleton<IWindowOperationLifetime, WindowOperationLifetime>();
         services.AddTransient<MainWindow>();
 
         return services.BuildServiceProvider(new ServiceProviderOptions
@@ -92,10 +93,10 @@ public static class EditorComposition
             serviceProvider = createServiceProvider();
             initializeDatabase(serviceProvider);
             var window = resolveMainWindow(serviceProvider);
-            var windowLifetime = serviceProvider.GetRequiredService<IEditorWindowOperationLifetime>();
+            var windowLifetime = serviceProvider.GetRequiredService<IWindowOperationLifetime>();
             return EditorStartupResult<TWindow>.Success(
                 serviceProvider,
-                new EditorServiceProviderHost(serviceProvider, windowLifetime),
+                new ServiceProviderHost(serviceProvider, windowLifetime),
                 window);
         }
         catch (Exception exception)
@@ -164,7 +165,7 @@ public static class EditorComposition
 
 public sealed record EditorStartupResult<TWindow>(
     ServiceProvider? ServiceProvider,
-    EditorServiceProviderHost? ServiceProviderHost,
+    ServiceProviderHost? ServiceProviderHost,
     TWindow? Window,
     string? FailureMessage)
 {
@@ -172,7 +173,7 @@ public sealed record EditorStartupResult<TWindow>(
 
     public static EditorStartupResult<TWindow> Success(
         ServiceProvider serviceProvider,
-        EditorServiceProviderHost serviceProviderHost,
+        ServiceProviderHost serviceProviderHost,
         TWindow window)
     {
         ArgumentNullException.ThrowIfNull(serviceProvider);

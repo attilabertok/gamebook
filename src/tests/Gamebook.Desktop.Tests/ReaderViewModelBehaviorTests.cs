@@ -3,6 +3,7 @@ using Gamebook.Application;
 using Gamebook.Desktop;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
+using Gamebook.UI;
 
 namespace Gamebook.Desktop.Tests;
 
@@ -265,7 +266,7 @@ public sealed class ReaderViewModelBehaviorTests
             .WithDelayedEntry(branch.Id);
         var provider = new FakeDisposableProvider(events);
         var lifetime = new WindowOperationLifetime();
-        var providerHost = new DesktopServiceProviderHost(provider, lifetime);
+        var providerHost = new ServiceProviderHost(provider, lifetime);
         var store = new BlockingRollbackStartEntryStore(opening.Id, provider, events);
         var viewModel = new MainWindowViewModel(new ReaderController(source), source, store);
         var initialization = lifetime.TrackAsync(ct => viewModel.InitializeAsync(branch.Id, ct));

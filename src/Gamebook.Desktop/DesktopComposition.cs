@@ -1,5 +1,6 @@
 using Avalonia.Layout;
 using Avalonia.Media;
+using Gamebook.UI;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -89,7 +90,7 @@ internal static class DesktopComposition
             var windowLifetime = serviceProvider.GetRequiredService<IWindowOperationLifetime>();
             return DesktopStartupResult<TWindow>.Success(
                 serviceProvider,
-                new DesktopServiceProviderHost(serviceProvider, windowLifetime),
+                new ServiceProviderHost(serviceProvider, windowLifetime),
                 window);
         }
         catch (Exception exception)
@@ -154,13 +155,13 @@ internal static class DesktopComposition
 
 internal sealed record DesktopStartupResult<TWindow>(
     ServiceProvider? ServiceProvider,
-    DesktopServiceProviderHost? ServiceProviderHost,
+    ServiceProviderHost? ServiceProviderHost,
     TWindow? Window,
     string? FailureMessage)
 {
     public static DesktopStartupResult<TWindow> Success(
         ServiceProvider serviceProvider,
-        DesktopServiceProviderHost serviceProviderHost,
+        ServiceProviderHost serviceProviderHost,
         TWindow window)
     {
         ArgumentNullException.ThrowIfNull(serviceProvider);

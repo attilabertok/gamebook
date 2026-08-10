@@ -1,11 +1,12 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Gamebook.UI;
 
 namespace Gamebook.Desktop;
 
 public partial class App : Avalonia.Application
 {
-    private readonly Dictionary<Window, DesktopServiceProviderHost> serviceProviderHosts = [];
+    private readonly Dictionary<Window, ServiceProviderHost> serviceProviderHosts = [];
     private readonly Dictionary<Window, TaskCompletionSource> windowClosedCompletions = [];
     private readonly HashSet<Window> replacementWindows = [];
     private Window? activeWindow;
@@ -41,7 +42,7 @@ public partial class App : Avalonia.Application
 
     private WindowRoot ActivateWindow(
         Window window,
-        DesktopServiceProviderHost serviceProviderHost,
+        ServiceProviderHost serviceProviderHost,
         IClassicDesktopStyleApplicationLifetime desktop)
     {
         if (window is not MainWindow mainWindow)
@@ -179,5 +180,5 @@ public partial class App : Avalonia.Application
         }
     }
 
-    private sealed record WindowRoot(MainWindow Window, DesktopServiceProviderHost ServiceProviderHost);
+    private sealed record WindowRoot(MainWindow Window, ServiceProviderHost ServiceProviderHost);
 }

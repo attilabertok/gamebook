@@ -1,4 +1,4 @@
-namespace Gamebook.Desktop.Shared;
+namespace Gamebook.UI;
 
 public static class ModalDialogOperation
 {

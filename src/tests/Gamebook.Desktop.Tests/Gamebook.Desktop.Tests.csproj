@@ -29,7 +29,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Gamebook.Desktop\Gamebook.Desktop.csproj" />
-    <ProjectReference Include="..\..\Gamebook.Desktop.Shared\Gamebook.Desktop.Shared.csproj" />
+    <ProjectReference Include="..\..\Gamebook.UI\Gamebook.UI.csproj" />
     <ProjectReference Include="..\..\Gamebook.Editor\Gamebook.Editor.csproj" />
     <ProjectReference Include="..\..\Gamebook.Application\Gamebook.Application.csproj" />
     <ProjectReference Include="..\..\Gamebook.Domain\Gamebook.Domain.csproj" />

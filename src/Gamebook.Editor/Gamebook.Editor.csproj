@@ -25,7 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Gamebook.Application\Gamebook.Application.csproj" />
-    <ProjectReference Include="..\Gamebook.Desktop.Shared\Gamebook.Desktop.Shared.csproj" />
+    <ProjectReference Include="..\Gamebook.UI\Gamebook.UI.csproj" />
     <ProjectReference Include="..\Gamebook.Infrastructure\Gamebook.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

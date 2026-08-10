@@ -2,9 +2,11 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Gamebook.Desktop;
+using Gamebook.UI;
 
 namespace Gamebook.Desktop.Tests;
 
+[Collection(nameof(AvaloniaTestCollection))]
 public sealed class DialogWindowHostTests
 {
     [Fact]

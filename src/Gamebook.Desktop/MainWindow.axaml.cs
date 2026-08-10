@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Gamebook.UI;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Desktop.Views;
 using Gamebook.Infrastructure.Persistence;

@@ -3,12 +3,13 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Gamebook.Application;
+using Gamebook.UI;
 
 namespace Gamebook.Editor;
 
 public partial class App : Avalonia.Application
 {
-    private readonly Dictionary<Window, EditorServiceProviderHost> serviceProviderHosts = [];
+    private readonly Dictionary<Window, ServiceProviderHost> serviceProviderHosts = [];
     private readonly Dictionary<Window, TaskCompletionSource> windowClosedCompletions = [];
     private readonly HashSet<Window> replacementWindows = [];
     private Window? activeWindow;
@@ -44,7 +45,7 @@ public partial class App : Avalonia.Application
 
     private WindowRoot ActivateWindow(
         MainWindow window,
-        EditorServiceProviderHost serviceProviderHost,
+        ServiceProviderHost serviceProviderHost,
         IClassicDesktopStyleApplicationLifetime desktop)
     {
         window.SetDatabaseSwitcher(SwitchToDatabaseAsync);
@@ -177,5 +178,5 @@ public partial class App : Avalonia.Application
         }
     }
 
-    private sealed record WindowRoot(MainWindow Window, EditorServiceProviderHost ServiceProviderHost);
+    private sealed record WindowRoot(MainWindow Window, ServiceProviderHost ServiceProviderHost);
 }

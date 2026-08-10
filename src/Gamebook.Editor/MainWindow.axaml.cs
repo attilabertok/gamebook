@@ -7,6 +7,7 @@ using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
 using Gamebook.Infrastructure.Persistence;
+using Gamebook.UI;
 
 namespace Gamebook.Editor;
 
@@ -15,7 +16,7 @@ public partial class MainWindow : Window
     private readonly MainWindowViewModel viewModel;
     private readonly IDialogService dialogService;
     private readonly UiOperationGuard uiOperationGuard;
-    private readonly IEditorWindowOperationLifetime windowOperationLifetime;
+    private readonly IWindowOperationLifetime windowOperationLifetime;
     private readonly GamebookDatabaseValidator databaseValidator;
     private readonly GamebookDatabaseCreator databaseCreator;
     private readonly IEditorDraftConfirmationService draftConfirmationService;
@@ -34,7 +35,7 @@ public partial class MainWindow : Window
         viewModel = null!;
         dialogService = null!;
         uiOperationGuard = null!;
-        windowOperationLifetime = new EditorWindowOperationLifetime();
+        windowOperationLifetime = new WindowOperationLifetime();
         databaseValidator = null!;
         databaseCreator = null!;
         draftConfirmationService = null!;
@@ -51,7 +52,7 @@ public partial class MainWindow : Window
             viewModel,
             dialogService,
             new UiOperationGuard(dialogService),
-            new EditorWindowOperationLifetime(),
+            new WindowOperationLifetime(),
             new GamebookDatabaseValidator(),
             new GamebookDatabaseCreator(),
             new EditorDraftConfirmationService())
@@ -62,7 +63,7 @@ public partial class MainWindow : Window
         MainWindowViewModel viewModel,
         IDialogService dialogService,
         UiOperationGuard uiOperationGuard,
-        IEditorWindowOperationLifetime windowOperationLifetime,
+        IWindowOperationLifetime windowOperationLifetime,
         GamebookDatabaseValidator databaseValidator,
         GamebookDatabaseCreator databaseCreator,
         IEditorDraftConfirmationService draftConfirmationService)
@@ -84,7 +85,7 @@ public partial class MainWindow : Window
         MainWindowViewModel viewModel,
         IDialogService dialogService,
         UiOperationGuard uiOperationGuard,
-        IEditorWindowOperationLifetime windowOperationLifetime,
+        IWindowOperationLifetime windowOperationLifetime,
         GamebookDatabaseValidator databaseValidator,
         GamebookDatabaseCreator databaseCreator,
         IEditorDraftConfirmationService draftConfirmationService,

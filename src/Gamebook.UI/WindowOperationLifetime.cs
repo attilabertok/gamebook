@@ -1,6 +1,6 @@
-namespace Gamebook.Editor;
+namespace Gamebook.UI;
 
-public interface IEditorWindowOperationLifetime
+public interface IWindowOperationLifetime
 {
     CancellationToken OperationCancellationToken { get; }
 
@@ -11,9 +11,9 @@ public interface IEditorWindowOperationLifetime
     Task ShutdownAsync();
 }
 
-internal sealed class EditorWindowOperationLifetime : IEditorWindowOperationLifetime, IDisposable
+public sealed class WindowOperationLifetime : IWindowOperationLifetime, IDisposable
 {
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private readonly CancellationTokenSource shutdownCancellation = new();
     private TaskCompletionSource? shutdownCompletion;
     private int activeOperations;
@@ -88,7 +88,7 @@ internal sealed class EditorWindowOperationLifetime : IEditorWindowOperationLife
 
     private void ReleaseOperation()
     {
-        TaskCompletionSource? shutdownCompletion = null;
+        TaskCompletionSource? completion = null;
 
         lock (gate)
         {
@@ -96,33 +96,30 @@ internal sealed class EditorWindowOperationLifetime : IEditorWindowOperationLife
 
             if (shutdownRequested && activeOperations == 0)
             {
-                shutdownCompletion = this.shutdownCompletion;
-                this.shutdownCompletion = null;
+                completion = shutdownCompletion;
+                shutdownCompletion = null;
             }
         }
 
-        shutdownCompletion?.TrySetResult();
+        completion?.TrySetResult();
     }
 }
 
-public sealed class EditorServiceProviderHost(object serviceProvider, IEditorWindowOperationLifetime windowLifetime) : IAsyncDisposable
+public sealed class ServiceProviderHost(object serviceProvider, IWindowOperationLifetime windowLifetime) : IAsyncDisposable
 {
     private readonly IDisposable serviceProvider = serviceProvider as IDisposable
         ?? throw new ArgumentException("The service provider must implement IDisposable.", nameof(serviceProvider));
     private readonly IAsyncDisposable? asyncServiceProvider = serviceProvider as IAsyncDisposable;
-    private readonly IEditorWindowOperationLifetime windowLifetime =
+    private readonly IWindowOperationLifetime windowLifetime =
         windowLifetime ?? throw new ArgumentNullException(nameof(windowLifetime));
     private readonly TaskCompletionSource disposeCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int disposeStarted;
 
     public ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref disposeStarted, 1) != 0)
-        {
-            return new ValueTask(disposeCompletion.Task);
-        }
-
-        return new ValueTask(DisposeCoreAsync());
+        return Interlocked.Exchange(ref disposeStarted, 1) != 0
+            ? new ValueTask(disposeCompletion.Task)
+            : new ValueTask(DisposeCoreAsync());
     }
 
     private async Task DisposeCoreAsync()

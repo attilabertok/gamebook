@@ -7,7 +7,7 @@
   <Folder Name="/src/">
     <Project Path="src/Gamebook.Application/Gamebook.Application.csproj" />
     <Project Path="src/Gamebook.Desktop/Gamebook.Desktop.csproj" />
-    <Project Path="src/Gamebook.Desktop.Shared/Gamebook.Desktop.Shared.csproj" />
+    <Project Path="src/Gamebook.UI/Gamebook.UI.csproj" />
     <Project Path="src/Gamebook.Domain/Gamebook.Domain.csproj" />
     <Project Path="src/Gamebook.Editor/Gamebook.Editor.csproj" />
     <Project Path="src/Gamebook.Infrastructure/Gamebook.Infrastructure.csproj" />

@@ -10,9 +10,11 @@ using Gamebook.Editor;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;
+using IEditorWindowOperationLifetime = Gamebook.UI.IWindowOperationLifetime;
 
 namespace Gamebook.Desktop.Tests.Editor;
 
+[Collection(nameof(AvaloniaTestCollection))]
 public sealed class ValidationResultsViewModelTests
 {
     [Fact]

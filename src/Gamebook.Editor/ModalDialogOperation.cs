@@ -1,4 +1,4 @@
-using SharedModalDialogOperation = Gamebook.Desktop.Shared.ModalDialogOperation;
+using SharedModalDialogOperation = Gamebook.UI.ModalDialogOperation;
 
 namespace Gamebook.Editor;
 

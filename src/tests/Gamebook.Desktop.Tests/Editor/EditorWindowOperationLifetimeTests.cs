@@ -8,9 +8,12 @@ using Gamebook.Editor;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
+using EditorServiceProviderHost = Gamebook.UI.ServiceProviderHost;
+using EditorWindowOperationLifetime = Gamebook.UI.WindowOperationLifetime;
 
 namespace Gamebook.Desktop.Tests.Editor;
 
+[Collection(nameof(AvaloniaTestCollection))]
 public sealed class EditorWindowOperationLifetimeTests
 {
     [Fact]
