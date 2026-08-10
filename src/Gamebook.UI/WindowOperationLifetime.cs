@@ -105,40 +105,48 @@ public sealed class WindowOperationLifetime : IWindowOperationLifetime, IDisposa
     }
 }
 
-public sealed class ServiceProviderHost(object serviceProvider, IWindowOperationLifetime windowLifetime) : IAsyncDisposable
+public sealed class ServiceProviderHost : IAsyncDisposable
 {
-    private readonly IDisposable serviceProvider = serviceProvider as IDisposable
-        ?? throw new ArgumentException("The service provider must implement IDisposable.", nameof(serviceProvider));
-    private readonly IAsyncDisposable? asyncServiceProvider = serviceProvider as IAsyncDisposable;
-    private readonly IWindowOperationLifetime windowLifetime =
-        windowLifetime ?? throw new ArgumentNullException(nameof(windowLifetime));
-    private readonly TaskCompletionSource disposeCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private int disposeStarted;
+    private readonly IDisposable? serviceProvider;
+    private readonly IAsyncDisposable? asyncServiceProvider;
+    private readonly IWindowOperationLifetime windowLifetime;
+    private readonly Lock disposeGate = new();
+    private Task? disposeTask;
+
+    public ServiceProviderHost(object serviceProvider, IWindowOperationLifetime windowLifetime)
+    {
+        this.serviceProvider = serviceProvider as IDisposable;
+        asyncServiceProvider = serviceProvider as IAsyncDisposable;
+
+        if (this.serviceProvider is null && asyncServiceProvider is null)
+        {
+            throw new ArgumentException(
+                "The service provider must implement IDisposable or IAsyncDisposable.",
+                nameof(serviceProvider));
+        }
+
+        this.windowLifetime = windowLifetime ?? throw new ArgumentNullException(nameof(windowLifetime));
+    }
 
     public ValueTask DisposeAsync()
     {
-        return Interlocked.Exchange(ref disposeStarted, 1) != 0
-            ? new ValueTask(disposeCompletion.Task)
-            : new ValueTask(DisposeCoreAsync());
+        lock (disposeGate)
+        {
+            disposeTask ??= DisposeCoreAsync();
+            return new ValueTask(disposeTask);
+        }
     }
 
     private async Task DisposeCoreAsync()
     {
-        try
+        await windowLifetime.ShutdownAsync();
+        if (asyncServiceProvider is not null)
         {
-            await windowLifetime.ShutdownAsync();
-            if (asyncServiceProvider is not null)
-            {
-                await asyncServiceProvider.DisposeAsync();
-            }
-            else
-            {
-                serviceProvider.Dispose();
-            }
+            await asyncServiceProvider.DisposeAsync();
         }
-        finally
+        else
         {
-            disposeCompletion.TrySetResult();
+            serviceProvider!.Dispose();
         }
     }
 }

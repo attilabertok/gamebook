@@ -116,6 +116,35 @@ public sealed class WindowOperationLifetimeTests
         Assert.Equal(1, provider.AsyncDisposeCount);
     }
 
+    [Fact]
+    public async Task ServiceProviderHost_disposes_asynchronous_only_providers()
+    {
+        using var lifetime = new WindowOperationLifetime();
+        var provider = new AsynchronousOnlyDisposableProvider();
+        var host = new ServiceProviderHost(provider, lifetime);
+
+        await host.DisposeAsync();
+
+        Assert.Equal(1, provider.AsyncDisposeCount);
+    }
+
+    [Fact]
+    public async Task ServiceProviderHost_propagates_disposal_failure_to_concurrent_callers()
+    {
+        using var lifetime = new WindowOperationLifetime();
+        var provider = new BlockingThrowingAsyncDisposableProvider();
+        var host = new ServiceProviderHost(provider, lifetime);
+
+        var firstDispose = host.DisposeAsync().AsTask();
+        await provider.DisposalStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
+        var secondDispose = host.DisposeAsync().AsTask();
+
+        provider.ReleaseDisposal.TrySetResult();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => firstDispose);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => secondDispose);
+    }
+
     private sealed class SynchronousDisposableProvider : IDisposable
     {
         public int DisposeCount { get; private set; }
@@ -135,6 +164,33 @@ public sealed class WindowOperationLifetimeTests
         {
             AsyncDisposeCount++;
             return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class AsynchronousOnlyDisposableProvider : IAsyncDisposable
+    {
+        public int AsyncDisposeCount { get; private set; }
+
+        public ValueTask DisposeAsync()
+        {
+            AsyncDisposeCount++;
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class BlockingThrowingAsyncDisposableProvider : IAsyncDisposable
+    {
+        public TaskCompletionSource DisposalStarted { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource ReleaseDisposal { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async ValueTask DisposeAsync()
+        {
+            DisposalStarted.TrySetResult();
+            await ReleaseDisposal.Task;
+            throw new InvalidOperationException("Provider disposal failed.");
         }
     }
 }
