@@ -1,5 +1,6 @@
 .worktrees/
 .superpowers/
+.vs/
 bin/
 obj/
 data/

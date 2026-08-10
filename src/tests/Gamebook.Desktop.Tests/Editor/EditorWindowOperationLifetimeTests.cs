@@ -14,6 +14,37 @@ namespace Gamebook.Desktop.Tests.Editor;
 public sealed class EditorWindowOperationLifetimeTests
 {
     [Fact]
+    public async Task TargetPickerDialogAwaiter_returns_the_normal_dialog_result()
+    {
+        var dialogCompletion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var result = ModalDialogOperation.AwaitResultAsync(
+            dialogCompletion.Task,
+            static () => { },
+            TestContext.Current.CancellationToken);
+
+        dialogCompletion.TrySetResult(true);
+
+        Assert.True(await result);
+    }
+
+    [Fact]
+    public async Task TargetPickerDialogAwaiter_propagates_dialog_faults()
+    {
+        var dialogCompletion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var result = ModalDialogOperation.AwaitResultAsync(
+            dialogCompletion.Task,
+            static () => { },
+            TestContext.Current.CancellationToken);
+
+        dialogCompletion.TrySetException(new InvalidOperationException("Dialog failed."));
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => result);
+        Assert.Equal("Dialog failed.", exception.Message);
+    }
+
+    [Fact]
     public async Task TargetPickerDialog_user_cancellation_returns_no_selection_without_a_close_request()
     {
         var dialogCompletion = new TaskCompletionSource<TargetPickerDialogResult?>(
