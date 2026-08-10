@@ -1,14 +1,33 @@
+using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
+using Gamebook.Application.Authoring;
+using Gamebook.Domain;
+using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Views;
 
 namespace Gamebook.Editor.Services;
 
 public interface IDialogService
 {
     Task ShowErrorAsync(string message, CancellationToken ct);
+
+    Task<bool> ConfirmDeleteEntryAsync(Window? owner, EntryId entryId, CancellationToken ct) =>
+        Task.FromResult(false);
+
+    Task<EntryId?> ShowInboundReferencesAsync(
+        Window? owner,
+        EntryId targetEntryId,
+        ImmutableArray<EntryReference> references,
+        CancellationToken ct) =>
+        Task.FromResult<EntryId?>(null);
+
+    Task<EntryId?> ShowPreviewAsync(Window? owner, EntryPreview preview, CancellationToken ct) =>
+        Task.FromResult<EntryId?>(null);
 }
 
 public interface IEditorDraftConfirmationService
@@ -92,6 +111,130 @@ public sealed class DialogService : IDialogService
         dialog.Show();
         await closed.Task.WaitAsync(ct);
     }
+
+    public Task<bool> ConfirmDeleteEntryAsync(Window? owner, EntryId entryId, CancellationToken ct)
+    {
+        if (owner is null || !owner.IsVisible)
+        {
+            return Task.FromResult(false);
+        }
+
+        var dialog = new ConfirmationDialog(
+            "Delete entry",
+            $"Delete entry {FormatEntryId(entryId)}? This cannot be undone.",
+            "Delete");
+        return dialog.ShowDialogAsync(owner, ct);
+    }
+
+    public Task<EntryId?> ShowInboundReferencesAsync(
+        Window? owner,
+        EntryId targetEntryId,
+        ImmutableArray<EntryReference> references,
+        CancellationToken ct)
+    {
+        if (owner is null || !owner.IsVisible)
+        {
+            return Task.FromResult<EntryId?>(null);
+        }
+
+        return new InboundReferencesDialog(targetEntryId, references).ShowDialogAsync(owner, ct);
+    }
+
+    public Task<EntryId?> ShowPreviewAsync(Window? owner, EntryPreview preview, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(preview);
+
+        return owner is null || !owner.IsVisible
+            ? Task.FromResult<EntryId?>(null)
+            : ShowPreviewDialogAsync(owner, preview, ct);
+    }
+
+    private static async Task<EntryId?> ShowPreviewDialogAsync(
+        Window owner,
+        EntryPreview preview,
+        CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        var dialog = new Window
+        {
+            Title = "Preview",
+            Width = 640,
+            Height = 560,
+            MinWidth = 420,
+            MinHeight = 300,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
+        var content = new StackPanel
+        {
+            Margin = new Thickness(16),
+            Spacing = 12
+        };
+
+        foreach (var paragraph in preview.Paragraphs)
+        {
+            content.Children.Add(
+                new TextBlock
+                {
+                    Text = paragraph,
+                    TextWrapping = TextWrapping.Wrap
+                });
+        }
+
+        if (!preview.Choices.IsEmpty)
+        {
+            content.Children.Add(new TextBlock { Text = "Choices", FontWeight = FontWeight.SemiBold });
+        }
+
+        foreach (var choice in preview.Choices)
+        {
+            var button = new Button
+            {
+                Content = choice.Text,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                IsEnabled = choice.Target is not null
+            };
+            button.Click += (_, _) =>
+            {
+                if (choice.Target is EntryId target)
+                {
+                    dialog.Close(target);
+                }
+            };
+            content.Children.Add(button);
+        }
+
+        var closeButton = new Button
+        {
+            Content = "Close",
+            IsCancel = true,
+            IsDefault = preview.Choices.IsEmpty,
+            MinWidth = 96
+        };
+        closeButton.Click += (_, _) => dialog.Close();
+        var closePanel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(16),
+            Children = { closeButton }
+        };
+        DockPanel.SetDock(closePanel, Dock.Bottom);
+        dialog.Content = new DockPanel
+        {
+            Children =
+            {
+                closePanel,
+                new ScrollViewer { Content = content }
+            }
+        };
+
+        using var registration = ct.Register(() => Dispatcher.UIThread.Post(dialog.Close));
+        return await dialog.ShowDialog<EntryId?>(owner).WaitAsync(ct);
+    }
+
+    private static string FormatEntryId(EntryId id) =>
+        $"{id.Act.Value} / {id.Chapter.Value} / {id.Scene.Value} / {id.Code.Value}";
 }
 
 internal sealed class EditorDraftConfirmationService : IEditorDraftConfirmationService

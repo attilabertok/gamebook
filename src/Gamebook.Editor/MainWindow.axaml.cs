@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Gamebook.Application.Authoring;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
@@ -209,6 +210,93 @@ public partial class MainWindow : Window
                         }
                     }
                 });
+        }
+        catch (OperationCanceledException) when (IsShuttingDown())
+        {
+        }
+    }
+
+    private async void DeleteButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (IsShuttingDown()
+            || !_viewModel.EntryEditor.IsEditingEnabled
+            || !_viewModel.EntryEditor.IsExistingEntry)
+        {
+            return;
+        }
+
+        using var editingLock = _viewModel.EntryEditor.DisableEditing();
+        try
+        {
+            await _windowOperationLifetime.TrackAsync(
+                ct => _uiOperationGuard.RunAsync(
+                    async innerCt =>
+                    {
+                        if (!await PrepareDeleteAsync(innerCt)
+                            || _viewModel.EntryEditor.CurrentEntryId is not { } id
+                            || !await _dialogService.ConfirmDeleteEntryAsync(this, id, innerCt))
+                        {
+                            return;
+                        }
+
+                        var result = await _viewModel.EntryEditor.DeleteAsync(innerCt);
+                        var referenceToOpen = await result.Match(
+                            onSuccess: _ => CompleteDeletionAsync(innerCt),
+                            onFailure: error => HandleDeletionFailureAsync(error, innerCt));
+
+                        if (referenceToOpen is { } referenceId)
+                        {
+                            _ = await _editorNavigationService.NavigateToAsync(
+                                referenceId,
+                                LoadEntryAsync,
+                                _viewModel.SaveAsync,
+                                this,
+                                innerCt);
+                        }
+                    },
+                    ct));
+        }
+        catch (OperationCanceledException) when (IsShuttingDown())
+        {
+        }
+    }
+
+    private async void PreviewButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
+        {
+            return;
+        }
+
+        using var editingLock = _viewModel.EntryEditor.DisableEditing();
+        try
+        {
+            await _windowOperationLifetime.TrackAsync(
+                ct => _uiOperationGuard.RunAsync(
+                    async innerCt =>
+                    {
+                        var target = await _dialogService.ShowPreviewAsync(
+                            this,
+                            _viewModel.EntryEditor.CreatePreview(),
+                            innerCt);
+                        if (target is not { } targetId)
+                        {
+                            return;
+                        }
+
+                        var opened = await _viewModel.EntryEditor.OpenPreviewChoiceAsync(
+                            new PreviewChoice(string.Empty, targetId),
+                            _editorNavigationService,
+                            LoadEntryAsync,
+                            _viewModel.SaveAsync,
+                            this,
+                            innerCt);
+                        if (opened)
+                        {
+                            SynchronizeTreeSelection();
+                        }
+                    },
+                    ct));
         }
         catch (OperationCanceledException) when (IsShuttingDown())
         {
@@ -501,6 +589,41 @@ public partial class MainWindow : Window
         await _viewModel.RefreshAsync(ct);
         SynchronizeTreeSelection();
         return true;
+    }
+
+    private Task<bool> PrepareDeleteAsync(CancellationToken ct) =>
+        _editorNavigationService.ReloadAsync(
+            reloadCt => _viewModel.EntryEditor.CurrentEntryId is { } currentEntryId
+                ? LoadEntryAsync(currentEntryId, reloadCt)
+                : Task.FromResult(false),
+            _viewModel.SaveAsync,
+            this,
+            ct);
+
+    private async Task<Gamebook.Domain.EntryId?> CompleteDeletionAsync(CancellationToken ct)
+    {
+        await _viewModel.RefreshAsync(ct);
+        SynchronizeTreeSelection();
+        return null;
+    }
+
+    private Task<Gamebook.Domain.EntryId?> HandleDeletionFailureAsync(
+        EditorError error,
+        CancellationToken ct) =>
+        error switch
+        {
+            EntryHasInboundReferences blocked => _dialogService.ShowInboundReferencesAsync(
+                this,
+                blocked.Id,
+                blocked.References,
+                ct),
+            _ => ShowDeleteErrorAsync(ct)
+        };
+
+    private async Task<Gamebook.Domain.EntryId?> ShowDeleteErrorAsync(CancellationToken ct)
+    {
+        await _dialogService.ShowErrorAsync(_viewModel.EntryEditor.ErrorMessage, ct);
+        return null;
     }
 
     private void SynchronizeTreeSelection()

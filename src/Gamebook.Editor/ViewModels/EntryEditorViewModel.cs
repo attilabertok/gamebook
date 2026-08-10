@@ -195,6 +195,39 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
             });
     }
 
+    public async Task<Result<Unit, EditorError>> DeleteAsync(CancellationToken ct)
+    {
+        if (CurrentEntryId is not EntryId id)
+        {
+            throw new InvalidOperationException("There is no saved entry to delete.");
+        }
+
+        var result = await _authoringService.DeleteEntryAsync(id, ct);
+        _ = result.Match(
+            onSuccess: _ =>
+            {
+                ErrorMessage = string.Empty;
+                return Unit.Value;
+            },
+            onFailure: error =>
+            {
+                ErrorMessage = FormatError(error);
+                return Unit.Value;
+            });
+
+        return result;
+    }
+
+    public EntryPreview CreatePreview() =>
+        new(
+            EntryDraftParser
+                .ParseParagraphs(Prose)
+                .Select(paragraph => paragraph.Text)
+                .ToImmutableArray(),
+            _choices
+                .Select(choice => new PreviewChoice(choice.Text, choice.Target))
+                .ToImmutableArray());
+
     private void LoadExistingEntry(Entry entry)
     {
         var wasDirty = IsDirty;
@@ -312,6 +345,24 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
             : Task.FromResult(false);
     }
 
+    public Task<bool> OpenPreviewChoiceAsync(
+        PreviewChoice choice,
+        EditorNavigationService navigation,
+        Func<EntryId, CancellationToken, Task<bool>> loadEntryAsync,
+        Func<CancellationToken, Task<bool>> saveAsync,
+        Window? owner,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(choice);
+        ArgumentNullException.ThrowIfNull(navigation);
+        ArgumentNullException.ThrowIfNull(loadEntryAsync);
+        ArgumentNullException.ThrowIfNull(saveAsync);
+
+        return choice.Target is EntryId target
+            ? navigation.NavigateToAsync(target, loadEntryAsync, saveAsync, owner, ct)
+            : Task.FromResult(false);
+    }
+
     private static string FormatError(EditorError error) =>
         error switch
         {
@@ -319,6 +370,10 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
             InvalidEntryDraft invalidDraft => string.Join(Environment.NewLine, invalidDraft.Issues),
             EntryDoesNotExist missing => $"Entry {FormatEntryId(missing.Id)} does not exist.",
             EntryAlreadyExists existing => $"Entry {FormatEntryId(existing.Id)} already exists.",
+            EntryHasInboundReferences blocked =>
+                $"Cannot delete entry {FormatEntryId(blocked.Id)} because it is referenced by other choices.",
+            EntryIsConfiguredStart configuredStart =>
+                $"Cannot delete configured start entry {FormatEntryId(configuredStart.Id)}.",
             _ => error.ToString() ?? "Unknown editor error."
         };
 
@@ -476,3 +531,9 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
             ImmutableArray<SaveChoiceCommand>.Empty);
     }
 }
+
+public sealed record EntryPreview(
+    ImmutableArray<string> Paragraphs,
+    ImmutableArray<PreviewChoice> Choices);
+
+public sealed record PreviewChoice(string Text, EntryId? Target);

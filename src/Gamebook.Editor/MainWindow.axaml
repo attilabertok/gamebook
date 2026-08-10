@@ -18,6 +18,10 @@
             <Button Content="Forward" Click="ForwardButton_Click" />
             <Button Content="New" Click="NewButton_Click" />
             <Button Content="Save" Click="SaveButton_Click" />
+            <Button Content="Delete"
+                    IsEnabled="{Binding EntryEditor.IsExistingEntry}"
+                    Click="DeleteButton_Click" />
+            <Button Content="Preview" Click="PreviewButton_Click" />
             <Button Content="Open…" Click="OpenDatabaseButton_Click" />
             <Button Content="New Database…" Click="NewDatabaseButton_Click" />
         </StackPanel>

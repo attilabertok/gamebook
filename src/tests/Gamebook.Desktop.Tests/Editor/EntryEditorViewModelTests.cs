@@ -350,6 +350,7 @@ public sealed class EntryEditorViewModelTests
 internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
 {
     private readonly Dictionary<EntryId, Entry> _entries = entries.ToDictionary(entry => entry.Id);
+    private readonly Dictionary<EntryId, ImmutableArray<EntryReference>> _inboundReferences = [];
     private EntryId? _delayedLoadEntryId;
     private TaskCompletionSource? _delayedLoadStarted;
     private TaskCompletionSource? _delayedLoadReleased;
@@ -360,6 +361,10 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
     private int _delayNextEntriesLoad;
 
     public List<Entry> SavedEntries { get; } = [];
+
+    public List<EntryId> DeletedEntries { get; } = [];
+
+    public EntryId? ConfiguredStartEntryId { get; set; }
 
     public Result<Unit, EditorError>? SaveResult { get; init; }
 
@@ -372,6 +377,9 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
             _entries.Add(entry.Id, entry);
         }
     }
+
+    public void SetInboundReferences(EntryId target, params EntryReference[] references) =>
+        _inboundReferences[target] = references.ToImmutableArray();
 
     public void DelayLoad(EntryId id)
     {
@@ -459,8 +467,29 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
         return Result<Unit, EditorError>.Success(Unit.Value);
     }
 
-    public Task<Result<Unit, EditorError>> DeleteEntry(EntryId id, CancellationToken ct) =>
-        Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
+    public Task<Result<Unit, EditorError>> DeleteEntry(EntryId id, CancellationToken ct)
+    {
+        if (_inboundReferences.TryGetValue(id, out var references) && !references.IsEmpty)
+        {
+            return Task.FromResult(
+                Result<Unit, EditorError>.Failure(new EntryHasInboundReferences(id, references)));
+        }
+
+        if (ConfiguredStartEntryId == id)
+        {
+            return Task.FromResult(
+                Result<Unit, EditorError>.Failure(new EntryIsConfiguredStart(id)));
+        }
+
+        if (!_entries.Remove(id))
+        {
+            return Task.FromResult(
+                Result<Unit, EditorError>.Failure(new EntryDoesNotExist(id)));
+        }
+
+        DeletedEntries.Add(id);
+        return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
+    }
 
     public async Task<Result<ImmutableArray<Entry>, EditorError>> LoadEntries(CancellationToken ct)
     {
