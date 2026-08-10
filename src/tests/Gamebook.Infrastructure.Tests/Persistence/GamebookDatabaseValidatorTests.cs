@@ -1,0 +1,273 @@
+using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.Persistence.Entities;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using SQLitePCL;
+
+namespace Gamebook.Infrastructure.Tests;
+
+public sealed class GamebookDatabaseValidatorTests
+{
+    static GamebookDatabaseValidatorTests()
+    {
+        Batteries_V2.Init();
+    }
+
+    [Fact]
+    public async Task ValidateForReader_accepts_a_writable_current_schema_database_with_a_configured_entry()
+    {
+        using var database = new SqliteTestDatabase(nameof(ValidateForReader_accepts_a_writable_current_schema_database_with_a_configured_entry));
+        await MigrateWithStartEntry(database);
+
+        var result = await new GamebookDatabaseValidator().ValidateForReader(
+            database.DatabasePath,
+            TestContext.Current.CancellationToken);
+
+        Assert.IsType<GamebookDatabaseValidationResult.Valid>(result);
+    }
+
+    [Fact]
+    public async Task ValidateForEditor_rejects_an_existing_database_that_cannot_be_opened_for_read_write_access()
+    {
+        using var database = new SqliteTestDatabase(nameof(ValidateForEditor_rejects_an_existing_database_that_cannot_be_opened_for_read_write_access));
+        await MigrateWithStartEntry(database);
+
+        await using var lockStream = new FileStream(
+            database.DatabasePath,
+            FileMode.Open,
+            FileAccess.ReadWrite,
+            FileShare.None);
+
+        var result = await new GamebookDatabaseValidator().ValidateForEditor(
+            database.DatabasePath,
+            TestContext.Current.CancellationToken);
+
+        var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
+        Assert.IsType<GamebookDatabaseNotAccessible>(invalid.Error);
+    }
+
+    [Fact]
+    public async Task ValidateForEditor_rejects_a_non_sqlite_file_without_changing_it()
+    {
+        using var directory = new TemporaryDatabaseDirectory(nameof(ValidateForEditor_rejects_a_non_sqlite_file_without_changing_it));
+        var databasePath = directory.GetPath("not-a-database.db");
+        var expectedContents = new byte[] { 0x47, 0x61, 0x6D, 0x65, 0x62, 0x6F, 0x6F, 0x6B };
+        await File.WriteAllBytesAsync(databasePath, expectedContents, TestContext.Current.CancellationToken);
+
+        var result = await new GamebookDatabaseValidator().ValidateForEditor(
+            databasePath,
+            TestContext.Current.CancellationToken);
+
+        var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
+        Assert.IsType<GamebookDatabaseNotSqlite>(invalid.Error);
+        Assert.Equal(expectedContents, await File.ReadAllBytesAsync(databasePath, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ValidateForEditor_rejects_pending_migrations_without_migrating_the_existing_database()
+    {
+        using var database = new SqliteTestDatabase(nameof(ValidateForEditor_rejects_pending_migrations_without_migrating_the_existing_database));
+        await MigrateWithStartEntry(database);
+        var migrations = await RemoveLastAppliedMigration(database.DatabasePath);
+        var contentsBeforeValidation = await File.ReadAllBytesAsync(
+            database.DatabasePath,
+            TestContext.Current.CancellationToken);
+
+        var result = await new GamebookDatabaseValidator().ValidateForEditor(
+            database.DatabasePath,
+            TestContext.Current.CancellationToken);
+
+        var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
+        var pending = Assert.IsType<GamebookDatabaseMigrationsPending>(invalid.Error);
+        Assert.Equal([migrations.Last()], pending.MigrationIds);
+        Assert.Equal(
+            contentsBeforeValidation,
+            await File.ReadAllBytesAsync(database.DatabasePath, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ValidateForEditor_rejects_an_unmigrated_sqlite_database_as_having_pending_migrations()
+    {
+        using var directory = new TemporaryDatabaseDirectory(nameof(ValidateForEditor_rejects_an_unmigrated_sqlite_database_as_having_pending_migrations));
+        var databasePath = directory.GetPath("unmigrated.db");
+        await using (var connection = CreateConnection(databasePath, foreignKeys: true))
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+        }
+
+        var result = await new GamebookDatabaseValidator().ValidateForEditor(
+            databasePath,
+            TestContext.Current.CancellationToken);
+
+        var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
+        Assert.IsType<GamebookDatabaseMigrationsPending>(invalid.Error);
+    }
+
+    [Fact]
+    public async Task ValidateForEditor_rejects_a_database_from_a_newer_schema()
+    {
+        using var database = new SqliteTestDatabase(nameof(ValidateForEditor_rejects_a_database_from_a_newer_schema));
+        await MigrateWithStartEntry(database);
+        const string newerMigration = "99999999999999_FromTheFuture";
+
+        await ExecuteAsync(
+            database.DatabasePath,
+            "INSERT INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ($migrationId, '10.0.0')",
+            ("$migrationId", newerMigration));
+
+        var result = await new GamebookDatabaseValidator().ValidateForEditor(
+            database.DatabasePath,
+            TestContext.Current.CancellationToken);
+
+        var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
+        var tooNew = Assert.IsType<GamebookDatabaseSchemaTooNew>(invalid.Error);
+        Assert.Equal([newerMigration], tooNew.MigrationIds);
+    }
+
+    [Fact]
+    public async Task ValidateForEditor_accepts_a_current_schema_database_without_entries()
+    {
+        using var database = new SqliteTestDatabase(nameof(ValidateForEditor_accepts_a_current_schema_database_without_entries));
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+        }
+
+        var result = await new GamebookDatabaseValidator().ValidateForEditor(
+            database.DatabasePath,
+            TestContext.Current.CancellationToken);
+
+        Assert.IsType<GamebookDatabaseValidationResult.Valid>(result);
+        await using var verificationContext = database.CreateContext();
+        Assert.Equal(0, await verificationContext.Entries.CountAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ValidateForReader_rejects_a_current_schema_database_without_entries()
+    {
+        using var database = new SqliteTestDatabase(nameof(ValidateForReader_rejects_a_current_schema_database_without_entries));
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+        }
+
+        var result = await new GamebookDatabaseValidator().ValidateForReader(
+            database.DatabasePath,
+            TestContext.Current.CancellationToken);
+
+        var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
+        Assert.IsType<ReaderDatabaseHasNoEntries>(invalid.Error);
+    }
+
+    [Fact]
+    public async Task ValidateForReader_rejects_entries_without_a_configured_start()
+    {
+        using var database = new SqliteTestDatabase(nameof(ValidateForReader_rejects_entries_without_a_configured_start));
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+            context.Entries.Add(PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "Start"));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var result = await new GamebookDatabaseValidator().ValidateForReader(
+            database.DatabasePath,
+            TestContext.Current.CancellationToken);
+
+        var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
+        Assert.IsType<ReaderDatabaseStartIsNotConfigured>(invalid.Error);
+    }
+
+    [Fact]
+    public async Task ValidateForReader_rejects_a_configured_start_that_no_longer_exists()
+    {
+        using var database = new SqliteTestDatabase(nameof(ValidateForReader_rejects_a_configured_start_that_no_longer_exists));
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+            context.Entries.Add(PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "Other"));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await ExecuteAsync(
+            database.DatabasePath,
+            """
+            INSERT INTO "GamebookConfiguration" ("Id", "StartAct", "StartChapter", "StartScene", "StartEntryCode")
+            VALUES (1, 'Act 1', 'Chapter 1', 'Scene 1', 'Missing')
+            """,
+            foreignKeys: false);
+
+        var result = await new GamebookDatabaseValidator().ValidateForReader(
+            database.DatabasePath,
+            TestContext.Current.CancellationToken);
+
+        var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
+        Assert.IsType<ReaderDatabaseStartIsDangling>(invalid.Error);
+    }
+
+    private static async Task MigrateWithStartEntry(SqliteTestDatabase database)
+    {
+        await using var context = database.CreateContext();
+        await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+        context.Entries.Add(PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "Start"));
+        context.GamebookConfiguration.Add(new GamebookConfigurationEntity
+        {
+            StartAct = "Act 1",
+            StartChapter = "Chapter 1",
+            StartScene = "Scene 1",
+            StartEntryCode = "Start"
+        });
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<IReadOnlyList<string>> RemoveLastAppliedMigration(string databasePath)
+    {
+        var migrations = new List<string>();
+        await using var connection = CreateConnection(databasePath, foreignKeys: true);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using (var readCommand = connection.CreateCommand())
+        {
+            readCommand.CommandText = "SELECT \"MigrationId\" FROM \"__EFMigrationsHistory\" ORDER BY \"MigrationId\"";
+            await using var reader = await readCommand.ExecuteReaderAsync(TestContext.Current.CancellationToken);
+            while (await reader.ReadAsync(TestContext.Current.CancellationToken))
+            {
+                migrations.Add(reader.GetString(0));
+            }
+        }
+
+        await using var deleteCommand = connection.CreateCommand();
+        deleteCommand.CommandText = "DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = $migrationId";
+        deleteCommand.Parameters.AddWithValue("$migrationId", migrations.Last());
+        await deleteCommand.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+
+        return migrations;
+    }
+
+    private static async Task ExecuteAsync(
+        string databasePath,
+        string commandText,
+        (string Name, string Value)? parameter = null,
+        bool foreignKeys = true)
+    {
+        await using var connection = CreateConnection(databasePath, foreignKeys);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = commandText;
+
+        if (parameter is { } value)
+        {
+            command.Parameters.AddWithValue(value.Name, value.Value);
+        }
+
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static SqliteConnection CreateConnection(string databasePath, bool foreignKeys) =>
+        new(
+            new SqliteConnectionStringBuilder
+            {
+                DataSource = databasePath,
+                ForeignKeys = foreignKeys,
+                Pooling = false
+            }.ToString());
+}
