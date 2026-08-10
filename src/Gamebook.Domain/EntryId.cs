@@ -1,88 +1,11 @@
 namespace Gamebook.Domain;
 
-public readonly record struct ActId
-{
-    private readonly string _value = default!;
-    private readonly bool _isInitialized;
-
-    public ActId(string value)
-    {
-        ArgumentNullException.ThrowIfNull(value);
-        _value = value;
-        _isInitialized = true;
-    }
-
-    internal bool IsInitialized => _isInitialized;
-
-    public string Value => _isInitialized
-        ? _value
-        : throw new InvalidOperationException("ActId must be constructed before use.");
-}
-
-public readonly record struct ChapterId
-{
-    private readonly string _value = default!;
-    private readonly bool _isInitialized;
-
-    public ChapterId(string value)
-    {
-        ArgumentNullException.ThrowIfNull(value);
-        _value = value;
-        _isInitialized = true;
-    }
-
-    internal bool IsInitialized => _isInitialized;
-
-    public string Value => _isInitialized
-        ? _value
-        : throw new InvalidOperationException("ChapterId must be constructed before use.");
-}
-
-public readonly record struct SceneId
-{
-    private readonly string _value = default!;
-    private readonly bool _isInitialized;
-
-    public SceneId(string value)
-    {
-        ArgumentNullException.ThrowIfNull(value);
-        _value = value;
-        _isInitialized = true;
-    }
-
-    internal bool IsInitialized => _isInitialized;
-
-    public string Value => _isInitialized
-        ? _value
-        : throw new InvalidOperationException("SceneId must be constructed before use.");
-}
-
-public readonly record struct EntryCode
-{
-    private readonly string _value = default!;
-    private readonly bool _isInitialized;
-
-    public EntryCode(string value)
-    {
-        ArgumentNullException.ThrowIfNull(value);
-        _value = value;
-        _isInitialized = true;
-    }
-
-    internal bool IsInitialized => _isInitialized;
-
-    public string Value => _isInitialized
-        ? _value
-        : throw new InvalidOperationException("EntryCode must be constructed before use.");
-}
-
 public readonly record struct EntryId
 {
-    private readonly ActId _act;
-    private readonly ChapterId _chapter;
-    private readonly SceneId _scene;
-    private readonly EntryCode _code;
-    private readonly bool _isInitialized;
+    private readonly ActId act;
+    private readonly ChapterId chapter;
+    private readonly SceneId scene;
+    private readonly EntryCode code;
 
     public EntryId(ActId act, ChapterId chapter, SceneId scene, EntryCode code)
     {
@@ -106,32 +29,32 @@ public readonly record struct EntryId
             throw new ArgumentException("EntryCode must not be default.", nameof(code));
         }
 
-        _act = act;
-        _chapter = chapter;
-        _scene = scene;
-        _code = code;
-        _isInitialized = true;
+        this.act = act;
+        this.chapter = chapter;
+        this.scene = scene;
+        this.code = code;
+        IsInitialized = true;
     }
 
-    internal bool IsInitialized => _isInitialized
-        && _act.IsInitialized
-        && _chapter.IsInitialized
-        && _scene.IsInitialized
-        && _code.IsInitialized;
+    internal bool IsInitialized => field
+        && act.IsInitialized
+        && chapter.IsInitialized
+        && scene.IsInitialized
+        && code.IsInitialized;
 
     public ActId Act => IsInitialized
-        ? _act
+        ? act
         : throw new InvalidOperationException("EntryId must be constructed before use.");
 
     public ChapterId Chapter => IsInitialized
-        ? _chapter
+        ? chapter
         : throw new InvalidOperationException("EntryId must be constructed before use.");
 
     public SceneId Scene => IsInitialized
-        ? _scene
+        ? scene
         : throw new InvalidOperationException("EntryId must be constructed before use.");
 
     public EntryCode Code => IsInitialized
-        ? _code
+        ? code
         : throw new InvalidOperationException("EntryId must be constructed before use.");
 }

@@ -27,48 +27,36 @@ public static class ReaderReducer
         ReaderState state,
         PendingReaderLoad pendingLoad)
     {
-        if (state.IsLoading)
-        {
-            return NoEffect(state);
-        }
-
-        return (state.WithPending(pendingLoad), Option<ReaderEffect>.Some(new LoadEntry(pendingLoad.Target)));
+        return state.IsLoading
+            ? NoEffect(state)
+            : (state.WithPending(pendingLoad), Option<ReaderEffect>.Some(new LoadEntry(pendingLoad.Target)));
     }
 
     private static (ReaderState State, Option<ReaderEffect> Effect) BeginFollow(
         ReaderState state,
         EntryId target)
     {
-        if (state.IsLoading || state.Current.Trail.IsEmpty || !CanFollowTo(state.Current, target))
-        {
-            return NoEffect(state);
-        }
-
-        return BeginLoad(state, new FollowPendingReaderLoad(target));
+        return state.IsLoading || state.Current.Trail.IsEmpty || !CanFollowTo(state.Current, target)
+            ? NoEffect(state)
+            : BeginLoad(state, new FollowPendingReaderLoad(target));
     }
 
     private static (ReaderState State, Option<ReaderEffect> Effect) BeginRestart(ReaderState state)
     {
-        if (state.IsLoading || state.Current.Trail.IsEmpty)
-        {
-            return NoEffect(state);
-        }
-
-        return BeginLoad(state, new RestartPendingReaderLoad(state.Current.Trail[0].Id));
+        return state.IsLoading || state.Current.Trail.IsEmpty
+            ? NoEffect(state)
+            : BeginLoad(state, new RestartPendingReaderLoad(state.Current.Trail[0].Id));
     }
 
     private static (ReaderState State, Option<ReaderEffect> Effect) CompleteLoad(
         ReaderState state,
         Result<Entry, ReaderError> result)
     {
-        if (state.PendingLoad is not { } pendingLoad)
-        {
-            return NoEffect(state);
-        }
-
-        return result.Match(
-            entry => ApplyLoadedEntry(state, pendingLoad, entry),
-            _ => NoEffect(state.WithPending(null)));
+        return state.PendingLoad is not { } pendingLoad
+            ? NoEffect(state)
+            : result.Match(
+                entry => ApplyLoadedEntry(state, pendingLoad, entry),
+                _ => NoEffect(state.WithPending(null)));
     }
 
     private static (ReaderState State, Option<ReaderEffect> Effect) ApplyLoadedEntry(
@@ -94,7 +82,7 @@ public static class ReaderReducer
 
     private static ReaderState CreateLoadedState(Entry entry) =>
         new(
-            new ReadingFrame(ImmutableArray.Create(entry)),
+            new ReadingFrame([entry]),
             ImmutableStack<ReadingFrame>.Empty,
             ImmutableStack<ReadingFrame>.Empty);
 

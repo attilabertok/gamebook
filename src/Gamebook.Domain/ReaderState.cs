@@ -4,11 +4,6 @@ namespace Gamebook.Domain;
 
 public sealed record ReaderState
 {
-    private ReadingFrame _current = null!;
-    private ImmutableStack<ReadingFrame> _back = null!;
-    private ImmutableStack<ReadingFrame> _forward = null!;
-    private readonly PendingReaderLoad? _pendingLoad;
-
     public ReaderState(
         ReadingFrame current,
         ImmutableStack<ReadingFrame> back,
@@ -26,7 +21,7 @@ public sealed record ReaderState
         Current = current;
         Back = back;
         Forward = forward;
-        _pendingLoad = pendingLoad;
+        this.PendingLoad = pendingLoad;
     }
 
     public static ReaderState Empty { get; } = new(
@@ -36,41 +31,41 @@ public sealed record ReaderState
 
     public ReadingFrame Current
     {
-        get => _current;
+        get;
         init
         {
             ArgumentNullException.ThrowIfNull(value);
-            _current = value;
+            field = value;
         }
-    }
+    } = null!;
 
     public ImmutableStack<ReadingFrame> Back
     {
-        get => _back;
+        get;
         init
         {
             ArgumentNullException.ThrowIfNull(value);
-            _back = value;
+            field = value;
         }
-    }
+    } = null!;
 
     public ImmutableStack<ReadingFrame> Forward
     {
-        get => _forward;
+        get;
         init
         {
             ArgumentNullException.ThrowIfNull(value);
-            _forward = value;
+            field = value;
         }
-    }
+    } = null!;
 
-    public bool IsLoading => _pendingLoad is not null;
+    public bool IsLoading => PendingLoad is not null;
 
     public bool CanGoBack => !Back.IsEmpty;
 
     public bool CanGoForward => !Forward.IsEmpty;
 
-    internal PendingReaderLoad? PendingLoad => _pendingLoad;
+    internal PendingReaderLoad? PendingLoad { get; }
 
     internal ReaderState WithPending(PendingReaderLoad? pendingLoad) =>
         new(Current, Back, Forward, pendingLoad);
@@ -78,18 +73,18 @@ public sealed record ReaderState
     public bool Equals(ReaderState? other)
     {
         return ReferenceEquals(this, other)
-            || other is not null
-            && Current == other.Current
-            && _pendingLoad == other._pendingLoad
-            && Back.SequenceEqual(other.Back)
-            && Forward.SequenceEqual(other.Forward);
+            || (other is not null
+                && Current == other.Current
+                && PendingLoad == other.PendingLoad
+                && Back.SequenceEqual(other.Back)
+                && Forward.SequenceEqual(other.Forward));
     }
 
     public override int GetHashCode()
     {
         var hash = new HashCode();
         hash.Add(Current);
-        hash.Add(_pendingLoad);
+        hash.Add(PendingLoad);
         AddHistoryToHash(ref hash, Back);
         AddHistoryToHash(ref hash, Forward);
         return hash.ToHashCode();

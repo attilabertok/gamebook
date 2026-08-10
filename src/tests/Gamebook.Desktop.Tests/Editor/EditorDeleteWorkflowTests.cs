@@ -198,12 +198,12 @@ public sealed class EditorDeleteWorkflowTests
 
     private sealed class WorkflowDialogService : IDialogService
     {
-        private readonly TaskCompletionSource _deleteConfirmationRequested =
+        private readonly TaskCompletionSource deleteConfirmationRequested =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly TaskCompletionSource<bool> _deleteConfirmation =
+        private readonly TaskCompletionSource<bool> deleteConfirmation =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public Task DeleteConfirmationRequested => _deleteConfirmationRequested.Task;
+        public Task DeleteConfirmationRequested => deleteConfirmationRequested.Task;
 
         public int DeleteConfirmationCalls { get; private set; }
 
@@ -215,8 +215,8 @@ public sealed class EditorDeleteWorkflowTests
         public Task<bool> ConfirmDeleteEntryAsync(Window? owner, EntryId entryId, CancellationToken ct)
         {
             DeleteConfirmationCalls++;
-            _deleteConfirmationRequested.TrySetResult();
-            return _deleteConfirmation.Task;
+            deleteConfirmationRequested.TrySetResult();
+            return deleteConfirmation.Task;
         }
 
         public Task<EntryId?> ShowInboundReferencesAsync(
@@ -230,12 +230,12 @@ public sealed class EditorDeleteWorkflowTests
         }
 
         public void CompleteDeleteConfirmation(bool confirmed) =>
-            _deleteConfirmation.TrySetResult(confirmed);
+            deleteConfirmation.TrySetResult(confirmed);
     }
 
     private sealed class RecordingWindowOperationLifetime : IEditorWindowOperationLifetime
     {
-        private readonly TaskCompletionSource<Task> _trackedOperation =
+        private readonly TaskCompletionSource<Task> trackedOperation =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public CancellationToken OperationCancellationToken => CancellationToken.None;
@@ -245,7 +245,7 @@ public sealed class EditorDeleteWorkflowTests
         public Task TrackAsync(Func<CancellationToken, Task> operation)
         {
             var trackedOperation = operation(CancellationToken.None);
-            _trackedOperation.TrySetResult(trackedOperation);
+            this.trackedOperation.TrySetResult(trackedOperation);
             return trackedOperation;
         }
 
@@ -253,7 +253,7 @@ public sealed class EditorDeleteWorkflowTests
 
         public async Task WaitForTrackedOperationAsync(CancellationToken ct)
         {
-            var operation = await _trackedOperation.Task.WaitAsync(ct);
+            var operation = await trackedOperation.Task.WaitAsync(ct);
             await operation.WaitAsync(ct);
         }
     }

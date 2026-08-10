@@ -79,5 +79,5 @@ public sealed class EntryDraftParserTests
     }
 
     private static string[] ParagraphTexts(ImmutableArray<Paragraph> paragraphs) =>
-        paragraphs.Select(paragraph => paragraph.Text).ToArray();
+        [.. paragraphs.Select(paragraph => paragraph.Text)];
 }

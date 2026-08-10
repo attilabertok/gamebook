@@ -8,16 +8,16 @@ public sealed class EditorNavigationService(
     EntryEditorViewModel entryEditor,
     IEditorDraftConfirmationService draftConfirmationService)
 {
-    private readonly EntryEditorViewModel _entryEditor =
+    private readonly EntryEditorViewModel entryEditor =
         entryEditor ?? throw new ArgumentNullException(nameof(entryEditor));
-    private readonly IEditorDraftConfirmationService _draftConfirmationService =
+    private readonly IEditorDraftConfirmationService draftConfirmationService =
         draftConfirmationService ?? throw new ArgumentNullException(nameof(draftConfirmationService));
-    private readonly List<EntryId> _history = [];
-    private int _historyIndex = -1;
+    private readonly List<EntryId> history = [];
+    private int historyIndex = -1;
 
-    public bool CanGoBack => _historyIndex > 0;
+    public bool CanGoBack => historyIndex > 0;
 
-    public bool CanGoForward => _historyIndex >= 0 && _historyIndex < _history.Count - 1;
+    public bool CanGoForward => historyIndex >= 0 && historyIndex < history.Count - 1;
 
     public async Task<bool> NavigateToAsync(
         EntryId id,
@@ -28,7 +28,7 @@ public sealed class EditorNavigationService(
     {
         ArgumentNullException.ThrowIfNull(loadEntryAsync);
 
-        if (_entryEditor.CurrentEntryId == id)
+        if (entryEditor.CurrentEntryId == id)
         {
             return true;
         }
@@ -92,14 +92,14 @@ public sealed class EditorNavigationService(
         Func<CancellationToken, Task<bool>> saveAsync,
         Window? owner,
         CancellationToken ct) =>
-        NavigateHistoryAsync(_historyIndex - 1, loadEntryAsync, saveAsync, owner, ct);
+        NavigateHistoryAsync(historyIndex - 1, loadEntryAsync, saveAsync, owner, ct);
 
     public Task<bool> GoForwardAsync(
         Func<EntryId, CancellationToken, Task<bool>> loadEntryAsync,
         Func<CancellationToken, Task<bool>> saveAsync,
         Window? owner,
         CancellationToken ct) =>
-        NavigateHistoryAsync(_historyIndex + 1, loadEntryAsync, saveAsync, owner, ct);
+        NavigateHistoryAsync(historyIndex + 1, loadEntryAsync, saveAsync, owner, ct);
 
     private async Task<bool> NavigateHistoryAsync(
         int targetIndex,
@@ -110,20 +110,20 @@ public sealed class EditorNavigationService(
     {
         ArgumentNullException.ThrowIfNull(loadEntryAsync);
 
-        if (targetIndex < 0 || targetIndex >= _history.Count)
+        if (targetIndex < 0 || targetIndex >= history.Count)
         {
             return false;
         }
 
         var navigated = await ExecuteAfterDirtyDecisionAsync(
-            () => loadEntryAsync(_history[targetIndex], ct),
+            () => loadEntryAsync(history[targetIndex], ct),
             saveAsync,
             owner,
             ct);
 
         if (navigated)
         {
-            _historyIndex = targetIndex;
+            historyIndex = targetIndex;
         }
 
         return navigated;
@@ -139,14 +139,14 @@ public sealed class EditorNavigationService(
         ArgumentNullException.ThrowIfNull(saveAsync);
         ct.ThrowIfCancellationRequested();
 
-        using var editingLock = _entryEditor.DisableEditing();
+        using var editingLock = entryEditor.DisableEditing();
 
-        if (!_entryEditor.IsDirty)
+        if (!entryEditor.IsDirty)
         {
             return await actionAsync();
         }
 
-        var decision = await _draftConfirmationService.ConfirmUnsavedChangesAsync(owner, ct);
+        var decision = await draftConfirmationService.ConfirmUnsavedChangesAsync(owner, ct);
         return decision switch
         {
             UnsavedChangesDecision.Save when await saveAsync(ct) => await actionAsync(),
@@ -159,10 +159,10 @@ public sealed class EditorNavigationService(
     {
         if (CanGoForward)
         {
-            _history.RemoveRange(_historyIndex + 1, _history.Count - _historyIndex - 1);
+            history.RemoveRange(historyIndex + 1, history.Count - historyIndex - 1);
         }
 
-        _history.Add(id);
-        _historyIndex = _history.Count - 1;
+        history.Add(id);
+        historyIndex = history.Count - 1;
     }
 }

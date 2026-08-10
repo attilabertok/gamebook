@@ -434,14 +434,14 @@ public sealed class EditorAuthoringServiceTests
 
 file sealed class FakeGamebookStore(List<string>? operationLog = null) : IGamebookStore
 {
-    private readonly List<string>? _operationLog = operationLog;
-    private readonly Dictionary<EntryId, Entry> _entries = [];
-    private readonly HashSet<EntryId> _existingEntryIds = [];
-    private readonly Dictionary<EntryId, ImmutableArray<EntryReference>> _inboundReferences = [];
-    private EntryId? _configuredStartEntryIdAtDelete;
-    private Result<Unit, EditorError>? _saveFailure;
-    private Result<Unit, EditorError>? _createFailure;
-    private Result<Unit, EditorError>? _deleteFailure;
+    private readonly List<string>? operationLog = operationLog;
+    private readonly Dictionary<EntryId, Entry> entries = [];
+    private readonly HashSet<EntryId> existingEntryIds = [];
+    private readonly Dictionary<EntryId, ImmutableArray<EntryReference>> inboundReferences = [];
+    private EntryId? configuredStartEntryIdAtDelete;
+    private Result<Unit, EditorError>? saveFailure;
+    private Result<Unit, EditorError>? createFailure;
+    private Result<Unit, EditorError>? deleteFailure;
 
     public List<Entry> SaveRequests { get; } = [];
 
@@ -455,8 +455,8 @@ file sealed class FakeGamebookStore(List<string>? operationLog = null) : IGamebo
     {
         foreach (var entry in entries)
         {
-            _entries[entry.Id] = entry;
-            _existingEntryIds.Add(entry.Id);
+            this.entries[entry.Id] = entry;
+            existingEntryIds.Add(entry.Id);
         }
 
         return this;
@@ -464,91 +464,91 @@ file sealed class FakeGamebookStore(List<string>? operationLog = null) : IGamebo
 
     public FakeGamebookStore WithExistingEntry(EntryId id)
     {
-        _existingEntryIds.Add(id);
+        existingEntryIds.Add(id);
         return this;
     }
 
     public FakeGamebookStore WithInboundReferences(EntryId id, ImmutableArray<EntryReference> references)
     {
-        _inboundReferences[id] = references;
+        inboundReferences[id] = references;
         return this;
     }
 
     public FakeGamebookStore WithConfiguredStartAtDelete(EntryId id)
     {
-        _configuredStartEntryIdAtDelete = id;
+        configuredStartEntryIdAtDelete = id;
         return this;
     }
 
     public FakeGamebookStore WithSaveFailure(EditorError error)
     {
-        _saveFailure = Result<Unit, EditorError>.Failure(error);
+        saveFailure = Result<Unit, EditorError>.Failure(error);
         return this;
     }
 
     public FakeGamebookStore WithCreateFailure(EditorError error)
     {
-        _createFailure = Result<Unit, EditorError>.Failure(error);
+        createFailure = Result<Unit, EditorError>.Failure(error);
         return this;
     }
 
     public FakeGamebookStore WithDeleteFailure(EditorError error)
     {
-        _deleteFailure = Result<Unit, EditorError>.Failure(error);
+        deleteFailure = Result<Unit, EditorError>.Failure(error);
         return this;
     }
 
-    public bool ContainsEntry(EntryId id) => _entries.ContainsKey(id);
+    public bool ContainsEntry(EntryId id) => entries.ContainsKey(id);
 
     public Task<Result<Entry, EditorError>> LoadEntry(EntryId id, CancellationToken ct) =>
         Task.FromResult(
-            _entries.TryGetValue(id, out var entry)
+            entries.TryGetValue(id, out var entry)
                 ? Result<Entry, EditorError>.Success(entry)
                 : Result<Entry, EditorError>.Failure(new EntryDoesNotExist(id)));
 
     public Task<Result<ImmutableArray<EntryId>, EditorError>> GetEntryIds(CancellationToken ct) =>
-        Task.FromResult(Result<ImmutableArray<EntryId>, EditorError>.Success(_entries.Keys.ToImmutableArray()));
+        Task.FromResult(Result<ImmutableArray<EntryId>, EditorError>.Success(entries.Keys.ToImmutableArray()));
 
     public Task<Result<Unit, EditorError>> SaveEntry(Entry entry, CancellationToken ct)
     {
         SaveRequests.Add(entry);
-        _operationLog?.Add($"save-entry:{FormatEntryId(entry.Id)}");
+        operationLog?.Add($"save-entry:{FormatEntryId(entry.Id)}");
 
-        if (_saveFailure is { } failure)
+        if (saveFailure is { } failure)
         {
             return Task.FromResult(failure);
         }
 
         foreach (var target in entry.Choices.Select(choice => choice.Target).Distinct())
         {
-            if (target != entry.Id && !_existingEntryIds.Contains(target))
+            if (target != entry.Id && !existingEntryIds.Contains(target))
             {
                 return Task.FromResult(Result<Unit, EditorError>.Failure(new EntryDoesNotExist(target)));
             }
         }
 
-        _entries[entry.Id] = entry;
-        _existingEntryIds.Add(entry.Id);
+        entries[entry.Id] = entry;
+        existingEntryIds.Add(entry.Id);
         return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
     }
 
     public Task<Result<Unit, EditorError>> CreateEntryIfAbsent(Entry entry, CancellationToken ct)
     {
         CreateRequests.Add(entry);
-        _operationLog?.Add($"create-entry:{FormatEntryId(entry.Id)}");
+        operationLog?.Add($"create-entry:{FormatEntryId(entry.Id)}");
 
-        if (_createFailure is { } failure)
+        if (createFailure is { } failure)
         {
             return Task.FromResult(failure);
         }
 
-        if (_existingEntryIds.Contains(entry.Id))
+        if (existingEntryIds.Contains(entry.Id))
         {
             return Task.FromResult(Result<Unit, EditorError>.Failure(new EntryAlreadyExists(entry.Id)));
         }
 
-        _entries[entry.Id] = entry;
-        _existingEntryIds.Add(entry.Id);
+        entries[entry.Id] = entry;
+        existingEntryIds.Add(entry.Id);
         return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
     }
 
@@ -556,20 +556,20 @@ file sealed class FakeGamebookStore(List<string>? operationLog = null) : IGamebo
     {
         var request = new DeleteEntryRequest(id, ct);
         DeleteRequests.Add(request);
-        _operationLog?.Add($"delete-entry:{FormatEntryId(id)}");
+        operationLog?.Add($"delete-entry:{FormatEntryId(id)}");
 
-        if (_deleteFailure is { } failure)
+        if (deleteFailure is { } failure)
         {
             return Task.FromResult(failure);
         }
 
-        if (_inboundReferences.TryGetValue(id, out var references)
+        if (inboundReferences.TryGetValue(id, out var references)
             && !references.IsEmpty)
         {
             return Task.FromResult(Result<Unit, EditorError>.Failure(new EntryHasInboundReferences(id, references)));
         }
 
-        var isConfiguredStart = _configuredStartEntryIdAtDelete is { } configuredStartAtDelete
+        var isConfiguredStart = configuredStartEntryIdAtDelete is { } configuredStartAtDelete
             ? configuredStartAtDelete == id
             : false;
 
@@ -578,16 +578,16 @@ file sealed class FakeGamebookStore(List<string>? operationLog = null) : IGamebo
             return Task.FromResult(Result<Unit, EditorError>.Failure(new EntryIsConfiguredStart(id)));
         }
 
-        _entries.Remove(id);
-        _existingEntryIds.Remove(id);
+        entries.Remove(id);
+        existingEntryIds.Remove(id);
         return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
     }
 
     public Task<Result<ImmutableArray<Entry>, EditorError>> LoadEntries(CancellationToken ct)
     {
         LoadEntriesCallCount++;
-        _operationLog?.Add("load-entries");
-        return Task.FromResult(Result<ImmutableArray<Entry>, EditorError>.Success(_entries.Values.ToImmutableArray()));
+        operationLog?.Add("load-entries");
+        return Task.FromResult(Result<ImmutableArray<Entry>, EditorError>.Success(entries.Values.ToImmutableArray()));
     }
 
     private static string FormatEntryId(EntryId entryId) =>
@@ -597,10 +597,10 @@ file sealed class FakeGamebookStore(List<string>? operationLog = null) : IGamebo
 
 file sealed class FakeStartEntryStore(List<string>? operationLog = null) : IGamebookStartEntryStore
 {
-    private readonly List<string>? _operationLog = operationLog;
-    private Result<Option<EntryId>, ReaderError> _loadResult =
+    private readonly List<string>? operationLog = operationLog;
+    private Result<Option<EntryId>, ReaderError> loadResult =
         Result<Option<EntryId>, ReaderError>.Success(Option<EntryId>.None());
-    private Result<Option<EntryId>, ReaderError>? _saveFailure;
+    private Result<Option<EntryId>, ReaderError>? saveFailure;
 
     public int LoadCallCount { get; private set; }
 
@@ -610,19 +610,19 @@ file sealed class FakeStartEntryStore(List<string>? operationLog = null) : IGame
 
     public FakeStartEntryStore WithLoadedStart(Option<EntryId> startEntryId)
     {
-        _loadResult = Result<Option<EntryId>, ReaderError>.Success(startEntryId);
+        loadResult = Result<Option<EntryId>, ReaderError>.Success(startEntryId);
         return this;
     }
 
     public FakeStartEntryStore WithLoadFailure(ReaderError error)
     {
-        _loadResult = Result<Option<EntryId>, ReaderError>.Failure(error);
+        loadResult = Result<Option<EntryId>, ReaderError>.Failure(error);
         return this;
     }
 
     public FakeStartEntryStore WithSaveFailure(ReaderError error)
     {
-        _saveFailure = Result<Option<EntryId>, ReaderError>.Failure(error);
+        saveFailure = Result<Option<EntryId>, ReaderError>.Failure(error);
         return this;
     }
 
@@ -630,21 +630,21 @@ file sealed class FakeStartEntryStore(List<string>? operationLog = null) : IGame
     {
         LoadCallCount++;
         LoadCancellationTokens.Add(ct);
-        _operationLog?.Add("load-start");
-        return Task.FromResult(_loadResult);
+        operationLog?.Add("load-start");
+        return Task.FromResult(loadResult);
     }
 
     public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken ct)
     {
         SaveRequests.Add(startEntryId);
-        _operationLog?.Add($"save-start:{FormatOption(startEntryId)}");
+        operationLog?.Add($"save-start:{FormatOption(startEntryId)}");
 
-        if (_saveFailure is { } failure)
+        if (saveFailure is { } failure)
         {
             return Task.FromResult(failure);
         }
 
-        _loadResult = Result<Option<EntryId>, ReaderError>.Success(startEntryId);
+        loadResult = Result<Option<EntryId>, ReaderError>.Success(startEntryId);
         return Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(startEntryId));
     }
 

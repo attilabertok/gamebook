@@ -9,31 +9,26 @@ namespace Gamebook.Editor.ViewModels;
 
 public sealed class EntryEditorViewModel : INotifyPropertyChanged
 {
-    private readonly EditorAuthoringService _authoringService;
-    private readonly IGamebookStore _gamebookStore;
-    private string _act = string.Empty;
-    private string _chapter = string.Empty;
-    private string _scene = string.Empty;
-    private string _code = string.Empty;
-    private string _prose = string.Empty;
-    private string _errorMessage = string.Empty;
-    private EntryId? _currentEntryId;
-    private bool _isExistingEntry;
-    private bool _isPlaceholder;
-    private bool _suppressUnsavedChangeTracking;
-    private readonly ObservableCollection<ChoiceDraftViewModel> _choices = [];
-    private readonly ReadOnlyObservableCollection<ChoiceDraftViewModel> _readOnlyChoices;
-    private EntryDraftSnapshot _savedDraft = EntryDraftSnapshot.Empty;
-    private long _loadVersion;
-    private int _editingLockCount;
+    private readonly EditorAuthoringService authoringService;
+    private readonly IGamebookStore gamebookStore;
+    private string act = string.Empty;
+    private string chapter = string.Empty;
+    private string scene = string.Empty;
+    private string code = string.Empty;
+    private string prose = string.Empty;
+    private bool suppressUnsavedChangeTracking;
+    private readonly ObservableCollection<ChoiceDraftViewModel> choices = [];
+    private EntryDraftSnapshot savedDraft = EntryDraftSnapshot.Empty;
+    private long loadVersion;
+    private int editingLockCount;
 
     public EntryEditorViewModel(
         EditorAuthoringService authoringService,
         IGamebookStore gamebookStore)
     {
-        _authoringService = authoringService ?? throw new ArgumentNullException(nameof(authoringService));
-        _gamebookStore = gamebookStore ?? throw new ArgumentNullException(nameof(gamebookStore));
-        _readOnlyChoices = new ReadOnlyObservableCollection<ChoiceDraftViewModel>(_choices);
+        this.authoringService = authoringService ?? throw new ArgumentNullException(nameof(authoringService));
+        this.gamebookStore = gamebookStore ?? throw new ArgumentNullException(nameof(gamebookStore));
+        Choices = new ReadOnlyObservableCollection<ChoiceDraftViewModel>(choices);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -42,52 +37,52 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     public string Act
     {
-        get => _act;
-        set => SetEditableProperty(ref _act, value ?? string.Empty);
+        get => act;
+        set => SetEditableProperty(ref act, value ?? string.Empty);
     }
 
     public string Chapter
     {
-        get => _chapter;
-        set => SetEditableProperty(ref _chapter, value ?? string.Empty);
+        get => chapter;
+        set => SetEditableProperty(ref chapter, value ?? string.Empty);
     }
 
     public string Scene
     {
-        get => _scene;
-        set => SetEditableProperty(ref _scene, value ?? string.Empty);
+        get => scene;
+        set => SetEditableProperty(ref scene, value ?? string.Empty);
     }
 
     public string Code
     {
-        get => _code;
-        set => SetEditableProperty(ref _code, value ?? string.Empty);
+        get => code;
+        set => SetEditableProperty(ref code, value ?? string.Empty);
     }
 
     public string Prose
     {
-        get => _prose;
-        set => SetEditableProperty(ref _prose, value ?? string.Empty);
+        get => prose;
+        set => SetEditableProperty(ref prose, value ?? string.Empty);
     }
 
     public string ErrorMessage
     {
-        get => _errorMessage;
-        private set => SetProperty(ref _errorMessage, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = string.Empty;
 
     public EntryId? CurrentEntryId
     {
-        get => _currentEntryId;
-        private set => SetProperty(ref _currentEntryId, value);
+        get;
+        private set => SetProperty(ref field, value);
     }
 
     public bool IsExistingEntry
     {
-        get => _isExistingEntry;
+        get;
         private set
         {
-            if (SetProperty(ref _isExistingEntry, value))
+            if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(IsIdentityReadOnly));
             }
@@ -98,23 +93,23 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     public bool IsPlaceholder
     {
-        get => _isPlaceholder;
-        private set => SetProperty(ref _isPlaceholder, value);
+        get;
+        private set => SetProperty(ref field, value);
     }
 
-    public ReadOnlyObservableCollection<ChoiceDraftViewModel> Choices => _readOnlyChoices;
+    public ReadOnlyObservableCollection<ChoiceDraftViewModel> Choices { get; }
 
-    public bool IsDirty => !DraftsMatch(_savedDraft, CaptureDraft());
+    public bool IsDirty => !DraftsMatch(savedDraft, CaptureDraft());
 
     public bool HasUnsavedChanges => IsDirty;
 
-    public bool IsEditingEnabled => Volatile.Read(ref _editingLockCount) == 0;
+    public bool IsEditingEnabled => Volatile.Read(ref editingLockCount) == 0;
 
-    internal EditorAuthoringService AuthoringService => _authoringService;
+    internal EditorAuthoringService AuthoringService => authoringService;
 
     internal IDisposable DisableEditing()
     {
-        if (Interlocked.Increment(ref _editingLockCount) == 1)
+        if (Interlocked.Increment(ref editingLockCount) == 1)
         {
             OnPropertyChanged(nameof(IsEditingEnabled));
         }
@@ -124,10 +119,10 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     public async Task LoadAsync(EntryId id, CancellationToken ct)
     {
-        var loadVersion = Interlocked.Increment(ref _loadVersion);
-        var result = await _gamebookStore.LoadEntry(id, ct);
+        var loadVersion = Interlocked.Increment(ref this.loadVersion);
+        var result = await gamebookStore.LoadEntry(id, ct);
 
-        if (loadVersion != Volatile.Read(ref _loadVersion))
+        if (loadVersion != Volatile.Read(ref this.loadVersion))
         {
             return;
         }
@@ -143,47 +138,48 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     public void NewEntry()
     {
-        Interlocked.Increment(ref _loadVersion);
+        Interlocked.Increment(ref loadVersion);
         var wasDirty = IsDirty;
-        _suppressUnsavedChangeTracking = true;
+        suppressUnsavedChangeTracking = true;
         try
         {
             CurrentEntryId = null;
             IsExistingEntry = false;
             IsPlaceholder = false;
-            SetProperty(ref _act, string.Empty, nameof(Act));
-            SetProperty(ref _chapter, string.Empty, nameof(Chapter));
-            SetProperty(ref _scene, string.Empty, nameof(Scene));
-            SetProperty(ref _code, string.Empty, nameof(Code));
-            SetProperty(ref _prose, string.Empty, nameof(Prose));
+            SetProperty(ref act, string.Empty, nameof(Act));
+            SetProperty(ref chapter, string.Empty, nameof(Chapter));
+            SetProperty(ref scene, string.Empty, nameof(Scene));
+            SetProperty(ref code, string.Empty, nameof(Code));
+            SetProperty(ref prose, string.Empty, nameof(Prose));
             ErrorMessage = string.Empty;
             ReplaceChoices([]);
         }
         finally
         {
-            _suppressUnsavedChangeTracking = false;
+            suppressUnsavedChangeTracking = false;
             SetSavedDraft(CaptureDraft(), wasDirty);
         }
     }
 
     public async Task<bool> SaveAsync(CancellationToken ct)
     {
-        var loadVersion = Volatile.Read(ref _loadVersion);
+        var loadVersion = Volatile.Read(ref this.loadVersion);
         var command = new SaveEntryCommand(
             Act,
             Chapter,
             Scene,
             Code,
             Prose,
-            _choices
-                .Select(choice => new SaveChoiceCommand(choice.Text, choice.Target))
-                .ToImmutableArray());
-        var result = await _authoringService.SaveEntryAsync(command, ct);
+            [
+                .. choices
+                    .Select(choice => new SaveChoiceCommand(choice.Text, choice.Target))
+            ]);
+        var result = await authoringService.SaveEntryAsync(command, ct);
 
         return result.Match(
             onSuccess: entry =>
             {
-                if (loadVersion == Volatile.Read(ref _loadVersion))
+                if (loadVersion == Volatile.Read(ref this.loadVersion))
                 {
                     LoadExistingEntry(entry);
                 }
@@ -204,7 +200,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
             throw new InvalidOperationException("There is no saved entry to delete.");
         }
 
-        var result = await _authoringService.DeleteEntryAsync(id, ct);
+        var result = await authoringService.DeleteEntryAsync(id, ct);
         _ = result.Match(
             onSuccess: _ =>
             {
@@ -222,28 +218,30 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     public EntryPreview CreatePreview() =>
         new(
-            EntryDraftParser
-                .ParseParagraphs(Prose)
-                .Select(paragraph => paragraph.Text)
-                .ToImmutableArray(),
-            _choices
-                .Select(choice => new PreviewChoice(choice.Text, choice.Target))
-                .ToImmutableArray());
+            [
+                .. EntryDraftParser
+                    .ParseParagraphs(Prose)
+                    .Select(paragraph => paragraph.Text)
+            ],
+            [
+                .. choices
+                    .Select(choice => new PreviewChoice(choice.Text, choice.Target))
+            ]);
 
     private void LoadExistingEntry(Entry entry)
     {
         var wasDirty = IsDirty;
-        _suppressUnsavedChangeTracking = true;
+        suppressUnsavedChangeTracking = true;
         try
         {
             CurrentEntryId = entry.Id;
             IsExistingEntry = true;
             IsPlaceholder = entry.Paragraphs.IsEmpty;
-            SetProperty(ref _act, entry.Id.Act.Value, nameof(Act));
-            SetProperty(ref _chapter, entry.Id.Chapter.Value, nameof(Chapter));
-            SetProperty(ref _scene, entry.Id.Scene.Value, nameof(Scene));
-            SetProperty(ref _code, entry.Id.Code.Value, nameof(Code));
-            SetProperty(ref _prose, EntryDraftParser.FormatParagraphs(entry.Paragraphs), nameof(Prose));
+            SetProperty(ref act, entry.Id.Act.Value, nameof(Act));
+            SetProperty(ref chapter, entry.Id.Chapter.Value, nameof(Chapter));
+            SetProperty(ref scene, entry.Id.Scene.Value, nameof(Scene));
+            SetProperty(ref code, entry.Id.Code.Value, nameof(Code));
+            SetProperty(ref prose, EntryDraftParser.FormatParagraphs(entry.Paragraphs), nameof(Prose));
             ReplaceChoices(entry.Choices.Select(choice => new ChoiceDraftViewModel
             {
                 Text = choice.Text,
@@ -253,7 +251,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         }
         finally
         {
-            _suppressUnsavedChangeTracking = false;
+            suppressUnsavedChangeTracking = false;
             SetSavedDraft(CaptureDraft(), wasDirty);
         }
     }
@@ -272,7 +270,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         ArgumentNullException.ThrowIfNull(choice);
 
         var wasDirty = IsDirty;
-        if (!_choices.Remove(choice))
+        if (!choices.Remove(choice))
         {
             return false;
         }
@@ -290,7 +288,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
     {
         ArgumentNullException.ThrowIfNull(choice);
 
-        if (_choices.Contains(choice))
+        if (choices.Contains(choice))
         {
             choice.Target = target;
         }
@@ -298,7 +296,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     public async Task<TargetPickerViewModel> CreateTargetPickerAsync(CancellationToken ct)
     {
-        var result = await _gamebookStore.GetEntryIds(ct);
+        var result = await gamebookStore.GetEntryIds(ct);
         return result.Match(
             onSuccess: static entryIds => new TargetPickerViewModel(entryIds),
             onFailure: error => throw new InvalidOperationException(FormatError(error)));
@@ -310,12 +308,12 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(choice);
-        if (!_choices.Contains(choice))
+        if (!choices.Contains(choice))
         {
             return false;
         }
 
-        var result = await _authoringService.CreatePlaceholderAsync(target, ct);
+        var result = await authoringService.CreatePlaceholderAsync(target, ct);
         return result.Match(
             onSuccess: _ =>
             {
@@ -385,7 +383,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         field = value;
         OnPropertyChanged(propertyName);
 
-        if (!_suppressUnsavedChangeTracking
+        if (!suppressUnsavedChangeTracking
             && propertyName is nameof(Act)
                 or nameof(Chapter)
                 or nameof(Scene)
@@ -400,12 +398,12 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     private void ReplaceChoices(IEnumerable<ChoiceDraftViewModel> choices)
     {
-        foreach (var choice in _choices)
+        foreach (var choice in this.choices)
         {
             choice.PropertyChanged -= OnChoicePropertyChanged;
         }
 
-        _choices.Clear();
+        this.choices.Clear();
         foreach (var choice in choices)
         {
             AddChoice(choice);
@@ -415,29 +413,29 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
     private void AddChoice(ChoiceDraftViewModel choice)
     {
         choice.PropertyChanged += OnChoicePropertyChanged;
-        _choices.Add(choice);
+        choices.Add(choice);
     }
 
     private bool MoveChoice(ChoiceDraftViewModel choice, int offset)
     {
         ArgumentNullException.ThrowIfNull(choice);
 
-        var index = _choices.IndexOf(choice);
+        var index = choices.IndexOf(choice);
         var destination = index + offset;
-        if (index < 0 || destination < 0 || destination >= _choices.Count)
+        if (index < 0 || destination < 0 || destination >= choices.Count)
         {
             return false;
         }
 
         var wasDirty = IsDirty;
-        _choices.Move(index, destination);
+        choices.Move(index, destination);
         NotifyDirtyStateChange(wasDirty);
         return true;
     }
 
     private void OnChoicePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_suppressUnsavedChangeTracking
+        if (suppressUnsavedChangeTracking
             || e.PropertyName is not nameof(ChoiceDraftViewModel.Text)
                 and not nameof(ChoiceDraftViewModel.Target))
         {
@@ -458,13 +456,14 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
             Scene,
             Code,
             Prose,
-            _choices
-                .Select(choice => new SaveChoiceCommand(choice.Text, choice.Target))
-                .ToImmutableArray());
+            [
+                .. choices
+                    .Select(choice => new SaveChoiceCommand(choice.Text, choice.Target))
+            ]);
 
     private void SetSavedDraft(EntryDraftSnapshot savedDraft, bool wasDirty)
     {
-        _savedDraft = savedDraft;
+        this.savedDraft = savedDraft;
         NotifyDirtyStateChange(wasDirty);
     }
 
@@ -489,7 +488,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     private void EnableEditing()
     {
-        if (Interlocked.Decrement(ref _editingLockCount) == 0)
+        if (Interlocked.Decrement(ref editingLockCount) == 0)
         {
             OnPropertyChanged(nameof(IsEditingEnabled));
         }
@@ -497,9 +496,9 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     private sealed class EditingLock(EntryEditorViewModel editor) : IDisposable
     {
-        private EntryEditorViewModel? _editor = editor;
+        private EntryEditorViewModel? editor = editor;
 
-        public void Dispose() => Interlocked.Exchange(ref _editor, null)?.EnableEditing();
+        public void Dispose() => Interlocked.Exchange(ref editor, null)?.EnableEditing();
     }
 
     private sealed record EntryDraftSnapshot(

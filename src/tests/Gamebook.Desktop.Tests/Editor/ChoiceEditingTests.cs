@@ -243,7 +243,7 @@ public sealed class ChoiceEditingTests
     private sealed class FakeDraftConfirmationService(params UnsavedChangesDecision[] decisions)
         : IEditorDraftConfirmationService
     {
-        private readonly Queue<UnsavedChangesDecision> _decisions = new(decisions);
+        private readonly Queue<UnsavedChangesDecision> decisions = new(decisions);
 
         public int Calls { get; private set; }
 
@@ -255,7 +255,7 @@ public sealed class ChoiceEditingTests
             CancellationToken ct)
         {
             Calls++;
-            return Task.FromResult(_decisions.Dequeue());
+            return Task.FromResult(decisions.Dequeue());
         }
     }
 
@@ -266,7 +266,7 @@ public sealed class ChoiceEditingTests
 
     private sealed class RecordingWindowOperationLifetime : IEditorWindowOperationLifetime
     {
-        private readonly TaskCompletionSource<Task> _trackedOperation =
+        private readonly TaskCompletionSource<Task> trackedOperation =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public CancellationToken OperationCancellationToken => CancellationToken.None;
@@ -276,7 +276,7 @@ public sealed class ChoiceEditingTests
         public Task TrackAsync(Func<CancellationToken, Task> operation)
         {
             var trackedOperation = operation(CancellationToken.None);
-            _trackedOperation.TrySetResult(trackedOperation);
+            this.trackedOperation.TrySetResult(trackedOperation);
             return trackedOperation;
         }
 
@@ -284,7 +284,7 @@ public sealed class ChoiceEditingTests
 
         public async Task WaitForTrackedOperationAsync(CancellationToken ct)
         {
-            var operation = await _trackedOperation.Task.WaitAsync(ct);
+            var operation = await trackedOperation.Task.WaitAsync(ct);
             await operation.WaitAsync(ct);
         }
     }

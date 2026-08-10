@@ -146,7 +146,7 @@ public sealed class EntryValidationTests
             scene,
             code,
             text,
-            choices.ToImmutableArray());
+            [.. choices]);
 
     private static EntryId CreateEntryId(string code) =>
         new(new ActId("1"), new ChapterId("2"), new SceneId("3"), new EntryCode(code));

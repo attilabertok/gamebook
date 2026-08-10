@@ -1,6 +1,3 @@
-using System.Collections.Immutable;
-using Gamebook.Domain;
-
 namespace Gamebook.Application.Authoring;
 
 public static class GamebookValidation
@@ -30,16 +27,13 @@ public static class GamebookValidation
                 continue;
             }
 
-            foreach (var choice in entries[currentId].Choices)
+            foreach (var choice in entries[currentId].Choices.Where(choice => entries.ContainsKey(choice.Target) && !visited.Contains(choice.Target)))
             {
-                if (entries.ContainsKey(choice.Target) && !visited.Contains(choice.Target))
-                {
-                    remaining.Push(choice.Target);
-                }
+                remaining.Push(choice.Target);
             }
         }
 
-        return visited.ToImmutableHashSet();
+        return [.. visited];
     }
 
     public static ImmutableArray<ValidationIssue> Validate(
@@ -137,16 +131,13 @@ public static class GamebookValidation
 
         foreach (var entry in entryMap.Values)
         {
-            foreach (var choice in entry.Choices)
+            foreach (var choice in entry.Choices.Where(choice => entryMap.ContainsKey(choice.Target)))
             {
-                if (entryMap.ContainsKey(choice.Target))
-                {
-                    inbound.Add(choice.Target);
-                }
+                inbound.Add(choice.Target);
             }
         }
 
-        return inbound.ToImmutableHashSet();
+        return [.. inbound];
     }
 
     private static IEnumerable<Entry> OrderEntries(IEnumerable<Entry> entries) =>

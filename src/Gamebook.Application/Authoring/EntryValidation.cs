@@ -1,6 +1,3 @@
-using System.Collections.Immutable;
-using Gamebook.Domain;
-
 namespace Gamebook.Application.Authoring;
 
 public static class EntryValidation
@@ -43,9 +40,10 @@ public static class EntryValidation
                 new SceneId(command.Scene),
                 new EntryCode(command.Code)),
             EntryDraftParser.ParseParagraphs(command.Text),
-            command.Choices
-                .Select(choice => new Choice(choice.Text, choice.Target!.Value))
-                .ToImmutableArray());
+            [
+                .. command.Choices
+                    .Select(choice => new Choice(choice.Text, choice.Target!.Value))
+            ]);
 
         return Result<Entry, EditorError>.Success(entry);
     }

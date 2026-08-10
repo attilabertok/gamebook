@@ -4,8 +4,6 @@ public abstract record ReaderMessage;
 
 public sealed record StartReading : ReaderMessage
 {
-    private EntryId _initialEntryId;
-
     public StartReading(EntryId initialEntryId)
     {
         InitialEntryId = initialEntryId;
@@ -13,11 +11,11 @@ public sealed record StartReading : ReaderMessage
 
     public EntryId InitialEntryId
     {
-        get => _initialEntryId;
+        get;
         init
         {
             ValidateEntryId(value, nameof(value));
-            _initialEntryId = value;
+            field = value;
         }
     }
 
@@ -32,8 +30,6 @@ public sealed record StartReading : ReaderMessage
 
 public sealed record FollowEntry : ReaderMessage
 {
-    private EntryId _target;
-
     public FollowEntry(EntryId target)
     {
         Target = target;
@@ -41,11 +37,11 @@ public sealed record FollowEntry : ReaderMessage
 
     public EntryId Target
     {
-        get => _target;
+        get;
         init
         {
             ValidateEntryId(value, nameof(value));
-            _target = value;
+            field = value;
         }
     }
 

@@ -6,8 +6,8 @@ namespace Gamebook.Infrastructure.Persistence;
 
 public sealed class GamebookDatabaseCreator
 {
-    private readonly Func<GamebookDbContext, CancellationToken, Task> _initializeDatabaseAsync;
-    private readonly Action<string> _cleanupPrivateDatabaseArtifacts;
+    private readonly Func<GamebookDbContext, CancellationToken, Task> initializeDatabaseAsync;
+    private readonly Action<string> cleanupPrivateDatabaseArtifacts;
 
     public GamebookDatabaseCreator()
         : this(InitializeDatabaseAsync, DeletePrivateDatabaseArtifacts)
@@ -20,8 +20,8 @@ public sealed class GamebookDatabaseCreator
     {
         ArgumentNullException.ThrowIfNull(initializeDatabaseAsync);
 
-        _initializeDatabaseAsync = initializeDatabaseAsync;
-        _cleanupPrivateDatabaseArtifacts =
+        this.initializeDatabaseAsync = initializeDatabaseAsync;
+        this.cleanupPrivateDatabaseArtifacts =
             cleanupPrivateDatabaseArtifacts ?? DeletePrivateDatabaseArtifacts;
     }
 
@@ -47,7 +47,7 @@ public sealed class GamebookDatabaseCreator
 
             await using (var context = CreateContext(privateDatabasePath))
             {
-                await _initializeDatabaseAsync(context, ct);
+                await initializeDatabaseAsync(context, ct);
             }
 
             ct.ThrowIfCancellationRequested();
@@ -150,7 +150,7 @@ public sealed class GamebookDatabaseCreator
     {
         try
         {
-            _cleanupPrivateDatabaseArtifacts(privateDatabasePath);
+            cleanupPrivateDatabaseArtifacts(privateDatabasePath);
         }
         catch
         {

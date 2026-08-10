@@ -6,16 +6,16 @@ namespace Gamebook.Infrastructure.Tests.Persistence;
 
 public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
 {
-    private readonly string _preferenceDirectory;
-    private readonly string _preferencePath;
+    private readonly string preferenceDirectory;
+    private readonly string preferencePath;
 
     public DatabaseSelectionPreferenceStoreTests()
     {
-        _preferenceDirectory = Path.Combine(
+        preferenceDirectory = Path.Combine(
             AppContext.BaseDirectory,
             nameof(DatabaseSelectionPreferenceStoreTests),
             Guid.NewGuid().ToString("N"));
-        _preferencePath = Path.Combine(_preferenceDirectory, "database-selection.v1.json");
+        preferencePath = Path.Combine(preferenceDirectory, "database-selection.v1.json");
     }
 
     [Fact]
@@ -31,13 +31,13 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
     [Fact]
     public void Save_then_load_persists_an_absolute_database_path()
     {
-        var expected = Path.Combine(_preferenceDirectory, "story.db");
+        var expected = Path.Combine(preferenceDirectory, "story.db");
         var store = CreateStore();
 
         store.Save(expected);
 
         Assert.Equal(expected, store.Load());
-        using var document = JsonDocument.Parse(File.ReadAllText(_preferencePath));
+        using var document = JsonDocument.Parse(File.ReadAllText(preferencePath));
         Assert.Equal(1, document.RootElement.GetProperty("version").GetInt32());
         Assert.Equal(expected, document.RootElement.GetProperty("databasePath").GetString());
         Assert.Equal(2, document.RootElement.EnumerateObject().Count());
@@ -56,7 +56,7 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
     {
         var files = new InMemoryPreferenceFileSystem();
         var store = CreateStore(files);
-        var malformedPath = Path.Combine(_preferenceDirectory, "story\0.db");
+        var malformedPath = Path.Combine(preferenceDirectory, "story\0.db");
 
         Assert.Throws<ArgumentException>(() => store.Save(malformedPath));
         Assert.Empty(files.StoredPaths);
@@ -70,7 +70,7 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
     public void Save_rejects_an_invalid_absolute_database_path(string fileName)
     {
         var store = CreateStore();
-        var invalidPath = Path.Combine(_preferenceDirectory, fileName);
+        var invalidPath = Path.Combine(preferenceDirectory, fileName);
 
         Assert.Throws<ArgumentException>(() => store.Save(invalidPath));
     }
@@ -78,7 +78,7 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
     [Fact]
     public void Save_accepts_an_absolute_path_with_an_uppercase_db_extension()
     {
-        var expected = Path.Combine(_preferenceDirectory, "story.DB");
+        var expected = Path.Combine(preferenceDirectory, "story.DB");
         var store = CreateStore();
 
         store.Save(expected);
@@ -90,27 +90,27 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
     public void Save_replaces_an_existing_physical_preference()
     {
         var store = CreateStore();
-        var first = Path.Combine(_preferenceDirectory, "first.db");
-        var second = Path.Combine(_preferenceDirectory, "second.db");
+        var first = Path.Combine(preferenceDirectory, "first.db");
+        var second = Path.Combine(preferenceDirectory, "second.db");
 
         store.Save(first);
         store.Save(second);
 
         Assert.Equal(second, store.Load());
-        Assert.Empty(Directory.GetFiles(_preferenceDirectory, "*.tmp"));
+        Assert.Empty(Directory.GetFiles(preferenceDirectory, "*.tmp"));
     }
 
     [Fact]
     public void Load_when_preference_is_corrupt_deletes_it_and_returns_no_selection()
     {
-        Directory.CreateDirectory(_preferenceDirectory);
-        File.WriteAllText(_preferencePath, "{not json");
+        Directory.CreateDirectory(preferenceDirectory);
+        File.WriteAllText(preferencePath, "{not json");
         var store = CreateStore();
 
         var selection = store.Load();
 
         Assert.Null(selection);
-        Assert.False(File.Exists(_preferencePath));
+        Assert.False(File.Exists(preferencePath));
     }
 
     [Theory]
@@ -120,23 +120,23 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
     public void Load_when_preference_contains_an_unsupported_absolute_database_path_deletes_it_and_returns_no_selection(
         string fileName)
     {
-        var persistedPath = Path.Combine(_preferenceDirectory, fileName);
-        Directory.CreateDirectory(_preferenceDirectory);
+        var persistedPath = Path.Combine(preferenceDirectory, fileName);
+        Directory.CreateDirectory(preferenceDirectory);
         File.WriteAllText(
-            _preferencePath,
+            preferencePath,
             JsonSerializer.Serialize(new { version = 1, databasePath = persistedPath }));
         var store = CreateStore();
 
         var selection = store.Load();
 
         Assert.Null(selection);
-        Assert.False(File.Exists(_preferencePath));
+        Assert.False(File.Exists(preferencePath));
     }
 
     [Fact]
     public void Load_when_preference_is_inaccessible_deletes_it_and_returns_no_selection()
     {
-        var files = new UnreadablePreferenceFileSystem(_preferencePath);
+        var files = new UnreadablePreferenceFileSystem(preferencePath);
         var store = CreateStore(files);
 
         var selection = store.Load();
@@ -158,8 +158,8 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
     {
         var files = new InMemoryPreferenceFileSystem();
         var store = CreateStore(files);
-        var first = Path.Combine(_preferenceDirectory, "first.db");
-        var second = Path.Combine(_preferenceDirectory, "second.db");
+        var first = Path.Combine(preferenceDirectory, "first.db");
+        var second = Path.Combine(preferenceDirectory, "second.db");
 
         store.Save(first);
         store.Save(second);
@@ -168,7 +168,7 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
         Assert.All(
             files.TemporaryPaths,
             temporaryPath => Assert.Equal(
-                _preferenceDirectory,
+                preferenceDirectory,
                 Path.GetDirectoryName(temporaryPath)));
         Assert.Equal(second, store.Load());
     }
@@ -178,8 +178,8 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
     {
         var files = new InMemoryPreferenceFileSystem();
         var store = CreateStore(files);
-        var existing = Path.Combine(_preferenceDirectory, "existing.db");
-        var replacement = Path.Combine(_preferenceDirectory, "replacement.db");
+        var existing = Path.Combine(preferenceDirectory, "existing.db");
+        var replacement = Path.Combine(preferenceDirectory, "replacement.db");
         store.Save(existing);
         files.FailNextAtomicReplacement = true;
 
@@ -196,7 +196,7 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
         var access = new TrackingExclusiveAccess();
         var store = CreateStore(files, access);
         var paths = Enumerable.Range(0, 8)
-            .Select(index => Path.Combine(_preferenceDirectory, $"story-{index}.db"))
+            .Select(index => Path.Combine(preferenceDirectory, $"story-{index}.db"))
             .ToArray();
         using var start = new ManualResetEventSlim();
 
@@ -322,24 +322,24 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
         }
 
         var store = CreateStore();
-        var existing = Path.Combine(_preferenceDirectory, "existing.db");
-        var replacement = Path.Combine(_preferenceDirectory, "replacement.db");
+        var existing = Path.Combine(preferenceDirectory, "existing.db");
+        var replacement = Path.Combine(preferenceDirectory, "replacement.db");
         store.Save(existing);
 
-        using (File.Open(_preferencePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (File.Open(preferencePath, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             Assert.Throws<IOException>(() => store.Save(replacement));
         }
 
         Assert.Equal(existing, store.Load());
-        Assert.Empty(Directory.GetFiles(_preferenceDirectory, "*.tmp"));
+        Assert.Empty(Directory.GetFiles(preferenceDirectory, "*.tmp"));
     }
 
     public void Dispose()
     {
-        if (Directory.Exists(_preferenceDirectory))
+        if (Directory.Exists(preferenceDirectory))
         {
-            Directory.Delete(_preferenceDirectory, recursive: true);
+            Directory.Delete(preferenceDirectory, recursive: true);
         }
     }
 
@@ -347,7 +347,7 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
         IDatabaseSelectionPreferenceStoreFileSystem? files = null,
         IDatabaseSelectionPreferenceStoreExclusiveAccess? access = null) =>
         new(
-            new FixedPreferencePath(_preferencePath),
+            new FixedPreferencePath(preferencePath),
             access ?? new TrackingExclusiveAccess(),
             files ?? new PhysicalPreferenceFileSystem());
 
@@ -361,17 +361,17 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
 
     private sealed class TrackingExclusiveAccess : IDatabaseSelectionPreferenceStoreExclusiveAccess
     {
-        private readonly object _gate = new();
-        private int _concurrentExecutions;
+        private readonly object gate = new();
+        private int concurrentExecutions;
 
         public int MaximumConcurrentExecutions { get; private set; }
 
         public void Execute(Action action)
         {
-            lock (_gate)
+            lock (gate)
             {
-                _concurrentExecutions++;
-                MaximumConcurrentExecutions = Math.Max(MaximumConcurrentExecutions, _concurrentExecutions);
+                concurrentExecutions++;
+                MaximumConcurrentExecutions = Math.Max(MaximumConcurrentExecutions, concurrentExecutions);
 
                 try
                 {
@@ -380,7 +380,7 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
                 }
                 finally
                 {
-                    _concurrentExecutions--;
+                    concurrentExecutions--;
                 }
             }
         }
@@ -414,7 +414,7 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
 
     private sealed class InMemoryPreferenceFileSystem : IDatabaseSelectionPreferenceStoreFileSystem
     {
-        private readonly ConcurrentDictionary<string, string> _files = new(StringComparer.Ordinal);
+        private readonly ConcurrentDictionary<string, string> files = new(StringComparer.Ordinal);
 
         public int AtomicReplacementCount { get; private set; }
 
@@ -422,18 +422,18 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
 
         public List<string> TemporaryPaths { get; } = [];
 
-        public IReadOnlyCollection<string> StoredPaths => _files.Keys.ToArray();
+        public IReadOnlyCollection<string> StoredPaths => [.. files.Keys];
 
-        public IEnumerable<string> StagingPaths => _files.Keys.Where(
+        public IEnumerable<string> StagingPaths => files.Keys.Where(
             path => path.EndsWith(".tmp", StringComparison.Ordinal));
 
-        public string ReadAllText(string path) => _files[path];
+        public string ReadAllText(string path) => files[path];
 
         public void CreateDirectory(string path)
         {
         }
 
-        public void WriteAllText(string path, string contents) => _files[path] = contents;
+        public void WriteAllText(string path, string contents) => files[path] = contents;
 
         public void ReplaceAtomically(string temporaryPath, string destinationPath)
         {
@@ -446,10 +446,10 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
                 throw new IOException("Simulated atomic replacement failure.");
             }
 
-            _files[destinationPath] = _files[temporaryPath];
-            _files.TryRemove(temporaryPath, out _);
+            files[destinationPath] = files[temporaryPath];
+            files.TryRemove(temporaryPath, out _);
         }
 
-        public void DeleteFile(string path) => _files.TryRemove(path, out _);
+        public void DeleteFile(string path) => files.TryRemove(path, out _);
     }
 }

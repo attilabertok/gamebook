@@ -12,17 +12,17 @@ public interface IEditorDatabaseFilePicker
 
 public sealed class AvaloniaEditorDatabaseFilePicker(IStorageProvider storageProvider) : IEditorDatabaseFilePicker
 {
-    private readonly IStorageProvider _storageProvider =
+    private readonly IStorageProvider storageProvider =
         storageProvider ?? throw new ArgumentNullException(nameof(storageProvider));
 
     public async Task<string?> PickExistingDatabaseAsync(CancellationToken ct)
     {
-        if (!_storageProvider.CanOpen)
+        if (!storageProvider.CanOpen)
         {
             throw new InvalidOperationException("Opening database files is not available on this system.");
         }
 
-        var files = await _storageProvider.OpenFilePickerAsync(
+        var files = await storageProvider.OpenFilePickerAsync(
             new FilePickerOpenOptions
             {
                 Title = "Open Gamebook database",
@@ -42,12 +42,12 @@ public sealed class AvaloniaEditorDatabaseFilePicker(IStorageProvider storagePro
 
     public async Task<string?> PickNewDatabaseAsync(CancellationToken ct)
     {
-        if (!_storageProvider.CanSave)
+        if (!storageProvider.CanSave)
         {
             throw new InvalidOperationException("Creating database files is not available on this system.");
         }
 
-        var file = await _storageProvider.SaveFilePickerAsync(
+        var file = await storageProvider.SaveFilePickerAsync(
             new FilePickerSaveOptions
             {
                 Title = "Create Gamebook database",
@@ -70,9 +70,9 @@ public sealed class AvaloniaEditorDatabaseFilePicker(IStorageProvider storagePro
 
 public sealed class EditorDatabaseSelectionWorkflow
 {
-    private readonly IEditorDatabaseFilePicker _filePicker;
-    private readonly Func<string, CancellationToken, Task<GamebookDatabaseValidationResult>> _validateDatabaseAsync;
-    private readonly Func<string, CancellationToken, Task<GamebookDatabaseCreationResult>> _createDatabaseAsync;
+    private readonly IEditorDatabaseFilePicker filePicker;
+    private readonly Func<string, CancellationToken, Task<GamebookDatabaseValidationResult>> validateDatabaseAsync;
+    private readonly Func<string, CancellationToken, Task<GamebookDatabaseCreationResult>> createDatabaseAsync;
 
     public EditorDatabaseSelectionWorkflow(
         IEditorDatabaseFilePicker filePicker,
@@ -90,11 +90,11 @@ public sealed class EditorDatabaseSelectionWorkflow
         Func<string, CancellationToken, Task<GamebookDatabaseValidationResult>> validateDatabaseAsync,
         Func<string, CancellationToken, Task<GamebookDatabaseCreationResult>> createDatabaseAsync)
     {
-        _filePicker = filePicker ?? throw new ArgumentNullException(nameof(filePicker));
-        _validateDatabaseAsync = validateDatabaseAsync
-            ?? throw new ArgumentNullException(nameof(validateDatabaseAsync));
-        _createDatabaseAsync = createDatabaseAsync
-            ?? throw new ArgumentNullException(nameof(createDatabaseAsync));
+        this.filePicker = filePicker ?? throw new ArgumentNullException(nameof(filePicker));
+        this.validateDatabaseAsync = validateDatabaseAsync
+                                     ?? throw new ArgumentNullException(nameof(validateDatabaseAsync));
+        this.createDatabaseAsync = createDatabaseAsync
+                                   ?? throw new ArgumentNullException(nameof(createDatabaseAsync));
     }
 
     private static Func<string, CancellationToken, Task<GamebookDatabaseValidationResult>> GetValidator(
@@ -120,13 +120,13 @@ public sealed class EditorDatabaseSelectionWorkflow
         ArgumentNullException.ThrowIfNull(confirmDiscardChangesAsync);
         ArgumentNullException.ThrowIfNull(activateDatabaseAsync);
 
-        var databasePath = await _filePicker.PickExistingDatabaseAsync(ct);
+        var databasePath = await filePicker.PickExistingDatabaseAsync(ct);
         if (databasePath is null)
         {
             return;
         }
 
-        var validation = await _validateDatabaseAsync(databasePath, ct);
+        var validation = await validateDatabaseAsync(databasePath, ct);
         if (validation is GamebookDatabaseValidationResult.Invalid invalid)
         {
             throw new InvalidOperationException(invalid.Error.Message);
@@ -149,7 +149,7 @@ public sealed class EditorDatabaseSelectionWorkflow
         ArgumentNullException.ThrowIfNull(confirmDiscardChangesAsync);
         ArgumentNullException.ThrowIfNull(activateDatabaseAsync);
 
-        var databasePath = await _filePicker.PickNewDatabaseAsync(ct);
+        var databasePath = await filePicker.PickNewDatabaseAsync(ct);
         if (databasePath is null)
         {
             return;
@@ -166,7 +166,7 @@ public sealed class EditorDatabaseSelectionWorkflow
             return;
         }
 
-        var creation = await _createDatabaseAsync(databasePath, ct);
+        var creation = await createDatabaseAsync(databasePath, ct);
         if (creation is GamebookDatabaseCreationResult.Failed failed)
         {
             throw new InvalidOperationException(failed.Error.Message);

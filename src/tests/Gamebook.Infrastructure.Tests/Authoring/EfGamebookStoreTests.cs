@@ -30,7 +30,7 @@ public sealed class EfGamebookStoreTests
         var expected = ImmutableArray.Create(entries[3], entries[2], entries[1], entries[0]);
 
         Assert.Equal(
-            expected.Select(entry => entry.Id).ToImmutableArray(),
+            [.. expected.Select(entry => entry.Id)],
             AssertSuccess(await store.GetEntryIds(TestContext.Current.CancellationToken)));
         Assert.Equal(
             expected,
@@ -153,10 +153,11 @@ public sealed class EfGamebookStoreTests
         var error = Assert.IsType<EntryHasInboundReferences>(AssertFailure(result));
         Assert.Equal(target.Id, error.Id);
         Assert.Equal(
-            ImmutableArray.Create(
+            [
                 new EntryReference(firstSource.Id, "First source first choice"),
                 new EntryReference(firstSource.Id, "First source second choice"),
-                new EntryReference(secondSource.Id, "Later source")),
+                new EntryReference(secondSource.Id, "Later source")
+            ],
             error.References);
         Assert.Equal(target, AssertSuccess(await store.LoadEntry(target.Id, TestContext.Current.CancellationToken)));
     }

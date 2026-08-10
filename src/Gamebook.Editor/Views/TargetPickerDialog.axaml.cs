@@ -45,5 +45,5 @@ public partial class TargetPickerDialog : Window
 }
 
 public sealed record TargetPickerDialogResult(
-    Gamebook.Domain.EntryId EntryId,
+    Domain.EntryId EntryId,
     bool CreatePlaceholder);

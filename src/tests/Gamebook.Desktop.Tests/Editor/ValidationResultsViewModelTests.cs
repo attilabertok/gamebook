@@ -126,7 +126,7 @@ public sealed class ValidationResultsViewModelTests
     private static Entry CreateEntry(string code, string prose) =>
         new(
             CreateEntryId("Act A", "Chapter 1", "Scene East", code),
-            ImmutableArray.Create(new Paragraph(prose)),
+            [new Paragraph(prose)],
             ImmutableArray<Choice>.Empty);
 
     private static EntryId CreateEntryId(string act, string chapter, string scene, string code) =>
@@ -134,18 +134,18 @@ public sealed class ValidationResultsViewModelTests
 
     private sealed class TrackingStartEntryStore : IGamebookStartEntryStore
     {
-        private Option<EntryId> _configuredStart = Option<EntryId>.None();
+        private Option<EntryId> configuredStart = Option<EntryId>.None();
 
         public List<EntryId> SavedStarts { get; } = [];
 
         public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken ct) =>
-            Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(_configuredStart));
+            Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(configuredStart));
 
         public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(
             Option<EntryId> startEntryId,
             CancellationToken ct)
         {
-            _configuredStart = startEntryId;
+            configuredStart = startEntryId;
             _ = startEntryId.Match(
                 onSome: entryId =>
                 {
@@ -210,7 +210,7 @@ public sealed class ValidationResultsViewModelTests
 
     private sealed class RecordingWindowOperationLifetime : IEditorWindowOperationLifetime
     {
-        private readonly TaskCompletionSource<Task> _trackedOperation =
+        private readonly TaskCompletionSource<Task> trackedOperation =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public CancellationToken OperationCancellationToken => CancellationToken.None;
@@ -220,7 +220,7 @@ public sealed class ValidationResultsViewModelTests
         public Task TrackAsync(Func<CancellationToken, Task> operation)
         {
             var trackedOperation = operation(CancellationToken.None);
-            _trackedOperation.TrySetResult(trackedOperation);
+            this.trackedOperation.TrySetResult(trackedOperation);
             return trackedOperation;
         }
 
@@ -228,7 +228,7 @@ public sealed class ValidationResultsViewModelTests
 
         public async Task WaitForTrackedOperationAsync(CancellationToken ct)
         {
-            var operation = await _trackedOperation.Task.WaitAsync(ct);
+            var operation = await trackedOperation.Task.WaitAsync(ct);
             await operation.WaitAsync(ct);
         }
     }

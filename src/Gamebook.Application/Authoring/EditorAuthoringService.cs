@@ -1,20 +1,11 @@
-using System.Collections.Immutable;
-using Gamebook.Domain;
-
 namespace Gamebook.Application.Authoring;
 
-public sealed class EditorAuthoringService
+public sealed class EditorAuthoringService(
+    IGamebookStore gamebookStore,
+    IGamebookStartEntryStore startEntryStore)
 {
-    private readonly IGamebookStore _gamebookStore;
-    private readonly IGamebookStartEntryStore _startEntryStore;
-
-    public EditorAuthoringService(
-        IGamebookStore gamebookStore,
-        IGamebookStartEntryStore startEntryStore)
-    {
-        _gamebookStore = gamebookStore ?? throw new ArgumentNullException(nameof(gamebookStore));
-        _startEntryStore = startEntryStore ?? throw new ArgumentNullException(nameof(startEntryStore));
-    }
+    private readonly IGamebookStore gamebookStore = gamebookStore ?? throw new ArgumentNullException(nameof(gamebookStore));
+    private readonly IGamebookStartEntryStore startEntryStore = startEntryStore ?? throw new ArgumentNullException(nameof(startEntryStore));
 
     public Task<Result<Entry, EditorError>> SaveEntryAsync(SaveEntryCommand command, CancellationToken ct)
     {
@@ -41,7 +32,7 @@ public sealed class EditorAuthoringService
     }
 
     public Task<Result<Unit, EditorError>> DeleteEntryAsync(EntryId id, CancellationToken ct) =>
-        _gamebookStore.DeleteEntry(id, ct);
+        gamebookStore.DeleteEntry(id, ct);
 
     public async Task<Result<ImmutableArray<ValidationIssue>, EditorError>> ValidateGamebookAsync(
         Option<EntryId> selectedStartEntryId,
@@ -54,10 +45,10 @@ public sealed class EditorAuthoringService
     }
 
     private async Task<Result<Entry, EditorError>> SaveValidatedEntryAsync(Entry entry, CancellationToken ct) =>
-        (await _gamebookStore.SaveEntry(entry, ct)).Map(_ => entry);
+        (await gamebookStore.SaveEntry(entry, ct)).Map(_ => entry);
 
     private async Task<Result<Entry, EditorError>> CreatePlaceholderEntryAsync(Entry entry, CancellationToken ct) =>
-        (await _gamebookStore.CreateEntryIfAbsent(entry, ct)).Map(_ => entry);
+        (await gamebookStore.CreateEntryIfAbsent(entry, ct)).Map(_ => entry);
 
     private async Task<Result<ImmutableArray<ValidationIssue>, EditorError>> ResolveStartAndValidateAsync(
         Option<EntryId> configuredStartEntryId,
@@ -90,15 +81,15 @@ public sealed class EditorAuthoringService
     private async Task<Result<ImmutableArray<ValidationIssue>, EditorError>> ValidateWithStartAsync(
         EntryId startEntryId,
         CancellationToken ct) =>
-        (await _gamebookStore.LoadEntries(ct)).Map(entries => GamebookValidation.Validate(startEntryId, entries));
+        (await gamebookStore.LoadEntries(ct)).Map(entries => GamebookValidation.Validate(startEntryId, entries));
 
     private async Task<Result<Option<EntryId>, EditorError>> LoadStartEntryAsync(CancellationToken ct) =>
-        MapStartEntryResult(await _startEntryStore.LoadStartEntry(ct));
+        MapStartEntryResult(await startEntryStore.LoadStartEntry(ct));
 
     private async Task<Result<Option<EntryId>, EditorError>> SaveStartEntryAsync(
         Option<EntryId> startEntryId,
         CancellationToken ct) =>
-        MapStartEntryResult(await _startEntryStore.SaveStartEntry(startEntryId, ct));
+        MapStartEntryResult(await startEntryStore.SaveStartEntry(startEntryId, ct));
 
     private static Result<Option<EntryId>, EditorError> MapStartEntryResult(
         Result<Option<EntryId>, ReaderError> result) =>

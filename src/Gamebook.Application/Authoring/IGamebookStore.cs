@@ -1,6 +1,3 @@
-using System.Collections.Immutable;
-using Gamebook.Domain;
-
 namespace Gamebook.Application.Authoring;
 
 public interface IGamebookStore

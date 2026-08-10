@@ -1,24 +1,19 @@
 namespace Gamebook.Application;
 
-public sealed class SessionRootSwitchCoordinator<TRoot>
+public sealed class SessionRootSwitchCoordinator<TRoot>(TRoot activeRoot)
     where TRoot : notnull
 {
-    private readonly object _gate = new();
-    private readonly SemaphoreSlim _switchGate = new(1, 1);
-    private TRoot _activeRoot;
-
-    public SessionRootSwitchCoordinator(TRoot activeRoot)
-    {
-        _activeRoot = activeRoot;
-    }
+    private readonly Lock gate = new();
+    private readonly SemaphoreSlim switchGate = new(1, 1);
+    private TRoot activeRoot = activeRoot;
 
     public TRoot ActiveRoot
     {
         get
         {
-            lock (_gate)
+            lock (gate)
             {
-                return _activeRoot;
+                return activeRoot;
             }
         }
     }
@@ -37,7 +32,7 @@ public sealed class SessionRootSwitchCoordinator<TRoot>
         ArgumentNullException.ThrowIfNull(promoteCandidateAsync);
         ArgumentNullException.ThrowIfNull(disposeCandidateAsync);
 
-        await _switchGate.WaitAsync(ct);
+        await switchGate.WaitAsync(ct);
 
         var candidateCreated = false;
         TRoot? candidate = default;
@@ -54,32 +49,30 @@ public sealed class SessionRootSwitchCoordinator<TRoot>
             await quiesceActiveRootAsync(ActiveRoot);
             await promoteCandidateAsync(candidate);
 
-            lock (_gate)
+            lock (gate)
             {
-                _activeRoot = candidate;
+                activeRoot = candidate;
             }
 
             candidateCreated = false;
         }
         catch
         {
-            if (candidateCreated)
+            if (!candidateCreated) throw;
+            try
             {
-                try
-                {
-                    await disposeCandidateAsync(candidate!);
-                }
-                catch
-                {
-                    // Preserve the switching failure when candidate cleanup also fails.
-                }
+                await disposeCandidateAsync(candidate!);
+            }
+            catch
+            {
+                // Preserve the switching failure when candidate cleanup also fails.
             }
 
             throw;
         }
         finally
         {
-            _switchGate.Release();
+            switchGate.Release();
         }
     }
 

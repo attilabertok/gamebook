@@ -1,13 +1,11 @@
-using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-using Gamebook.Domain;
 
 namespace Gamebook.Desktop.ViewModels;
 
 public sealed class EntryPickerViewModel : INotifyPropertyChanged
 {
-    private EntryPickerOption? _selectedOption;
+    private EntryPickerOption? selectedOption;
 
     public EntryPickerViewModel(ImmutableArray<EntryPickerOption> entryOptions, EntryPickerOption? selectedOption)
     {
@@ -17,7 +15,7 @@ public sealed class EntryPickerViewModel : INotifyPropertyChanged
         }
 
         EntryOptions = entryOptions;
-        _selectedOption = selectedOption;
+        this.selectedOption = selectedOption;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -26,15 +24,15 @@ public sealed class EntryPickerViewModel : INotifyPropertyChanged
 
     public EntryPickerOption? SelectedOption
     {
-        get => _selectedOption;
+        get => selectedOption;
         set
         {
-            if (ReferenceEquals(_selectedOption, value))
+            if (ReferenceEquals(selectedOption, value))
             {
                 return;
             }
 
-            _selectedOption = value;
+            selectedOption = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(SelectedEntryId));
             OnPropertyChanged(nameof(CanConfirm));
@@ -43,7 +41,7 @@ public sealed class EntryPickerViewModel : INotifyPropertyChanged
 
     public EntryId? SelectedEntryId => SelectedOption?.EntryId;
 
-    public bool CanConfirm => SelectedEntryId is EntryId;
+    public bool CanConfirm => SelectedEntryId is not null;
 
     internal static EntryPickerViewModel Create(ImmutableArray<EntryId> entryIds, Option<EntryId> persistedStart)
     {

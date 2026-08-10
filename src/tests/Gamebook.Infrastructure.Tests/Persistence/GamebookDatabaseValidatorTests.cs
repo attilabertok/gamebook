@@ -165,7 +165,8 @@ public sealed class GamebookDatabaseValidatorTests
             await using (var context = database.CreateContext())
             {
                 await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
-                appliedMigrations = (await context.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken)).ToArray();
+                appliedMigrations =
+                    [.. await context.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken)];
             }
 
             await ExecuteAsync(database.DatabasePath, $"DROP TABLE \"{tableName}\"", foreignKeys: false);
@@ -203,7 +204,8 @@ public sealed class GamebookDatabaseValidatorTests
             await using (var context = database.CreateContext())
             {
                 await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
-                appliedMigrations = (await context.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken)).ToArray();
+                appliedMigrations =
+                    [.. await context.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken)];
             }
 
             await ExecuteAsync(

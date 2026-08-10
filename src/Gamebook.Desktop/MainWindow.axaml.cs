@@ -1,14 +1,10 @@
 using System.ComponentModel;
-using System.Collections.Immutable;
 using System.Windows.Input;
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using Gamebook.Application;
 using Gamebook.Desktop.ViewModels;
-using Gamebook.Domain;
 using Gamebook.Desktop.Views;
 using Gamebook.Infrastructure.Persistence;
 
@@ -18,16 +14,16 @@ public partial class MainWindow : Window
 {
     private const string RestartPrompt = "Restart the game? Your current reading path will be cleared.";
 
-    private readonly MainWindowViewModel _viewModel;
-    private readonly IRestartConfirmationService _restartConfirmationService;
-    private readonly UiOperationGuard _uiOperationGuard;
-    private readonly IWindowOperationLifetime _windowOperationLifetime;
-    private readonly GamebookDatabaseValidator _databaseValidator;
-    private readonly IClassicDesktopStyleApplicationLifetime? _desktopLifetime;
-    private Func<string, CancellationToken, Task>? _switchDatabaseAsync;
-    private Task? _shutdownTask;
-    private bool _allowCloseAfterShutdown;
-    private bool _initialLoadCompleted;
+    private readonly MainWindowViewModel viewModel;
+    private readonly IRestartConfirmationService restartConfirmationService;
+    private readonly UiOperationGuard uiOperationGuard;
+    private readonly IWindowOperationLifetime windowOperationLifetime;
+    private readonly GamebookDatabaseValidator databaseValidator;
+    private readonly IClassicDesktopStyleApplicationLifetime? desktopLifetime;
+    private Func<string, CancellationToken, Task>? switchDatabaseAsync;
+    private Task? shutdownTask;
+    private bool allowCloseAfterShutdown;
+    private bool initialLoadCompleted;
 
     public MainWindow()
         : this(CreateDesignTimeDependencies())
@@ -51,43 +47,43 @@ public partial class MainWindow : Window
         IWindowOperationLifetime windowOperationLifetime,
         GamebookDatabaseValidator databaseValidator)
     {
-        _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
-        _restartConfirmationService = restartConfirmationService ?? throw new ArgumentNullException(nameof(restartConfirmationService));
-        _uiOperationGuard = uiOperationGuard ?? throw new ArgumentNullException(nameof(uiOperationGuard));
-        _windowOperationLifetime = windowOperationLifetime ?? throw new ArgumentNullException(nameof(windowOperationLifetime));
-        _databaseValidator = databaseValidator ?? throw new ArgumentNullException(nameof(databaseValidator));
-        _viewModel.SetOperationCancellationToken(_windowOperationLifetime.OperationCancellationToken);
-        _desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
-        _desktopLifetime?.Exit += OnDesktopExit;
-        HomeCommand = new DelegateCommand(RestartFromHomeAsync, () => !IsShuttingDown() && _viewModel.HasStarted && !_viewModel.IsBusy);
+        this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        this.restartConfirmationService = restartConfirmationService ?? throw new ArgumentNullException(nameof(restartConfirmationService));
+        this.uiOperationGuard = uiOperationGuard ?? throw new ArgumentNullException(nameof(uiOperationGuard));
+        this.windowOperationLifetime = windowOperationLifetime ?? throw new ArgumentNullException(nameof(windowOperationLifetime));
+        this.databaseValidator = databaseValidator ?? throw new ArgumentNullException(nameof(databaseValidator));
+        this.viewModel.SetOperationCancellationToken(this.windowOperationLifetime.OperationCancellationToken);
+        desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
+        desktopLifetime?.Exit += OnDesktopExit;
+        HomeCommand = new DelegateCommand(RestartFromHomeAsync, () => !IsShuttingDown() && this.viewModel.HasStarted && !this.viewModel.IsBusy);
 
         InitializeComponent();
-        DataContext = _viewModel;
+        DataContext = this.viewModel;
 
         Closing += OnClosing;
         Opened += OnOpened;
-        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        this.viewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
 
     public ICommand HomeCommand { get; }
 
     internal void SetDatabaseSwitcher(Func<string, CancellationToken, Task> switchDatabaseAsync) =>
-        _switchDatabaseAsync = switchDatabaseAsync ?? throw new ArgumentNullException(nameof(switchDatabaseAsync));
+        this.switchDatabaseAsync = switchDatabaseAsync ?? throw new ArgumentNullException(nameof(switchDatabaseAsync));
 
     internal async Task PrepareForDatabaseReplacementAsync(CancellationToken ct)
     {
-        await _viewModel.InitializeConfiguredStartAsync(ct);
-        _initialLoadCompleted = true;
+        await viewModel.InitializeConfiguredStartAsync(ct);
+        initialLoadCompleted = true;
     }
 
     protected override void OnClosed(EventArgs e)
     {
         Closing -= OnClosing;
         Opened -= OnOpened;
-        _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
-        if (_desktopLifetime is not null)
+        viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        if (desktopLifetime is not null)
         {
-            _desktopLifetime.Exit -= OnDesktopExit;
+            desktopLifetime.Exit -= OnDesktopExit;
         }
 
         base.OnClosed(e);
@@ -97,9 +93,9 @@ public partial class MainWindow : Window
     {
         try
         {
-            await _windowOperationLifetime.TrackAsync(
-                ct => _uiOperationGuard.RunAsync(
-                    innerCt => RestartFromHomeAsync(_restartConfirmationService, _viewModel.RestartAsync, this, RestartPrompt, innerCt),
+            await windowOperationLifetime.TrackAsync(
+                ct => uiOperationGuard.RunAsync(
+                    innerCt => RestartFromHomeAsync(restartConfirmationService, viewModel.RestartAsync, this, RestartPrompt, innerCt),
                     cancellationToken: ct));
         }
         catch (OperationCanceledException) when (IsShuttingDown())
@@ -127,18 +123,18 @@ public partial class MainWindow : Window
     private async void OnOpened(object? sender, EventArgs e)
     {
         Opened -= OnOpened;
-        if (_initialLoadCompleted)
+        if (initialLoadCompleted)
         {
             return;
         }
 
         try
         {
-            await _windowOperationLifetime.TrackAsync(
-                ct => _uiOperationGuard.RunAsync(
+            await windowOperationLifetime.TrackAsync(
+                ct => uiOperationGuard.RunAsync(
                     async innerCt =>
                     {
-                        var pickerViewModel = await _viewModel.CreateEntryPickerAsync(innerCt);
+                        var pickerViewModel = await viewModel.CreateEntryPickerAsync(innerCt);
                         if (IsShuttingDown())
                         {
                             return;
@@ -161,8 +157,8 @@ public partial class MainWindow : Window
                             return;
                         }
 
-                        await _viewModel.InitializeAsync(entryId, innerCt);
-                        _initialLoadCompleted = true;
+                        await viewModel.InitializeAsync(entryId, innerCt);
+                        initialLoadCompleted = true;
                     },
                     onFailure: innerCt =>
                     {
@@ -187,9 +183,9 @@ public partial class MainWindow : Window
         {
             try
             {
-                await _windowOperationLifetime.TrackAsync(
-                    ct => _uiOperationGuard.RunAsync(
-                        innerCt => _viewModel.FollowChoiceAsync(choice, innerCt),
+                await windowOperationLifetime.TrackAsync(
+                    ct => uiOperationGuard.RunAsync(
+                        innerCt => viewModel.FollowChoiceAsync(choice, innerCt),
                         cancellationToken: ct));
             }
             catch (OperationCanceledException) when (IsShuttingDown())
@@ -204,8 +200,8 @@ public partial class MainWindow : Window
 
         try
         {
-            await _windowOperationLifetime.TrackAsync(
-                ct => _uiOperationGuard.RunAsync(
+            await windowOperationLifetime.TrackAsync(
+                ct => uiOperationGuard.RunAsync(
                     innerCt => SelectDatabaseAsync(
                         databasePath =>
                         {
@@ -217,12 +213,12 @@ public partial class MainWindow : Window
 
             if (selectedDatabasePath is not null && !IsShuttingDown())
             {
-                await _uiOperationGuard.RunAsync(
-                    ct => (_switchDatabaseAsync
+                await uiOperationGuard.RunAsync(
+                    ct => (switchDatabaseAsync
                         ?? throw new InvalidOperationException("Database switching is not available."))(
                         selectedDatabasePath,
                         ct),
-                    cancellationToken: _windowOperationLifetime.OperationCancellationToken);
+                    cancellationToken: windowOperationLifetime.OperationCancellationToken);
             }
         }
         catch (OperationCanceledException) when (IsShuttingDown())
@@ -235,7 +231,7 @@ public partial class MainWindow : Window
         CancellationToken ct) =>
         new ReaderDatabaseSelectionWorkflow(
             new AvaloniaReaderDatabaseFilePicker(StorageProvider),
-            _databaseValidator)
+            databaseValidator)
         .OpenAsync(
             (databasePath, _) => selectDatabaseAsync(databasePath),
             ct);
@@ -264,7 +260,7 @@ public partial class MainWindow : Window
 
     private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (_allowCloseAfterShutdown)
+        if (allowCloseAfterShutdown)
         {
             return;
         }
@@ -277,12 +273,12 @@ public partial class MainWindow : Window
 
     private void BeginShutdown()
     {
-        if (_shutdownTask is not null)
+        if (shutdownTask is not null)
         {
             return;
         }
 
-        _shutdownTask = CloseAfterShutdownAsync();
+        shutdownTask = CloseAfterShutdownAsync();
 
         if (HomeCommand is DelegateCommand command)
         {
@@ -292,20 +288,20 @@ public partial class MainWindow : Window
 
     private async Task CloseAfterShutdownAsync()
     {
-        await _windowOperationLifetime.ShutdownAsync();
+        await windowOperationLifetime.ShutdownAsync();
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            if (_allowCloseAfterShutdown)
+            if (allowCloseAfterShutdown)
             {
                 return;
             }
 
-            _allowCloseAfterShutdown = true;
+            allowCloseAfterShutdown = true;
             Close();
         });
     }
 
-    private bool IsShuttingDown() => _windowOperationLifetime.IsShutdownRequested;
+    private bool IsShuttingDown() => windowOperationLifetime.IsShutdownRequested;
 
     private static DesignTimeDependencies CreateDesignTimeDependencies()
     {

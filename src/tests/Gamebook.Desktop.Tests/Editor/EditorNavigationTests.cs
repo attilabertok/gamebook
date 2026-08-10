@@ -584,7 +584,7 @@ public sealed class EditorNavigationTests
     private sealed class FakeDraftConfirmationService(params UnsavedChangesDecision[] decisions)
         : IEditorDraftConfirmationService
     {
-        private readonly Queue<UnsavedChangesDecision> _decisions = new(decisions);
+        private readonly Queue<UnsavedChangesDecision> decisions = new(decisions);
 
         public int Calls { get; private set; }
 
@@ -596,7 +596,7 @@ public sealed class EditorNavigationTests
             CancellationToken ct)
         {
             Calls++;
-            return Task.FromResult(_decisions.Dequeue());
+            return Task.FromResult(decisions.Dequeue());
         }
     }
 }

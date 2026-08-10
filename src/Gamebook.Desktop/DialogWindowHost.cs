@@ -1,4 +1,3 @@
-using Avalonia.Controls;
 using System.Threading;
 
 namespace Gamebook.Desktop;
@@ -20,7 +19,7 @@ internal static class DialogWindowHost
     {
         ArgumentNullException.ThrowIfNull(dialog);
 
-        using var registration = ct.Register(dialog.Close);
+        await using var registration = ct.Register(dialog.Close);
 
         if (owner is not null && owner.IsVisible)
         {
@@ -32,15 +31,16 @@ internal static class DialogWindowHost
         dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        dialog.Closed += OnClosed;
+        dialog.Show();
+        await closed.Task.WaitAsync(ct);
+        return;
+
         void OnClosed(object? sender, EventArgs args)
         {
             dialog.Closed -= OnClosed;
             closed.TrySetResult();
         }
-
-        dialog.Closed += OnClosed;
-        dialog.Show();
-        await closed.Task.WaitAsync(ct);
     }
 
     public static async Task<bool> ShowConfirmationAsync(
@@ -61,20 +61,20 @@ internal static class DialogWindowHost
                 ct);
         }
 
-        using var registration = ct.Register(dialog.Close);
+        await using var registration = ct.Register(dialog.Close);
         dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        dialog.Closed += OnClosed;
+        dialog.Show();
+        await closed.Task.WaitAsync(ct);
+        return getResult();
 
         void OnClosed(object? sender, EventArgs args)
         {
             dialog.Closed -= OnClosed;
             closed.TrySetResult();
         }
-
-        dialog.Closed += OnClosed;
-        dialog.Show();
-        await closed.Task.WaitAsync(ct);
-        return getResult();
     }
 
     internal static Task<TResult> AwaitDialogResultAsync<TResult>(
@@ -115,19 +115,19 @@ internal static class DialogWindowHost
                     return;
                 }
 
-                if (completionState is DialogCompletionState.Faulted)
+                switch (completionState)
                 {
-                    state.Completion.TrySetException(task.Exception!.InnerExceptions);
-                    return;
+                    case DialogCompletionState.Faulted:
+                        state.Completion.TrySetException(task.Exception!.InnerExceptions);
+                        return;
+                    case DialogCompletionState.Canceled:
+                        state.Completion.TrySetCanceled();
+                        return;
+                    case DialogCompletionState.Succeeded:
+                    default:
+                        state.Completion.TrySetResult(task.Result);
+                        break;
                 }
-
-                if (completionState is DialogCompletionState.Canceled)
-                {
-                    state.Completion.TrySetCanceled();
-                    return;
-                }
-
-                state.Completion.TrySetResult(task.Result);
             },
             state,
             CancellationToken.None,
@@ -143,7 +143,7 @@ internal static class DialogWindowHost
         Action requestClose,
         CancellationToken cancellationToken)
     {
-        private int _completionGate;
+        private int completionGate;
 
         public Task<TResult> DialogTask { get; } = dialogTask;
 
@@ -156,7 +156,7 @@ internal static class DialogWindowHost
         public CancellationTokenRegistration Registration { get; set; }
 
         public bool TryComplete() =>
-            Interlocked.CompareExchange(ref _completionGate, 1, 0) == 0;
+            Interlocked.CompareExchange(ref completionGate, 1, 0) == 0;
 
         public void Cancel()
         {

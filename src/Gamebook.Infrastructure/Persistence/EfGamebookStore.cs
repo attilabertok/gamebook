@@ -11,14 +11,14 @@ namespace Gamebook.Infrastructure.Persistence;
 
 public sealed class EfGamebookStore(IDbContextFactory<GamebookDbContext> dbContextFactory) : IGamebookStore
 {
-    private readonly IDbContextFactory<GamebookDbContext> _dbContextFactory =
+    private readonly IDbContextFactory<GamebookDbContext> dbContextFactory =
         dbContextFactory ?? throw new ArgumentNullException(nameof(dbContextFactory));
 
     public async Task<Result<Entry, EditorError>> LoadEntry(EntryId id, CancellationToken ct)
     {
         try
         {
-            await using var context = await _dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
             var entity = await context.Entries
                 .AsNoTracking()
                 .Include(entry => entry.Paragraphs)
@@ -44,7 +44,7 @@ public sealed class EfGamebookStore(IDbContextFactory<GamebookDbContext> dbConte
     {
         try
         {
-            await using var context = await _dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
             var entities = await context.Entries
                 .AsNoTracking()
                 .OrderBy(entry => entry.Act)
@@ -75,7 +75,7 @@ public sealed class EfGamebookStore(IDbContextFactory<GamebookDbContext> dbConte
     {
         try
         {
-            await using var context = await _dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
             await using var transaction = await BeginImmediateTransactionAsync(context, ct);
 
             var alreadyExists = await context.Entries
@@ -125,7 +125,7 @@ public sealed class EfGamebookStore(IDbContextFactory<GamebookDbContext> dbConte
     {
         try
         {
-            await using var context = await _dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
             await using var transaction = await BeginImmediateTransactionAsync(context, ct);
 
             var missingTarget = await FindMissingTargetAsync(context, entry, ct);
@@ -167,7 +167,7 @@ public sealed class EfGamebookStore(IDbContextFactory<GamebookDbContext> dbConte
     {
         try
         {
-            await using var context = await _dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
             await using var transaction = await BeginImmediateTransactionAsync(context, ct);
 
             var entry = await context.Entries
@@ -253,7 +253,7 @@ public sealed class EfGamebookStore(IDbContextFactory<GamebookDbContext> dbConte
     {
         try
         {
-            await using var context = await _dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
             var entities = await context.Entries
                 .AsNoTracking()
                 .Include(entry => entry.Paragraphs)

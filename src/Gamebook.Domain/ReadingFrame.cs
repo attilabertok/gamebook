@@ -4,8 +4,6 @@ namespace Gamebook.Domain;
 
 public sealed record ReadingFrame
 {
-    private ImmutableArray<Entry> _trail;
-
     public ReadingFrame(ImmutableArray<Entry> trail)
     {
         Trail = trail;
@@ -15,16 +13,16 @@ public sealed record ReadingFrame
 
     public ImmutableArray<Entry> Trail
     {
-        get => _trail;
+        get;
         init
         {
             ValidateTrail(value, nameof(value));
-            _trail = value;
+            field = value;
         }
     }
 
     public ImmutableArray<Paragraph> Transcript =>
-        Trail.SelectMany(entry => entry.Paragraphs).ToImmutableArray();
+        [.. Trail.SelectMany(entry => entry.Paragraphs)];
 
     public ImmutableArray<Choice> CurrentChoices =>
         Trail.IsEmpty ? ImmutableArray<Choice>.Empty : Trail[^1].Choices;
@@ -39,8 +37,8 @@ public sealed record ReadingFrame
     public bool Equals(ReadingFrame? other)
     {
         return ReferenceEquals(this, other)
-            || other is not null
-            && Trail.AsSpan().SequenceEqual(other.Trail.AsSpan());
+            || (other is not null
+                && Trail.AsSpan().SequenceEqual(other.Trail.AsSpan()));
     }
 
     public override int GetHashCode()

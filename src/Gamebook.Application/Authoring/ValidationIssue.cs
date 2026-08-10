@@ -1,5 +1,3 @@
-using Gamebook.Domain;
-
 namespace Gamebook.Application.Authoring;
 
 public enum ValidationSeverity
@@ -11,10 +9,6 @@ public enum ValidationSeverity
 
 public sealed record ValidationIssue
 {
-    private string _code = null!;
-    private string _message = null!;
-    private EntryId? _entryId;
-
     public ValidationIssue(
         ValidationSeverity severity,
         string code,
@@ -31,7 +25,7 @@ public sealed record ValidationIssue
 
     public string Code
     {
-        get => _code;
+        get;
         init
         {
             if (string.IsNullOrWhiteSpace(value))
@@ -39,13 +33,13 @@ public sealed record ValidationIssue
                 throw new ArgumentException("Code is required.", nameof(value));
             }
 
-            _code = value;
+            field = value;
         }
-    }
+    } = null!;
 
     public string Message
     {
-        get => _message;
+        get;
         init
         {
             if (string.IsNullOrWhiteSpace(value))
@@ -53,13 +47,13 @@ public sealed record ValidationIssue
                 throw new ArgumentException("Message is required.", nameof(value));
             }
 
-            _message = value;
+            field = value;
         }
-    }
+    } = null!;
 
     public EntryId? EntryId
     {
-        get => _entryId;
+        get;
         init
         {
             if (value is { } entryId)
@@ -67,7 +61,7 @@ public sealed record ValidationIssue
                 ValidationIssueGuards.ValidateEntryId(entryId, nameof(value));
             }
 
-            _entryId = value;
+            field = value;
         }
     }
 }

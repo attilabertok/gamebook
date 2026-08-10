@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 
@@ -12,7 +11,7 @@ public interface IErrorDialogService
 
 public sealed class UiOperationGuard(IErrorDialogService errorDialogService)
 {
-    private readonly IErrorDialogService _errorDialogService = errorDialogService ?? throw new ArgumentNullException(nameof(errorDialogService));
+    private readonly IErrorDialogService errorDialogService = errorDialogService ?? throw new ArgumentNullException(nameof(errorDialogService));
 
     public async Task<bool> RunAsync(
         Func<CancellationToken, Task> operation,
@@ -39,23 +38,21 @@ public sealed class UiOperationGuard(IErrorDialogService errorDialogService)
 
             try
             {
-                await _errorDialogService.ShowErrorAsync(exception.GetBaseException().Message, cancellationToken);
+                await errorDialogService.ShowErrorAsync(exception.GetBaseException().Message, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 return false;
             }
 
-            if (onFailure is not null)
+            if (onFailure is null) return false;
+            try
             {
-                try
-                {
-                    await onFailure(cancellationToken);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    return false;
-                }
+                await onFailure(cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return false;
             }
 
             return false;

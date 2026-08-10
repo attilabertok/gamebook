@@ -349,16 +349,16 @@ public sealed class EntryEditorViewModelTests
 
 internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
 {
-    private readonly Dictionary<EntryId, Entry> _entries = entries.ToDictionary(entry => entry.Id);
-    private readonly Dictionary<EntryId, ImmutableArray<EntryReference>> _inboundReferences = [];
-    private EntryId? _delayedLoadEntryId;
-    private TaskCompletionSource? _delayedLoadStarted;
-    private TaskCompletionSource? _delayedLoadReleased;
-    private TaskCompletionSource? _delayedSaveStarted;
-    private TaskCompletionSource? _delayedSaveReleased;
-    private TaskCompletionSource? _delayedEntriesLoadStarted;
-    private TaskCompletionSource? _delayedEntriesLoadReleased;
-    private int _delayNextEntriesLoad;
+    private readonly Dictionary<EntryId, Entry> entries = entries.ToDictionary(entry => entry.Id);
+    private readonly Dictionary<EntryId, ImmutableArray<EntryReference>> inboundReferences = [];
+    private EntryId? delayedLoadEntryId;
+    private TaskCompletionSource? delayedLoadStarted;
+    private TaskCompletionSource? delayedLoadReleased;
+    private TaskCompletionSource? delayedSaveStarted;
+    private TaskCompletionSource? delayedSaveReleased;
+    private TaskCompletionSource? delayedEntriesLoadStarted;
+    private TaskCompletionSource? delayedEntriesLoadReleased;
+    private int delayNextEntriesLoad;
 
     public List<Entry> SavedEntries { get; } = [];
 
@@ -370,81 +370,81 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
 
     public void Replace(params Entry[] entries)
     {
-        _entries.Clear();
+        this.entries.Clear();
 
         foreach (var entry in entries)
         {
-            _entries.Add(entry.Id, entry);
+            this.entries.Add(entry.Id, entry);
         }
     }
 
     public void SetInboundReferences(EntryId target, params EntryReference[] references) =>
-        _inboundReferences[target] = references.ToImmutableArray();
+        inboundReferences[target] = references.ToImmutableArray();
 
     public void DelayLoad(EntryId id)
     {
-        _delayedLoadEntryId = id;
-        _delayedLoadStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _delayedLoadReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        delayedLoadEntryId = id;
+        delayedLoadStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        delayedLoadReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     public Task WaitForDelayedLoadToStartAsync(CancellationToken ct) =>
-        (_delayedLoadStarted ?? throw new InvalidOperationException("No delayed load was configured."))
+        (delayedLoadStarted ?? throw new InvalidOperationException("No delayed load was configured."))
         .Task.WaitAsync(ct);
 
     public void ReleaseDelayedLoad() =>
-        (_delayedLoadReleased ?? throw new InvalidOperationException("No delayed load was configured."))
+        (delayedLoadReleased ?? throw new InvalidOperationException("No delayed load was configured."))
         .TrySetResult();
 
     public void DelayNextEntriesLoad()
     {
-        _delayedEntriesLoadStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _delayedEntriesLoadReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Volatile.Write(ref _delayNextEntriesLoad, 1);
+        delayedEntriesLoadStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        delayedEntriesLoadReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Volatile.Write(ref delayNextEntriesLoad, 1);
     }
 
     public Task WaitForDelayedEntriesLoadToStartAsync(CancellationToken ct) =>
-        (_delayedEntriesLoadStarted ?? throw new InvalidOperationException("No delayed entries load was configured."))
+        (delayedEntriesLoadStarted ?? throw new InvalidOperationException("No delayed entries load was configured."))
         .Task.WaitAsync(ct);
 
     public void ReleaseDelayedEntriesLoad() =>
-        (_delayedEntriesLoadReleased ?? throw new InvalidOperationException("No delayed entries load was configured."))
+        (delayedEntriesLoadReleased ?? throw new InvalidOperationException("No delayed entries load was configured."))
         .TrySetResult();
 
     public void DelaySave()
     {
-        _delayedSaveStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _delayedSaveReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        delayedSaveStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        delayedSaveReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     public Task WaitForDelayedSaveToStartAsync(CancellationToken ct) =>
-        (_delayedSaveStarted ?? throw new InvalidOperationException("No delayed save was configured."))
+        (delayedSaveStarted ?? throw new InvalidOperationException("No delayed save was configured."))
         .Task.WaitAsync(ct);
 
     public void ReleaseDelayedSave() =>
-        (_delayedSaveReleased ?? throw new InvalidOperationException("No delayed save was configured."))
+        (delayedSaveReleased ?? throw new InvalidOperationException("No delayed save was configured."))
         .TrySetResult();
 
     public async Task<Result<Entry, EditorError>> LoadEntry(EntryId id, CancellationToken ct)
     {
-        if (_delayedLoadEntryId is EntryId delayedLoadEntryId && id == delayedLoadEntryId)
+        if (this.delayedLoadEntryId is EntryId delayedLoadEntryId && id == delayedLoadEntryId)
         {
-            _delayedLoadStarted!.TrySetResult();
-            await _delayedLoadReleased!.Task.WaitAsync(ct);
+            delayedLoadStarted!.TrySetResult();
+            await delayedLoadReleased!.Task.WaitAsync(ct);
         }
 
         return
-            _entries.TryGetValue(id, out var entry)
+            entries.TryGetValue(id, out var entry)
                 ? Result<Entry, EditorError>.Success(entry)
                 : Result<Entry, EditorError>.Failure(new EntryDoesNotExist(id));
     }
 
     public Task<Result<ImmutableArray<EntryId>, EditorError>> GetEntryIds(CancellationToken ct) =>
-        Task.FromResult(Result<ImmutableArray<EntryId>, EditorError>.Success(_entries.Keys.ToImmutableArray()));
+        Task.FromResult(Result<ImmutableArray<EntryId>, EditorError>.Success(entries.Keys.ToImmutableArray()));
 
     public Task<Result<Unit, EditorError>> CreateEntryIfAbsent(Entry entry, CancellationToken ct)
     {
-        _entries.TryAdd(entry.Id, entry);
+        entries.TryAdd(entry.Id, entry);
         return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
     }
 
@@ -452,10 +452,10 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
     {
         SavedEntries.Add(entry);
 
-        if (_delayedSaveStarted is not null && _delayedSaveReleased is not null)
+        if (delayedSaveStarted is not null && delayedSaveReleased is not null)
         {
-            _delayedSaveStarted.TrySetResult();
-            await _delayedSaveReleased.Task.WaitAsync(ct);
+            delayedSaveStarted.TrySetResult();
+            await delayedSaveReleased.Task.WaitAsync(ct);
         }
 
         if (SaveResult is { } result)
@@ -463,13 +463,13 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
             return result;
         }
 
-        _entries[entry.Id] = entry;
+        entries[entry.Id] = entry;
         return Result<Unit, EditorError>.Success(Unit.Value);
     }
 
     public Task<Result<Unit, EditorError>> DeleteEntry(EntryId id, CancellationToken ct)
     {
-        if (_inboundReferences.TryGetValue(id, out var references) && !references.IsEmpty)
+        if (inboundReferences.TryGetValue(id, out var references) && !references.IsEmpty)
         {
             return Task.FromResult(
                 Result<Unit, EditorError>.Failure(new EntryHasInboundReferences(id, references)));
@@ -481,7 +481,7 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
                 Result<Unit, EditorError>.Failure(new EntryIsConfiguredStart(id)));
         }
 
-        if (!_entries.Remove(id))
+        if (!entries.Remove(id))
         {
             return Task.FromResult(
                 Result<Unit, EditorError>.Failure(new EntryDoesNotExist(id)));
@@ -493,12 +493,12 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
 
     public async Task<Result<ImmutableArray<Entry>, EditorError>> LoadEntries(CancellationToken ct)
     {
-        var entries = _entries.Values.ToImmutableArray();
+        var entries = this.entries.Values.ToImmutableArray();
 
-        if (Interlocked.Exchange(ref _delayNextEntriesLoad, 0) != 0)
+        if (Interlocked.Exchange(ref delayNextEntriesLoad, 0) != 0)
         {
-            _delayedEntriesLoadStarted!.TrySetResult();
-            await _delayedEntriesLoadReleased!.Task.WaitAsync(ct);
+            delayedEntriesLoadStarted!.TrySetResult();
+            await delayedEntriesLoadReleased!.Task.WaitAsync(ct);
         }
 
         return Result<ImmutableArray<Entry>, EditorError>.Success(entries);

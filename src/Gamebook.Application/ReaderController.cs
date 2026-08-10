@@ -1,20 +1,13 @@
-using Gamebook.Domain;
-
 namespace Gamebook.Application;
 
-public sealed class ReaderController
+public sealed class ReaderController(ReaderEffectRunner effectRunner)
 {
-    private readonly ReaderEffectRunner _effectRunner;
-    private readonly SemaphoreSlim _dispatchLock = new(1, 1);
+    private readonly ReaderEffectRunner effectRunner = effectRunner ?? throw new ArgumentNullException(nameof(effectRunner));
+    private readonly SemaphoreSlim dispatchLock = new(1, 1);
 
     public ReaderController(IEntrySource entrySource)
         : this(new ReaderEffectRunner(entrySource))
     {
-    }
-
-    public ReaderController(ReaderEffectRunner effectRunner)
-    {
-        _effectRunner = effectRunner ?? throw new ArgumentNullException(nameof(effectRunner));
     }
 
     public ReaderState State { get; private set; } = ReaderState.Empty;
@@ -37,7 +30,7 @@ public sealed class ReaderController
 
                 while (nextEffect.Match<ReaderEffect?>(some => some, static () => null) is { } effect)
                 {
-                    var completion = await _effectRunner.RunAsync(effect, ct);
+                    var completion = await effectRunner.RunAsync(effect, ct);
                     ct.ThrowIfCancellationRequested();
                     nextEffect = Dispatch(completion);
                 }
@@ -57,7 +50,7 @@ public sealed class ReaderController
         }
         finally
         {
-            _dispatchLock.Release();
+            dispatchLock.Release();
         }
     }
 
@@ -70,12 +63,12 @@ public sealed class ReaderController
 
     private async Task<bool> WaitForDispatchAsync(CancellationToken ct)
     {
-        if (await _dispatchLock.WaitAsync(0))
+        if (await dispatchLock.WaitAsync(0, ct))
         {
             return false;
         }
 
-        await _dispatchLock.WaitAsync(ct);
+        await dispatchLock.WaitAsync(ct);
         return true;
     }
 }

@@ -8,8 +8,6 @@ namespace Gamebook.Editor.ViewModels;
 
 public sealed class ValidationResultsViewModel : INotifyPropertyChanged
 {
-    private ValidationResultViewModel? _selectedResult;
-
     public ValidationResultsViewModel(ImmutableArray<ValidationIssue> issues)
     {
         if (issues.IsDefault)
@@ -22,9 +20,11 @@ public sealed class ValidationResultsViewModel : INotifyPropertyChanged
             throw new ArgumentException("Validation issues must not contain null items.", nameof(issues));
         }
 
-        Results = issues
-            .Select(static issue => new ValidationResultViewModel(issue))
-            .ToImmutableArray();
+        Results =
+        [
+            .. issues
+                .Select(static issue => new ValidationResultViewModel(issue))
+        ];
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -33,15 +33,15 @@ public sealed class ValidationResultsViewModel : INotifyPropertyChanged
 
     public ValidationResultViewModel? SelectedResult
     {
-        get => _selectedResult;
+        get;
         set
         {
-            if (ReferenceEquals(_selectedResult, value))
+            if (ReferenceEquals(field, value))
             {
                 return;
             }
 
-            _selectedResult = value;
+            field = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(SelectedEntryId));
             OnPropertyChanged(nameof(CanOpenSelectedEntry));

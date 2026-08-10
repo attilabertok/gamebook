@@ -19,9 +19,9 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
     };
 
-    private readonly IDatabaseSelectionPreferenceStorePath _path;
-    private readonly IDatabaseSelectionPreferenceStoreExclusiveAccess _exclusiveAccess;
-    private readonly IDatabaseSelectionPreferenceStoreFileSystem _fileSystem;
+    private readonly IDatabaseSelectionPreferenceStorePath path;
+    private readonly IDatabaseSelectionPreferenceStoreExclusiveAccess exclusiveAccess;
+    private readonly IDatabaseSelectionPreferenceStoreFileSystem fileSystem;
 
     public DatabaseSelectionPreferenceStore()
         : this(
@@ -36,9 +36,9 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
         IDatabaseSelectionPreferenceStoreExclusiveAccess exclusiveAccess,
         IDatabaseSelectionPreferenceStoreFileSystem fileSystem)
     {
-        _path = path;
-        _exclusiveAccess = exclusiveAccess;
-        _fileSystem = fileSystem;
+        this.path = path;
+        this.exclusiveAccess = exclusiveAccess;
+        this.fileSystem = fileSystem;
     }
 
     public string? Load()
@@ -47,7 +47,7 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
 
         try
         {
-            _exclusiveAccess.Execute(
+            exclusiveAccess.Execute(
                 () => selection = LoadCore());
         }
         catch (TimeoutException)
@@ -69,18 +69,18 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
                 nameof(databasePath));
         }
 
-        _exclusiveAccess.Execute(
+        exclusiveAccess.Execute(
             () => SaveCore(databasePath));
     }
 
     private string? LoadCore()
     {
-        var preferencePath = _path.PreferencePath;
+        var preferencePath = path.PreferencePath;
 
         try
         {
             var preference = JsonSerializer.Deserialize<DatabaseSelectionPreference>(
-                _fileSystem.ReadAllText(preferencePath),
+                fileSystem.ReadAllText(preferencePath),
                 SerializerOptions);
 
             if (preference is
@@ -106,22 +106,22 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
 
     private void SaveCore(string databasePath)
     {
-        var preferencePath = _path.PreferencePath;
+        var preferencePath = path.PreferencePath;
         var directoryPath = Path.GetDirectoryName(preferencePath)
             ?? throw new InvalidOperationException("The preference path must have a parent directory.");
         var temporaryPath = Path.Combine(
             directoryPath,
             $".{PreferenceFileName}.{Guid.NewGuid():N}.tmp");
 
-        _fileSystem.CreateDirectory(directoryPath);
+        fileSystem.CreateDirectory(directoryPath);
 
         try
         {
             var preference = new DatabaseSelectionPreference(1, databasePath);
-            _fileSystem.WriteAllText(
+            fileSystem.WriteAllText(
                 temporaryPath,
                 JsonSerializer.Serialize(preference, SerializerOptions));
-            _fileSystem.ReplaceAtomically(temporaryPath, preferencePath);
+            fileSystem.ReplaceAtomically(temporaryPath, preferencePath);
         }
         finally
         {
@@ -133,7 +133,7 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
     {
         try
         {
-            _fileSystem.DeleteFile(preferencePath);
+            fileSystem.DeleteFile(preferencePath);
         }
         catch (Exception exception) when (IsInvalidPreference(exception))
         {

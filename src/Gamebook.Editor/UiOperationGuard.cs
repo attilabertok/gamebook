@@ -4,7 +4,7 @@ namespace Gamebook.Editor;
 
 public sealed class UiOperationGuard(IDialogService dialogService)
 {
-    private readonly IDialogService _dialogService =
+    private readonly IDialogService dialogService =
         dialogService ?? throw new ArgumentNullException(nameof(dialogService));
 
     public async Task<bool> RunAsync(
@@ -31,7 +31,7 @@ public sealed class UiOperationGuard(IDialogService dialogService)
 
             try
             {
-                await _dialogService.ShowErrorAsync(exception.GetBaseException().Message, cancellationToken);
+                await dialogService.ShowErrorAsync(exception.GetBaseException().Message, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {

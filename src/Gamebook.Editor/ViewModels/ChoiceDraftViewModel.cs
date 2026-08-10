@@ -6,23 +6,20 @@ namespace Gamebook.Editor.ViewModels;
 
 public sealed class ChoiceDraftViewModel : INotifyPropertyChanged
 {
-    private string _text = string.Empty;
-    private EntryId? _target;
-
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public string Text
     {
-        get => _text;
-        set => SetProperty(ref _text, value ?? string.Empty);
-    }
+        get;
+        set => SetProperty(ref field, value ?? string.Empty);
+    } = string.Empty;
 
     public EntryId? Target
     {
-        get => _target;
+        get;
         set
         {
-            if (!SetProperty(ref _target, value))
+            if (!SetProperty(ref field, value))
             {
                 return;
             }

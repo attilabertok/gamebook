@@ -1,14 +1,9 @@
-using System.Collections.Immutable;
-using Gamebook.Domain;
-
 namespace Gamebook.Application.Authoring;
 
 public abstract record EditorError;
 
 public sealed record EntryAlreadyExists : EditorError
 {
-    private EntryId _id;
-
     public EntryAlreadyExists(EntryId id)
     {
         Id = id;
@@ -16,19 +11,17 @@ public sealed record EntryAlreadyExists : EditorError
 
     public EntryId Id
     {
-        get => _id;
+        get;
         init
         {
             EditorErrorGuards.ValidateEntryId(value, nameof(value));
-            _id = value;
+            field = value;
         }
     }
 }
 
 public sealed record EntryDoesNotExist : EditorError
 {
-    private EntryId _id;
-
     public EntryDoesNotExist(EntryId id)
     {
         Id = id;
@@ -36,20 +29,17 @@ public sealed record EntryDoesNotExist : EditorError
 
     public EntryId Id
     {
-        get => _id;
+        get;
         init
         {
             EditorErrorGuards.ValidateEntryId(value, nameof(value));
-            _id = value;
+            field = value;
         }
     }
 }
 
 public sealed record EntryHasInboundReferences : EditorError
 {
-    private EntryId _id;
-    private ImmutableArray<EntryReference> _references;
-
     public EntryHasInboundReferences(EntryId id, ImmutableArray<EntryReference> references)
     {
         Id = id;
@@ -58,29 +48,27 @@ public sealed record EntryHasInboundReferences : EditorError
 
     public EntryId Id
     {
-        get => _id;
+        get;
         init
         {
             EditorErrorGuards.ValidateEntryId(value, nameof(value));
-            _id = value;
+            field = value;
         }
     }
 
     public ImmutableArray<EntryReference> References
     {
-        get => _references;
+        get;
         init
         {
             EditorErrorGuards.ValidateReferences(value, nameof(value));
-            _references = value;
+            field = value;
         }
     }
 }
 
 public sealed record EntryIsConfiguredStart : EditorError
 {
-    private EntryId _id;
-
     public EntryIsConfiguredStart(EntryId id)
     {
         Id = id;
@@ -88,19 +76,17 @@ public sealed record EntryIsConfiguredStart : EditorError
 
     public EntryId Id
     {
-        get => _id;
+        get;
         init
         {
             EditorErrorGuards.ValidateEntryId(value, nameof(value));
-            _id = value;
+            field = value;
         }
     }
 }
 
 public sealed record InvalidEntryDraft : EditorError
 {
-    private ImmutableArray<EntryValidationIssue> _issues;
-
     public InvalidEntryDraft(ImmutableArray<EntryValidationIssue> issues)
     {
         Issues = issues;
@@ -108,11 +94,11 @@ public sealed record InvalidEntryDraft : EditorError
 
     public ImmutableArray<EntryValidationIssue> Issues
     {
-        get => _issues;
+        get;
         init
         {
             EditorErrorGuards.ValidateIssues(value, nameof(value));
-            _issues = value;
+            field = value;
         }
     }
 }

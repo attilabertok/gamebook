@@ -27,7 +27,7 @@ public partial class InboundReferencesDialog : Window
         }
 
         TargetEntryId = targetEntryId;
-        References = references.Select(static reference => new InboundReferenceViewModel(reference)).ToArray();
+        References = [.. references.Select(static reference => new InboundReferenceViewModel(reference))];
         Message = $"Cannot delete entry {FormatEntryId(targetEntryId)}.";
         DataContext = null;
         DataContext = this;

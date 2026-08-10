@@ -8,13 +8,13 @@ namespace Gamebook.Infrastructure.Persistence;
 
 public sealed class EfGamebookStartEntryStore(IDbContextFactory<GamebookDbContext> dbContextFactory) : IGamebookStartEntryStore
 {
-    private readonly IDbContextFactory<GamebookDbContext> _dbContextFactory = dbContextFactory;
+    private readonly IDbContextFactory<GamebookDbContext> dbContextFactory = dbContextFactory;
 
     public async Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken ct)
     {
         try
         {
-            await using var context = await _dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
 
             var configuration = await context.GamebookConfiguration
                 .AsNoTracking()
@@ -32,7 +32,7 @@ public sealed class EfGamebookStartEntryStore(IDbContextFactory<GamebookDbContex
     {
         try
         {
-            await using var context = await _dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
 
             var configuration = await context.GamebookConfiguration
                 .SingleOrDefaultAsync(entity => entity.Id == GamebookConfigurationEntity.SingletonId, ct);

@@ -142,13 +142,14 @@ public sealed class EfEntrySourceTests
         var ids = PersistenceTestData.UnwrapSuccess(result);
 
         Assert.Equal(
-            ImmutableArray.Create(
+            [
                 PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "1"),
                 PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "2A"),
                 PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "2B"),
                 PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "4A"),
                 PersistenceTestData.CreateEntryId("Act 1", "Chapter 2", "Scene 1", "3"),
-                PersistenceTestData.CreateEntryId("Act 2", "Chapter 1", "Scene 1", "1")),
+                PersistenceTestData.CreateEntryId("Act 2", "Chapter 1", "Scene 1", "1")
+            ],
             ids);
     }
 
@@ -213,13 +214,14 @@ public sealed class EfEntrySourceTests
                 TestContext.Current.CancellationToken));
 
         Assert.Equal(
-            ImmutableArray.Create(
+            [
                 CreateSeededEntryId("1"),
                 CreateSeededEntryId("2A"),
                 CreateSeededEntryId("2B"),
                 CreateSeededEntryId("3"),
                 CreateSeededEntryId("4A"),
-                CreateSeededEntryId("4B")),
+                CreateSeededEntryId("4B")
+            ],
             ids);
         Assert.Equal(
             [CreateSeededEntryId("2A"), CreateSeededEntryId("2B")],
@@ -353,8 +355,8 @@ public sealed class EfEntrySourceTests
 
 internal sealed class SqliteTestDatabase : IDisposable
 {
-    private readonly string _databaseDirectory;
-    private readonly DbContextOptions<GamebookDbContext> _options;
+    private readonly string databaseDirectory;
+    private readonly DbContextOptions<GamebookDbContext> options;
 
     static SqliteTestDatabase()
     {
@@ -363,13 +365,13 @@ internal sealed class SqliteTestDatabase : IDisposable
 
     public SqliteTestDatabase(string testName)
     {
-        _databaseDirectory = Path.Combine(
+        databaseDirectory = Path.Combine(
             AppContext.BaseDirectory,
             testName,
             Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_databaseDirectory);
+        Directory.CreateDirectory(databaseDirectory);
 
-        DatabasePath = Path.Combine(_databaseDirectory, "gamebook.db");
+        DatabasePath = Path.Combine(databaseDirectory, "gamebook.db");
         ConnectionString = new SqliteConnectionStringBuilder
         {
             DataSource = DatabasePath,
@@ -377,7 +379,7 @@ internal sealed class SqliteTestDatabase : IDisposable
             Pooling = false
         }.ToString();
 
-        _options = new DbContextOptionsBuilder<GamebookDbContext>()
+        options = new DbContextOptionsBuilder<GamebookDbContext>()
             .UseSqlite(ConnectionString)
             .Options;
     }
@@ -388,17 +390,17 @@ internal sealed class SqliteTestDatabase : IDisposable
 
     public SqliteConnection CreateConnection() => new(ConnectionString);
 
-    public IDbContextFactory<GamebookDbContext> CreateFactory() => new TestDbContextFactory(_options);
+    public IDbContextFactory<GamebookDbContext> CreateFactory() => new TestDbContextFactory(options);
 
-    public GamebookDbContext CreateContext() => new(_options);
+    public GamebookDbContext CreateContext() => new(options);
 
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();
 
-        if (Directory.Exists(_databaseDirectory))
+        if (Directory.Exists(databaseDirectory))
         {
-            Directory.Delete(_databaseDirectory, recursive: true);
+            Directory.Delete(databaseDirectory, recursive: true);
         }
     }
 }

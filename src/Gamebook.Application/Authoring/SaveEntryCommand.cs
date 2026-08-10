@@ -1,12 +1,7 @@
-using System.Collections.Immutable;
-using Gamebook.Domain;
-
 namespace Gamebook.Application.Authoring;
 
 public sealed record SaveChoiceCommand
 {
-    private string _text = null!;
-
     public SaveChoiceCommand(string text, EntryId? target)
     {
         Text = text;
@@ -15,26 +10,19 @@ public sealed record SaveChoiceCommand
 
     public string Text
     {
-        get => _text;
+        get;
         init
         {
             ArgumentNullException.ThrowIfNull(value);
-            _text = value;
+            field = value;
         }
-    }
+    } = null!;
 
     public EntryId? Target { get; init; }
 }
 
 public sealed record SaveEntryCommand
 {
-    private string _act = null!;
-    private string _chapter = null!;
-    private string _scene = null!;
-    private string _code = null!;
-    private string _text = null!;
-    private ImmutableArray<SaveChoiceCommand> _choices;
-
     public SaveEntryCommand(
         string act,
         string chapter,
@@ -53,61 +41,61 @@ public sealed record SaveEntryCommand
 
     public string Act
     {
-        get => _act;
+        get;
         init
         {
             ArgumentNullException.ThrowIfNull(value);
-            _act = value;
+            field = value;
         }
-    }
+    } = null!;
 
     public string Chapter
     {
-        get => _chapter;
+        get;
         init
         {
             ArgumentNullException.ThrowIfNull(value);
-            _chapter = value;
+            field = value;
         }
-    }
+    } = null!;
 
     public string Scene
     {
-        get => _scene;
+        get;
         init
         {
             ArgumentNullException.ThrowIfNull(value);
-            _scene = value;
+            field = value;
         }
-    }
+    } = null!;
 
     public string Code
     {
-        get => _code;
+        get;
         init
         {
             ArgumentNullException.ThrowIfNull(value);
-            _code = value;
+            field = value;
         }
-    }
+    } = null!;
 
     public string Text
     {
-        get => _text;
+        get;
         init
         {
             ArgumentNullException.ThrowIfNull(value);
-            _text = value;
+            field = value;
         }
-    }
+    } = null!;
 
     public ImmutableArray<SaveChoiceCommand> Choices
     {
-        get => _choices;
+        get;
         init
         {
             ValidateItems(value, nameof(value));
-            _choices = value;
+            field = value;
         }
     }
 

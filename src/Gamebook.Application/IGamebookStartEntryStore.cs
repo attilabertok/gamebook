@@ -1,5 +1,3 @@
-using Gamebook.Domain;
-
 namespace Gamebook.Application;
 
 public interface IGamebookStartEntryStore

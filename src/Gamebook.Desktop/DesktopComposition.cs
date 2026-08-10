@@ -1,7 +1,5 @@
-using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Gamebook.Application;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -64,7 +62,7 @@ internal static class DesktopComposition
         CreateStartupResult(
             () => CreateServiceProvider(baseDirectory),
             InitializeDatabase,
-            static serviceProvider => (Window)serviceProvider.GetRequiredService<MainWindow>());
+            static Window (serviceProvider) => serviceProvider.GetRequiredService<MainWindow>());
 
     public static DesktopStartupResult<MainWindow> CreateOpenedDatabaseStartupResult(string databasePath) =>
         CreateStartupResult(
@@ -160,8 +158,6 @@ internal sealed record DesktopStartupResult<TWindow>(
     TWindow? Window,
     string? FailureMessage)
 {
-    public bool Succeeded => ServiceProviderHost is not null;
-
     public static DesktopStartupResult<TWindow> Success(
         ServiceProvider serviceProvider,
         DesktopServiceProviderHost serviceProviderHost,

@@ -243,7 +243,7 @@ public sealed class DatabaseSelectionWorkflowTests
     {
         var store = new Editor.FakeGamebookStore();
         var editor = new EntryEditorViewModel(
-            new Gamebook.Application.Authoring.EditorAuthoringService(
+            new Application.Authoring.EditorAuthoringService(
                 store,
                 new Editor.FakeStartEntryStore()),
             store);
@@ -288,7 +288,7 @@ public sealed class DatabaseSelectionWorkflowTests
     private sealed class ReplacementConfirmation(params UnsavedChangesDecision[] decisions)
         : IEditorDraftConfirmationService
     {
-        private readonly Queue<UnsavedChangesDecision> _decisions = new(decisions);
+        private readonly Queue<UnsavedChangesDecision> decisions = new(decisions);
 
         public int Calls { get; private set; }
 
@@ -300,7 +300,7 @@ public sealed class DatabaseSelectionWorkflowTests
             CancellationToken ct)
         {
             Calls++;
-            return Task.FromResult(_decisions.Dequeue());
+            return Task.FromResult(decisions.Dequeue());
         }
     }
 }

@@ -207,29 +207,29 @@ public sealed class GamebookDatabaseCreatorTests
 
 internal sealed class TemporaryDatabaseDirectory : IDisposable
 {
-    private readonly string _directoryPath;
+    private readonly string directoryPath;
 
     public TemporaryDatabaseDirectory(string testName)
     {
-        _directoryPath = Path.Combine(
+        directoryPath = Path.Combine(
             AppContext.BaseDirectory,
             testName,
             Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_directoryPath);
+        Directory.CreateDirectory(directoryPath);
     }
 
-    public string GetPath(string fileName) => Path.Combine(_directoryPath, fileName);
+    public string GetPath(string fileName) => Path.Combine(directoryPath, fileName);
 
     public IReadOnlyList<string> GetFilePaths() =>
-        Directory.GetFiles(_directoryPath).OrderBy(path => path, StringComparer.Ordinal).ToArray();
+        [.. Directory.GetFiles(directoryPath).OrderBy(path => path, StringComparer.Ordinal)];
 
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
 
-        if (Directory.Exists(_directoryPath))
+        if (Directory.Exists(directoryPath))
         {
-            Directory.Delete(_directoryPath, recursive: true);
+            Directory.Delete(directoryPath, recursive: true);
         }
     }
 }

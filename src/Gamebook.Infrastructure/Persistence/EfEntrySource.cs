@@ -9,13 +9,13 @@ namespace Gamebook.Infrastructure.Persistence;
 
 public sealed class EfEntrySource(IDbContextFactory<GamebookDbContext> dbContextFactory) : IEntrySource
 {
-    private readonly IDbContextFactory<GamebookDbContext> _dbContextFactory = dbContextFactory;
+    private readonly IDbContextFactory<GamebookDbContext> dbContextFactory = dbContextFactory;
 
     public async Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken ct)
     {
         try
         {
-            await using var context = await _dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
 
             var entity = await context.Entries
                 .AsNoTracking()
@@ -42,7 +42,7 @@ public sealed class EfEntrySource(IDbContextFactory<GamebookDbContext> dbContext
     {
         try
         {
-            await using var context = await _dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
 
             var ids = await context.Entries
                 .AsNoTracking()

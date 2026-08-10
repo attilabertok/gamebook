@@ -8,9 +8,9 @@ namespace Gamebook.Infrastructure.Tests;
 
 public sealed class SchemaTests : IDisposable
 {
-    private readonly string _databaseDirectory;
-    private readonly string _databasePath;
-    private readonly DbContextOptions<GamebookDbContext> _options;
+    private readonly string databaseDirectory;
+    private readonly string databasePath;
+    private readonly DbContextOptions<GamebookDbContext> options;
 
     static SchemaTests()
     {
@@ -19,20 +19,20 @@ public sealed class SchemaTests : IDisposable
 
     public SchemaTests()
     {
-        _databaseDirectory = Path.Combine(
+        databaseDirectory = Path.Combine(
             AppContext.BaseDirectory,
             "SchemaTests",
             Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_databaseDirectory);
+        Directory.CreateDirectory(databaseDirectory);
 
-        _databasePath = Path.Combine(_databaseDirectory, "gamebook.db");
+        databasePath = Path.Combine(databaseDirectory, "gamebook.db");
         var connectionString = new SqliteConnectionStringBuilder
         {
-            DataSource = _databasePath,
+            DataSource = databasePath,
             Pooling = false
         }.ToString();
 
-        _options = new DbContextOptionsBuilder<GamebookDbContext>()
+        options = new DbContextOptionsBuilder<GamebookDbContext>()
             .UseSqlite(connectionString)
             .Options;
     }
@@ -150,13 +150,13 @@ public sealed class SchemaTests : IDisposable
     {
         SqliteConnection.ClearAllPools();
 
-        if (Directory.Exists(_databaseDirectory))
+        if (Directory.Exists(databaseDirectory))
         {
-            Directory.Delete(_databaseDirectory, recursive: true);
+            Directory.Delete(databaseDirectory, recursive: true);
         }
     }
 
-    private GamebookDbContext CreateContext() => new(_options);
+    private GamebookDbContext CreateContext() => new(options);
 
     private static EntryEntity CreateEntry(string act, string chapter, string scene, string code) =>
         new()

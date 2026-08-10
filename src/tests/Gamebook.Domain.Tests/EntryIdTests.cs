@@ -61,10 +61,11 @@ public sealed class EntryIdTests
         var target = new EntryId(new ActId("1"), new ChapterId("2"), new SceneId("3"), new EntryCode("4A"));
         var entry = new Entry(
             target,
-            ImmutableArray.Create(
+            [
                 new Paragraph("Árvíztűrő tükörfúrógép."),
-                new Paragraph("魔法の本を開く。")),
-            ImmutableArray.Create(new Choice("Folytatás", target)));
+                new Paragraph("魔法の本を開く。")
+            ],
+            [new Choice("Folytatás", target)]);
 
         Assert.Equal(new EntryCode("4A"), entry.Id.Code);
         Assert.Equal("Árvíztűrő tükörfúrógép.", entry.Paragraphs[0].Text);
@@ -80,20 +81,24 @@ public sealed class EntryIdTests
 
         var first = new Entry(
             firstId,
-            ImmutableArray.Create(
+            [
                 new Paragraph("You wake in a library."),
-                new Paragraph("A lantern flickers nearby.")),
-            ImmutableArray.Create(
+                new Paragraph("A lantern flickers nearby.")
+            ],
+            [
                 new Choice("Take the lantern", firstId),
-                new Choice("Keep walking", secondId)));
+                new Choice("Keep walking", secondId)
+            ]);
         var second = new Entry(
             secondId,
-            ImmutableArray.Create(
+            [
                 new Paragraph("You wake in a library."),
-                new Paragraph("A lantern flickers nearby.")),
-            ImmutableArray.Create(
+                new Paragraph("A lantern flickers nearby.")
+            ],
+            [
                 new Choice("Take the lantern", firstId),
-                new Choice("Keep walking", secondId)));
+                new Choice("Keep walking", secondId)
+            ]);
 
         Assert.Equal(first, second);
         Assert.Equal(first.GetHashCode(), second.GetHashCode());

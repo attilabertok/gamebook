@@ -1,17 +1,15 @@
-using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using Gamebook.Application;
 
 namespace Gamebook.Desktop;
 
 public partial class App : Avalonia.Application
 {
-    private readonly Dictionary<Window, DesktopServiceProviderHost> _serviceProviderHosts = [];
-    private readonly Dictionary<Window, TaskCompletionSource> _windowClosedCompletions = [];
-    private readonly HashSet<Window> _replacementWindows = [];
-    private Window? _activeWindow;
-    private SessionRootSwitchCoordinator<WindowRoot>? _rootSwitcher;
+    private readonly Dictionary<Window, DesktopServiceProviderHost> serviceProviderHosts = [];
+    private readonly Dictionary<Window, TaskCompletionSource> windowClosedCompletions = [];
+    private readonly HashSet<Window> replacementWindows = [];
+    private Window? activeWindow;
+    private SessionRootSwitchCoordinator<WindowRoot>? rootSwitcher;
 
     public override void Initialize()
     {
@@ -28,7 +26,7 @@ public partial class App : Avalonia.Application
                 && startup.Window is Window window)
             {
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-                _rootSwitcher = new SessionRootSwitchCoordinator<WindowRoot>(
+                rootSwitcher = new SessionRootSwitchCoordinator<WindowRoot>(
                     ActivateWindow(window, startup.ServiceProviderHost, desktop));
             }
             else
@@ -52,11 +50,11 @@ public partial class App : Avalonia.Application
         }
 
         mainWindow.SetDatabaseSwitcher(SwitchToDatabaseAsync);
-        _serviceProviderHosts.Add(window, serviceProviderHost);
-        _activeWindow = window;
+        serviceProviderHosts.Add(window, serviceProviderHost);
+        activeWindow = window;
         desktop.MainWindow = window;
         window.Closed += OnMainWindowClosed;
-        _windowClosedCompletions.Add(
+        windowClosedCompletions.Add(
             window,
             new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
 
@@ -70,7 +68,7 @@ public partial class App : Avalonia.Application
             throw new InvalidOperationException("Database switching is not available.");
         }
 
-        var rootSwitcher = _rootSwitcher
+        var rootSwitcher = this.rootSwitcher
             ?? throw new InvalidOperationException("Database switching is not available.");
 
         await rootSwitcher.SwitchAsync(
@@ -101,12 +99,12 @@ public partial class App : Avalonia.Application
 
     private Task CloseRootAndWaitAsync(WindowRoot root)
     {
-        if (!_windowClosedCompletions.TryGetValue(root.Window, out var closedCompletion))
+        if (!windowClosedCompletions.TryGetValue(root.Window, out var closedCompletion))
         {
             throw new InvalidOperationException("The active database window is not registered.");
         }
 
-        _replacementWindows.Add(root.Window);
+        replacementWindows.Add(root.Window);
 
         try
         {
@@ -114,7 +112,7 @@ public partial class App : Avalonia.Application
         }
         catch
         {
-            _replacementWindows.Remove(root.Window);
+            replacementWindows.Remove(root.Window);
             throw;
         }
 
@@ -124,12 +122,12 @@ public partial class App : Avalonia.Application
     private async ValueTask DisposeCandidateRootAsync(WindowRoot root)
     {
         root.Window.Closed -= OnMainWindowClosed;
-        _serviceProviderHosts.Remove(root.Window);
-        _windowClosedCompletions.Remove(root.Window);
+        serviceProviderHosts.Remove(root.Window);
+        windowClosedCompletions.Remove(root.Window);
 
-        if (ReferenceEquals(_activeWindow, root.Window))
+        if (ReferenceEquals(activeWindow, root.Window))
         {
-            _activeWindow = null;
+            activeWindow = null;
         }
 
         await root.ServiceProviderHost.DisposeAsync();
@@ -149,19 +147,19 @@ public partial class App : Avalonia.Application
             return;
         }
 
-        var wasReplacement = _replacementWindows.Remove(window);
-        var closesActiveWindow = ReferenceEquals(_activeWindow, window);
+        var wasReplacement = replacementWindows.Remove(window);
+        var closesActiveWindow = ReferenceEquals(activeWindow, window);
         if (closesActiveWindow)
         {
-            _activeWindow = null;
+            activeWindow = null;
         }
 
-        _windowClosedCompletions.Remove(window, out var closedCompletion);
+        windowClosedCompletions.Remove(window, out var closedCompletion);
         var exitCode = 0;
 
         try
         {
-            if (_serviceProviderHosts.Remove(window, out var serviceProviderHost))
+            if (serviceProviderHosts.Remove(window, out var serviceProviderHost))
             {
                 await serviceProviderHost.DisposeAsync();
             }

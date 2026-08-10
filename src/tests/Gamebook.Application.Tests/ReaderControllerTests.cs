@@ -307,11 +307,11 @@ public sealed class ReaderControllerTests
 
 file sealed class FakeEntrySource : IEntrySource
 {
-    private readonly Dictionary<EntryId, Result<Entry, ReaderError>> _entries = [];
-    private readonly HashSet<EntryId> _cancellableEntries = [];
-    private readonly Dictionary<EntryId, Exception> _thrownExceptions = [];
-    private readonly Dictionary<EntryId, DelayedLoad> _delayedLoads = [];
-    private readonly Dictionary<EntryId, Action> _afterSuccessfulLoads = [];
+    private readonly Dictionary<EntryId, Result<Entry, ReaderError>> entries = [];
+    private readonly HashSet<EntryId> cancellableEntries = [];
+    private readonly Dictionary<EntryId, Exception> thrownExceptions = [];
+    private readonly Dictionary<EntryId, DelayedLoad> delayedLoads = [];
+    private readonly Dictionary<EntryId, Action> afterSuccessfulLoads = [];
 
     public List<EntryId> LoadedIds { get; } = [];
 
@@ -319,34 +319,34 @@ file sealed class FakeEntrySource : IEntrySource
 
     public FakeEntrySource WithEntry(Entry entry)
     {
-        _entries[entry.Id] = Result<Entry, ReaderError>.Success(entry);
+        entries[entry.Id] = Result<Entry, ReaderError>.Success(entry);
         return this;
     }
 
     public FakeEntrySource WithFailure(EntryId id, ReaderError error)
     {
-        _entries[id] = Result<Entry, ReaderError>.Failure(error);
+        entries[id] = Result<Entry, ReaderError>.Failure(error);
         return this;
     }
 
     public FakeEntrySource WithCancellableEntry(Entry entry)
     {
-        _entries[entry.Id] = Result<Entry, ReaderError>.Success(entry);
-        _cancellableEntries.Add(entry.Id);
+        entries[entry.Id] = Result<Entry, ReaderError>.Success(entry);
+        cancellableEntries.Add(entry.Id);
         return this;
     }
 
     public FakeEntrySource WithThrownException(EntryId id, Exception exception)
     {
         ArgumentNullException.ThrowIfNull(exception);
-        _thrownExceptions[id] = exception;
+        thrownExceptions[id] = exception;
         return this;
     }
 
     public FakeEntrySource WithDelayedEntry(Entry entry)
     {
-        _entries[entry.Id] = Result<Entry, ReaderError>.Success(entry);
-        _delayedLoads[entry.Id] = new DelayedLoad();
+        entries[entry.Id] = Result<Entry, ReaderError>.Success(entry);
+        delayedLoads[entry.Id] = new DelayedLoad();
         return this;
     }
 
@@ -355,46 +355,46 @@ file sealed class FakeEntrySource : IEntrySource
         CancellationTokenSource cancellation)
     {
         ArgumentNullException.ThrowIfNull(cancellation);
-        _afterSuccessfulLoads[id] = cancellation.Cancel;
+        afterSuccessfulLoads[id] = cancellation.Cancel;
         return this;
     }
 
     public Task WaitForDelayedLoadToStartAsync(EntryId id, CancellationToken ct) =>
-        _delayedLoads[id].Started.Task.WaitAsync(ct);
+        delayedLoads[id].Started.Task.WaitAsync(ct);
 
     public void ReleaseDelayedEntry(EntryId id) =>
-        _delayedLoads[id].Release.TrySetResult();
+        delayedLoads[id].Release.TrySetResult();
 
     public async Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken ct)
     {
         LoadedIds.Add(id);
         LoadCancellationTokens.Add(ct);
 
-        if (_thrownExceptions.TryGetValue(id, out var exception))
+        if (thrownExceptions.TryGetValue(id, out var exception))
         {
             ExceptionDispatchInfo.Capture(exception).Throw();
         }
 
-        if (_delayedLoads.TryGetValue(id, out var delayedLoad))
+        if (delayedLoads.TryGetValue(id, out var delayedLoad))
         {
             delayedLoad.Started.TrySetResult();
             await delayedLoad.Release.Task.WaitAsync(ct);
         }
 
-        if (_cancellableEntries.Contains(id))
+        if (cancellableEntries.Contains(id))
         {
             ct.ThrowIfCancellationRequested();
         }
 
         var loadResult =
-            _entries.TryGetValue(id, out var result)
+            entries.TryGetValue(id, out var result)
                 ? result
                 : Result<Entry, ReaderError>.Failure(new EntryNotFound(id));
 
         loadResult.Match(
             _ =>
             {
-                if (_afterSuccessfulLoads.TryGetValue(id, out var onSuccess))
+                if (afterSuccessfulLoads.TryGetValue(id, out var onSuccess))
                 {
                     onSuccess();
                 }

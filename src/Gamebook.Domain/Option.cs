@@ -2,8 +2,8 @@ namespace Gamebook.Domain;
 
 public readonly struct Option<T>
 {
-    private readonly T _value = default!;
-    private readonly bool _hasValue;
+    private readonly T value = default!;
+    private readonly bool hasValue;
 
     private Option(T value)
     {
@@ -12,8 +12,8 @@ public readonly struct Option<T>
             throw new ArgumentNullException(nameof(value));
         }
 
-        _value = value;
-        _hasValue = true;
+        this.value = value;
+        hasValue = true;
     }
 
     public static Option<T> Some(T value) => new(value);
@@ -24,14 +24,14 @@ public readonly struct Option<T>
     {
         ArgumentNullException.ThrowIfNull(map);
 
-        return _hasValue ? Option<TResult>.Some(map(_value)) : Option<TResult>.None();
+        return hasValue ? Option<TResult>.Some(map(value)) : Option<TResult>.None();
     }
 
     public Option<TResult> Bind<TResult>(Func<T, Option<TResult>> bind)
     {
         ArgumentNullException.ThrowIfNull(bind);
 
-        return _hasValue ? bind(_value) : Option<TResult>.None();
+        return hasValue ? bind(value) : Option<TResult>.None();
     }
 
     public TResult Match<TResult>(Func<T, TResult> onSome, Func<TResult> onNone)
@@ -39,6 +39,6 @@ public readonly struct Option<T>
         ArgumentNullException.ThrowIfNull(onSome);
         ArgumentNullException.ThrowIfNull(onNone);
 
-        return _hasValue ? onSome(_value) : onNone();
+        return hasValue ? onSome(value) : onNone();
     }
 }

@@ -418,8 +418,8 @@ public sealed class ReaderViewModelBehaviorTests
         var missingTarget = CreateEntryId("2");
         var opening = new Entry(
             CreateEntryId("1"),
-            ImmutableArray.Create(new Paragraph("Opening")),
-            ImmutableArray.Create(new Choice("Choose 2", missingTarget)));
+            [new Paragraph("Opening")],
+            [new Choice("Choose 2", missingTarget)]);
         var source = new FakeEntrySource(opening);
         var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeStartEntryStore(Option<EntryId>.None()));
 
@@ -544,20 +544,21 @@ public sealed class ReaderViewModelBehaviorTests
 
         return new Entry(
             id,
-            paragraphs.Select(text => new Paragraph(text)).ToImmutableArray(),
-            targets
-                .Select(target => new Choice($"Choose {target}", CreateEntryId(target)))
-                .ToImmutableArray());
+            [.. paragraphs.Select(text => new Paragraph(text))],
+            [
+                .. targets
+                    .Select(target => new Choice($"Choose {target}", CreateEntryId(target)))
+            ]);
     }
 
     private static EntryId CreateEntryId(string code) =>
         new(new ActId("Act 1"), new ChapterId("Chapter 1"), new SceneId("Scene 1"), new EntryCode(code));
 
     private static string[] ParagraphTexts(ImmutableArray<Paragraph> transcript) =>
-        transcript.Select(paragraph => paragraph.Text).ToArray();
+        [.. transcript.Select(paragraph => paragraph.Text)];
 
     private static string[] ChoiceTexts(ImmutableArray<Choice> choices) =>
-        choices.Select(choice => choice.Text).ToArray();
+        [.. choices.Select(choice => choice.Text)];
 
     private static async Task WaitUntilAsync(Func<bool> condition, CancellationToken ct)
     {
@@ -579,20 +580,20 @@ file sealed class FakeErrorDialogService(List<string> errors) : IErrorDialogServ
 
 file sealed class BlockingErrorDialogService(List<string> events) : IErrorDialogService
 {
-    private readonly TaskCompletionSource _shown = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource shown = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public async Task ShowErrorAsync(string message, CancellationToken ct)
     {
         events.Add($"error:{message}");
-        _shown.TrySetResult();
-        await _release.Task.WaitAsync(ct);
+        shown.TrySetResult();
+        await release.Task.WaitAsync(ct);
         events.Add("error-dismissed");
     }
 
-    public Task WaitUntilShownAsync(CancellationToken ct) => _shown.Task.WaitAsync(ct);
+    public Task WaitUntilShownAsync(CancellationToken ct) => shown.Task.WaitAsync(ct);
 
-    public void Release() => _release.TrySetResult();
+    public void Release() => release.TrySetResult();
 }
 
 file sealed class FakeRestartConfirmationService(bool shouldConfirm, List<string> events) : IRestartConfirmationService
@@ -606,10 +607,10 @@ file sealed class FakeRestartConfirmationService(bool shouldConfirm, List<string
 
 file sealed class FakeEntrySource : IEntrySource
 {
-    private readonly Dictionary<EntryId, Entry> _entries;
-    private readonly List<string> _events;
-    private readonly Dictionary<EntryId, DelayedLoad> _delayedLoads = [];
-    private readonly Dictionary<EntryId, Action> _afterSuccessfulLoads = [];
+    private readonly Dictionary<EntryId, Entry> entries;
+    private readonly List<string> events;
+    private readonly Dictionary<EntryId, DelayedLoad> delayedLoads = [];
+    private readonly Dictionary<EntryId, Action> afterSuccessfulLoads = [];
 
     public FakeEntrySource(params Entry[] entries)
         : this(entries, [])
@@ -618,8 +619,8 @@ file sealed class FakeEntrySource : IEntrySource
 
     public FakeEntrySource(IEnumerable<Entry> entries, List<string> events)
     {
-        _entries = entries.ToDictionary(entry => entry.Id);
-        _events = events;
+        this.entries = entries.ToDictionary(entry => entry.Id);
+        this.events = events;
     }
 
     public FakeEntrySource(Entry first, Entry second, List<string> events)
@@ -636,7 +637,7 @@ file sealed class FakeEntrySource : IEntrySource
 
     public FakeEntrySource WithDelayedEntry(EntryId entryId)
     {
-        _delayedLoads[entryId] = new DelayedLoad();
+        delayedLoads[entryId] = new DelayedLoad();
         return this;
     }
 
@@ -645,27 +646,27 @@ file sealed class FakeEntrySource : IEntrySource
         CancellationTokenSource cancellation)
     {
         ArgumentNullException.ThrowIfNull(cancellation);
-        _afterSuccessfulLoads[entryId] = cancellation.Cancel;
+        afterSuccessfulLoads[entryId] = cancellation.Cancel;
         return this;
     }
 
     public Task WaitForDelayedLoadToStartAsync(EntryId entryId, CancellationToken ct) =>
-        _delayedLoads[entryId].Started.Task.WaitAsync(ct);
+        delayedLoads[entryId].Started.Task.WaitAsync(ct);
 
     public void ReleaseDelayedEntry(EntryId entryId) =>
-        _delayedLoads[entryId].Release.TrySetResult();
+        delayedLoads[entryId].Release.TrySetResult();
 
     public Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken ct) =>
         Task.FromResult(
             Result<ImmutableArray<EntryId>, ReaderError>.Success(
-                _entries.Keys.OrderBy(id => id.Code.Value).ToImmutableArray()));
+                [.. entries.Keys.OrderBy(id => id.Code.Value)]));
 
     public Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken ct)
     {
         LoadedIds.Add(id);
-        _events.Add($"load:{id.Code.Value}");
+        events.Add($"load:{id.Code.Value}");
 
-        if (_delayedLoads.TryGetValue(id, out var delayedLoad))
+        if (delayedLoads.TryGetValue(id, out var delayedLoad))
         {
             delayedLoad.Started.TrySetResult();
             return WaitForReleaseAsync(delayedLoad, id, ct);
@@ -683,14 +684,14 @@ file sealed class FakeEntrySource : IEntrySource
 
     private Result<Entry, ReaderError> CreateLoadResult(EntryId id)
     {
-        var loadResult = _entries.TryGetValue(id, out var entry)
+        var loadResult = entries.TryGetValue(id, out var entry)
             ? Result<Entry, ReaderError>.Success(entry)
             : Result<Entry, ReaderError>.Failure(new EntryNotFound(id));
 
         loadResult.Match(
             _ =>
             {
-                if (_afterSuccessfulLoads.TryGetValue(id, out var onSuccess))
+                if (afterSuccessfulLoads.TryGetValue(id, out var onSuccess))
                 {
                     onSuccess();
                 }
@@ -715,19 +716,19 @@ file sealed class FakeStartEntryStore(
     List<string>? events = null,
     bool cancelSaveWhenTokenIsCancelled = false) : IGamebookStartEntryStore
 {
-    private readonly List<string> _events = events ?? [];
-    private Option<EntryId> _persistedStart = persistedStart;
+    private readonly List<string> events = events ?? [];
+    private Option<EntryId> persistedStart = persistedStart;
 
     public List<EntryId> SavedStarts { get; } = [];
 
-    public EntryId? CurrentPersistedStart => _persistedStart.Match<EntryId?>(
+    public EntryId? CurrentPersistedStart => persistedStart.Match<EntryId?>(
         onSome: static entryId => entryId,
         onNone: static () => null);
 
-    public void SetPersistedStart(EntryId entryId) => _persistedStart = Option<EntryId>.Some(entryId);
+    public void SetPersistedStart(EntryId entryId) => persistedStart = Option<EntryId>.Some(entryId);
 
     public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken ct) =>
-        Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(_persistedStart));
+        Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(persistedStart));
 
     public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken ct)
     {
@@ -736,13 +737,13 @@ file sealed class FakeStartEntryStore(
             ct.ThrowIfCancellationRequested();
         }
 
-        _persistedStart = startEntryId;
+        persistedStart = startEntryId;
 
         startEntryId.Match(
             onSome: entryId =>
             {
                 SavedStarts.Add(entryId);
-                _events.Add($"save:{entryId.Code.Value}");
+                events.Add($"save:{entryId.Code.Value}");
                 return 0;
             },
             onNone: () => 0);
@@ -756,16 +757,16 @@ file sealed class BlockingRollbackStartEntryStore(
     FakeDisposableProvider provider,
     List<string> events) : IGamebookStartEntryStore
 {
-    private readonly TaskCompletionSource _rollbackStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly TaskCompletionSource _rollbackRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private Option<EntryId> _persistedStart = Option<EntryId>.Some(previousStart);
+    private readonly TaskCompletionSource rollbackStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource rollbackRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private Option<EntryId> persistedStart = Option<EntryId>.Some(previousStart);
 
-    public EntryId? CurrentPersistedStart => _persistedStart.Match<EntryId?>(
+    public EntryId? CurrentPersistedStart => persistedStart.Match<EntryId?>(
         onSome: static entryId => entryId,
         onNone: static () => null);
 
     public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken ct) =>
-        Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(_persistedStart));
+        Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(persistedStart));
 
     public async Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken ct)
     {
@@ -777,21 +778,21 @@ file sealed class BlockingRollbackStartEntryStore(
         {
             events.Add($"save:{entryId.Code.Value}-start");
             Assert.False(provider.IsDisposed);
-            _rollbackStarted.TrySetResult();
-            await _rollbackRelease.Task.WaitAsync(ct);
-            _persistedStart = startEntryId;
+            rollbackStarted.TrySetResult();
+            await rollbackRelease.Task.WaitAsync(ct);
+            persistedStart = startEntryId;
             events.Add($"save:{entryId.Code.Value}-complete");
             return Result<Option<EntryId>, ReaderError>.Success(startEntryId);
         }
 
-        _persistedStart = startEntryId;
+        persistedStart = startEntryId;
         events.Add($"save:{entryId.Code.Value}");
         return Result<Option<EntryId>, ReaderError>.Success(startEntryId);
     }
 
-    public Task WaitForRollbackToStartAsync(CancellationToken ct) => _rollbackStarted.Task.WaitAsync(ct);
+    public Task WaitForRollbackToStartAsync(CancellationToken ct) => rollbackStarted.Task.WaitAsync(ct);
 
-    public void ReleaseRollback() => _rollbackRelease.TrySetResult();
+    public void ReleaseRollback() => rollbackRelease.TrySetResult();
 }
 
 file sealed class FakeDisposableProvider(List<string> events) : IDisposable, IAsyncDisposable

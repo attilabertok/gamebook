@@ -12,36 +12,36 @@ namespace Gamebook.Editor;
 
 public partial class MainWindow : Window
 {
-    private readonly MainWindowViewModel _viewModel;
-    private readonly IDialogService _dialogService;
-    private readonly UiOperationGuard _uiOperationGuard;
-    private readonly IEditorWindowOperationLifetime _windowOperationLifetime;
-    private readonly GamebookDatabaseValidator _databaseValidator;
-    private readonly GamebookDatabaseCreator _databaseCreator;
-    private readonly IEditorDraftConfirmationService _draftConfirmationService;
-    private readonly EditorNavigationService _editorNavigationService;
-    private readonly EditorDatabaseReplacementCloseAuthorization _databaseReplacementCloseAuthorization;
-    private readonly IClassicDesktopStyleApplicationLifetime? _desktopLifetime;
-    private readonly SemaphoreSlim _saveGate = new(1, 1);
-    private Task? _shutdownTask;
-    private Task? _closeConfirmationTask;
-    private bool _allowCloseAfterShutdown;
-    private Func<string, CancellationToken, Task>? _switchDatabaseAsync;
-    private bool _initialLoadCompleted;
+    private readonly MainWindowViewModel viewModel;
+    private readonly IDialogService dialogService;
+    private readonly UiOperationGuard uiOperationGuard;
+    private readonly IEditorWindowOperationLifetime windowOperationLifetime;
+    private readonly GamebookDatabaseValidator databaseValidator;
+    private readonly GamebookDatabaseCreator databaseCreator;
+    private readonly IEditorDraftConfirmationService draftConfirmationService;
+    private readonly EditorNavigationService editorNavigationService;
+    private readonly EditorDatabaseReplacementCloseAuthorization databaseReplacementCloseAuthorization;
+    private readonly IClassicDesktopStyleApplicationLifetime? desktopLifetime;
+    private readonly SemaphoreSlim saveGate = new(1, 1);
+    private Task? shutdownTask;
+    private Task? closeConfirmationTask;
+    private bool allowCloseAfterShutdown;
+    private Func<string, CancellationToken, Task>? switchDatabaseAsync;
+    private bool initialLoadCompleted;
 
     public MainWindow()
     {
-        _viewModel = null!;
-        _dialogService = null!;
-        _uiOperationGuard = null!;
-        _windowOperationLifetime = new EditorWindowOperationLifetime();
-        _databaseValidator = null!;
-        _databaseCreator = null!;
-        _draftConfirmationService = null!;
-        _editorNavigationService = null!;
-        _databaseReplacementCloseAuthorization = null!;
-        _desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
-        _desktopLifetime?.Exit += OnDesktopExit;
+        viewModel = null!;
+        dialogService = null!;
+        uiOperationGuard = null!;
+        windowOperationLifetime = new EditorWindowOperationLifetime();
+        databaseValidator = null!;
+        databaseCreator = null!;
+        draftConfirmationService = null!;
+        editorNavigationService = null!;
+        databaseReplacementCloseAuthorization = null!;
+        desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
+        desktopLifetime?.Exit += OnDesktopExit;
         InitializeComponent();
         Closing += OnClosing;
     }
@@ -90,43 +90,43 @@ public partial class MainWindow : Window
         IEditorDraftConfirmationService draftConfirmationService,
         EditorNavigationService editorNavigationService)
     {
-        _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
-        _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
-        _uiOperationGuard = uiOperationGuard ?? throw new ArgumentNullException(nameof(uiOperationGuard));
-        _windowOperationLifetime = windowOperationLifetime ??
-            throw new ArgumentNullException(nameof(windowOperationLifetime));
-        _databaseValidator = databaseValidator ?? throw new ArgumentNullException(nameof(databaseValidator));
-        _databaseCreator = databaseCreator ?? throw new ArgumentNullException(nameof(databaseCreator));
-        _draftConfirmationService = draftConfirmationService
-            ?? throw new ArgumentNullException(nameof(draftConfirmationService));
-        _editorNavigationService = editorNavigationService
-            ?? throw new ArgumentNullException(nameof(editorNavigationService));
-        _databaseReplacementCloseAuthorization = new EditorDatabaseReplacementCloseAuthorization(
-            _editorNavigationService,
-            _viewModel.SaveAsync);
-        _desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
-        _desktopLifetime?.Exit += OnDesktopExit;
+        this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        this.dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
+        this.uiOperationGuard = uiOperationGuard ?? throw new ArgumentNullException(nameof(uiOperationGuard));
+        this.windowOperationLifetime = windowOperationLifetime ??
+                                       throw new ArgumentNullException(nameof(windowOperationLifetime));
+        this.databaseValidator = databaseValidator ?? throw new ArgumentNullException(nameof(databaseValidator));
+        this.databaseCreator = databaseCreator ?? throw new ArgumentNullException(nameof(databaseCreator));
+        this.draftConfirmationService = draftConfirmationService
+                                        ?? throw new ArgumentNullException(nameof(draftConfirmationService));
+        this.editorNavigationService = editorNavigationService
+                                       ?? throw new ArgumentNullException(nameof(editorNavigationService));
+        databaseReplacementCloseAuthorization = new EditorDatabaseReplacementCloseAuthorization(
+            this.editorNavigationService,
+            this.viewModel.SaveAsync);
+        desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
+        desktopLifetime?.Exit += OnDesktopExit;
         InitializeComponent();
-        DataContext = _viewModel;
+        DataContext = this.viewModel;
         EntryEditor.TargetPickerRequested += EntryEditor_TargetPickerRequested;
-        _viewModel.EntryEditor.TargetOpenRequested += EntryEditor_TargetOpenRequested;
+        this.viewModel.EntryEditor.TargetOpenRequested += EntryEditor_TargetOpenRequested;
         Closing += OnClosing;
         Opened += OnOpened;
     }
 
     internal void SetDatabaseSwitcher(Func<string, CancellationToken, Task> switchDatabaseAsync) =>
-        _switchDatabaseAsync = switchDatabaseAsync ?? throw new ArgumentNullException(nameof(switchDatabaseAsync));
+        this.switchDatabaseAsync = switchDatabaseAsync ?? throw new ArgumentNullException(nameof(switchDatabaseAsync));
 
     internal async Task PrepareForDatabaseReplacementAsync(CancellationToken ct)
     {
-        if (_initialLoadCompleted)
+        if (initialLoadCompleted)
         {
             return;
         }
 
-        var loaded = await _editorNavigationService.ReloadAsync(
+        var loaded = await editorNavigationService.ReloadAsync(
             ReloadEntriesAsync,
-            _viewModel.SaveAsync,
+            viewModel.SaveAsync,
             this,
             ct);
         if (!loaded)
@@ -134,7 +134,7 @@ public partial class MainWindow : Window
             throw new InvalidOperationException("The selected database initial load did not complete.");
         }
 
-        _initialLoadCompleted = true;
+        initialLoadCompleted = true;
     }
 
     protected override void OnClosed(EventArgs e)
@@ -142,10 +142,10 @@ public partial class MainWindow : Window
         Closing -= OnClosing;
         Opened -= OnOpened;
         EntryEditor.TargetPickerRequested -= EntryEditor_TargetPickerRequested;
-        _viewModel.EntryEditor.TargetOpenRequested -= EntryEditor_TargetOpenRequested;
-        if (_desktopLifetime is not null)
+        viewModel.EntryEditor.TargetOpenRequested -= EntryEditor_TargetOpenRequested;
+        if (desktopLifetime is not null)
         {
-            _desktopLifetime.Exit -= OnDesktopExit;
+            desktopLifetime.Exit -= OnDesktopExit;
         }
 
         base.OnClosed(e);
@@ -154,15 +154,15 @@ public partial class MainWindow : Window
     private async void OnOpened(object? sender, EventArgs e)
     {
         Opened -= OnOpened;
-        if (_initialLoadCompleted)
+        if (initialLoadCompleted)
         {
             return;
         }
 
         try
         {
-            await _windowOperationLifetime.TrackAsync(
-                ct => _uiOperationGuard.RunAsync(
+            await windowOperationLifetime.TrackAsync(
+                ct => uiOperationGuard.RunAsync(
                     PrepareForDatabaseReplacementAsync,
                     ct));
         }
@@ -173,20 +173,20 @@ public partial class MainWindow : Window
 
     private async void NewButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
+        if (IsShuttingDown() || !viewModel.EntryEditor.IsEditingEnabled)
         {
             return;
         }
 
         try
         {
-            await _windowOperationLifetime.TrackAsync(
-                ct => _uiOperationGuard.RunAsync(
+            await windowOperationLifetime.TrackAsync(
+                ct => uiOperationGuard.RunAsync(
                     async innerCt =>
                     {
-                        _ = await _editorNavigationService.CreateNewEntryAsync(
+                        _ = await editorNavigationService.CreateNewEntryAsync(
                             CreateNewEntryAsync,
-                            _viewModel.SaveAsync,
+                            viewModel.SaveAsync,
                             this,
                             innerCt);
                     },
@@ -199,32 +199,32 @@ public partial class MainWindow : Window
 
     private async void SaveButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
+        if (IsShuttingDown() || !viewModel.EntryEditor.IsEditingEnabled)
         {
             return;
         }
 
-        using var editingLock = _viewModel.EntryEditor.DisableEditing();
+        using var editingLock = viewModel.EntryEditor.DisableEditing();
 
         try
         {
-            await _windowOperationLifetime.TrackAsync(
+            await windowOperationLifetime.TrackAsync(
                 async ct =>
                 {
                     var saveLockAcquired = false;
                     try
                     {
-                        await _saveGate.WaitAsync(ct);
+                        await saveGate.WaitAsync(ct);
                         saveLockAcquired = true;
-                        await _uiOperationGuard.RunAsync(
-                            async innerCt => _ = await _viewModel.SaveAsync(innerCt),
+                        await uiOperationGuard.RunAsync(
+                            async innerCt => _ = await viewModel.SaveAsync(innerCt),
                             ct);
                     }
                     finally
                     {
                         if (saveLockAcquired)
                         {
-                            _saveGate.Release();
+                            saveGate.Release();
                         }
                     }
                 });
@@ -237,37 +237,37 @@ public partial class MainWindow : Window
     private async void DeleteButton_Click(object? sender, RoutedEventArgs e)
     {
         if (IsShuttingDown()
-            || !_viewModel.EntryEditor.IsEditingEnabled
-            || !_viewModel.EntryEditor.IsExistingEntry)
+            || !viewModel.EntryEditor.IsEditingEnabled
+            || !viewModel.EntryEditor.IsExistingEntry)
         {
             return;
         }
 
-        using var editingLock = _viewModel.EntryEditor.DisableEditing();
+        using var editingLock = viewModel.EntryEditor.DisableEditing();
         try
         {
-            await _windowOperationLifetime.TrackAsync(
-                ct => _uiOperationGuard.RunAsync(
+            await windowOperationLifetime.TrackAsync(
+                ct => uiOperationGuard.RunAsync(
                     async innerCt =>
                     {
                         if (!await PrepareDeleteAsync(innerCt)
-                            || _viewModel.EntryEditor.CurrentEntryId is not { } id
-                            || !await _dialogService.ConfirmDeleteEntryAsync(this, id, innerCt))
+                            || viewModel.EntryEditor.CurrentEntryId is not { } id
+                            || !await dialogService.ConfirmDeleteEntryAsync(this, id, innerCt))
                         {
                             return;
                         }
 
-                        var result = await _viewModel.EntryEditor.DeleteAsync(innerCt);
+                        var result = await viewModel.EntryEditor.DeleteAsync(innerCt);
                         var referenceToOpen = await result.Match(
                             onSuccess: _ => CompleteDeletionAsync(innerCt),
                             onFailure: error => HandleDeletionFailureAsync(error, innerCt));
 
                         if (referenceToOpen is { } referenceId)
                         {
-                            _ = await _editorNavigationService.NavigateToAsync(
+                            _ = await editorNavigationService.NavigateToAsync(
                                 referenceId,
                                 LoadEntryAsync,
-                                _viewModel.SaveAsync,
+                                viewModel.SaveAsync,
                                 this,
                                 innerCt);
                         }
@@ -281,23 +281,23 @@ public partial class MainWindow : Window
 
     private async void PreviewButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
+        if (IsShuttingDown() || !viewModel.EntryEditor.IsEditingEnabled)
         {
             return;
         }
 
-        Gamebook.Domain.EntryId? targetId = null;
+        Domain.EntryId? targetId = null;
         try
         {
-            using (_viewModel.EntryEditor.DisableEditing())
+            using (viewModel.EntryEditor.DisableEditing())
             {
-                await _windowOperationLifetime.TrackAsync(
-                    ct => _uiOperationGuard.RunAsync(
+                await windowOperationLifetime.TrackAsync(
+                    ct => uiOperationGuard.RunAsync(
                         async innerCt =>
                         {
-                            targetId = await _dialogService.ShowPreviewAsync(
+                            targetId = await dialogService.ShowPreviewAsync(
                                 this,
-                                _viewModel.EntryEditor.CreatePreview(),
+                                viewModel.EntryEditor.CreatePreview(),
                                 innerCt);
                         },
                         ct));
@@ -305,7 +305,7 @@ public partial class MainWindow : Window
 
             if (targetId is { } target)
             {
-                _viewModel.EntryEditor.RequestTargetOpen(new PreviewChoice(string.Empty, target));
+                viewModel.EntryEditor.RequestTargetOpen(new PreviewChoice(string.Empty, target));
             }
         }
         catch (OperationCanceledException) when (IsShuttingDown())
@@ -315,20 +315,20 @@ public partial class MainWindow : Window
 
     private async void ValidateGamebookButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
+        if (IsShuttingDown() || !viewModel.EntryEditor.IsEditingEnabled)
         {
             return;
         }
 
-        using var editingLock = _viewModel.EntryEditor.DisableEditing();
+        using var editingLock = viewModel.EntryEditor.DisableEditing();
         try
         {
-            await _windowOperationLifetime.TrackAsync(
-                ct => _uiOperationGuard.RunAsync(
+            await windowOperationLifetime.TrackAsync(
+                ct => uiOperationGuard.RunAsync(
                     async innerCt =>
                     {
-                        var results = await _viewModel.ValidateGamebookAsync(
-                            (picker, pickerCt) => _dialogService.SelectValidationStartEntryAsync(
+                        var results = await viewModel.ValidateGamebookAsync(
+                            (picker, pickerCt) => dialogService.SelectValidationStartEntryAsync(
                                 this,
                                 picker,
                                 pickerCt),
@@ -338,7 +338,7 @@ public partial class MainWindow : Window
                             return;
                         }
 
-                        var entryToOpen = await _dialogService.ShowValidationResultsAsync(
+                        var entryToOpen = await dialogService.ShowValidationResultsAsync(
                             this,
                             results,
                             innerCt);
@@ -347,10 +347,10 @@ public partial class MainWindow : Window
                             return;
                         }
 
-                        if (await _editorNavigationService.NavigateToAsync(
+                        if (await editorNavigationService.NavigateToAsync(
                             entryId,
                             LoadEntryAsync,
-                            _viewModel.SaveAsync,
+                            viewModel.SaveAsync,
                             this,
                             innerCt))
                         {
@@ -366,18 +366,18 @@ public partial class MainWindow : Window
 
     private async void OpenDatabaseButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
+        if (IsShuttingDown() || !viewModel.EntryEditor.IsEditingEnabled)
         {
             return;
         }
 
-        using var editingLock = _viewModel.EntryEditor.DisableEditing();
+        using var editingLock = viewModel.EntryEditor.DisableEditing();
         string? selectedDatabasePath = null;
 
         try
         {
-            await _windowOperationLifetime.TrackAsync(
-                ct => _uiOperationGuard.RunAsync(
+            await windowOperationLifetime.TrackAsync(
+                ct => uiOperationGuard.RunAsync(
                     innerCt => SelectExistingDatabaseAsync(
                         databasePath =>
                         {
@@ -394,24 +394,24 @@ public partial class MainWindow : Window
         }
         finally
         {
-            _databaseReplacementCloseAuthorization.Revoke();
+            databaseReplacementCloseAuthorization.Revoke();
         }
     }
 
     private async void NewDatabaseButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
+        if (IsShuttingDown() || !viewModel.EntryEditor.IsEditingEnabled)
         {
             return;
         }
 
-        using var editingLock = _viewModel.EntryEditor.DisableEditing();
+        using var editingLock = viewModel.EntryEditor.DisableEditing();
         string? selectedDatabasePath = null;
 
         try
         {
-            await _windowOperationLifetime.TrackAsync(
-                ct => _uiOperationGuard.RunAsync(
+            await windowOperationLifetime.TrackAsync(
+                ct => uiOperationGuard.RunAsync(
                     innerCt => SelectNewDatabaseAsync(
                         databasePath =>
                         {
@@ -428,7 +428,7 @@ public partial class MainWindow : Window
         }
         finally
         {
-            _databaseReplacementCloseAuthorization.Revoke();
+            databaseReplacementCloseAuthorization.Revoke();
         }
     }
 
@@ -437,11 +437,11 @@ public partial class MainWindow : Window
         CancellationToken ct) =>
         new EditorDatabaseSelectionWorkflow(
             new AvaloniaEditorDatabaseFilePicker(StorageProvider),
-            _databaseValidator,
-            _databaseCreator)
+            databaseValidator,
+            databaseCreator)
         .OpenAsync(
-            _viewModel.EntryEditor.HasUnsavedChanges,
-            confirmationCt => _databaseReplacementCloseAuthorization.AuthorizeAsync(this, confirmationCt),
+            viewModel.EntryEditor.HasUnsavedChanges,
+            confirmationCt => databaseReplacementCloseAuthorization.AuthorizeAsync(this, confirmationCt),
             (databasePath, _) => selectDatabaseAsync(databasePath),
             ct);
 
@@ -450,11 +450,11 @@ public partial class MainWindow : Window
         CancellationToken ct) =>
         new EditorDatabaseSelectionWorkflow(
             new AvaloniaEditorDatabaseFilePicker(StorageProvider),
-            _databaseValidator,
-            _databaseCreator)
+            databaseValidator,
+            databaseCreator)
         .NewAsync(
-            _viewModel.EntryEditor.HasUnsavedChanges,
-            confirmationCt => _databaseReplacementCloseAuthorization.AuthorizeAsync(this, confirmationCt),
+            viewModel.EntryEditor.HasUnsavedChanges,
+            confirmationCt => databaseReplacementCloseAuthorization.AuthorizeAsync(this, confirmationCt),
             (databasePath, _) => selectDatabaseAsync(databasePath),
             ct);
 
@@ -465,12 +465,12 @@ public partial class MainWindow : Window
             return;
         }
 
-        await _uiOperationGuard.RunAsync(
-            ct => (_switchDatabaseAsync
+        await uiOperationGuard.RunAsync(
+            ct => (switchDatabaseAsync
                 ?? throw new InvalidOperationException("Database switching is not available."))(
                 databasePath,
                 ct),
-            _windowOperationLifetime.OperationCancellationToken);
+            windowOperationLifetime.OperationCancellationToken);
     }
 
     private async void EntryTree_SelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -480,7 +480,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (!_viewModel.EntryEditor.IsEditingEnabled)
+        if (!viewModel.EntryEditor.IsEditingEnabled)
         {
             return;
         }
@@ -488,14 +488,14 @@ public partial class MainWindow : Window
         try
         {
             var navigated = false;
-            await _windowOperationLifetime.TrackAsync(
-                ct => _uiOperationGuard.RunAsync(
+            await windowOperationLifetime.TrackAsync(
+                ct => uiOperationGuard.RunAsync(
                     async innerCt =>
                     {
-                        navigated = await _editorNavigationService.NavigateToAsync(
+                        navigated = await editorNavigationService.NavigateToAsync(
                             entryId,
                             LoadEntryAsync,
-                            _viewModel.SaveAsync,
+                            viewModel.SaveAsync,
                             this,
                             innerCt);
                     },
@@ -513,19 +513,19 @@ public partial class MainWindow : Window
 
     private async void EntryEditor_TargetPickerRequested(object? sender, ChoiceDraftEventArgs e)
     {
-        if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
+        if (IsShuttingDown() || !viewModel.EntryEditor.IsEditingEnabled)
         {
             return;
         }
 
-        using var editingLock = _viewModel.EntryEditor.DisableEditing();
+        using var editingLock = viewModel.EntryEditor.DisableEditing();
         try
         {
-            await _windowOperationLifetime.TrackAsync(
-                ct => _uiOperationGuard.RunAsync(
+            await windowOperationLifetime.TrackAsync(
+                ct => uiOperationGuard.RunAsync(
                     async innerCt =>
                     {
-                        var picker = await _viewModel.EntryEditor.CreateTargetPickerAsync(innerCt);
+                        var picker = await viewModel.EntryEditor.CreateTargetPickerAsync(innerCt);
                         var dialog = new TargetPickerDialog { DataContext = picker };
                         var result = await dialog.ShowDialogAsync(this, innerCt);
                         if (result is not { } selection)
@@ -535,18 +535,18 @@ public partial class MainWindow : Window
 
                         if (selection.CreatePlaceholder)
                         {
-                            if (await _viewModel.EntryEditor.CreateMissingTargetAsync(
+                            if (await viewModel.EntryEditor.CreateMissingTargetAsync(
                                 e.Choice,
                                 selection.EntryId,
                                 innerCt))
                             {
-                                await _viewModel.RefreshTreeAsync(innerCt);
+                                await viewModel.RefreshTreeAsync(innerCt);
                             }
 
                             return;
                         }
 
-                        _viewModel.EntryEditor.SetChoiceTarget(e.Choice, selection.EntryId);
+                        viewModel.EntryEditor.SetChoiceTarget(e.Choice, selection.EntryId);
                     },
                     ct));
         }
@@ -555,9 +555,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void EntryEditor_TargetOpenRequested(Gamebook.Domain.EntryId targetId)
+    private async void EntryEditor_TargetOpenRequested(Domain.EntryId targetId)
     {
-        if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
+        if (IsShuttingDown() || !viewModel.EntryEditor.IsEditingEnabled)
         {
             return;
         }
@@ -565,14 +565,14 @@ public partial class MainWindow : Window
         try
         {
             var opened = false;
-            await _windowOperationLifetime.TrackAsync(
-                ct => _uiOperationGuard.RunAsync(
+            await windowOperationLifetime.TrackAsync(
+                ct => uiOperationGuard.RunAsync(
                     async innerCt =>
                     {
-                        opened = await _editorNavigationService.NavigateToAsync(
+                        opened = await editorNavigationService.NavigateToAsync(
                             targetId,
                             LoadEntryAsync,
-                            _viewModel.SaveAsync,
+                            viewModel.SaveAsync,
                             this,
                             innerCt);
                     },
@@ -589,33 +589,33 @@ public partial class MainWindow : Window
     }
 
     private async void BackButton_Click(object? sender, RoutedEventArgs e) =>
-        await NavigateHistoryAsync(_editorNavigationService.GoBackAsync);
+        await NavigateHistoryAsync(editorNavigationService.GoBackAsync);
 
     private async void ForwardButton_Click(object? sender, RoutedEventArgs e) =>
-        await NavigateHistoryAsync(_editorNavigationService.GoForwardAsync);
+        await NavigateHistoryAsync(editorNavigationService.GoForwardAsync);
 
     private async Task NavigateHistoryAsync(
         Func<
-            Func<Gamebook.Domain.EntryId, CancellationToken, Task<bool>>,
+            Func<Domain.EntryId, CancellationToken, Task<bool>>,
             Func<CancellationToken, Task<bool>>,
             Window?,
             CancellationToken,
             Task<bool>> navigateAsync)
     {
-        if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
+        if (IsShuttingDown() || !viewModel.EntryEditor.IsEditingEnabled)
         {
             return;
         }
 
         try
         {
-            await _windowOperationLifetime.TrackAsync(
-                ct => _uiOperationGuard.RunAsync(
+            await windowOperationLifetime.TrackAsync(
+                ct => uiOperationGuard.RunAsync(
                     async innerCt =>
                     {
                         _ = await navigateAsync(
                             LoadEntryAsync,
-                            _viewModel.SaveAsync,
+                            viewModel.SaveAsync,
                             this,
                             innerCt);
                     },
@@ -626,9 +626,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task<bool> LoadEntryAsync(Gamebook.Domain.EntryId id, CancellationToken ct)
+    private async Task<bool> LoadEntryAsync(Domain.EntryId id, CancellationToken ct)
     {
-        var selected = await _viewModel.SelectEntryAsync(id, ct);
+        var selected = await viewModel.SelectEntryAsync(id, ct);
         if (selected)
         {
             SynchronizeTreeSelection();
@@ -640,39 +640,39 @@ public partial class MainWindow : Window
     private Task<bool> CreateNewEntryAsync(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        _viewModel.NewEntry();
+        viewModel.NewEntry();
         return Task.FromResult(true);
     }
 
     private async Task<bool> ReloadEntriesAsync(CancellationToken ct)
     {
-        await _viewModel.RefreshAsync(ct);
+        await viewModel.RefreshAsync(ct);
         SynchronizeTreeSelection();
         return true;
     }
 
     private Task<bool> PrepareDeleteAsync(CancellationToken ct) =>
-        _editorNavigationService.ReloadAsync(
-            reloadCt => _viewModel.EntryEditor.CurrentEntryId is { } currentEntryId
+        editorNavigationService.ReloadAsync(
+            reloadCt => viewModel.EntryEditor.CurrentEntryId is { } currentEntryId
                 ? LoadEntryAsync(currentEntryId, reloadCt)
                 : Task.FromResult(false),
-            _viewModel.SaveAsync,
+            viewModel.SaveAsync,
             this,
             ct);
 
-    private async Task<Gamebook.Domain.EntryId?> CompleteDeletionAsync(CancellationToken ct)
+    private async Task<Domain.EntryId?> CompleteDeletionAsync(CancellationToken ct)
     {
-        await _viewModel.RefreshAsync(ct);
+        await viewModel.RefreshAsync(ct);
         SynchronizeTreeSelection();
         return null;
     }
 
-    private Task<Gamebook.Domain.EntryId?> HandleDeletionFailureAsync(
+    private Task<Domain.EntryId?> HandleDeletionFailureAsync(
         EditorError error,
         CancellationToken ct) =>
         error switch
         {
-            EntryHasInboundReferences blocked => _dialogService.ShowInboundReferencesAsync(
+            EntryHasInboundReferences blocked => dialogService.ShowInboundReferencesAsync(
                 this,
                 blocked.Id,
                 blocked.References,
@@ -680,22 +680,22 @@ public partial class MainWindow : Window
             _ => ShowDeleteErrorAsync(ct)
         };
 
-    private async Task<Gamebook.Domain.EntryId?> ShowDeleteErrorAsync(CancellationToken ct)
+    private async Task<Domain.EntryId?> ShowDeleteErrorAsync(CancellationToken ct)
     {
-        await _dialogService.ShowErrorAsync(_viewModel.EntryEditor.ErrorMessage, ct);
+        await dialogService.ShowErrorAsync(viewModel.EntryEditor.ErrorMessage, ct);
         return null;
     }
 
     private void SynchronizeTreeSelection()
     {
-        EntryTree.SelectedItem = _viewModel.SelectedEntryId is { } selectedId
-            ? FindEntryTreeNode(_viewModel.Acts, selectedId)
+        EntryTree.SelectedItem = viewModel.SelectedEntryId is { } selectedId
+            ? FindEntryTreeNode(viewModel.Acts, selectedId)
             : null;
     }
 
     private static EntryTreeNodeViewModel? FindEntryTreeNode(
         IEnumerable<EntryTreeNodeViewModel> nodes,
-        Gamebook.Domain.EntryId id)
+        Domain.EntryId id)
     {
         foreach (var node in nodes)
         {
@@ -714,17 +714,17 @@ public partial class MainWindow : Window
         return null;
     }
 
-    private bool IsShuttingDown() => _windowOperationLifetime.IsShutdownRequested;
+    private bool IsShuttingDown() => windowOperationLifetime.IsShutdownRequested;
 
     private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (_allowCloseAfterShutdown)
+        if (allowCloseAfterShutdown)
         {
             return;
         }
 
         e.Cancel = true;
-        if (_databaseReplacementCloseAuthorization.IsAuthorized)
+        if (databaseReplacementCloseAuthorization.IsAuthorized)
         {
             BeginShutdown();
             return;
@@ -738,12 +738,12 @@ public partial class MainWindow : Window
 
     private void BeginCloseConfirmation()
     {
-        if (_viewModel is null || _closeConfirmationTask is not null || _shutdownTask is not null)
+        if (viewModel is null || closeConfirmationTask is not null || shutdownTask is not null)
         {
             return;
         }
 
-        _closeConfirmationTask = ConfirmCloseAsync();
+        closeConfirmationTask = ConfirmCloseAsync();
     }
 
     private async Task ConfirmCloseAsync()
@@ -751,12 +751,12 @@ public partial class MainWindow : Window
         try
         {
             var canClose = false;
-            await _windowOperationLifetime.TrackAsync(
-                ct => _uiOperationGuard.RunAsync(
+            await windowOperationLifetime.TrackAsync(
+                ct => uiOperationGuard.RunAsync(
                     async innerCt =>
                     {
-                        canClose = await _editorNavigationService.CanCloseAsync(
-                            _viewModel.SaveAsync,
+                        canClose = await editorNavigationService.CanCloseAsync(
+                            viewModel.SaveAsync,
                             this,
                             innerCt);
                     },
@@ -772,31 +772,31 @@ public partial class MainWindow : Window
         }
         finally
         {
-            _closeConfirmationTask = null;
+            closeConfirmationTask = null;
         }
     }
 
     private void BeginShutdown()
     {
-        if (_shutdownTask is not null)
+        if (shutdownTask is not null)
         {
             return;
         }
 
-        _shutdownTask = CloseAfterShutdownAsync();
+        shutdownTask = CloseAfterShutdownAsync();
     }
 
     private async Task CloseAfterShutdownAsync()
     {
-        await _windowOperationLifetime.ShutdownAsync();
+        await windowOperationLifetime.ShutdownAsync();
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            if (_allowCloseAfterShutdown)
+            if (allowCloseAfterShutdown)
             {
                 return;
             }
 
-            _allowCloseAfterShutdown = true;
+            allowCloseAfterShutdown = true;
             Close();
         });
     }

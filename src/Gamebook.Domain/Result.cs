@@ -2,10 +2,10 @@ namespace Gamebook.Domain;
 
 public readonly struct Result<T, TError>
 {
-    private readonly T _success = default!;
-    private readonly TError _failure = default!;
-    private readonly bool _isSuccess;
-    private readonly bool _isInitialized;
+    private readonly T success = default!;
+    private readonly TError failure = default!;
+    private readonly bool isSuccess;
+    private readonly bool isInitialized;
 
     private Result(T success)
     {
@@ -14,10 +14,10 @@ public readonly struct Result<T, TError>
             throw new ArgumentNullException(nameof(success));
         }
 
-        _success = success;
-        _failure = default!;
-        _isSuccess = true;
-        _isInitialized = true;
+        this.success = success;
+        failure = default!;
+        isSuccess = true;
+        isInitialized = true;
     }
 
     private Result(TError failure)
@@ -27,10 +27,10 @@ public readonly struct Result<T, TError>
             throw new ArgumentNullException(nameof(failure));
         }
 
-        _success = default!;
-        _failure = failure;
-        _isSuccess = false;
-        _isInitialized = true;
+        success = default!;
+        this.failure = failure;
+        isSuccess = false;
+        isInitialized = true;
     }
 
     public static Result<T, TError> Success(T value) => new(value);
@@ -42,9 +42,9 @@ public readonly struct Result<T, TError>
         ArgumentNullException.ThrowIfNull(map);
         EnsureInitialized();
 
-        return _isSuccess
-            ? Result<TResult, TError>.Success(map(_success))
-            : Result<TResult, TError>.Failure(_failure);
+        return isSuccess
+            ? Result<TResult, TError>.Success(map(success))
+            : Result<TResult, TError>.Failure(failure);
     }
 
     public Result<TResult, TError> Bind<TResult>(Func<T, Result<TResult, TError>> bind)
@@ -52,12 +52,12 @@ public readonly struct Result<T, TError>
         ArgumentNullException.ThrowIfNull(bind);
         EnsureInitialized();
 
-        if (!_isSuccess)
+        if (!isSuccess)
         {
-            return Result<TResult, TError>.Failure(_failure);
+            return Result<TResult, TError>.Failure(failure);
         }
 
-        var result = bind(_success);
+        var result = bind(success);
         result.EnsureInitialized();
         return result;
     }
@@ -68,12 +68,12 @@ public readonly struct Result<T, TError>
         ArgumentNullException.ThrowIfNull(onFailure);
         EnsureInitialized();
 
-        return _isSuccess ? onSuccess(_success) : onFailure(_failure);
+        return isSuccess ? onSuccess(success) : onFailure(failure);
     }
 
     private void EnsureInitialized()
     {
-        if (!_isInitialized)
+        if (!isInitialized)
         {
             throw new InvalidOperationException("Result must be created using Success or Failure.");
         }

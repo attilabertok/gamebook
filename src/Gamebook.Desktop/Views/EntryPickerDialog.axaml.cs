@@ -1,7 +1,5 @@
-using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Gamebook.Desktop.ViewModels;
-using Gamebook.Domain;
 
 namespace Gamebook.Desktop.Views;
 

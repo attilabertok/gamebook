@@ -1,24 +1,20 @@
-using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Windows.Input;
-using Gamebook.Application;
-using Gamebook.Domain;
 
 namespace Gamebook.Desktop.ViewModels;
 
 public sealed class MainWindowViewModel : INotifyPropertyChanged
 {
-    private readonly ReaderController _controller;
-    private readonly IEntrySource _entrySource;
-    private readonly IGamebookStartEntryStore _startEntryStore;
-    private readonly IWindowOperationLifetime _windowOperationLifetime;
-    private readonly DelegateCommand _backCommand;
-    private readonly DelegateCommand _forwardCommand;
-    private CancellationTokenRegistration _operationCancellationRegistration;
-    private bool _isOperationCancellationRequested;
-    private bool _isBusy;
+    private readonly ReaderController controller;
+    private readonly IEntrySource entrySource;
+    private readonly IGamebookStartEntryStore startEntryStore;
+    private readonly DelegateCommand backCommand;
+    private readonly DelegateCommand forwardCommand;
+    private CancellationTokenRegistration operationCancellationRegistration;
+    private bool isOperationCancellationRequested;
+    private bool isBusy;
 
     public MainWindowViewModel(
         ReaderController controller,
@@ -26,45 +22,45 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         IGamebookStartEntryStore startEntryStore,
         IWindowOperationLifetime? windowOperationLifetime = null)
     {
-        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
-        _entrySource = entrySource ?? throw new ArgumentNullException(nameof(entrySource));
-        _startEntryStore = startEntryStore ?? throw new ArgumentNullException(nameof(startEntryStore));
-        _windowOperationLifetime = windowOperationLifetime ?? new WindowOperationLifetime();
-        _backCommand = new DelegateCommand(
-            () => _windowOperationLifetime.TrackAsync(GoBackAsync),
+        this.controller = controller ?? throw new ArgumentNullException(nameof(controller));
+        this.entrySource = entrySource ?? throw new ArgumentNullException(nameof(entrySource));
+        this.startEntryStore = startEntryStore ?? throw new ArgumentNullException(nameof(startEntryStore));
+        var windowOperationLifetime1 = windowOperationLifetime ?? new WindowOperationLifetime();
+        backCommand = new DelegateCommand(
+            () => windowOperationLifetime1.TrackAsync(GoBackAsync),
             () => CanGoBack);
-        _forwardCommand = new DelegateCommand(
-            () => _windowOperationLifetime.TrackAsync(GoForwardAsync),
+        forwardCommand = new DelegateCommand(
+            () => windowOperationLifetime1.TrackAsync(GoForwardAsync),
             () => CanGoForward);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public ImmutableArray<Paragraph> Transcript => _controller.State.Current.Transcript;
+    public ImmutableArray<Paragraph> Transcript => controller.State.Current.Transcript;
 
-    public ImmutableArray<Choice> CurrentChoices => _controller.State.Current.CurrentChoices;
+    public ImmutableArray<Choice> CurrentChoices => controller.State.Current.CurrentChoices;
 
-    public bool CanGoBack => !_isOperationCancellationRequested && !IsBusy && _controller.State.CanGoBack;
+    public bool CanGoBack => !isOperationCancellationRequested && !IsBusy && controller.State.CanGoBack;
 
-    public bool CanGoForward => !_isOperationCancellationRequested && !IsBusy && _controller.State.CanGoForward;
+    public bool CanGoForward => !isOperationCancellationRequested && !IsBusy && controller.State.CanGoForward;
 
-    public bool HasStarted => !_controller.State.Current.Trail.IsEmpty;
+    public bool HasStarted => !controller.State.Current.Trail.IsEmpty;
 
-    public bool IsBusy => _isBusy || _controller.State.IsLoading;
+    public bool IsBusy => isBusy || controller.State.IsLoading;
 
     public bool IsEnding => HasStarted && CurrentChoices.IsEmpty;
 
-    public bool CanChoose => !_isOperationCancellationRequested && !IsBusy && !CurrentChoices.IsEmpty;
+    public bool CanChoose => !isOperationCancellationRequested && !IsBusy && !CurrentChoices.IsEmpty;
 
-    public ICommand BackCommand => _backCommand;
+    public ICommand BackCommand => backCommand;
 
-    public ICommand ForwardCommand => _forwardCommand;
+    public ICommand ForwardCommand => forwardCommand;
 
     internal void SetOperationCancellationToken(CancellationToken ct)
     {
-        _operationCancellationRegistration.Dispose();
-        _isOperationCancellationRequested = ct.IsCancellationRequested;
-        _operationCancellationRegistration = ct.CanBeCanceled
+        operationCancellationRegistration.Dispose();
+        isOperationCancellationRequested = ct.IsCancellationRequested;
+        operationCancellationRegistration = ct.CanBeCanceled
             ? ct.Register(static state => ((MainWindowViewModel)state!).OnOperationCancellationRequested(), this)
             : default;
         OnOperationAvailabilityChanged();
@@ -72,8 +68,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     public async Task<EntryPickerViewModel> CreateEntryPickerAsync(CancellationToken ct)
     {
-        var entryIds = ExpectSuccess(await _entrySource.GetEntryIds(ct), "Could not load entry ids.");
-        var persistedStart = ExpectSuccess(await _startEntryStore.LoadStartEntry(ct), "Could not load the configured start entry.");
+        var entryIds = ExpectSuccess(await entrySource.GetEntryIds(ct), "Could not load entry ids.");
+        var persistedStart = ExpectSuccess(await startEntryStore.LoadStartEntry(ct), "Could not load the configured start entry.");
         return EntryPickerViewModel.Create(entryIds, persistedStart);
     }
 
@@ -85,14 +81,14 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }
 
         var previousStart = ExpectSuccess(
-            await _startEntryStore.LoadStartEntry(ct),
+            await startEntryStore.LoadStartEntry(ct),
             "Could not load the configured start entry.");
 
         await RunBusyOperationAsync(
             async () =>
             {
                 _ = ExpectSuccess(
-                    await _startEntryStore.SaveStartEntry(Option<EntryId>.Some(selectedStartEntryId), ct),
+                    await startEntryStore.SaveStartEntry(Option<EntryId>.Some(selectedStartEntryId), ct),
                     "Could not save the configured start entry.");
 
                 ExceptionDispatchInfo? initializationFailure = null;
@@ -123,7 +119,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public async Task InitializeConfiguredStartAsync(CancellationToken ct)
     {
         var configuredStart = ExpectSuccess(
-            await _startEntryStore.LoadStartEntry(ct),
+            await startEntryStore.LoadStartEntry(ct),
             "Could not load the configured start entry.");
         var selectedStartEntryId = configuredStart.Match(
             onSome: static entryId => entryId,
@@ -141,7 +137,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             return Task.CompletedTask;
         }
 
-        var expectedTrailLength = _controller.State.Current.Trail.Length + 1;
+        var expectedTrailLength = controller.State.Current.Trail.Length + 1;
 
         return RunBusyOperationAsync(() => DispatchAndEnsureStateAsync(
             new FollowEntry(choice.Target),
@@ -165,9 +161,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }
 
         var persistedStart = ExpectSuccess(
-            await _startEntryStore.LoadStartEntry(ct),
+            await startEntryStore.LoadStartEntry(ct),
             "Could not load the configured start entry.");
-        var currentStart = _controller.State.Current.Trail[0].Id;
+        var currentStart = controller.State.Current.Trail[0].Id;
         var restartTarget = persistedStart.Match(
             onSome: static entryId => entryId,
             onNone: () => currentStart);
@@ -191,7 +187,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     private async Task DispatchAsync(ReaderMessage message, CancellationToken ct)
     {
-        _ = await _controller.DispatchAsync(message, ct);
+        _ = await controller.DispatchAsync(message, ct);
         OnReaderStateChanged();
     }
 
@@ -206,7 +202,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
         await DispatchAsync(message, ct);
 
-        if (!success(_controller.State))
+        if (!success(controller.State))
         {
             throw new InvalidOperationException(failureMessage);
         }
@@ -236,7 +232,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         try
         {
             _ = ExpectSuccess(
-                await _startEntryStore.SaveStartEntry(previousStart, CancellationToken.None),
+                await startEntryStore.SaveStartEntry(previousStart, CancellationToken.None),
                 "Could not restore the previous configured start entry.");
         }
         catch (Exception rollbackFailure)
@@ -255,24 +251,24 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(IsBusy));
         OnPropertyChanged(nameof(IsEnding));
         OnPropertyChanged(nameof(CanChoose));
-        _backCommand.RaiseCanExecuteChanged();
-        _forwardCommand.RaiseCanExecuteChanged();
+        backCommand.RaiseCanExecuteChanged();
+        forwardCommand.RaiseCanExecuteChanged();
     }
 
     private void SetBusy(bool isBusy)
     {
-        if (_isBusy == isBusy)
+        if (this.isBusy == isBusy)
         {
             return;
         }
 
-        _isBusy = isBusy;
+        this.isBusy = isBusy;
         OnReaderStateChanged();
     }
 
     private void OnOperationCancellationRequested()
     {
-        _isOperationCancellationRequested = true;
+        isOperationCancellationRequested = true;
         OnOperationAvailabilityChanged();
     }
 
@@ -281,8 +277,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(CanGoBack));
         OnPropertyChanged(nameof(CanGoForward));
         OnPropertyChanged(nameof(CanChoose));
-        _backCommand.RaiseCanExecuteChanged();
-        _forwardCommand.RaiseCanExecuteChanged();
+        backCommand.RaiseCanExecuteChanged();
+        forwardCommand.RaiseCanExecuteChanged();
     }
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
@@ -311,12 +307,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
 internal sealed class DelegateCommand(Func<Task> executeAsync, Func<bool>? canExecute = null) : ICommand
 {
-    private readonly Func<Task> _executeAsync = executeAsync ?? throw new ArgumentNullException(nameof(executeAsync));
-    private readonly Func<bool>? _canExecute = canExecute;
+    private readonly Func<Task> executeAsync = executeAsync ?? throw new ArgumentNullException(nameof(executeAsync));
 
     public event EventHandler? CanExecuteChanged;
 
-    public bool CanExecute(object? parameter) => _canExecute?.Invoke() ?? true;
+    public bool CanExecute(object? parameter) => canExecute?.Invoke() ?? true;
 
     public async void Execute(object? parameter)
     {
@@ -327,7 +322,7 @@ internal sealed class DelegateCommand(Func<Task> executeAsync, Func<bool>? canEx
 
         try
         {
-            await _executeAsync();
+            await executeAsync();
         }
         catch (OperationCanceledException)
         {

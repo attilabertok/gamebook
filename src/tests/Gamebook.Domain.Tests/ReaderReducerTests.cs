@@ -276,10 +276,11 @@ public sealed class ReaderReducerTests
 
         return new Entry(
             id,
-            paragraphs.Select(text => new Paragraph(text)).ToImmutableArray(),
-            targetCodes
-                .Select(targetCode => new Choice($"Choose {targetCode}", CreateEntryId(targetCode)))
-                .ToImmutableArray());
+            [.. paragraphs.Select(text => new Paragraph(text))],
+            [
+                .. targetCodes
+                    .Select(targetCode => new Choice($"Choose {targetCode}", CreateEntryId(targetCode)))
+            ]);
     }
 
     private static EntryId CreateEntryId(string code) =>
@@ -289,13 +290,13 @@ public sealed class ReaderReducerTests
         Assert.Equal(expectedCodes, frame.Trail.Select(entry => entry.Id.Code.Value).ToArray());
 
     private static string[] StackTrails(ImmutableStack<ReadingFrame> stack) =>
-        stack.Select(frame => string.Join("->", frame.Trail.Select(entry => entry.Id.Code.Value))).ToArray();
+        [.. stack.Select(frame => string.Join("->", frame.Trail.Select(entry => entry.Id.Code.Value)))];
 
     private static string[] ParagraphTexts(ImmutableArray<Paragraph> paragraphs) =>
-        paragraphs.Select(paragraph => paragraph.Text).ToArray();
+        [.. paragraphs.Select(paragraph => paragraph.Text)];
 
     private static string[] ChoiceTexts(ImmutableArray<Choice> choices) =>
-        choices.Select(choice => choice.Text).ToArray();
+        [.. choices.Select(choice => choice.Text)];
 
     private static void AssertLoadEffect(Option<ReaderEffect> effect, EntryId expectedId)
     {

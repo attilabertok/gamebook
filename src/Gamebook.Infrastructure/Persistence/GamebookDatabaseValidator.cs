@@ -263,8 +263,8 @@ public sealed class GamebookDatabaseValidator
             .Select(columns => columns.OrderBy(column => column.Sequence).ToArray())
             .Select(columns => new ActualForeignKey(
                 columns[0].PrincipalTable,
-                columns.Select(column => column.Column).ToArray(),
-                columns.Select(column => column.PrincipalColumn).ToArray(),
+                [.. columns.Select(column => column.Column)],
+                [.. columns.Select(column => column.PrincipalColumn)],
                 columns[0].OnUpdate,
                 columns[0].OnDelete,
                 columns[0].Match))

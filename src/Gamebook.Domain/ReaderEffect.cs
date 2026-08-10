@@ -4,8 +4,6 @@ public abstract record ReaderEffect;
 
 public sealed record LoadEntry : ReaderEffect
 {
-    private EntryId _id;
-
     public LoadEntry(EntryId id)
     {
         Id = id;
@@ -13,11 +11,11 @@ public sealed record LoadEntry : ReaderEffect
 
     public EntryId Id
     {
-        get => _id;
+        get;
         init
         {
             ValidateEntryId(value, nameof(value));
-            _id = value;
+            field = value;
         }
     }
 

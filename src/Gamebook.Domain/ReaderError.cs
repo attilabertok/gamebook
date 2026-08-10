@@ -4,8 +4,6 @@ public abstract record ReaderError;
 
 public sealed record EntryNotFound : ReaderError
 {
-    private EntryId _id;
-
     public EntryNotFound(EntryId id)
     {
         Id = id;
@@ -13,11 +11,11 @@ public sealed record EntryNotFound : ReaderError
 
     public EntryId Id
     {
-        get => _id;
+        get;
         init
         {
             ValidateEntryId(value, nameof(value));
-            _id = value;
+            field = value;
         }
     }
 

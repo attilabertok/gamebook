@@ -1,33 +1,22 @@
 namespace Gamebook.Desktop;
 
-public interface IWindowOperationLifetime
-{
-    CancellationToken OperationCancellationToken { get; }
-
-    bool IsShutdownRequested { get; }
-
-    Task TrackAsync(Func<CancellationToken, Task> operation);
-
-    Task ShutdownAsync();
-}
-
 internal sealed class WindowOperationLifetime : IWindowOperationLifetime
 {
-    private readonly object _gate = new();
-    private readonly CancellationTokenSource _shutdownCancellation = new();
-    private TaskCompletionSource? _shutdownCompletion;
-    private int _activeOperations;
-    private bool _shutdownRequested;
+    private readonly Lock gate = new();
+    private readonly CancellationTokenSource shutdownCancellation = new();
+    private TaskCompletionSource? shutdownCompletion;
+    private int activeOperations;
+    private bool shutdownRequested;
 
-    public CancellationToken OperationCancellationToken => _shutdownCancellation.Token;
+    public CancellationToken OperationCancellationToken => shutdownCancellation.Token;
 
     public bool IsShutdownRequested
     {
         get
         {
-            lock (_gate)
+            lock (gate)
             {
-                return _shutdownRequested;
+                return shutdownRequested;
             }
         }
     }
@@ -38,15 +27,15 @@ internal sealed class WindowOperationLifetime : IWindowOperationLifetime
 
         CancellationToken cancellationToken;
 
-        lock (_gate)
+        lock (gate)
         {
-            if (_shutdownRequested)
+            if (shutdownRequested)
             {
-                return Task.FromCanceled(_shutdownCancellation.Token);
+                return Task.FromCanceled(shutdownCancellation.Token);
             }
 
-            _activeOperations++;
-            cancellationToken = _shutdownCancellation.Token;
+            activeOperations++;
+            cancellationToken = shutdownCancellation.Token;
         }
 
         return RunTrackedAsync(operation, cancellationToken);
@@ -54,21 +43,21 @@ internal sealed class WindowOperationLifetime : IWindowOperationLifetime
 
     public Task ShutdownAsync()
     {
-        lock (_gate)
+        lock (gate)
         {
-            if (!_shutdownRequested)
+            if (!shutdownRequested)
             {
-                _shutdownRequested = true;
-                _shutdownCancellation.Cancel();
+                shutdownRequested = true;
+                shutdownCancellation.Cancel();
             }
 
-            if (_activeOperations == 0)
+            if (activeOperations == 0)
             {
                 return Task.CompletedTask;
             }
 
-            _shutdownCompletion ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            return _shutdownCompletion.Task;
+            shutdownCompletion ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            return shutdownCompletion.Task;
         }
     }
 
@@ -88,14 +77,14 @@ internal sealed class WindowOperationLifetime : IWindowOperationLifetime
     {
         TaskCompletionSource? shutdownCompletion = null;
 
-        lock (_gate)
+        lock (gate)
         {
-            _activeOperations--;
+            activeOperations--;
 
-            if (_shutdownRequested && _activeOperations == 0)
+            if (shutdownRequested && activeOperations == 0)
             {
-                shutdownCompletion = _shutdownCompletion;
-                _shutdownCompletion = null;
+                shutdownCompletion = this.shutdownCompletion;
+                this.shutdownCompletion = null;
             }
         }
 
@@ -105,40 +94,37 @@ internal sealed class WindowOperationLifetime : IWindowOperationLifetime
 
 internal sealed class DesktopServiceProviderHost(object serviceProvider, IWindowOperationLifetime windowLifetime) : IAsyncDisposable
 {
-    private readonly IDisposable _serviceProvider = serviceProvider as IDisposable
+    private readonly IDisposable serviceProvider = serviceProvider as IDisposable
         ?? throw new ArgumentException("The service provider must implement IDisposable.", nameof(serviceProvider));
-    private readonly IAsyncDisposable? _asyncServiceProvider = serviceProvider as IAsyncDisposable;
-    private readonly IWindowOperationLifetime _windowLifetime = windowLifetime ?? throw new ArgumentNullException(nameof(windowLifetime));
-    private readonly TaskCompletionSource _disposeCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private int _disposeStarted;
+    private readonly IAsyncDisposable? asyncServiceProvider = serviceProvider as IAsyncDisposable;
+    private readonly IWindowOperationLifetime windowLifetime = windowLifetime ?? throw new ArgumentNullException(nameof(windowLifetime));
+    private readonly TaskCompletionSource disposeCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int disposeStarted;
 
     public ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref _disposeStarted, 1) != 0)
-        {
-            return new ValueTask(_disposeCompletion.Task);
-        }
-
-        return new ValueTask(DisposeCoreAsync());
+        return Interlocked.Exchange(ref disposeStarted, 1) != 0
+            ? new ValueTask(disposeCompletion.Task)
+            : new ValueTask(DisposeCoreAsync());
     }
 
     private async Task DisposeCoreAsync()
     {
         try
         {
-            await _windowLifetime.ShutdownAsync();
-            if (_asyncServiceProvider is not null)
+            await windowLifetime.ShutdownAsync();
+            if (asyncServiceProvider is not null)
             {
-                await _asyncServiceProvider.DisposeAsync();
+                await asyncServiceProvider.DisposeAsync();
             }
             else
             {
-                _serviceProvider.Dispose();
+                serviceProvider.Dispose();
             }
         }
         finally
         {
-            _disposeCompletion.TrySetResult();
+            disposeCompletion.TrySetResult();
         }
     }
 }

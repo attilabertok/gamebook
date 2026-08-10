@@ -169,10 +169,11 @@ public sealed class GamebookValidationTests
     }
 
     private static string[] EntryCodes(ImmutableHashSet<EntryId> entryIds) =>
-        entryIds
+    [
+        .. entryIds
             .Select(entryId => entryId.Code.Value)
             .Order(StringComparer.Ordinal)
-            .ToArray();
+    ];
 
     private static ImmutableDictionary<EntryId, Entry> CreateEntryMap(params Entry[] entries) =>
         entries.ToImmutableDictionary(entry => entry.Id);
@@ -183,8 +184,8 @@ public sealed class GamebookValidationTests
         Choice[]? choices = null) =>
         new(
             CreateEntryId(code),
-            (paragraphs ?? [new Paragraph($"Entry {code}.")]).ToImmutableArray(),
-            (choices ?? []).ToImmutableArray());
+            [.. paragraphs ?? [new Paragraph($"Entry {code}.")]],
+            [.. choices ?? []]);
 
     private static Choice CreateChoice(string text, string targetCode) =>
         new(text, CreateEntryId(targetCode));

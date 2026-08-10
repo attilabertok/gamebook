@@ -7,11 +7,11 @@ namespace Gamebook.Infrastructure.Persistence;
 
 public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbContextFactory)
 {
-    private readonly IDbContextFactory<GamebookDbContext> _dbContextFactory = dbContextFactory;
+    private readonly IDbContextFactory<GamebookDbContext> dbContextFactory = dbContextFactory;
 
     public void Seed()
     {
-        using (var readContext = _dbContextFactory.CreateDbContext())
+        using (var readContext = dbContextFactory.CreateDbContext())
         {
             if (ContainsEntries(readContext))
             {
@@ -19,13 +19,13 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
             }
         }
 
-        using var writeContext = _dbContextFactory.CreateDbContext();
+        using var writeContext = dbContextFactory.CreateDbContext();
         SeedCore(writeContext);
     }
 
     public async Task Seed(CancellationToken ct)
     {
-        await using (var readContext = await _dbContextFactory.CreateDbContextAsync(ct))
+        await using (var readContext = await dbContextFactory.CreateDbContextAsync(ct))
         {
             if (await ContainsEntriesAsync(readContext, ct))
             {
@@ -33,7 +33,7 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
             }
         }
 
-        await using var writeContext = await _dbContextFactory.CreateDbContextAsync(ct);
+        await using var writeContext = await dbContextFactory.CreateDbContextAsync(ct);
         await SeedCoreAsync(writeContext, ct);
     }
 

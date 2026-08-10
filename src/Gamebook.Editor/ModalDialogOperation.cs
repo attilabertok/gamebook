@@ -64,7 +64,7 @@ internal static class ModalDialogOperation
         Action requestClose,
         CancellationToken cancellationToken)
     {
-        private int _cancellationRequested;
+        private int cancellationRequested;
 
         public Task<TResult> DialogTask { get; } = dialogTask;
 
@@ -77,12 +77,12 @@ internal static class ModalDialogOperation
         public CancellationTokenRegistration Registration { get; set; }
 
         public bool IsCancellationRequested =>
-            Volatile.Read(ref _cancellationRequested) != 0;
+            Volatile.Read(ref cancellationRequested) != 0;
 
         public void Cancel()
         {
             if (!DialogTask.IsCompleted
-                && Interlocked.CompareExchange(ref _cancellationRequested, 1, 0) == 0)
+                && Interlocked.CompareExchange(ref cancellationRequested, 1, 0) == 0)
             {
                 RequestClose();
             }

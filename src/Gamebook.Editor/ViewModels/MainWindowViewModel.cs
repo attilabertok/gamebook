@@ -7,21 +7,19 @@ namespace Gamebook.Editor.ViewModels;
 
 public sealed class MainWindowViewModel : INotifyPropertyChanged
 {
-    private readonly IGamebookStore _gamebookStore;
-    private readonly EditorAuthoringService _authoringService;
-    private IReadOnlyList<EntryTreeNodeViewModel> _acts = [];
-    private EntryId? _selectedEntryId;
-    private long _selectionVersion;
-    private long _completedSelectionVersion;
-    private long _refreshGeneration;
+    private readonly IGamebookStore gamebookStore;
+    private readonly EditorAuthoringService authoringService;
+    private long selectionVersion;
+    private long completedSelectionVersion;
+    private long refreshGeneration;
 
     public MainWindowViewModel(
         IGamebookStore gamebookStore,
         EntryEditorViewModel entryEditor)
     {
-        _gamebookStore = gamebookStore ?? throw new ArgumentNullException(nameof(gamebookStore));
+        this.gamebookStore = gamebookStore ?? throw new ArgumentNullException(nameof(gamebookStore));
         EntryEditor = entryEditor ?? throw new ArgumentNullException(nameof(entryEditor));
-        _authoringService = EntryEditor.AuthoringService;
+        authoringService = EntryEditor.AuthoringService;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -30,20 +28,20 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     public IReadOnlyList<EntryTreeNodeViewModel> Acts
     {
-        get => _acts;
-        private set => SetProperty(ref _acts, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = [];
 
     public EntryId? SelectedEntryId
     {
-        get => _selectedEntryId;
-        private set => SetProperty(ref _selectedEntryId, value);
+        get;
+        private set => SetProperty(ref field, value);
     }
 
     public async Task RefreshAsync(CancellationToken ct)
     {
-        var refreshGeneration = Interlocked.Increment(ref _refreshGeneration);
-        var result = await _gamebookStore.LoadEntries(ct);
+        var refreshGeneration = Interlocked.Increment(ref this.refreshGeneration);
+        var result = await gamebookStore.LoadEntries(ct);
         var entries = result.Match(
             onSuccess: static value => value,
             onFailure: error => throw new InvalidOperationException(FormatError(error)));
@@ -57,8 +55,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
         Acts = acts;
 
-        var selectionVersion = Volatile.Read(ref _selectionVersion);
-        if (selectionVersion != Volatile.Read(ref _completedSelectionVersion))
+        var selectionVersion = Volatile.Read(ref this.selectionVersion);
+        if (selectionVersion != Volatile.Read(ref completedSelectionVersion))
         {
             return;
         }
@@ -69,7 +67,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             return;
         }
 
-        if (selectionVersion == Volatile.Read(ref _selectionVersion))
+        if (selectionVersion == Volatile.Read(ref this.selectionVersion))
         {
             if (entries.Any(entry => entry.Id == selectedId))
             {
@@ -90,8 +88,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     public async Task RefreshTreeAsync(CancellationToken ct)
     {
-        var refreshGeneration = Interlocked.Increment(ref _refreshGeneration);
-        var result = await _gamebookStore.LoadEntries(ct);
+        var refreshGeneration = Interlocked.Increment(ref this.refreshGeneration);
+        var result = await gamebookStore.LoadEntries(ct);
         var entries = result.Match(
             onSuccess: static value => value,
             onFailure: error => throw new InvalidOperationException(FormatError(error)));
@@ -104,13 +102,13 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     public async Task<bool> SelectEntryAsync(EntryId id, CancellationToken ct)
     {
-        var selectionVersion = Interlocked.Increment(ref _selectionVersion);
+        var selectionVersion = Interlocked.Increment(ref this.selectionVersion);
 
         try
         {
             await EntryEditor.LoadAsync(id, ct);
 
-            if (selectionVersion == Volatile.Read(ref _selectionVersion))
+            if (selectionVersion == Volatile.Read(ref this.selectionVersion))
             {
                 SelectedEntryId = id;
                 return true;
@@ -120,30 +118,30 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }
         finally
         {
-            if (selectionVersion == Volatile.Read(ref _selectionVersion))
+            if (selectionVersion == Volatile.Read(ref this.selectionVersion))
             {
-                Volatile.Write(ref _completedSelectionVersion, selectionVersion);
+                Volatile.Write(ref completedSelectionVersion, selectionVersion);
             }
         }
     }
 
     public void NewEntry()
     {
-        var selectionVersion = Interlocked.Increment(ref _selectionVersion);
-        Volatile.Write(ref _completedSelectionVersion, selectionVersion);
+        var selectionVersion = Interlocked.Increment(ref this.selectionVersion);
+        Volatile.Write(ref completedSelectionVersion, selectionVersion);
         SelectedEntryId = null;
         EntryEditor.NewEntry();
     }
 
     public async Task<bool> SaveAsync(CancellationToken ct)
     {
-        var selectionVersion = Volatile.Read(ref _selectionVersion);
+        var selectionVersion = Volatile.Read(ref this.selectionVersion);
         if (!await EntryEditor.SaveAsync(ct))
         {
             return false;
         }
 
-        if (selectionVersion == Volatile.Read(ref _selectionVersion))
+        if (selectionVersion == Volatile.Read(ref this.selectionVersion))
         {
             SelectedEntryId = EntryEditor.CurrentEntryId;
         }
@@ -158,7 +156,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     {
         ArgumentNullException.ThrowIfNull(requestStartEntryAsync);
 
-        var initialResult = await _authoringService.ValidateGamebookAsync(Option<EntryId>.None(), ct);
+        var initialResult = await authoringService.ValidateGamebookAsync(Option<EntryId>.None(), ct);
         var startSelectionRequired = initialResult.Match(
             onSuccess: static _ => false,
             onFailure: static error => error is StartEntrySelectionRequired);
@@ -177,7 +175,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             return null;
         }
 
-        var validationResult = await _authoringService.ValidateGamebookAsync(
+        var validationResult = await authoringService.ValidateGamebookAsync(
             Option<EntryId>.Some(startEntryId),
             ct);
         return validationResult.Match(
@@ -187,7 +185,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     private async Task<TargetPickerViewModel> CreateValidationStartPickerAsync(CancellationToken ct)
     {
-        var result = await _gamebookStore.GetEntryIds(ct);
+        var result = await gamebookStore.GetEntryIds(ct);
         return result.Match(
             onSuccess: static entryIds => new TargetPickerViewModel(
                 entryIds,
@@ -196,36 +194,36 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     }
 
     private static IReadOnlyList<EntryTreeNodeViewModel> BuildTree(IEnumerable<Entry> entries) =>
-        entries
+    [
+        .. entries
             .OrderBy(entry => entry.Id.Act.Value, StringComparer.Ordinal)
             .GroupBy(entry => entry.Id.Act.Value, StringComparer.Ordinal)
-            .Select(
-                act => new EntryTreeNodeViewModel(
-                    act.Key,
-                    act
+            .Select(act => new EntryTreeNodeViewModel(
+                act.Key,
+                [
+                    .. act
                         .OrderBy(entry => entry.Id.Chapter.Value, StringComparer.Ordinal)
                         .GroupBy(entry => entry.Id.Chapter.Value, StringComparer.Ordinal)
-                        .Select(
-                            chapter => new EntryTreeNodeViewModel(
-                                chapter.Key,
-                                chapter
+                        .Select(chapter => new EntryTreeNodeViewModel(
+                            chapter.Key,
+                            [
+                                .. chapter
                                     .OrderBy(entry => entry.Id.Scene.Value, StringComparer.Ordinal)
                                     .GroupBy(entry => entry.Id.Scene.Value, StringComparer.Ordinal)
-                                    .Select(
-                                        scene => new EntryTreeNodeViewModel(
-                                            scene.Key,
-                                            scene
+                                    .Select(scene => new EntryTreeNodeViewModel(
+                                        scene.Key,
+                                        [
+                                            .. scene
                                                 .OrderBy(entry => entry.Id.Code.Value, StringComparer.Ordinal)
-                                                .Select(
-                                                    entry => new EntryTreeNodeViewModel(
-                                                        entry.Id.Code.Value,
-                                                        [],
-                                                        entry.Id,
-                                                        entry.Paragraphs.IsEmpty))
-                                                .ToArray()))
-                                    .ToArray()))
-                        .ToArray()))
-            .ToArray();
+                                                .Select(entry => new EntryTreeNodeViewModel(
+                                                    entry.Id.Code.Value,
+                                                    [],
+                                                    entry.Id,
+                                                    entry.Paragraphs.IsEmpty))
+                                        ]))
+                            ]))
+                ]))
+    ];
 
     private static string FormatError(EditorError error) =>
         error is EditorDatabaseFailure failure
@@ -233,7 +231,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             : error.ToString() ?? "Unknown editor error.";
 
     private bool IsCurrentRefresh(long refreshGeneration) =>
-        refreshGeneration == Volatile.Read(ref _refreshGeneration);
+        refreshGeneration == Volatile.Read(ref this.refreshGeneration);
 
     private bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
     {

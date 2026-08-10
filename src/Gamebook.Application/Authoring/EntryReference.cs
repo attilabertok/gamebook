@@ -1,12 +1,7 @@
-using Gamebook.Domain;
-
 namespace Gamebook.Application.Authoring;
 
 public sealed record EntryReference
 {
-    private EntryId _sourceEntryId;
-    private string _choiceText = null!;
-
     public EntryReference(EntryId sourceEntryId, string choiceText)
     {
         SourceEntryId = sourceEntryId;
@@ -15,23 +10,23 @@ public sealed record EntryReference
 
     public EntryId SourceEntryId
     {
-        get => _sourceEntryId;
+        get;
         init
         {
             EntryReferenceGuards.ValidateEntryId(value, nameof(value));
-            _sourceEntryId = value;
+            field = value;
         }
     }
 
     public string ChoiceText
     {
-        get => _choiceText;
+        get;
         init
         {
             ArgumentNullException.ThrowIfNull(value);
-            _choiceText = value;
+            field = value;
         }
-    }
+    } = null!;
 }
 
 file static class EntryReferenceGuards

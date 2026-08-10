@@ -7,13 +7,7 @@ namespace Gamebook.Editor.ViewModels;
 
 public sealed class TargetPickerViewModel : INotifyPropertyChanged
 {
-    private readonly ImmutableArray<TargetPickerOption> _allTargets;
-    private string _searchText = string.Empty;
-    private TargetPickerOption? _selectedTarget;
-    private string _placeholderAct = string.Empty;
-    private string _placeholderChapter = string.Empty;
-    private string _placeholderScene = string.Empty;
-    private string _placeholderCode = string.Empty;
+    private readonly ImmutableArray<TargetPickerOption> allTargets;
 
     public TargetPickerViewModel(
         IEnumerable<EntryId> entryIds,
@@ -21,12 +15,14 @@ public sealed class TargetPickerViewModel : INotifyPropertyChanged
     {
         ArgumentNullException.ThrowIfNull(entryIds);
 
-        _allTargets = entryIds
-            .Distinct()
-            .OrderBy(FormatEntryId, StringComparer.Ordinal)
-            .Select(entryId => new TargetPickerOption(entryId, FormatEntryId(entryId)))
-            .ToImmutableArray();
-        FilteredTargets = _allTargets;
+        allTargets =
+        [
+            .. entryIds
+                .Distinct()
+                .OrderBy(FormatEntryId, StringComparer.Ordinal)
+                .Select(entryId => new TargetPickerOption(entryId, FormatEntryId(entryId)))
+        ];
+        FilteredTargets = allTargets;
         AllowPlaceholderCreation = allowPlaceholderCreation;
     }
 
@@ -38,28 +34,30 @@ public sealed class TargetPickerViewModel : INotifyPropertyChanged
 
     public string SearchText
     {
-        get => _searchText;
+        get;
         set
         {
             value ??= string.Empty;
-            if (!SetProperty(ref _searchText, value))
+            if (!SetProperty(ref field, value))
             {
                 return;
             }
 
-            FilteredTargets = _allTargets
-                .Where(option => Matches(option, value))
-                .ToImmutableArray();
+            FilteredTargets =
+            [
+                .. allTargets
+                    .Where(option => Matches(option, value))
+            ];
             OnPropertyChanged(nameof(FilteredTargets));
         }
-    }
+    } = string.Empty;
 
     public TargetPickerOption? SelectedTarget
     {
-        get => _selectedTarget;
+        get;
         set
         {
-            if (!SetProperty(ref _selectedTarget, value))
+            if (!SetProperty(ref field, value))
             {
                 return;
             }
@@ -75,27 +73,27 @@ public sealed class TargetPickerViewModel : INotifyPropertyChanged
 
     public string PlaceholderAct
     {
-        get => _placeholderAct;
-        set => SetPlaceholderProperty(ref _placeholderAct, value);
-    }
+        get;
+        set => SetPlaceholderProperty(ref field, value);
+    } = string.Empty;
 
     public string PlaceholderChapter
     {
-        get => _placeholderChapter;
-        set => SetPlaceholderProperty(ref _placeholderChapter, value);
-    }
+        get;
+        set => SetPlaceholderProperty(ref field, value);
+    } = string.Empty;
 
     public string PlaceholderScene
     {
-        get => _placeholderScene;
-        set => SetPlaceholderProperty(ref _placeholderScene, value);
-    }
+        get;
+        set => SetPlaceholderProperty(ref field, value);
+    } = string.Empty;
 
     public string PlaceholderCode
     {
-        get => _placeholderCode;
-        set => SetPlaceholderProperty(ref _placeholderCode, value);
-    }
+        get;
+        set => SetPlaceholderProperty(ref field, value);
+    } = string.Empty;
 
     public bool CanCreatePlaceholder =>
         !string.IsNullOrWhiteSpace(PlaceholderAct)
