@@ -130,8 +130,9 @@
 
 - [ ] **Step 3: Implement contract and pure analyzer**
 
-  Define narrow methods for entry IDs, entries, save, delete, existence,
-  inbound references, and all-entry graph loading. Define structured issue
+  Define narrow methods for entry IDs, entries, atomic create-if-absent,
+  target-validating save, conditional delete that reads the configured start
+  inside its transaction, and all-entry graph loading. Define structured issue
   severity/code/message/optional `EntryId`. Implement iterative reachability
   that handles cycles without mutation.
 
@@ -154,13 +155,16 @@
 
 - [ ] **Step 1: Write failing fake-store orchestration tests**
 
-  Cover successful save, invalid draft avoiding persistence, missing-target
-  save failure, creating a valid persisted empty placeholder, delete blocked
-  by inbound references, delete blocked for configured start, deleting an
-  unreferenced non-start entry, validation using the persisted start, and
-  validation requesting/persisting a start when none exists. Also assert
-  start-store `ReaderError` failures are mapped to the corresponding
-  authoring error value rather than leaking a reader error.
+  Cover successful save through the store's atomic target-validating save,
+  invalid draft avoiding persistence, missing-target save failure returned by
+  the final save operation, creating a valid persisted empty placeholder via
+  create-if-absent, placeholder collision preserving an existing entry,
+  conditional delete failures for inbound references and a configured start
+  detected by the store at atomic delete time, deleting an unreferenced
+  non-start entry, validation using the persisted start, and validation
+  requesting/persisting a start when none exists. Also assert start-store
+  `ReaderError` failures are mapped to the corresponding authoring error value
+  rather than leaking a reader error during validation.
 
 - [ ] **Step 2: Run service tests**
 
@@ -172,12 +176,13 @@
 
   Depend only on `IGamebookStore`, `IGamebookStartEntryStore`, and Domain
   types. Map start-store `ReaderError` values to authoring `EditorError`
-  values at this Application boundary. Validate and save commands; check
-  targets before final persistence;
-  create placeholders through the same valid `Entry` model; query inbound
-  references before delete; query the configured start before delete; and
-  require an explicit selected start to persist before graph validation when
-  configuration is empty.
+  values at this Application boundary. Validate and save commands through the
+  store's atomic target-validating save; create placeholders through
+  create-if-absent so existing entries survive collisions; invoke conditional
+  atomic store delete without preloading configured start so the store can
+  return `EntryIsConfiguredStart` from the same transactional delete check;
+  and require an explicit selected start to persist before graph validation
+  when configuration is empty.
 
 - [ ] **Step 4: Run service tests and commit**
 
@@ -201,9 +206,12 @@
 - [ ] **Step 1: Write failing real-SQLite integration tests**
 
   Cover create, update prose, Unicode, ordered paragraphs/choices, all-entry
-  and ID loading, placeholder creation, source/target foreign-key integrity,
-  inbound-reference lookup, deletion of an unreferenced entry, transaction
-  rollback on an invalid child write, and expected provider-error translation.
+  and ID loading, collision-safe placeholder creation, atomic target-validating
+  save that returns `EntryDoesNotExist`, conditional delete outcomes for
+  inbound references and configured start based on `GamebookConfiguration`
+  read inside the delete transaction, deletion of an unreferenced entry,
+  transaction rollback on an invalid child write, and expected provider-error
+  translation.
 
 - [ ] **Step 2: Run store tests**
 
@@ -215,9 +223,12 @@
 
   Use `IDbContextFactory<GamebookDbContext>` for every operation and
   `AsNoTracking()` for reads. Explicitly map entities to immutable entries.
-  Save each aggregate in one transaction; replace child rows only inside that
-  transaction. Return authoring error values rather than EF types or
-  `IQueryable`.
+  Implement create-if-absent, target-validating save, and conditional delete
+  so each final business condition is enforced inside one transaction; read
+  `GamebookConfiguration` in that delete transaction before removing an entry
+  so configured-start protection is authoritative; replace child rows only
+  inside that transaction. Return authoring error values rather than EF types
+  or `IQueryable`.
 
 - [ ] **Step 4: Run store tests and commit**
 

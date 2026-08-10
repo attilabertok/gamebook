@@ -373,6 +373,7 @@ internal sealed class SqliteTestDatabase : IDisposable
         ConnectionString = new SqliteConnectionStringBuilder
         {
             DataSource = DatabasePath,
+            ForeignKeys = true,
             Pooling = false
         }.ToString();
 

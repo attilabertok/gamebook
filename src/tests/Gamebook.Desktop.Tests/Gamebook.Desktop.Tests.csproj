@@ -8,6 +8,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="Avalonia.Headless.XUnit" />
     <PackageReference Include="coverlet.collector" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.v3" />
@@ -19,9 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Gamebook.Desktop\Gamebook.Desktop.csproj" />
-    <ProjectReference Include="..\..\src\Gamebook.Application\Gamebook.Application.csproj" />
-    <ProjectReference Include="..\..\src\Gamebook.Domain\Gamebook.Domain.csproj" />
+    <ProjectReference Include="..\..\Gamebook.Desktop\Gamebook.Desktop.csproj" />
+    <ProjectReference Include="..\..\Gamebook.Editor\Gamebook.Editor.csproj" />
+    <ProjectReference Include="..\..\Gamebook.Application\Gamebook.Application.csproj" />
+    <ProjectReference Include="..\..\Gamebook.Domain\Gamebook.Domain.csproj" />
   </ItemGroup>
 
 </Project>

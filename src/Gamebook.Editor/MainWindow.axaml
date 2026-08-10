@@ -2,8 +2,52 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        xmlns:vm="using:Gamebook.Editor.ViewModels"
+        xmlns:views="using:Gamebook.Editor.Views"
+        mc:Ignorable="d" d:DesignWidth="960" d:DesignHeight="720"
         x:Class="Gamebook.Editor.MainWindow"
-        Title="Gamebook.Editor">
-    Welcome to Avalonia!
+        x:CompileBindings="False"
+        Title="Gamebook Editor">
+    <DockPanel Margin="16"
+               IsEnabled="{Binding EntryEditor.IsEditingEnabled}">
+        <StackPanel DockPanel.Dock="Top"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    Margin="0,0,0,16">
+            <Button Content="Back" Click="BackButton_Click" />
+            <Button Content="Forward" Click="ForwardButton_Click" />
+            <Button Content="New" Click="NewButton_Click" />
+            <Button Content="Save" Click="SaveButton_Click" />
+            <Button Content="Delete"
+                    IsEnabled="{Binding EntryEditor.IsExistingEntry}"
+                    Click="DeleteButton_Click" />
+            <Button Content="Preview" Click="PreviewButton_Click" />
+            <Button Content="Validate Gamebook" Click="ValidateGamebookButton_Click" />
+            <Button Content="Open…" Click="OpenDatabaseButton_Click" />
+            <Button Content="New Database…" Click="NewDatabaseButton_Click" />
+        </StackPanel>
+
+        <Grid ColumnDefinitions="260,*" ColumnSpacing="16">
+            <StackPanel Grid.Column="0" Spacing="8">
+                <TextBlock Text="Entries" FontWeight="SemiBold" />
+                <TreeView x:Name="EntryTree"
+                          ItemsSource="{Binding Acts}"
+                          SelectionChanged="EntryTree_SelectionChanged">
+                    <TreeView.DataTemplates>
+                        <TreeDataTemplate DataType="vm:EntryTreeNodeViewModel"
+                                          ItemsSource="{Binding Children}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <TextBlock Text="⚠" IsVisible="{Binding IsPlaceholder}" />
+                                <TextBlock Text="{Binding Label}" />
+                            </StackPanel>
+                        </TreeDataTemplate>
+                    </TreeView.DataTemplates>
+                </TreeView>
+            </StackPanel>
+
+            <views:EntryEditorView x:Name="EntryEditor"
+                                   Grid.Column="1"
+                                   DataContext="{Binding EntryEditor}" />
+        </Grid>
+    </DockPanel>
 </Window>

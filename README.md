@@ -10,6 +10,8 @@ All projects in this solution currently target `net10.0`, and the reader/editor 
 
 ## Build and test
 
+All project source, including tests, lives under `src\`; generated artifacts are written to `bin\<ProjectName>\...` and `obj\<ProjectName>\...` at the repository root.
+
 Run these commands from the repository root:
 
 ```powershell
@@ -34,7 +36,24 @@ The reader applies pending EF Core migrations on startup and then runs sample-da
 dotnet run --project .\src\Gamebook.Editor\Gamebook.Editor.csproj
 ```
 
-The editor project is present as an Avalonia desktop app in this branch, but it is still a basic shell window and does not currently perform database startup work.
+The editor starts against its default database and provides entry authoring controls.
+Use **Validate Gamebook** to analyze the complete persisted entry graph. If no
+start entry has been configured, the editor opens the searchable entry picker
+and saves the selected start before it runs validation. Results show severity,
+code, message, and related entry; use **Open** or double-click a result to
+navigate to its entry. Normal unsaved-draft protection still applies.
+
+## Selecting a database for the current session
+
+Both applications provide **Open…** to select a local `*.db` file with the
+native file picker. The selection applies only to the current session; a fresh
+launch always starts with its default `data\gamebook.db` database.
+
+Reader accepts an opened database only when its schema is current and it has a
+configured start entry. Editor accepts a current empty schema too, then reloads
+its entry tree. Editor also provides **New Database…**, which creates a new
+`*.db` path with migrations and required configuration but no sample story
+entries. It will not overwrite an existing file.
 
 ## Database location and startup behavior
 
@@ -64,6 +83,13 @@ The infrastructure stores gamebook content in four tables:
 - `GamebookConfiguration`: singleton configuration row (`Id = 1`) holding the configured start entry in nullable `StartAct`, `StartChapter`, `StartScene`, and `StartEntryCode` columns. Those four columns are treated as all-null or all-populated together.
 
 `EfEntrySource` reconstructs a domain `Entry` by loading one `Entries` row plus its related `Paragraphs` and outgoing `Choices`, ordered by `Ordinal`.
+
+In the editor, prose is entered as multiline text: one or more blank lines
+become paragraph boundaries, while text within a paragraph is preserved.
+Each choice row maps to one ordered `Choices` record: its label becomes
+`Text`, and its selected target becomes the four `Target*` identity columns.
+The editor uses a database selected for the current session only; restarting
+the app returns to its default database unless **Open…** is selected again.
 
 ## Start entry selection and restart behavior
 
