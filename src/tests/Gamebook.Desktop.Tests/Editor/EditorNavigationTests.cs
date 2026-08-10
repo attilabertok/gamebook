@@ -108,6 +108,41 @@ public sealed class EditorNavigationTests
     }
 
     [Fact]
+    public async Task Tree_selection_rejects_late_edits_until_a_delayed_load_completes()
+    {
+        var first = CreateEntry("2A", "Original.");
+        var second = CreateEntry("2B", "Second.");
+        var store = new FakeGamebookStore(first, second);
+        store.DelayLoad(second.Id);
+        var editor = CreateEditor(store);
+        var viewModel = new MainWindowViewModel(store, editor);
+        var navigation = new EditorNavigationService(
+            editor,
+            new FakeDraftConfirmationService(UnsavedChangesDecision.Discard));
+        await viewModel.SelectEntryAsync(first.Id, TestContext.Current.CancellationToken);
+        editor.Prose = "Unsaved.";
+
+        var navigationTask = navigation.NavigateToAsync(
+            second.Id,
+            LoadWith(viewModel),
+            viewModel.SaveAsync,
+            owner: null,
+            TestContext.Current.CancellationToken);
+        await store.WaitForDelayedLoadToStartAsync(TestContext.Current.CancellationToken);
+
+        editor.Prose = "Late edit.";
+
+        Assert.Equal("Unsaved.", editor.Prose);
+
+        store.ReleaseDelayedLoad();
+
+        Assert.True(await navigationTask);
+        Assert.Equal(second.Id, viewModel.SelectedEntryId);
+        Assert.Equal("Second.", editor.Prose);
+        Assert.False(editor.IsDirty);
+    }
+
+    [Fact]
     public async Task Tree_selection_cancels_without_replacing_the_dirty_draft()
     {
         var first = CreateEntry("2A", "Original.");
@@ -322,33 +357,31 @@ public sealed class EditorNavigationTests
     }
 
     [Fact]
-    public async Task Reload_discards_the_dirty_draft_before_reloading()
+    public async Task Reload_discard_resets_an_unselected_new_entry_draft()
     {
-        var first = CreateEntry("2A", "Original.");
-        var store = new FakeGamebookStore(first);
+        var store = new FakeGamebookStore(CreateEntry("2A", "Original."));
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor);
         var navigation = new EditorNavigationService(
             editor,
             new FakeDraftConfirmationService(UnsavedChangesDecision.Discard));
-        await viewModel.SelectEntryAsync(first.Id, TestContext.Current.CancellationToken);
+        viewModel.NewEntry();
         editor.Prose = "Unsaved.";
-        var reloadCalls = 0;
 
         var reloaded = await navigation.ReloadAsync(
-            _ =>
+            async ct =>
             {
-                reloadCalls++;
-                return Task.FromResult(true);
+                await viewModel.RefreshAsync(ct);
+                return true;
             },
             viewModel.SaveAsync,
             owner: null,
             TestContext.Current.CancellationToken);
 
         Assert.True(reloaded);
-        Assert.Equal(1, reloadCalls);
-        Assert.Equal("Unsaved.", editor.Prose);
-        Assert.True(editor.IsDirty);
+        Assert.Null(viewModel.SelectedEntryId);
+        Assert.Equal(string.Empty, editor.Prose);
+        Assert.False(editor.IsDirty);
         Assert.Empty(store.SavedEntries);
     }
 

@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private readonly GamebookDatabaseCreator _databaseCreator;
     private readonly IEditorDraftConfirmationService _draftConfirmationService;
     private readonly EditorNavigationService _editorNavigationService;
+    private readonly EditorDatabaseReplacementCloseAuthorization _databaseReplacementCloseAuthorization;
     private readonly IClassicDesktopStyleApplicationLifetime? _desktopLifetime;
     private readonly SemaphoreSlim _saveGate = new(1, 1);
     private Task? _shutdownTask;
@@ -35,6 +36,7 @@ public partial class MainWindow : Window
         _databaseCreator = null!;
         _draftConfirmationService = null!;
         _editorNavigationService = null!;
+        _databaseReplacementCloseAuthorization = null!;
         _desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
         _desktopLifetime?.Exit += OnDesktopExit;
         InitializeComponent();
@@ -96,6 +98,9 @@ public partial class MainWindow : Window
             ?? throw new ArgumentNullException(nameof(draftConfirmationService));
         _editorNavigationService = editorNavigationService
             ?? throw new ArgumentNullException(nameof(editorNavigationService));
+        _databaseReplacementCloseAuthorization = new EditorDatabaseReplacementCloseAuthorization(
+            _editorNavigationService,
+            _viewModel.SaveAsync);
         _desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
         _desktopLifetime?.Exit += OnDesktopExit;
         InitializeComponent();
@@ -144,7 +149,7 @@ public partial class MainWindow : Window
 
     private async void NewButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (IsShuttingDown())
+        if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
         {
             return;
         }
@@ -170,6 +175,13 @@ public partial class MainWindow : Window
 
     private async void SaveButton_Click(object? sender, RoutedEventArgs e)
     {
+        if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
+        {
+            return;
+        }
+
+        using var editingLock = _viewModel.EntryEditor.DisableEditing();
+
         try
         {
             await _windowOperationLifetime.TrackAsync(
@@ -200,6 +212,12 @@ public partial class MainWindow : Window
 
     private async void OpenDatabaseButton_Click(object? sender, RoutedEventArgs e)
     {
+        if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
+        {
+            return;
+        }
+
+        using var editingLock = _viewModel.EntryEditor.DisableEditing();
         string? selectedDatabasePath = null;
 
         try
@@ -220,10 +238,20 @@ public partial class MainWindow : Window
         catch (OperationCanceledException) when (IsShuttingDown())
         {
         }
+        finally
+        {
+            _databaseReplacementCloseAuthorization.Revoke();
+        }
     }
 
     private async void NewDatabaseButton_Click(object? sender, RoutedEventArgs e)
     {
+        if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
+        {
+            return;
+        }
+
+        using var editingLock = _viewModel.EntryEditor.DisableEditing();
         string? selectedDatabasePath = null;
 
         try
@@ -244,6 +272,10 @@ public partial class MainWindow : Window
         catch (OperationCanceledException) when (IsShuttingDown())
         {
         }
+        finally
+        {
+            _databaseReplacementCloseAuthorization.Revoke();
+        }
     }
 
     private Task SelectExistingDatabaseAsync(
@@ -255,7 +287,7 @@ public partial class MainWindow : Window
             _databaseCreator)
         .OpenAsync(
             _viewModel.EntryEditor.HasUnsavedChanges,
-            confirmationCt => _draftConfirmationService.ConfirmDiscardDraftAsync(this, confirmationCt),
+            confirmationCt => _databaseReplacementCloseAuthorization.AuthorizeAsync(this, confirmationCt),
             (databasePath, _) => selectDatabaseAsync(databasePath),
             ct);
 
@@ -268,7 +300,7 @@ public partial class MainWindow : Window
             _databaseCreator)
         .NewAsync(
             _viewModel.EntryEditor.HasUnsavedChanges,
-            confirmationCt => _draftConfirmationService.ConfirmDiscardDraftAsync(this, confirmationCt),
+            confirmationCt => _databaseReplacementCloseAuthorization.AuthorizeAsync(this, confirmationCt),
             (databasePath, _) => selectDatabaseAsync(databasePath),
             ct);
 
@@ -290,6 +322,11 @@ public partial class MainWindow : Window
     private async void EntryTree_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (sender is not TreeView { SelectedItem: EntryTreeNodeViewModel { EntryId: { } entryId } })
+        {
+            return;
+        }
+
+        if (!_viewModel.EntryEditor.IsEditingEnabled)
         {
             return;
         }
@@ -334,7 +371,7 @@ public partial class MainWindow : Window
             CancellationToken,
             Task<bool>> navigateAsync)
     {
-        if (IsShuttingDown())
+        if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
         {
             return;
         }
@@ -421,6 +458,12 @@ public partial class MainWindow : Window
         }
 
         e.Cancel = true;
+        if (_databaseReplacementCloseAuthorization.IsAuthorized)
+        {
+            BeginShutdown();
+            return;
+        }
+
         BeginCloseConfirmation();
     }
 

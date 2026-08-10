@@ -8,7 +8,8 @@
         x:Class="Gamebook.Editor.MainWindow"
         x:CompileBindings="False"
         Title="Gamebook Editor">
-    <DockPanel Margin="16">
+    <DockPanel Margin="16"
+               IsEnabled="{Binding EntryEditor.IsEditingEnabled}">
         <StackPanel DockPanel.Dock="Top"
                     Orientation="Horizontal"
                     Spacing="8"

@@ -139,6 +139,8 @@ public sealed class EditorNavigationService(
         ArgumentNullException.ThrowIfNull(saveAsync);
         ct.ThrowIfCancellationRequested();
 
+        using var editingLock = _entryEditor.DisableEditing();
+
         if (!_entryEditor.IsDirty)
         {
             return await actionAsync();

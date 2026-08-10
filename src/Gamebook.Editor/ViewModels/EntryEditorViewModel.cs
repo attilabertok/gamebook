@@ -23,6 +23,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
     private ImmutableArray<SaveChoiceCommand> _loadedChoices = ImmutableArray<SaveChoiceCommand>.Empty;
     private EntryDraftSnapshot _savedDraft = EntryDraftSnapshot.Empty;
     private long _loadVersion;
+    private int _editingLockCount;
 
     public EntryEditorViewModel(
         EditorAuthoringService authoringService,
@@ -37,31 +38,31 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
     public string Act
     {
         get => _act;
-        set => SetProperty(ref _act, value ?? string.Empty);
+        set => SetEditableProperty(ref _act, value ?? string.Empty);
     }
 
     public string Chapter
     {
         get => _chapter;
-        set => SetProperty(ref _chapter, value ?? string.Empty);
+        set => SetEditableProperty(ref _chapter, value ?? string.Empty);
     }
 
     public string Scene
     {
         get => _scene;
-        set => SetProperty(ref _scene, value ?? string.Empty);
+        set => SetEditableProperty(ref _scene, value ?? string.Empty);
     }
 
     public string Code
     {
         get => _code;
-        set => SetProperty(ref _code, value ?? string.Empty);
+        set => SetEditableProperty(ref _code, value ?? string.Empty);
     }
 
     public string Prose
     {
         get => _prose;
-        set => SetProperty(ref _prose, value ?? string.Empty);
+        set => SetEditableProperty(ref _prose, value ?? string.Empty);
     }
 
     public string ErrorMessage
@@ -100,6 +101,18 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     public bool HasUnsavedChanges => IsDirty;
 
+    public bool IsEditingEnabled => Volatile.Read(ref _editingLockCount) == 0;
+
+    internal IDisposable DisableEditing()
+    {
+        if (Interlocked.Increment(ref _editingLockCount) == 1)
+        {
+            OnPropertyChanged(nameof(IsEditingEnabled));
+        }
+
+        return new EditingLock(this);
+    }
+
     public async Task LoadAsync(EntryId id, CancellationToken ct)
     {
         var loadVersion = Interlocked.Increment(ref _loadVersion);
@@ -129,11 +142,11 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
             CurrentEntryId = null;
             IsExistingEntry = false;
             IsPlaceholder = false;
-            Act = string.Empty;
-            Chapter = string.Empty;
-            Scene = string.Empty;
-            Code = string.Empty;
-            Prose = string.Empty;
+            SetProperty(ref _act, string.Empty, nameof(Act));
+            SetProperty(ref _chapter, string.Empty, nameof(Chapter));
+            SetProperty(ref _scene, string.Empty, nameof(Scene));
+            SetProperty(ref _code, string.Empty, nameof(Code));
+            SetProperty(ref _prose, string.Empty, nameof(Prose));
             ErrorMessage = string.Empty;
             _loadedChoices = ImmutableArray<SaveChoiceCommand>.Empty;
         }
@@ -182,11 +195,11 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
             CurrentEntryId = entry.Id;
             IsExistingEntry = true;
             IsPlaceholder = entry.Paragraphs.IsEmpty;
-            Act = entry.Id.Act.Value;
-            Chapter = entry.Id.Chapter.Value;
-            Scene = entry.Id.Scene.Value;
-            Code = entry.Id.Code.Value;
-            Prose = EntryDraftParser.FormatParagraphs(entry.Paragraphs);
+            SetProperty(ref _act, entry.Id.Act.Value, nameof(Act));
+            SetProperty(ref _chapter, entry.Id.Chapter.Value, nameof(Chapter));
+            SetProperty(ref _scene, entry.Id.Scene.Value, nameof(Scene));
+            SetProperty(ref _code, entry.Id.Code.Value, nameof(Code));
+            SetProperty(ref _prose, EntryDraftParser.FormatParagraphs(entry.Paragraphs), nameof(Prose));
             _loadedChoices = entry.Choices
                 .Select(choice => new SaveChoiceCommand(choice.Text, choice.Target))
                 .ToImmutableArray();
@@ -211,6 +224,12 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     private static string FormatEntryId(EntryId id) =>
         $"{id.Act.Value}/{id.Chapter.Value}/{id.Scene.Value}/{id.Code.Value}";
+
+    private bool SetEditableProperty<T>(
+        ref T field,
+        T value,
+        [CallerMemberName] string? propertyName = null) =>
+        IsEditingEnabled && SetProperty(ref field, value, propertyName);
 
     private bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
     {
@@ -266,6 +285,21 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         && left.Code == right.Code
         && left.Prose == right.Prose
         && left.Choices.SequenceEqual(right.Choices);
+
+    private void EnableEditing()
+    {
+        if (Interlocked.Decrement(ref _editingLockCount) == 0)
+        {
+            OnPropertyChanged(nameof(IsEditingEnabled));
+        }
+    }
+
+    private sealed class EditingLock(EntryEditorViewModel editor) : IDisposable
+    {
+        private EntryEditorViewModel? _editor = editor;
+
+        public void Dispose() => Interlocked.Exchange(ref _editor, null)?.EnableEditing();
+    }
 
     private sealed record EntryDraftSnapshot(
         string Act,

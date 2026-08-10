@@ -61,8 +61,13 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             return;
         }
 
-        if (SelectedEntryId is EntryId selectedId
-            && selectionVersion == Volatile.Read(ref _selectionVersion))
+        if (SelectedEntryId is not EntryId selectedId)
+        {
+            EntryEditor.NewEntry();
+            return;
+        }
+
+        if (selectionVersion == Volatile.Read(ref _selectionVersion))
         {
             if (entries.Any(entry => entry.Id == selectedId))
             {
@@ -76,6 +81,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 }
 
                 SelectedEntryId = null;
+                EntryEditor.NewEntry();
             }
         }
     }

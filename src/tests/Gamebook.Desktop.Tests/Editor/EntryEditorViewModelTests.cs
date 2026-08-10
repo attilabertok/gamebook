@@ -197,6 +197,32 @@ public sealed class EntryEditorViewModelTests
     }
 
     [Fact]
+    public async Task RefreshAsync_resets_an_unselected_new_entry_draft()
+    {
+        var store = new FakeGamebookStore(
+            CreateEntry("Act A", "Chapter 1", "Scene East", "2A", "Existing entry."));
+        var editor = CreateEditor(store);
+        var viewModel = new MainWindowViewModel(store, editor);
+        viewModel.NewEntry();
+        editor.Act = "Act B";
+        editor.Chapter = "Chapter 2";
+        editor.Scene = "Scene West";
+        editor.Code = "9";
+        editor.Prose = "Unsaved draft.";
+
+        await viewModel.RefreshAsync(TestContext.Current.CancellationToken);
+
+        Assert.Null(viewModel.SelectedEntryId);
+        Assert.False(editor.IsExistingEntry);
+        Assert.Equal(string.Empty, editor.Act);
+        Assert.Equal(string.Empty, editor.Chapter);
+        Assert.Equal(string.Empty, editor.Scene);
+        Assert.Equal(string.Empty, editor.Code);
+        Assert.Equal(string.Empty, editor.Prose);
+        Assert.False(editor.IsDirty);
+    }
+
+    [Fact]
     public async Task SelectEntryAsync_keeps_the_newer_selection_when_an_earlier_load_finishes_later()
     {
         var first = CreateEntry("Act A", "Chapter 1", "Scene East", "2A", "First entry.");

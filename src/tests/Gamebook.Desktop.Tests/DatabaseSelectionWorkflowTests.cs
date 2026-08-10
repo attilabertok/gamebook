@@ -1,5 +1,7 @@
 using Gamebook.Desktop;
 using Gamebook.Editor;
+using Gamebook.Editor.Services;
+using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;
 
 namespace Gamebook.Desktop.Tests;
@@ -236,6 +238,36 @@ public sealed class DatabaseSelectionWorkflowTests
         Assert.Equal(@"C:\stories\new.db", activeDatabase);
     }
 
+    [Fact]
+    public async Task Database_replacement_authorization_uses_one_discard_decision_and_can_be_revoked()
+    {
+        var store = new Editor.FakeGamebookStore();
+        var editor = new EntryEditorViewModel(
+            new Gamebook.Application.Authoring.EditorAuthoringService(
+                store,
+                new Editor.FakeStartEntryStore()),
+            store);
+        var viewModel = new MainWindowViewModel(store, editor);
+        var confirmation = new ReplacementConfirmation(UnsavedChangesDecision.Discard);
+        var navigation = new EditorNavigationService(editor, confirmation);
+        var authorization = new EditorDatabaseReplacementCloseAuthorization(
+            navigation,
+            viewModel.SaveAsync);
+        editor.NewEntry();
+        editor.Prose = "Unsaved.";
+
+        Assert.True(await authorization.AuthorizeAsync(
+            owner: null,
+            TestContext.Current.CancellationToken));
+        Assert.True(authorization.IsAuthorized);
+        Assert.Equal(1, confirmation.Calls);
+        Assert.Empty(store.SavedEntries);
+
+        authorization.Revoke();
+
+        Assert.False(authorization.IsAuthorized);
+    }
+
     private sealed class ReaderPicker(string? databasePath) : IReaderDatabaseFilePicker
     {
         public Task<string?> PickExistingDatabaseAsync(CancellationToken ct) =>
@@ -251,5 +283,24 @@ public sealed class DatabaseSelectionWorkflowTests
 
         public Task<string?> PickNewDatabaseAsync(CancellationToken ct) =>
             Task.FromResult(newDatabasePath);
+    }
+
+    private sealed class ReplacementConfirmation(params UnsavedChangesDecision[] decisions)
+        : IEditorDraftConfirmationService
+    {
+        private readonly Queue<UnsavedChangesDecision> _decisions = new(decisions);
+
+        public int Calls { get; private set; }
+
+        public Task<bool> ConfirmDiscardDraftAsync(Avalonia.Controls.Window? owner, CancellationToken ct) =>
+            Task.FromResult(false);
+
+        public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(
+            Avalonia.Controls.Window? owner,
+            CancellationToken ct)
+        {
+            Calls++;
+            return Task.FromResult(_decisions.Dequeue());
+        }
     }
 }
