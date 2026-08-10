@@ -1,13 +1,17 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Gamebook.Application;
 
 namespace Gamebook.Desktop;
 
 public partial class App : Avalonia.Application
 {
     private readonly Dictionary<Window, DesktopServiceProviderHost> _serviceProviderHosts = [];
+    private readonly Dictionary<Window, TaskCompletionSource> _windowClosedCompletions = [];
+    private readonly HashSet<Window> _replacementWindows = [];
     private Window? _activeWindow;
+    private SessionRootSwitchCoordinator<WindowRoot>? _rootSwitcher;
 
     public override void Initialize()
     {
@@ -24,7 +28,8 @@ public partial class App : Avalonia.Application
                 && startup.Window is Window window)
             {
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-                ActivateWindow(window, startup.ServiceProviderHost, desktop);
+                _rootSwitcher = new SessionRootSwitchCoordinator<WindowRoot>(
+                    ActivateWindow(window, startup.ServiceProviderHost, desktop));
             }
             else
             {
@@ -36,7 +41,7 @@ public partial class App : Avalonia.Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private void ActivateWindow(
+    private WindowRoot ActivateWindow(
         Window window,
         DesktopServiceProviderHost serviceProviderHost,
         IClassicDesktopStyleApplicationLifetime desktop)
@@ -50,12 +55,38 @@ public partial class App : Avalonia.Application
         _activeWindow = window;
         desktop.MainWindow = window;
         window.Closed += OnMainWindowClosed;
+        _windowClosedCompletions.Add(
+            window,
+            new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+
+        return new WindowRoot(window, serviceProviderHost);
     }
 
     private async Task SwitchToDatabaseAsync(string databasePath, CancellationToken ct)
     {
-        ct.ThrowIfCancellationRequested();
+        if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            throw new InvalidOperationException("Database switching is not available.");
+        }
 
+        var rootSwitcher = _rootSwitcher
+            ?? throw new InvalidOperationException("Database switching is not available.");
+
+        await rootSwitcher.SwitchAsync(
+            _ => Task.FromResult(CreateCandidateRoot(databasePath)),
+            CloseRootAndWaitAsync,
+            candidate =>
+            {
+                ActivateWindow(candidate.Window, candidate.ServiceProviderHost, desktop);
+                candidate.Window.Show();
+                return Task.CompletedTask;
+            },
+            DisposeCandidateRootAsync,
+            ct);
+    }
+
+    private static WindowRoot CreateCandidateRoot(string databasePath)
+    {
         var startup = DesktopComposition.CreateOpenedDatabaseStartupResult(databasePath);
         if (startup.ServiceProviderHost is null || startup.Window is null)
         {
@@ -63,33 +94,43 @@ public partial class App : Avalonia.Application
                 startup.FailureMessage ?? "The selected database could not be opened.");
         }
 
-        if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+        return new WindowRoot(startup.Window, startup.ServiceProviderHost);
+    }
+
+    private Task CloseRootAndWaitAsync(WindowRoot root)
+    {
+        if (!_windowClosedCompletions.TryGetValue(root.Window, out var closedCompletion))
         {
-            await startup.ServiceProviderHost.DisposeAsync();
-            throw new InvalidOperationException("Database switching is not available.");
+            throw new InvalidOperationException("The active database window is not registered.");
         }
 
-        var previousWindow = _activeWindow;
+        _replacementWindows.Add(root.Window);
 
         try
         {
-            ActivateWindow(startup.Window, startup.ServiceProviderHost, desktop);
-            startup.Window.Show();
-            previousWindow?.Close();
+            root.Window.Close();
         }
         catch
         {
-            startup.Window.Closed -= OnMainWindowClosed;
-            _serviceProviderHosts.Remove(startup.Window);
-            if (ReferenceEquals(_activeWindow, startup.Window))
-            {
-                _activeWindow = previousWindow;
-                desktop.MainWindow = previousWindow;
-            }
-
-            await startup.ServiceProviderHost.DisposeAsync();
+            _replacementWindows.Remove(root.Window);
             throw;
         }
+
+        return closedCompletion.Task;
+    }
+
+    private async ValueTask DisposeCandidateRootAsync(WindowRoot root)
+    {
+        root.Window.Closed -= OnMainWindowClosed;
+        _serviceProviderHosts.Remove(root.Window);
+        _windowClosedCompletions.Remove(root.Window);
+
+        if (ReferenceEquals(_activeWindow, root.Window))
+        {
+            _activeWindow = null;
+        }
+
+        await root.ServiceProviderHost.DisposeAsync();
     }
 
     private async void OnMainWindowClosed(object? sender, EventArgs e)
@@ -106,12 +147,14 @@ public partial class App : Avalonia.Application
             return;
         }
 
+        var wasReplacement = _replacementWindows.Remove(window);
         var closesActiveWindow = ReferenceEquals(_activeWindow, window);
         if (closesActiveWindow)
         {
             _activeWindow = null;
         }
 
+        _windowClosedCompletions.Remove(window, out var closedCompletion);
         var exitCode = 0;
 
         try
@@ -127,10 +170,14 @@ public partial class App : Avalonia.Application
         }
         finally
         {
-            if (closesActiveWindow)
+            if (closesActiveWindow && !wasReplacement)
             {
                 desktop.Shutdown(exitCode);
             }
+
+            closedCompletion?.TrySetResult();
         }
     }
+
+    private sealed record WindowRoot(Window Window, DesktopServiceProviderHost ServiceProviderHost);
 }

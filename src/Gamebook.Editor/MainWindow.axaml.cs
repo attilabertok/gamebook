@@ -147,21 +147,22 @@ public partial class MainWindow : Window
 
     private async void OpenDatabaseButton_Click(object? sender, RoutedEventArgs e)
     {
+        string? selectedDatabasePath = null;
+
         try
         {
             await _windowOperationLifetime.TrackAsync(
                 ct => _uiOperationGuard.RunAsync(
-                    innerCt => new EditorDatabaseSelectionWorkflow(
-                        new AvaloniaEditorDatabaseFilePicker(StorageProvider),
-                        _databaseValidator,
-                        _databaseCreator)
-                    .OpenAsync(
-                        _viewModel.EntryEditor.HasUnsavedChanges,
-                        confirmationCt => _draftConfirmationService.ConfirmDiscardDraftAsync(this, confirmationCt),
-                        _switchDatabaseAsync
-                            ?? throw new InvalidOperationException("Database switching is not available."),
+                    innerCt => SelectExistingDatabaseAsync(
+                        databasePath =>
+                        {
+                            selectedDatabasePath = databasePath;
+                            return Task.CompletedTask;
+                        },
                         innerCt),
                     ct));
+
+            await SwitchSelectedDatabaseAsync(selectedDatabasePath);
         }
         catch (OperationCanceledException) when (IsShuttingDown())
         {
@@ -170,25 +171,67 @@ public partial class MainWindow : Window
 
     private async void NewDatabaseButton_Click(object? sender, RoutedEventArgs e)
     {
+        string? selectedDatabasePath = null;
+
         try
         {
             await _windowOperationLifetime.TrackAsync(
                 ct => _uiOperationGuard.RunAsync(
-                    innerCt => new EditorDatabaseSelectionWorkflow(
-                        new AvaloniaEditorDatabaseFilePicker(StorageProvider),
-                        _databaseValidator,
-                        _databaseCreator)
-                    .NewAsync(
-                        _viewModel.EntryEditor.HasUnsavedChanges,
-                        confirmationCt => _draftConfirmationService.ConfirmDiscardDraftAsync(this, confirmationCt),
-                        _switchDatabaseAsync
-                            ?? throw new InvalidOperationException("Database switching is not available."),
+                    innerCt => SelectNewDatabaseAsync(
+                        databasePath =>
+                        {
+                            selectedDatabasePath = databasePath;
+                            return Task.CompletedTask;
+                        },
                         innerCt),
                     ct));
+
+            await SwitchSelectedDatabaseAsync(selectedDatabasePath);
         }
         catch (OperationCanceledException) when (IsShuttingDown())
         {
         }
+    }
+
+    private Task SelectExistingDatabaseAsync(
+        Func<string, Task> selectDatabaseAsync,
+        CancellationToken ct) =>
+        new EditorDatabaseSelectionWorkflow(
+            new AvaloniaEditorDatabaseFilePicker(StorageProvider),
+            _databaseValidator,
+            _databaseCreator)
+        .OpenAsync(
+            _viewModel.EntryEditor.HasUnsavedChanges,
+            confirmationCt => _draftConfirmationService.ConfirmDiscardDraftAsync(this, confirmationCt),
+            (databasePath, _) => selectDatabaseAsync(databasePath),
+            ct);
+
+    private Task SelectNewDatabaseAsync(
+        Func<string, Task> selectDatabaseAsync,
+        CancellationToken ct) =>
+        new EditorDatabaseSelectionWorkflow(
+            new AvaloniaEditorDatabaseFilePicker(StorageProvider),
+            _databaseValidator,
+            _databaseCreator)
+        .NewAsync(
+            _viewModel.EntryEditor.HasUnsavedChanges,
+            confirmationCt => _draftConfirmationService.ConfirmDiscardDraftAsync(this, confirmationCt),
+            (databasePath, _) => selectDatabaseAsync(databasePath),
+            ct);
+
+    private async Task SwitchSelectedDatabaseAsync(string? databasePath)
+    {
+        if (databasePath is null || IsShuttingDown())
+        {
+            return;
+        }
+
+        await _uiOperationGuard.RunAsync(
+            ct => (_switchDatabaseAsync
+                ?? throw new InvalidOperationException("Database switching is not available."))(
+                databasePath,
+                ct),
+            _windowOperationLifetime.OperationCancellationToken);
     }
 
     private async void EntryTree_SelectionChanged(object? sender, SelectionChangedEventArgs e)

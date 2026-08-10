@@ -187,23 +187,45 @@ public partial class MainWindow : Window
 
     private async void OpenDatabaseButton_Click(object? sender, RoutedEventArgs e)
     {
+        string? selectedDatabasePath = null;
+
         try
         {
             await _windowOperationLifetime.TrackAsync(
                 ct => _uiOperationGuard.RunAsync(
-                    innerCt => new ReaderDatabaseSelectionWorkflow(
-                        new AvaloniaReaderDatabaseFilePicker(StorageProvider),
-                        _databaseValidator)
-                    .OpenAsync(
-                        _switchDatabaseAsync
-                            ?? throw new InvalidOperationException("Database switching is not available."),
+                    innerCt => SelectDatabaseAsync(
+                        databasePath =>
+                        {
+                            selectedDatabasePath = databasePath;
+                            return Task.CompletedTask;
+                        },
                         innerCt),
                     cancellationToken: ct));
+
+            if (selectedDatabasePath is not null && !IsShuttingDown())
+            {
+                await _uiOperationGuard.RunAsync(
+                    ct => (_switchDatabaseAsync
+                        ?? throw new InvalidOperationException("Database switching is not available."))(
+                        selectedDatabasePath,
+                        ct),
+                    cancellationToken: _windowOperationLifetime.OperationCancellationToken);
+            }
         }
         catch (OperationCanceledException) when (IsShuttingDown())
         {
         }
     }
+
+    private Task SelectDatabaseAsync(
+        Func<string, Task> selectDatabaseAsync,
+        CancellationToken ct) =>
+        new ReaderDatabaseSelectionWorkflow(
+            new AvaloniaReaderDatabaseFilePicker(StorageProvider),
+            _databaseValidator)
+        .OpenAsync(
+            (databasePath, _) => selectDatabaseAsync(databasePath),
+            ct);
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
