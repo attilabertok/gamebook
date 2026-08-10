@@ -120,6 +120,19 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             });
     }
 
+    public async Task InitializeConfiguredStartAsync(CancellationToken ct)
+    {
+        var configuredStart = ExpectSuccess(
+            await _startEntryStore.LoadStartEntry(ct),
+            "Could not load the configured start entry.");
+        var selectedStartEntryId = configuredStart.Match(
+            onSome: static entryId => entryId,
+            onNone: static () => throw new InvalidOperationException(
+                "The selected database does not have a configured start entry."));
+
+        await InitializeAsync(selectedStartEntryId, ct);
+    }
+
     public Task FollowChoiceAsync(Choice choice, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(choice);

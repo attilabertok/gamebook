@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     private Task? _closeConfirmationTask;
     private bool _allowCloseAfterShutdown;
     private Func<string, CancellationToken, Task>? _switchDatabaseAsync;
+    private bool _initialLoadCompleted;
 
     public MainWindow()
     {
@@ -116,6 +117,26 @@ public partial class MainWindow : Window
     internal void SetDatabaseSwitcher(Func<string, CancellationToken, Task> switchDatabaseAsync) =>
         _switchDatabaseAsync = switchDatabaseAsync ?? throw new ArgumentNullException(nameof(switchDatabaseAsync));
 
+    internal async Task PrepareForDatabaseReplacementAsync(CancellationToken ct)
+    {
+        if (_initialLoadCompleted)
+        {
+            return;
+        }
+
+        var loaded = await _editorNavigationService.ReloadAsync(
+            ReloadEntriesAsync,
+            _viewModel.SaveAsync,
+            this,
+            ct);
+        if (!loaded)
+        {
+            throw new InvalidOperationException("The selected database initial load did not complete.");
+        }
+
+        _initialLoadCompleted = true;
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         Closing -= OnClosing;
@@ -133,19 +154,16 @@ public partial class MainWindow : Window
     private async void OnOpened(object? sender, EventArgs e)
     {
         Opened -= OnOpened;
+        if (_initialLoadCompleted)
+        {
+            return;
+        }
 
         try
         {
             await _windowOperationLifetime.TrackAsync(
                 ct => _uiOperationGuard.RunAsync(
-                    async innerCt =>
-                    {
-                        _ = await _editorNavigationService.ReloadAsync(
-                            ReloadEntriesAsync,
-                            _viewModel.SaveAsync,
-                            this,
-                            innerCt);
-                    },
+                    PrepareForDatabaseReplacementAsync,
                     ct));
         }
         catch (OperationCanceledException) when (IsShuttingDown())

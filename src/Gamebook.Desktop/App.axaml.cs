@@ -46,11 +46,12 @@ public partial class App : Avalonia.Application
         DesktopServiceProviderHost serviceProviderHost,
         IClassicDesktopStyleApplicationLifetime desktop)
     {
-        if (window is MainWindow mainWindow)
+        if (window is not MainWindow mainWindow)
         {
-            mainWindow.SetDatabaseSwitcher(SwitchToDatabaseAsync);
+            throw new InvalidOperationException("The active reader window is invalid.");
         }
 
+        mainWindow.SetDatabaseSwitcher(SwitchToDatabaseAsync);
         _serviceProviderHosts.Add(window, serviceProviderHost);
         _activeWindow = window;
         desktop.MainWindow = window;
@@ -59,7 +60,7 @@ public partial class App : Avalonia.Application
             window,
             new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
 
-        return new WindowRoot(window, serviceProviderHost);
+        return new WindowRoot(mainWindow, serviceProviderHost);
     }
 
     private async Task SwitchToDatabaseAsync(string databasePath, CancellationToken ct)
@@ -74,6 +75,7 @@ public partial class App : Avalonia.Application
 
         await rootSwitcher.SwitchAsync(
             _ => Task.FromResult(CreateCandidateRoot(databasePath)),
+            (candidate, initialLoadCt) => candidate.Window.PrepareForDatabaseReplacementAsync(initialLoadCt),
             CloseRootAndWaitAsync,
             candidate =>
             {
@@ -179,5 +181,5 @@ public partial class App : Avalonia.Application
         }
     }
 
-    private sealed record WindowRoot(Window Window, DesktopServiceProviderHost ServiceProviderHost);
+    private sealed record WindowRoot(MainWindow Window, DesktopServiceProviderHost ServiceProviderHost);
 }

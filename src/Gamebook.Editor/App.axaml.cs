@@ -71,6 +71,7 @@ public partial class App : Avalonia.Application
 
         await rootSwitcher.SwitchAsync(
             _ => Task.FromResult(CreateCandidateRoot(databasePath)),
+            (candidate, initialLoadCt) => candidate.Window.PrepareForDatabaseReplacementAsync(initialLoadCt),
             CloseRootAndWaitAsync,
             candidate =>
             {

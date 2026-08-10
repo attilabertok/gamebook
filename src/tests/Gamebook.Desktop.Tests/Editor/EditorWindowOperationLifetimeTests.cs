@@ -281,6 +281,60 @@ public sealed class EditorWindowOperationLifetimeTests
     }
 
     [Fact]
+    public async Task SessionRootSwitchCoordinator_retains_a_usable_active_root_when_candidate_initial_load_fails_after_validation()
+    {
+        var events = new List<string>();
+        var oldProvider = new FakeAsyncDisposableProvider(events);
+        var oldLifetime = new EditorWindowOperationLifetime();
+        var oldRoot = new SessionRoot("old", new EditorServiceProviderHost(oldProvider, oldLifetime));
+        var coordinator = new SessionRootSwitchCoordinator<SessionRoot>(oldRoot);
+        var candidateProvider = new FakeAsyncDisposableProvider(events);
+        var candidateRoot = new SessionRoot(
+            "candidate",
+            new EditorServiceProviderHost(candidateProvider, new EditorWindowOperationLifetime()));
+        var validationSucceeded = false;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => coordinator.SwitchAsync(
+                _ =>
+                {
+                    validationSucceeded = true;
+                    return Task.FromResult(candidateRoot);
+                },
+                (_, _) => Task.FromException(new InvalidOperationException("initial load failed")),
+                root =>
+                {
+                    events.Add($"quiesce:{root.Name}");
+                    return root.Host.DisposeAsync().AsTask();
+                },
+                root =>
+                {
+                    events.Add($"promote:{root.Name}");
+                    return Task.CompletedTask;
+                },
+                root => root.Host.DisposeAsync(),
+                TestContext.Current.CancellationToken));
+
+        Assert.True(validationSucceeded);
+        Assert.Same(oldRoot, coordinator.ActiveRoot);
+        Assert.False(oldProvider.IsDisposed);
+        Assert.True(candidateProvider.IsDisposed);
+        Assert.DoesNotContain("quiesce:old", events);
+        Assert.DoesNotContain("promote:candidate", events);
+
+        var oldRootOperationRan = false;
+        await oldLifetime.TrackAsync(
+            _ =>
+            {
+                oldRootOperationRan = true;
+                return Task.CompletedTask;
+            });
+
+        Assert.True(oldRootOperationRan);
+        await oldRoot.Host.DisposeAsync();
+    }
+
+    [Fact]
     public async Task SessionRootSwitchCoordinator_retains_the_active_root_on_candidate_failure_and_quiesces_an_inflight_save_before_promoting()
     {
         var events = new List<string>();
@@ -292,6 +346,7 @@ public sealed class EditorWindowOperationLifetimeTests
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => coordinator.SwitchAsync(
                 _ => Task.FromException<SessionRoot>(new InvalidOperationException("candidate failed")),
+                static (_, _) => Task.CompletedTask,
                 root => root.Host.DisposeAsync().AsTask(),
                 root =>
                 {
@@ -334,6 +389,7 @@ public sealed class EditorWindowOperationLifetimeTests
             new EditorServiceProviderHost(candidateProvider, new EditorWindowOperationLifetime()));
         var switchTask = coordinator.SwitchAsync(
             _ => Task.FromResult(candidateRoot),
+            static (_, _) => Task.CompletedTask,
             root => root.Host.DisposeAsync().AsTask(),
             root =>
             {

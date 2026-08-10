@@ -20,6 +20,12 @@ dotnet build Gamebook.slnx
 dotnet test Gamebook.slnx
 ```
 
+To validate that stale legacy project-local `bin` or `obj` sources cannot re-enter compilation:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\src\tests\Verify-LegacyProjectArtifacts.ps1
+```
+
 ## Run the desktop apps
 
 ### Reader

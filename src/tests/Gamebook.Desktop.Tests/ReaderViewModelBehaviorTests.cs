@@ -168,6 +168,23 @@ public sealed class ReaderViewModelBehaviorTests
     }
 
     [Fact]
+    public async Task InitializeConfiguredStartAsync_loads_the_persisted_start_for_a_replacement_session()
+    {
+        var opening = CreateEntry("1", ["Opening"], "2");
+        var branch = CreateEntry("2", ["Branch"]);
+        var events = new List<string>();
+        var source = new FakeEntrySource(opening, branch, events);
+        var store = new FakeStartEntryStore(Option<EntryId>.Some(branch.Id), events);
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, store);
+
+        await viewModel.InitializeConfiguredStartAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(["save:2", "load:2"], events);
+        Assert.Equal(branch.Id, Assert.Single(store.SavedStarts));
+        Assert.Equal(["Branch"], ParagraphTexts(viewModel.Transcript));
+    }
+
+    [Fact]
     public async Task InitializeAsync_restores_previous_start_when_selected_start_cannot_be_loaded()
     {
         var opening = CreateEntry("1", ["Opening"]);

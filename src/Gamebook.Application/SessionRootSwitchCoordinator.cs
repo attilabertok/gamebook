@@ -25,12 +25,14 @@ public sealed class SessionRootSwitchCoordinator<TRoot>
 
     public async Task SwitchAsync(
         Func<CancellationToken, Task<TRoot>> createCandidateAsync,
+        Func<TRoot, CancellationToken, Task> prepareCandidateAsync,
         Func<TRoot, Task> quiesceActiveRootAsync,
         Func<TRoot, Task> promoteCandidateAsync,
         Func<TRoot, ValueTask> disposeCandidateAsync,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(createCandidateAsync);
+        ArgumentNullException.ThrowIfNull(prepareCandidateAsync);
         ArgumentNullException.ThrowIfNull(quiesceActiveRootAsync);
         ArgumentNullException.ThrowIfNull(promoteCandidateAsync);
         ArgumentNullException.ThrowIfNull(disposeCandidateAsync);
@@ -44,6 +46,9 @@ public sealed class SessionRootSwitchCoordinator<TRoot>
         {
             candidate = await createCandidateAsync(ct);
             candidateCreated = true;
+            ct.ThrowIfCancellationRequested();
+
+            await prepareCandidateAsync(candidate, ct);
             ct.ThrowIfCancellationRequested();
 
             await quiesceActiveRootAsync(ActiveRoot);
@@ -77,4 +82,5 @@ public sealed class SessionRootSwitchCoordinator<TRoot>
             _switchGate.Release();
         }
     }
+
 }

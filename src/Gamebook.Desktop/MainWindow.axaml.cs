@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     private Func<string, CancellationToken, Task>? _switchDatabaseAsync;
     private Task? _shutdownTask;
     private bool _allowCloseAfterShutdown;
+    private bool _initialLoadCompleted;
 
     public MainWindow()
         : this(CreateDesignTimeDependencies())
@@ -72,6 +73,12 @@ public partial class MainWindow : Window
 
     internal void SetDatabaseSwitcher(Func<string, CancellationToken, Task> switchDatabaseAsync) =>
         _switchDatabaseAsync = switchDatabaseAsync ?? throw new ArgumentNullException(nameof(switchDatabaseAsync));
+
+    internal async Task PrepareForDatabaseReplacementAsync(CancellationToken ct)
+    {
+        await _viewModel.InitializeConfiguredStartAsync(ct);
+        _initialLoadCompleted = true;
+    }
 
     protected override void OnClosed(EventArgs e)
     {
@@ -120,6 +127,11 @@ public partial class MainWindow : Window
     private async void OnOpened(object? sender, EventArgs e)
     {
         Opened -= OnOpened;
+        if (_initialLoadCompleted)
+        {
+            return;
+        }
+
         try
         {
             await _windowOperationLifetime.TrackAsync(
@@ -150,6 +162,7 @@ public partial class MainWindow : Window
                         }
 
                         await _viewModel.InitializeAsync(entryId, innerCt);
+                        _initialLoadCompleted = true;
                     },
                     onFailure: innerCt =>
                     {
