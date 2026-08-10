@@ -22,6 +22,13 @@ public static class EditorComposition
             ?? throw new InvalidOperationException("Could not determine the editor data directory.");
         Directory.CreateDirectory(dataDirectory);
 
+        return CreateServiceProviderForDatabase(databasePath);
+    }
+
+    public static ServiceProvider CreateServiceProviderForDatabase(string databasePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
+
         var services = new ServiceCollection();
         services.AddDbContextFactory<GamebookDbContext>(
             options => options.UseSqlite($"Data Source={databasePath}"),
@@ -31,10 +38,13 @@ public static class EditorComposition
         services.AddTransient<EditorAuthoringService>();
         services.AddTransient<DatabaseInitializer>();
         services.AddTransient<SampleDataSeeder>();
+        services.AddTransient<GamebookDatabaseValidator>();
+        services.AddTransient<GamebookDatabaseCreator>();
         services.AddTransient<EntryEditorViewModel>();
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<EditorNavigationService>();
         services.AddTransient<IDialogService, DialogService>();
+        services.AddTransient<IEditorDraftConfirmationService, EditorDraftConfirmationService>();
         services.AddTransient<UiOperationGuard>();
         services.AddSingleton<IEditorWindowOperationLifetime, EditorWindowOperationLifetime>();
         services.AddTransient<MainWindow>();
@@ -59,6 +69,12 @@ public static class EditorComposition
             () => CreateServiceProvider(baseDirectory),
             InitializeDatabase,
             static serviceProvider => (Window)serviceProvider.GetRequiredService<MainWindow>());
+
+    public static EditorStartupResult<MainWindow> CreateOpenedDatabaseStartupResult(string databasePath) =>
+        CreateStartupResult(
+            () => CreateServiceProviderForDatabase(databasePath),
+            static _ => { },
+            static serviceProvider => serviceProvider.GetRequiredService<MainWindow>());
 
     public static EditorStartupResult<TWindow> CreateStartupResult<TWindow>(
         Func<ServiceProvider> createServiceProvider,

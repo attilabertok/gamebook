@@ -36,7 +36,19 @@ The reader applies pending EF Core migrations on startup and then runs sample-da
 dotnet run --project .\src\Gamebook.Editor\Gamebook.Editor.csproj
 ```
 
-The editor project is present as an Avalonia desktop app in this branch, but it is still a basic shell window and does not currently perform database startup work.
+The editor starts against its default database and provides entry authoring controls.
+
+## Selecting a database for the current session
+
+Both applications provide **Open…** to select a local `*.db` file with the
+native file picker. The selection applies only to the current session; a fresh
+launch always starts with its default `data\gamebook.db` database.
+
+Reader accepts an opened database only when its schema is current and it has a
+configured start entry. Editor accepts a current empty schema too, then reloads
+its entry tree. Editor also provides **New Database…**, which creates a new
+`*.db` path with migrations and required configuration but no sample story
+entries. It will not overwrite an existing file.
 
 ## Database location and startup behavior
 

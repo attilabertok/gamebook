@@ -78,6 +78,22 @@ public sealed class EntryEditorViewModelTests
     }
 
     [Fact]
+    public void Editing_a_draft_marks_it_as_having_unsaved_changes()
+    {
+        var store = new FakeGamebookStore();
+        var editor = CreateEditor(store);
+        var viewModel = new MainWindowViewModel(store, editor);
+
+        viewModel.NewEntry();
+
+        Assert.False(editor.HasUnsavedChanges);
+
+        editor.Prose = "Draft prose.";
+
+        Assert.True(editor.HasUnsavedChanges);
+    }
+
+    [Fact]
     public async Task SaveAsync_persists_a_valid_draft_and_refreshes_the_tree()
     {
         var store = new FakeGamebookStore();

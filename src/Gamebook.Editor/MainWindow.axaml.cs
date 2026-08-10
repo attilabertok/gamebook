@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
+using Gamebook.Infrastructure.Persistence;
 
 namespace Gamebook.Editor;
 
@@ -13,10 +14,14 @@ public partial class MainWindow : Window
     private readonly IDialogService _dialogService;
     private readonly UiOperationGuard _uiOperationGuard;
     private readonly IEditorWindowOperationLifetime _windowOperationLifetime;
+    private readonly GamebookDatabaseValidator _databaseValidator;
+    private readonly GamebookDatabaseCreator _databaseCreator;
+    private readonly IEditorDraftConfirmationService _draftConfirmationService;
     private readonly IClassicDesktopStyleApplicationLifetime? _desktopLifetime;
     private readonly SemaphoreSlim _saveGate = new(1, 1);
     private Task? _shutdownTask;
     private bool _allowCloseAfterShutdown;
+    private Func<string, CancellationToken, Task>? _switchDatabaseAsync;
 
     public MainWindow()
     {
@@ -24,6 +29,9 @@ public partial class MainWindow : Window
         _dialogService = null!;
         _uiOperationGuard = null!;
         _windowOperationLifetime = new EditorWindowOperationLifetime();
+        _databaseValidator = null!;
+        _databaseCreator = null!;
+        _draftConfirmationService = null!;
         _desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
         _desktopLifetime?.Exit += OnDesktopExit;
         InitializeComponent();
@@ -35,7 +43,10 @@ public partial class MainWindow : Window
             viewModel,
             dialogService,
             new UiOperationGuard(dialogService),
-            new EditorWindowOperationLifetime())
+            new EditorWindowOperationLifetime(),
+            new GamebookDatabaseValidator(),
+            new GamebookDatabaseCreator(),
+            new EditorDraftConfirmationService())
     {
     }
 
@@ -43,13 +54,20 @@ public partial class MainWindow : Window
         MainWindowViewModel viewModel,
         IDialogService dialogService,
         UiOperationGuard uiOperationGuard,
-        IEditorWindowOperationLifetime windowOperationLifetime)
+        IEditorWindowOperationLifetime windowOperationLifetime,
+        GamebookDatabaseValidator databaseValidator,
+        GamebookDatabaseCreator databaseCreator,
+        IEditorDraftConfirmationService draftConfirmationService)
     {
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
         _uiOperationGuard = uiOperationGuard ?? throw new ArgumentNullException(nameof(uiOperationGuard));
         _windowOperationLifetime = windowOperationLifetime ??
             throw new ArgumentNullException(nameof(windowOperationLifetime));
+        _databaseValidator = databaseValidator ?? throw new ArgumentNullException(nameof(databaseValidator));
+        _databaseCreator = databaseCreator ?? throw new ArgumentNullException(nameof(databaseCreator));
+        _draftConfirmationService = draftConfirmationService
+            ?? throw new ArgumentNullException(nameof(draftConfirmationService));
         _desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
         _desktopLifetime?.Exit += OnDesktopExit;
         InitializeComponent();
@@ -57,6 +75,9 @@ public partial class MainWindow : Window
         Closing += OnClosing;
         Opened += OnOpened;
     }
+
+    internal void SetDatabaseSwitcher(Func<string, CancellationToken, Task> switchDatabaseAsync) =>
+        _switchDatabaseAsync = switchDatabaseAsync ?? throw new ArgumentNullException(nameof(switchDatabaseAsync));
 
     protected override void OnClosed(EventArgs e)
     {
@@ -118,6 +139,52 @@ public partial class MainWindow : Window
                         }
                     }
                 });
+        }
+        catch (OperationCanceledException) when (IsShuttingDown())
+        {
+        }
+    }
+
+    private async void OpenDatabaseButton_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await _windowOperationLifetime.TrackAsync(
+                ct => _uiOperationGuard.RunAsync(
+                    innerCt => new EditorDatabaseSelectionWorkflow(
+                        new AvaloniaEditorDatabaseFilePicker(StorageProvider),
+                        _databaseValidator,
+                        _databaseCreator)
+                    .OpenAsync(
+                        _viewModel.EntryEditor.HasUnsavedChanges,
+                        confirmationCt => _draftConfirmationService.ConfirmDiscardDraftAsync(this, confirmationCt),
+                        _switchDatabaseAsync
+                            ?? throw new InvalidOperationException("Database switching is not available."),
+                        innerCt),
+                    ct));
+        }
+        catch (OperationCanceledException) when (IsShuttingDown())
+        {
+        }
+    }
+
+    private async void NewDatabaseButton_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await _windowOperationLifetime.TrackAsync(
+                ct => _uiOperationGuard.RunAsync(
+                    innerCt => new EditorDatabaseSelectionWorkflow(
+                        new AvaloniaEditorDatabaseFilePicker(StorageProvider),
+                        _databaseValidator,
+                        _databaseCreator)
+                    .NewAsync(
+                        _viewModel.EntryEditor.HasUnsavedChanges,
+                        confirmationCt => _draftConfirmationService.ConfirmDiscardDraftAsync(this, confirmationCt),
+                        _switchDatabaseAsync
+                            ?? throw new InvalidOperationException("Database switching is not available."),
+                        innerCt),
+                    ct));
         }
         catch (OperationCanceledException) when (IsShuttingDown())
         {

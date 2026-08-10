@@ -11,6 +11,11 @@ public interface IDialogService
     Task ShowErrorAsync(string message, CancellationToken ct);
 }
 
+public interface IEditorDraftConfirmationService
+{
+    Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken ct);
+}
+
 public sealed class DialogService : IDialogService
 {
     public async Task ShowErrorAsync(string message, CancellationToken ct)
@@ -71,5 +76,76 @@ public sealed class DialogService : IDialogService
         ct.ThrowIfCancellationRequested();
         dialog.Show();
         await closed.Task.WaitAsync(ct);
+    }
+}
+
+internal sealed class EditorDraftConfirmationService : IEditorDraftConfirmationService
+{
+    public async Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken ct)
+    {
+        var discard = false;
+        var dialog = new Window
+        {
+            Title = "Discard draft",
+            Width = 420,
+            Height = 180,
+            CanResize = false
+        };
+        var discardButton = new Button
+        {
+            Content = "Discard",
+            IsDefault = true,
+            MinWidth = 96
+        };
+        discardButton.Click += (_, _) =>
+        {
+            discard = true;
+            dialog.Close(true);
+        };
+        var cancelButton = new Button
+        {
+            Content = "Cancel",
+            IsCancel = true,
+            MinWidth = 96
+        };
+        cancelButton.Click += (_, _) => dialog.Close(false);
+
+        dialog.Content = new StackPanel
+        {
+            Margin = new Thickness(16),
+            Spacing = 16,
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = "Discard unsaved draft changes?",
+                    TextWrapping = TextWrapping.Wrap
+                },
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    Spacing = 8,
+                    Children = { cancelButton, discardButton }
+                }
+            }
+        };
+
+        using var registration = ct.Register(() => dialog.Close(false));
+        ct.ThrowIfCancellationRequested();
+
+        if (owner is not null && owner.IsVisible)
+        {
+            dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            _ = await dialog.ShowDialog<bool>(owner).WaitAsync(ct);
+            return discard;
+        }
+
+        dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        dialog.Closed += (_, _) => closed.TrySetResult();
+        dialog.Show();
+        await closed.Task.WaitAsync(ct);
+        return discard;
     }
 }

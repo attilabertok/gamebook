@@ -19,6 +19,8 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
     private EntryId? _currentEntryId;
     private bool _isExistingEntry;
     private bool _isPlaceholder;
+    private bool _hasUnsavedChanges;
+    private bool _suppressUnsavedChangeTracking;
     private ImmutableArray<SaveChoiceCommand> _loadedChoices = ImmutableArray<SaveChoiceCommand>.Empty;
     private long _loadVersion;
 
@@ -94,6 +96,12 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         private set => SetProperty(ref _isPlaceholder, value);
     }
 
+    public bool HasUnsavedChanges
+    {
+        get => _hasUnsavedChanges;
+        private set => SetProperty(ref _hasUnsavedChanges, value);
+    }
+
     public async Task LoadAsync(EntryId id, CancellationToken ct)
     {
         var loadVersion = Interlocked.Increment(ref _loadVersion);
@@ -116,16 +124,25 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
     public void NewEntry()
     {
         Interlocked.Increment(ref _loadVersion);
-        CurrentEntryId = null;
-        IsExistingEntry = false;
-        IsPlaceholder = false;
-        Act = string.Empty;
-        Chapter = string.Empty;
-        Scene = string.Empty;
-        Code = string.Empty;
-        Prose = string.Empty;
-        ErrorMessage = string.Empty;
-        _loadedChoices = ImmutableArray<SaveChoiceCommand>.Empty;
+        _suppressUnsavedChangeTracking = true;
+        try
+        {
+            CurrentEntryId = null;
+            IsExistingEntry = false;
+            IsPlaceholder = false;
+            Act = string.Empty;
+            Chapter = string.Empty;
+            Scene = string.Empty;
+            Code = string.Empty;
+            Prose = string.Empty;
+            ErrorMessage = string.Empty;
+            _loadedChoices = ImmutableArray<SaveChoiceCommand>.Empty;
+        }
+        finally
+        {
+            _suppressUnsavedChangeTracking = false;
+            HasUnsavedChanges = false;
+        }
     }
 
     public async Task<bool> SaveAsync(CancellationToken ct)
@@ -159,18 +176,27 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     private void LoadExistingEntry(Entry entry)
     {
-        CurrentEntryId = entry.Id;
-        IsExistingEntry = true;
-        IsPlaceholder = entry.Paragraphs.IsEmpty;
-        Act = entry.Id.Act.Value;
-        Chapter = entry.Id.Chapter.Value;
-        Scene = entry.Id.Scene.Value;
-        Code = entry.Id.Code.Value;
-        Prose = EntryDraftParser.FormatParagraphs(entry.Paragraphs);
-        _loadedChoices = entry.Choices
-            .Select(choice => new SaveChoiceCommand(choice.Text, choice.Target))
-            .ToImmutableArray();
-        ErrorMessage = string.Empty;
+        _suppressUnsavedChangeTracking = true;
+        try
+        {
+            CurrentEntryId = entry.Id;
+            IsExistingEntry = true;
+            IsPlaceholder = entry.Paragraphs.IsEmpty;
+            Act = entry.Id.Act.Value;
+            Chapter = entry.Id.Chapter.Value;
+            Scene = entry.Id.Scene.Value;
+            Code = entry.Id.Code.Value;
+            Prose = EntryDraftParser.FormatParagraphs(entry.Paragraphs);
+            _loadedChoices = entry.Choices
+                .Select(choice => new SaveChoiceCommand(choice.Text, choice.Target))
+                .ToImmutableArray();
+            ErrorMessage = string.Empty;
+        }
+        finally
+        {
+            _suppressUnsavedChangeTracking = false;
+            HasUnsavedChanges = false;
+        }
     }
 
     private static string FormatError(EditorError error) =>
@@ -195,6 +221,17 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
         field = value;
         OnPropertyChanged(propertyName);
+
+        if (!_suppressUnsavedChangeTracking
+            && propertyName is nameof(Act)
+                or nameof(Chapter)
+                or nameof(Scene)
+                or nameof(Code)
+                or nameof(Prose))
+        {
+            HasUnsavedChanges = true;
+        }
+
         return true;
     }
 

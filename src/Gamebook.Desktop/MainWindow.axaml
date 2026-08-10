@@ -22,6 +22,8 @@
                     IsEnabled="{Binding CanGoForward}" />
             <Button Content="Home"
                     Command="{Binding HomeCommand, ElementName=RootWindow}" />
+            <Button Content="Open…"
+                    Click="OpenDatabaseButton_Click" />
         </StackPanel>
 
         <Grid RowDefinitions="*,Auto"

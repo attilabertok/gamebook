@@ -21,6 +21,13 @@ internal static class DesktopComposition
 
         Directory.CreateDirectory(dataDirectory);
 
+        return CreateServiceProviderForDatabase(databasePath);
+    }
+
+    public static ServiceProvider CreateServiceProviderForDatabase(string databasePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
+
         var services = new ServiceCollection();
         services.AddDbContextFactory<GamebookDbContext>(
             options => options.UseSqlite($"Data Source={databasePath}"),
@@ -30,6 +37,7 @@ internal static class DesktopComposition
         services.AddTransient<ReaderController>();
         services.AddTransient<DatabaseInitializer>();
         services.AddTransient<SampleDataSeeder>();
+        services.AddTransient<GamebookDatabaseValidator>();
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<IRestartConfirmationService, RestartConfirmationService>();
         services.AddTransient<IErrorDialogService, ErrorDialogService>();
@@ -57,6 +65,12 @@ internal static class DesktopComposition
             () => CreateServiceProvider(baseDirectory),
             InitializeDatabase,
             static serviceProvider => (Window)serviceProvider.GetRequiredService<MainWindow>());
+
+    public static DesktopStartupResult<MainWindow> CreateOpenedDatabaseStartupResult(string databasePath) =>
+        CreateStartupResult(
+            () => CreateServiceProviderForDatabase(databasePath),
+            static _ => { },
+            static serviceProvider => serviceProvider.GetRequiredService<MainWindow>());
 
     internal static DesktopStartupResult<TWindow> CreateStartupResult<TWindow>(
         Func<ServiceProvider> createServiceProvider,

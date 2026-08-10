@@ -192,7 +192,7 @@ public abstract record GamebookDatabaseCreationResult
 public abstract record GamebookDatabaseCreationError(string Message);
 
 public sealed record GamebookDatabaseAlreadyExists(string DatabasePath)
-    : GamebookDatabaseCreationError("A database already exists at the selected path. Choose a new name.");
+    : GamebookDatabaseCreationError("A database already exists at the selected path. Choose another name.");
 
 public sealed record GamebookDatabaseCreationFailed(string DatabasePath)
     : GamebookDatabaseCreationError("The new database could not be created.");

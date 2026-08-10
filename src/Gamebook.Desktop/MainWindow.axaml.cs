@@ -10,6 +10,7 @@ using Gamebook.Application;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
 using Gamebook.Desktop.Views;
+using Gamebook.Infrastructure.Persistence;
 
 namespace Gamebook.Desktop;
 
@@ -21,7 +22,9 @@ public partial class MainWindow : Window
     private readonly IRestartConfirmationService _restartConfirmationService;
     private readonly UiOperationGuard _uiOperationGuard;
     private readonly IWindowOperationLifetime _windowOperationLifetime;
+    private readonly GamebookDatabaseValidator _databaseValidator;
     private readonly IClassicDesktopStyleApplicationLifetime? _desktopLifetime;
+    private Func<string, CancellationToken, Task>? _switchDatabaseAsync;
     private Task? _shutdownTask;
     private bool _allowCloseAfterShutdown;
 
@@ -35,7 +38,8 @@ public partial class MainWindow : Window
             dependencies.ViewModel,
             dependencies.RestartConfirmationService,
             dependencies.UiOperationGuard,
-            dependencies.WindowOperationLifetime)
+            dependencies.WindowOperationLifetime,
+            dependencies.DatabaseValidator)
     {
     }
 
@@ -43,12 +47,14 @@ public partial class MainWindow : Window
         MainWindowViewModel viewModel,
         IRestartConfirmationService restartConfirmationService,
         UiOperationGuard uiOperationGuard,
-        IWindowOperationLifetime windowOperationLifetime)
+        IWindowOperationLifetime windowOperationLifetime,
+        GamebookDatabaseValidator databaseValidator)
     {
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _restartConfirmationService = restartConfirmationService ?? throw new ArgumentNullException(nameof(restartConfirmationService));
         _uiOperationGuard = uiOperationGuard ?? throw new ArgumentNullException(nameof(uiOperationGuard));
         _windowOperationLifetime = windowOperationLifetime ?? throw new ArgumentNullException(nameof(windowOperationLifetime));
+        _databaseValidator = databaseValidator ?? throw new ArgumentNullException(nameof(databaseValidator));
         _viewModel.SetOperationCancellationToken(_windowOperationLifetime.OperationCancellationToken);
         _desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
         _desktopLifetime?.Exit += OnDesktopExit;
@@ -63,6 +69,9 @@ public partial class MainWindow : Window
     }
 
     public ICommand HomeCommand { get; }
+
+    internal void SetDatabaseSwitcher(Func<string, CancellationToken, Task> switchDatabaseAsync) =>
+        _switchDatabaseAsync = switchDatabaseAsync ?? throw new ArgumentNullException(nameof(switchDatabaseAsync));
 
     protected override void OnClosed(EventArgs e)
     {
@@ -176,6 +185,26 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void OpenDatabaseButton_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await _windowOperationLifetime.TrackAsync(
+                ct => _uiOperationGuard.RunAsync(
+                    innerCt => new ReaderDatabaseSelectionWorkflow(
+                        new AvaloniaReaderDatabaseFilePicker(StorageProvider),
+                        _databaseValidator)
+                    .OpenAsync(
+                        _switchDatabaseAsync
+                            ?? throw new InvalidOperationException("Database switching is not available."),
+                        innerCt),
+                    cancellationToken: ct));
+        }
+        catch (OperationCanceledException) when (IsShuttingDown())
+        {
+        }
+    }
+
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(MainWindowViewModel.HasStarted) or nameof(MainWindowViewModel.IsBusy)
@@ -254,14 +283,16 @@ public partial class MainWindow : Window
                 windowOperationLifetime),
             new RestartConfirmationService(),
             new UiOperationGuard(new ErrorDialogService()),
-            windowOperationLifetime);
+            windowOperationLifetime,
+            new GamebookDatabaseValidator());
     }
 
     private sealed record DesignTimeDependencies(
         MainWindowViewModel ViewModel,
         IRestartConfirmationService RestartConfirmationService,
         UiOperationGuard UiOperationGuard,
-        IWindowOperationLifetime WindowOperationLifetime);
+        IWindowOperationLifetime WindowOperationLifetime,
+        GamebookDatabaseValidator DatabaseValidator);
 }
 
 file sealed class DesignTimeEntrySource : IEntrySource
