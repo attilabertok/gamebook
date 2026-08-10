@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED: Use superpowers:subagent-driven-development (if subagents available) or superpowers:executing-plans to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Let Reader and Editor open remembered SQLite gamebook databases; let Editor create empty migrated databases safely.
+**Goal:** Let Reader and Editor open SQLite gamebook databases for the current session; let Editor create empty migrated databases safely.
 
-**Architecture:** Infrastructure owns LocalAppData preference storage and strict database validation. Desktop windows own native Avalonia picker interactions and only replace their active composition after a candidate database is accepted. New Editor databases apply migrations but deliberately bypass sample seeding.
+**Architecture:** Infrastructure owns strict database validation and creation. Desktop windows own native Avalonia picker interactions and only replace their active composition after a candidate database is accepted. New Editor databases apply migrations but deliberately bypass sample seeding; selection is not persisted.
 
 **Tech Stack:** .NET 10, Avalonia StorageProvider, EF Core SQLite, Microsoft.Data.Sqlite, xUnit v3.
 
@@ -120,10 +120,8 @@ Expected: fail because switching abstractions do not exist.
 Use `Window.StorageProvider.OpenFilePickerAsync` with a `.db` file type and
 reject unavailable or non-local selections. Create and validate a candidate
 provider before touching the active provider. On success, cancel/await current
-window operations, swap active root, then attempt preference persistence. If
-preference persistence fails, retain the new active root for the session and
-retain the old preference. Dispose failed candidates and never dispose a still
-active root.
+window operations and swap the active root. Dispose failed candidates and never
+dispose a still active root; do not persist the selected path.
 
 - [ ] **Step 4: Run focused tests and commit**
 
@@ -199,7 +197,8 @@ Expected: fail because New Database workflow is absent.
 Use `SaveFilePickerAsync` constrained to `.db`. Check destination existence
 before creation; surface the required “database already exists; choose a new
 name” message. Create/migrate empty schema through the Infrastructure creator,
-then use the same candidate-root handoff and preference behavior as Open.
+then use the same candidate-root handoff behavior as Open without persisting
+the selected path.
 
 - [ ] **Step 4: Run focused tests and commit**
 
@@ -217,10 +216,8 @@ git commit -m "feat: create empty gamebook databases"
 
 - [ ] **Step 1: Update README**
 
-Document Open/New Database actions, shared LocalAppData preference path,
-supported `.db` files, validation rules, empty-editor/Reader rejection behavior,
-and preference reset by deleting
-`%LocalAppData%\Gamebook\database-selection.v1.json`.
+Document session-only Open/New Database actions, supported `.db` files,
+validation rules, and empty-editor/Reader rejection behavior.
 
 - [ ] **Step 2: Run full verification**
 
