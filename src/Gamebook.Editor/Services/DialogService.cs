@@ -29,6 +29,18 @@ public interface IDialogService
 
     Task<EntryId?> ShowPreviewAsync(Window? owner, EntryPreview preview, CancellationToken ct) =>
         Task.FromResult<EntryId?>(null);
+
+    Task<EntryId?> SelectValidationStartEntryAsync(
+        Window? owner,
+        TargetPickerViewModel picker,
+        CancellationToken ct) =>
+        Task.FromResult<EntryId?>(null);
+
+    Task<EntryId?> ShowValidationResultsAsync(
+        Window? owner,
+        ValidationResultsViewModel results,
+        CancellationToken ct) =>
+        Task.FromResult<EntryId?>(null);
 }
 
 public interface IEditorDraftConfirmationService
@@ -153,6 +165,41 @@ public sealed class DialogService : IDialogService
         return owner is null || !owner.IsVisible
             ? Task.FromResult<EntryId?>(null)
             : ShowPreviewDialogAsync(owner, preview, ct);
+    }
+
+    public async Task<EntryId?> SelectValidationStartEntryAsync(
+        Window? owner,
+        TargetPickerViewModel picker,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(picker);
+
+        if (owner is null || !owner.IsVisible)
+        {
+            return null;
+        }
+
+        var selection = await new TargetPickerDialog
+        {
+            Title = "Select validation start entry",
+            DataContext = picker
+        }.ShowDialogAsync(owner, ct);
+        return selection?.EntryId;
+    }
+
+    public Task<EntryId?> ShowValidationResultsAsync(
+        Window? owner,
+        ValidationResultsViewModel results,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(results);
+
+        return owner is null || !owner.IsVisible
+            ? Task.FromResult<EntryId?>(null)
+            : new ValidationResultsView
+            {
+                DataContext = results
+            }.ShowDialogAsync(owner, ct);
     }
 
     private static async Task<EntryId?> ShowPreviewDialogAsync(

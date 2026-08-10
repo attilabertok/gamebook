@@ -15,7 +15,9 @@ public sealed class TargetPickerViewModel : INotifyPropertyChanged
     private string _placeholderScene = string.Empty;
     private string _placeholderCode = string.Empty;
 
-    public TargetPickerViewModel(IEnumerable<EntryId> entryIds)
+    public TargetPickerViewModel(
+        IEnumerable<EntryId> entryIds,
+        bool allowPlaceholderCreation = true)
     {
         ArgumentNullException.ThrowIfNull(entryIds);
 
@@ -25,11 +27,14 @@ public sealed class TargetPickerViewModel : INotifyPropertyChanged
             .Select(entryId => new TargetPickerOption(entryId, FormatEntryId(entryId)))
             .ToImmutableArray();
         FilteredTargets = _allTargets;
+        AllowPlaceholderCreation = allowPlaceholderCreation;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public ImmutableArray<TargetPickerOption> FilteredTargets { get; private set; }
+
+    public bool AllowPlaceholderCreation { get; }
 
     public string SearchText
     {

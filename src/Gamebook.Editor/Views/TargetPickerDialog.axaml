@@ -37,7 +37,8 @@
         </ListBox>
 
         <StackPanel Grid.Row="2"
-                    Spacing="6">
+                    Spacing="6"
+                    IsVisible="{Binding AllowPlaceholderCreation}">
             <TextBlock Text="Or create a missing empty target" FontWeight="SemiBold" />
             <Grid ColumnDefinitions="*,*,*,*"
                   ColumnSpacing="8">
@@ -63,6 +64,7 @@
             <Button Content="Cancel"
                     Click="CancelButton_Click" />
             <Button Content="Create placeholder"
+                    IsVisible="{Binding AllowPlaceholderCreation}"
                     IsEnabled="{Binding CanCreatePlaceholder}"
                     Click="CreatePlaceholderButton_Click" />
             <Button Content="Select"

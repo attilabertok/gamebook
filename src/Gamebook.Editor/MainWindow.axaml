@@ -22,6 +22,7 @@
                     IsEnabled="{Binding EntryEditor.IsExistingEntry}"
                     Click="DeleteButton_Click" />
             <Button Content="Preview" Click="PreviewButton_Click" />
+            <Button Content="Validate Gamebook" Click="ValidateGamebookButton_Click" />
             <Button Content="Open…" Click="OpenDatabaseButton_Click" />
             <Button Content="New Database…" Click="NewDatabaseButton_Click" />
         </StackPanel>

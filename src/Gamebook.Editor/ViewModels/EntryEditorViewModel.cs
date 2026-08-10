@@ -110,6 +110,8 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     public bool IsEditingEnabled => Volatile.Read(ref _editingLockCount) == 0;
 
+    internal EditorAuthoringService AuthoringService => _authoringService;
+
     internal IDisposable DisableEditing()
     {
         if (Interlocked.Increment(ref _editingLockCount) == 1)

@@ -8,6 +8,7 @@ namespace Gamebook.Editor.ViewModels;
 public sealed class MainWindowViewModel : INotifyPropertyChanged
 {
     private readonly IGamebookStore _gamebookStore;
+    private readonly EditorAuthoringService _authoringService;
     private IReadOnlyList<EntryTreeNodeViewModel> _acts = [];
     private EntryId? _selectedEntryId;
     private long _selectionVersion;
@@ -20,6 +21,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     {
         _gamebookStore = gamebookStore ?? throw new ArgumentNullException(nameof(gamebookStore));
         EntryEditor = entryEditor ?? throw new ArgumentNullException(nameof(entryEditor));
+        _authoringService = EntryEditor.AuthoringService;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -148,6 +150,49 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
         await RefreshAsync(ct);
         return true;
+    }
+
+    public async Task<ValidationResultsViewModel?> ValidateGamebookAsync(
+        Func<TargetPickerViewModel, CancellationToken, Task<EntryId?>> requestStartEntryAsync,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(requestStartEntryAsync);
+
+        var initialResult = await _authoringService.ValidateGamebookAsync(Option<EntryId>.None(), ct);
+        var startSelectionRequired = initialResult.Match(
+            onSuccess: static _ => false,
+            onFailure: static error => error is StartEntrySelectionRequired);
+
+        if (!startSelectionRequired)
+        {
+            return initialResult.Match(
+                onSuccess: static issues => new ValidationResultsViewModel(issues),
+                onFailure: error => throw new InvalidOperationException(FormatError(error)));
+        }
+
+        var picker = await CreateValidationStartPickerAsync(ct);
+        var selectedStartEntryId = await requestStartEntryAsync(picker, ct);
+        if (selectedStartEntryId is not { } startEntryId)
+        {
+            return null;
+        }
+
+        var validationResult = await _authoringService.ValidateGamebookAsync(
+            Option<EntryId>.Some(startEntryId),
+            ct);
+        return validationResult.Match(
+            onSuccess: static issues => new ValidationResultsViewModel(issues),
+            onFailure: error => throw new InvalidOperationException(FormatError(error)));
+    }
+
+    private async Task<TargetPickerViewModel> CreateValidationStartPickerAsync(CancellationToken ct)
+    {
+        var result = await _gamebookStore.GetEntryIds(ct);
+        return result.Match(
+            onSuccess: static entryIds => new TargetPickerViewModel(
+                entryIds,
+                allowPlaceholderCreation: false),
+            onFailure: error => throw new InvalidOperationException(FormatError(error)));
     }
 
     private static IReadOnlyList<EntryTreeNodeViewModel> BuildTree(IEnumerable<Entry> entries) =>

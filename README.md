@@ -37,6 +37,11 @@ dotnet run --project .\src\Gamebook.Editor\Gamebook.Editor.csproj
 ```
 
 The editor starts against its default database and provides entry authoring controls.
+Use **Validate Gamebook** to analyze the complete persisted entry graph. If no
+start entry has been configured, the editor opens the searchable entry picker
+and saves the selected start before it runs validation. Results show severity,
+code, message, and related entry; use **Open** or double-click a result to
+navigate to its entry. Normal unsaved-draft protection still applies.
 
 ## Selecting a database for the current session
 
@@ -78,6 +83,13 @@ The infrastructure stores gamebook content in four tables:
 - `GamebookConfiguration`: singleton configuration row (`Id = 1`) holding the configured start entry in nullable `StartAct`, `StartChapter`, `StartScene`, and `StartEntryCode` columns. Those four columns are treated as all-null or all-populated together.
 
 `EfEntrySource` reconstructs a domain `Entry` by loading one `Entries` row plus its related `Paragraphs` and outgoing `Choices`, ordered by `Ordinal`.
+
+In the editor, prose is entered as multiline text: one or more blank lines
+become paragraph boundaries, while text within a paragraph is preserved.
+Each choice row maps to one ordered `Choices` record: its label becomes
+`Text`, and its selected target becomes the four `Target*` identity columns.
+The editor uses a database selected for the current session only; restarting
+the app returns to its default database unless **Open…** is selected again.
 
 ## Start entry selection and restart behavior
 

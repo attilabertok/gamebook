@@ -303,6 +303,57 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void ValidateGamebookButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
+        {
+            return;
+        }
+
+        using var editingLock = _viewModel.EntryEditor.DisableEditing();
+        try
+        {
+            await _windowOperationLifetime.TrackAsync(
+                ct => _uiOperationGuard.RunAsync(
+                    async innerCt =>
+                    {
+                        var results = await _viewModel.ValidateGamebookAsync(
+                            (picker, pickerCt) => _dialogService.SelectValidationStartEntryAsync(
+                                this,
+                                picker,
+                                pickerCt),
+                            innerCt);
+                        if (results is null)
+                        {
+                            return;
+                        }
+
+                        var entryToOpen = await _dialogService.ShowValidationResultsAsync(
+                            this,
+                            results,
+                            innerCt);
+                        if (entryToOpen is not { } entryId)
+                        {
+                            return;
+                        }
+
+                        if (await _editorNavigationService.NavigateToAsync(
+                            entryId,
+                            LoadEntryAsync,
+                            _viewModel.SaveAsync,
+                            this,
+                            innerCt))
+                        {
+                            SynchronizeTreeSelection();
+                        }
+                    },
+                    ct));
+        }
+        catch (OperationCanceledException) when (IsShuttingDown())
+        {
+        }
+    }
+
     private async void OpenDatabaseButton_Click(object? sender, RoutedEventArgs e)
     {
         if (IsShuttingDown() || !_viewModel.EntryEditor.IsEditingEnabled)
