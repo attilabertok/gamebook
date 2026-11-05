@@ -1,0 +1,106 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="760" d:DesignHeight="480"
+             x:Class="Gamebook.Editor.Views.CharactersView"
+             x:CompileBindings="False">
+    <Grid ColumnDefinitions="260,*" ColumnSpacing="16">
+        <DockPanel Grid.Column="0" LastChildFill="True">
+            <TextBlock DockPanel.Dock="Top"
+                       Text="Characters"
+                       FontWeight="SemiBold"
+                       Margin="0,0,0,8" />
+            <TextBlock x:Name="ErrorText"
+                       DockPanel.Dock="Bottom"
+                       Text="{Binding ErrorMessage}"
+                       IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Foreground="IndianRed"
+                       TextWrapping="Wrap"
+                       Margin="0,8,0,0" />
+            <Grid DockPanel.Dock="Bottom"
+                  ColumnDefinitions="*,Auto"
+                  ColumnSpacing="8"
+                  Margin="0,8,0,0">
+                <TextBox x:Name="NewNameBox"
+                         Grid.Column="0"
+                         PlaceholderText="New character"
+                         Text="{Binding NewName}"
+                         KeyDown="NewNameBox_KeyDown" />
+                <Button x:Name="AddButton"
+                        Grid.Column="1"
+                        Content="Add"
+                        IsEnabled="{Binding !IsBusy}"
+                        Click="AddButton_Click" />
+            </Grid>
+            <ListBox x:Name="CharacterList"
+                     ItemsSource="{Binding Items}"
+                     SelectedItem="{Binding Selected, Mode=TwoWay}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Border Width="16"
+                                    Height="16"
+                                    CornerRadius="3"
+                                    Background="{Binding SwatchBrush}" />
+                            <TextBlock Text="{Binding Name.Value}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <Border Grid.Column="1"
+                IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <StackPanel DataContext="{Binding Selected}" Spacing="12">
+                <TextBlock Text="Name" FontWeight="SemiBold" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox x:Name="EditNameBox"
+                             Grid.Column="0"
+                             Text="{Binding EditName}" />
+                    <Button x:Name="RenameButton"
+                            Grid.Column="1"
+                            Content="Rename"
+                            Click="RenameButton_Click" />
+                </Grid>
+
+                <TextBlock Text="Colour" FontWeight="SemiBold" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Border Width="24"
+                            Height="24"
+                            CornerRadius="3"
+                            Background="{Binding SwatchBrush}" />
+                    <TextBox x:Name="HexBox"
+                             Width="120"
+                             PlaceholderText="#RRGGBB"
+                             Text="{Binding ColorEditor.Hex}" />
+                </StackPanel>
+                <TextBlock Text="{Binding ColorEditor.HexError}"
+                           IsVisible="{Binding ColorEditor.HexError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Foreground="IndianRed" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="R" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="RedBox"
+                                   Minimum="0" Maximum="255" Increment="1" FormatString="0" Width="130"
+                                   Value="{Binding ColorEditor.R}" />
+                    <TextBlock Text="G" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="GreenBox"
+                                   Minimum="0" Maximum="255" Increment="1" FormatString="0" Width="130"
+                                   Value="{Binding ColorEditor.G}" />
+                    <TextBlock Text="B" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="BlueBox"
+                                   Minimum="0" Maximum="255" Increment="1" FormatString="0" Width="130"
+                                   Value="{Binding ColorEditor.B}" />
+                </StackPanel>
+                <ColorPicker x:Name="Picker"
+                             HorizontalAlignment="Left"
+                             Color="{Binding ColorEditor.PickerColor}" />
+
+                <Button x:Name="DeleteButton"
+                        Content="Delete"
+                        HorizontalAlignment="Left"
+                        Click="DeleteButton_Click" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

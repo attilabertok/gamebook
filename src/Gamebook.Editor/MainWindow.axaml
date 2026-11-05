@@ -27,27 +27,36 @@
             <Button Content="New Database…" Click="NewDatabaseButton_Click" />
         </StackPanel>
 
-        <Grid ColumnDefinitions="260,*" ColumnSpacing="16">
-            <StackPanel Grid.Column="0" Spacing="8">
-                <TextBlock Text="Entries" FontWeight="SemiBold" />
-                <TreeView x:Name="EntryTree"
-                          ItemsSource="{Binding Acts}"
-                          SelectionChanged="EntryTree_SelectionChanged">
-                    <TreeView.DataTemplates>
-                        <TreeDataTemplate DataType="vm:EntryTreeNodeViewModel"
-                                          ItemsSource="{Binding Children}">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <TextBlock Text="⚠" IsVisible="{Binding IsPlaceholder}" />
-                                <TextBlock Text="{Binding Label}" />
-                            </StackPanel>
-                        </TreeDataTemplate>
-                    </TreeView.DataTemplates>
-                </TreeView>
-            </StackPanel>
+        <TabControl>
+            <TabItem Header="Entries">
+                <Grid ColumnDefinitions="260,*" ColumnSpacing="16" Margin="0,12,0,0">
+                    <StackPanel Grid.Column="0" Spacing="8">
+                        <TextBlock Text="Entries" FontWeight="SemiBold" />
+                        <TreeView x:Name="EntryTree"
+                                  ItemsSource="{Binding Acts}"
+                                  SelectionChanged="EntryTree_SelectionChanged">
+                            <TreeView.DataTemplates>
+                                <TreeDataTemplate DataType="vm:EntryTreeNodeViewModel"
+                                                  ItemsSource="{Binding Children}">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <TextBlock Text="⚠" IsVisible="{Binding IsPlaceholder}" />
+                                        <TextBlock Text="{Binding Label}" />
+                                    </StackPanel>
+                                </TreeDataTemplate>
+                            </TreeView.DataTemplates>
+                        </TreeView>
+                    </StackPanel>
 
-            <views:EntryEditorView x:Name="EntryEditor"
-                                   Grid.Column="1"
-                                   DataContext="{Binding EntryEditor}" />
-        </Grid>
+                    <views:EntryEditorView x:Name="EntryEditor"
+                                           Grid.Column="1"
+                                           DataContext="{Binding EntryEditor}" />
+                </Grid>
+            </TabItem>
+            <TabItem Header="Characters">
+                <views:CharactersView x:Name="CharactersPage"
+                                      Margin="0,12,0,0"
+                                      DataContext="{Binding Characters}" />
+            </TabItem>
+        </TabControl>
     </DockPanel>
 </Window>

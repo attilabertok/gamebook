@@ -109,6 +109,7 @@ public partial class MainWindow : Window
         desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
         desktopLifetime?.Exit += OnDesktopExit;
         InitializeComponent();
+        CharactersPage.OperationRunner = RunCharacterOperationAsync;
         DataContext = this.viewModel;
         EntryEditor.TargetPickerRequested += EntryEditor_TargetPickerRequested;
         this.viewModel.EntryEditor.TargetOpenRequested += EntryEditor_TargetOpenRequested;
@@ -296,6 +297,22 @@ public partial class MainWindow : Window
                         }
                     },
                     ct));
+        }
+        catch (OperationCanceledException) when (IsShuttingDown())
+        {
+        }
+    }
+
+    private async Task RunCharacterOperationAsync(Func<CancellationToken, Task> operation)
+    {
+        if (IsShuttingDown())
+        {
+            return;
+        }
+
+        try
+        {
+            await windowOperationLifetime.TrackAsync(ct => uiOperationGuard.RunAsync(operation, ct));
         }
         catch (OperationCanceledException) when (IsShuttingDown())
         {
