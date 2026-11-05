@@ -393,6 +393,12 @@ public sealed class EfGamebookStore(IDbContextFactory<GamebookDbContext> dbConte
                 var (text, count) = SpeakerTagParser.Rename(paragraph.Text, from.Value, to.Value);
                 if (count > 0)
                 {
+                    if (text.Length > ParagraphEntity.TextMaxLength)
+                    {
+                        return Result<int, EditorError>.Failure(new InvalidCharacter(
+                            $"Renaming would make a paragraph in entry {paragraph.Act}/{paragraph.Chapter}/{paragraph.Scene}/{paragraph.EntryCode} longer than {ParagraphEntity.TextMaxLength} characters."));
+                    }
+
                     paragraph.Text = text;
                     rewrittenLines += count;
                 }
@@ -405,6 +411,11 @@ public sealed class EfGamebookStore(IDbContextFactory<GamebookDbContext> dbConte
             await transaction.CommitAsync(ct);
 
             return Result<int, EditorError>.Success(rewrittenLines);
+        }
+        catch (SqliteException exception) when (IsUniqueConstraintViolation(exception))
+        {
+            // ExecuteUpdateAsync surfaces the raw SqliteException rather than a DbUpdateException.
+            return Result<int, EditorError>.Failure(new CharacterAlreadyExists(to));
         }
         catch (DbUpdateException exception)
             when (TryGetDbException(exception) is SqliteException sqliteException
@@ -465,6 +476,8 @@ public sealed class EfGamebookStore(IDbContextFactory<GamebookDbContext> dbConte
         }
     }
 
+    // SQLite NOCASE folds ASCII only, while CharacterName uses OrdinalIgnoreCase (full Unicode),
+    // so names differing only by non-ASCII case are distinct keys in the database.
     private static Task<bool> CharacterExistsAsync(
         GamebookDbContext context,
         CharacterName name,

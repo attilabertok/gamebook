@@ -8,7 +8,6 @@ internal sealed class ParagraphEntityConfiguration : IEntityTypeConfiguration<Pa
 {
     private const int IdentifierMaxLength = 64;
     private const int CodeMaxLength = 32;
-    private const int ParagraphTextMaxLength = 4000;
 
     public void Configure(EntityTypeBuilder<ParagraphEntity> builder)
     {
@@ -20,7 +19,7 @@ internal sealed class ParagraphEntityConfiguration : IEntityTypeConfiguration<Pa
             paragraph.Chapter,
             paragraph.Scene,
             paragraph.EntryCode,
-            paragraph.Ordinal
+            paragraph.Ordinal,
         });
 
         builder.Property(paragraph => paragraph.Act)
@@ -43,7 +42,7 @@ internal sealed class ParagraphEntityConfiguration : IEntityTypeConfiguration<Pa
             .IsRequired();
 
         builder.Property(paragraph => paragraph.Text)
-            .HasMaxLength(ParagraphTextMaxLength)
+            .HasMaxLength(ParagraphEntity.TextMaxLength)
             .IsRequired();
     }
 }

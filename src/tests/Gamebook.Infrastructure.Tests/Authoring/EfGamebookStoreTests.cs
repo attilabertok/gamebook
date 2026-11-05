@@ -358,6 +358,27 @@ public sealed class EfGamebookStoreTests
     }
 
     [Fact]
+    public async Task RenameCharacter_that_overflows_paragraph_limit_fails_and_changes_nothing()
+    {
+        using var database = new SqliteTestDatabase(nameof(RenameCharacter_that_overflows_paragraph_limit_fails_and_changes_nothing));
+        await MigrateAsync(database);
+        var store = new EfGamebookStore(database.CreateFactory());
+        var small = CreateEntry("1", [new Paragraph("[Ann]: a")]);
+        var nearLimit = CreateEntry("2", [new Paragraph("[Ann]: " + new string('x', 3985))]);
+        AssertSuccess(await store.CreateEntryIfAbsent(small, TestContext.Current.CancellationToken));
+        AssertSuccess(await store.CreateEntryIfAbsent(nearLimit, TestContext.Current.CancellationToken));
+        AssertSuccess(await store.AddCharacter(CreateCharacter("Ann", "#FF0000"), TestContext.Current.CancellationToken));
+
+        var result = await store.RenameCharacter(CreateName("Ann"), CreateName(new string('N', 30)), TestContext.Current.CancellationToken);
+
+        AssertFailure(result).Should().BeOfType<InvalidCharacter>().Which.Message.Should().Contain("Act 1/Chapter 1/Scene 1/2");
+        AssertSuccess(await store.LoadEntry(small.Id, TestContext.Current.CancellationToken)).Should().Be(small);
+        AssertSuccess(await store.LoadEntry(nearLimit.Id, TestContext.Current.CancellationToken)).Should().Be(nearLimit);
+        AssertSuccess(await store.LoadCharacters(TestContext.Current.CancellationToken))
+            .Single().Name.Value.Should().Be("Ann");
+    }
+
+    [Fact]
     public async Task DeleteCharacter_removes_row_keeps_paragraph_text_and_returns_line_count()
     {
         using var database = new SqliteTestDatabase(nameof(DeleteCharacter_removes_row_keeps_paragraph_text_and_returns_line_count));

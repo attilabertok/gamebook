@@ -2,6 +2,8 @@ namespace Gamebook.Infrastructure.Persistence.Entities;
 
 internal sealed class ParagraphEntity
 {
+    public const int TextMaxLength = 4000;
+
     public string Act { get; set; } = null!;
 
     public string Chapter { get; set; } = null!;
