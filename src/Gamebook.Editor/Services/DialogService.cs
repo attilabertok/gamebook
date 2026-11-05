@@ -7,61 +7,11 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Gamebook.Application.Authoring;
 using Gamebook.Domain;
-using Gamebook.Editor;
+using Gamebook.Domain.Ids;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
 
 namespace Gamebook.Editor.Services;
-
-public interface IDialogService
-{
-    Task ShowErrorAsync(string message, CancellationToken ct);
-
-    Task<bool> ConfirmDeleteEntryAsync(Window? owner, EntryId entryId, CancellationToken ct) =>
-        Task.FromResult(false);
-
-    Task<EntryId?> ShowInboundReferencesAsync(
-        Window? owner,
-        EntryId targetEntryId,
-        ImmutableArray<EntryReference> references,
-        CancellationToken ct) =>
-        Task.FromResult<EntryId?>(null);
-
-    Task<EntryId?> ShowPreviewAsync(Window? owner, EntryPreview preview, CancellationToken ct) =>
-        Task.FromResult<EntryId?>(null);
-
-    Task<EntryId?> SelectValidationStartEntryAsync(
-        Window? owner,
-        TargetPickerViewModel picker,
-        CancellationToken ct) =>
-        Task.FromResult<EntryId?>(null);
-
-    Task<EntryId?> ShowValidationResultsAsync(
-        Window? owner,
-        ValidationResultsViewModel results,
-        CancellationToken ct) =>
-        Task.FromResult<EntryId?>(null);
-}
-
-public interface IEditorDraftConfirmationService
-{
-    Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken ct);
-
-    async Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(
-        Window? owner,
-        CancellationToken ct)
-    {
-        var discard = await ConfirmDiscardDraftAsync(owner, ct);
-        return discard ? UnsavedChangesDecision.Discard : UnsavedChangesDecision.Cancel;
-    }
-}
-
-public enum UnsavedChangesDecision
-{
-    Save,
-    Discard,
-    Cancel
-}
 
 public sealed class DialogService : IDialogService
 {
@@ -75,13 +25,13 @@ public sealed class DialogService : IDialogService
             Title = "Editor error",
             Width = 420,
             Height = 180,
-            CanResize = false
+            CanResize = false,
         };
         var closeButton = new Button
         {
             Content = "OK",
             IsDefault = true,
-            MinWidth = 96
+            MinWidth = 96,
         };
         closeButton.Click += (_, _) => dialog.Close();
 
@@ -94,15 +44,15 @@ public sealed class DialogService : IDialogService
                 new TextBlock
                 {
                     Text = message,
-                    TextWrapping = TextWrapping.Wrap
+                    TextWrapping = TextWrapping.Wrap,
                 },
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
                     HorizontalAlignment = HorizontalAlignment.Right,
-                    Children = { closeButton }
-                }
-            }
+                    Children = { closeButton },
+                },
+            },
         };
 
         var owner = (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
@@ -144,6 +94,24 @@ public sealed class DialogService : IDialogService
         return dialog.ShowDialogAsync(owner, ct);
     }
 
+    public Task<bool> ConfirmRenameCharacterAsync(
+        CharacterName from,
+        CharacterName to,
+        int lineCount,
+        CancellationToken ct) =>
+        ConfirmOnMainWindowAsync(
+            "Rename character",
+            $"Rename '{from.Value}' to '{to.Value}'? {FormatLineCount(lineCount)} will be updated.",
+            "Rename",
+            ct);
+
+    public Task<bool> ConfirmDeleteCharacterAsync(CharacterName name, int lineCount, CancellationToken ct) =>
+        ConfirmOnMainWindowAsync(
+            "Delete character",
+            $"Delete '{name.Value}'? {FormatLineCount(lineCount)} use this character and will no longer be coloured. This cannot be undone.",
+            "Delete",
+            ct);
+
     public Task<EntryId?> ShowInboundReferencesAsync(
         Window? owner,
         EntryId targetEntryId,
@@ -182,7 +150,7 @@ public sealed class DialogService : IDialogService
         var selection = await new TargetPickerDialog
         {
             Title = "Select validation start entry",
-            DataContext = picker
+            DataContext = picker,
         }.ShowDialogAsync(owner, ct);
         return selection?.EntryId;
     }
@@ -198,7 +166,7 @@ public sealed class DialogService : IDialogService
             ? Task.FromResult<EntryId?>(null)
             : new ValidationResultsView
             {
-                DataContext = results
+                DataContext = results,
             }.ShowDialogAsync(owner, ct);
     }
 
@@ -216,12 +184,12 @@ public sealed class DialogService : IDialogService
             Height = 560,
             MinWidth = 420,
             MinHeight = 300,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
         };
         var content = new StackPanel
         {
             Margin = new Thickness(16),
-            Spacing = 12
+            Spacing = 12,
         };
 
         foreach (var paragraph in preview.Paragraphs)
@@ -230,7 +198,7 @@ public sealed class DialogService : IDialogService
                 new TextBlock
                 {
                     Text = paragraph,
-                    TextWrapping = TextWrapping.Wrap
+                    TextWrapping = TextWrapping.Wrap,
                 });
         }
 
@@ -245,7 +213,7 @@ public sealed class DialogService : IDialogService
             {
                 Content = choice.Text,
                 HorizontalAlignment = HorizontalAlignment.Left,
-                IsEnabled = choice.Target is not null
+                IsEnabled = choice.Target is not null,
             };
             button.Click += (_, _) =>
             {
@@ -262,7 +230,7 @@ public sealed class DialogService : IDialogService
             Content = "Close",
             IsCancel = true,
             IsDefault = preview.Choices.IsEmpty,
-            MinWidth = 96
+            MinWidth = 96,
         };
         closeButton.Click += (_, _) => dialog.Close();
         var closePanel = new StackPanel
@@ -270,7 +238,7 @@ public sealed class DialogService : IDialogService
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(16),
-            Children = { closeButton }
+            Children = { closeButton },
         };
         DockPanel.SetDock(closePanel, Dock.Bottom);
         dialog.Content = new DockPanel
@@ -278,8 +246,8 @@ public sealed class DialogService : IDialogService
             Children =
             {
                 closePanel,
-                new ScrollViewer { Content = content }
-            }
+                new ScrollViewer { Content = content },
+            },
         };
 
         return await ModalDialogOperation.AwaitResultAsync(
@@ -288,167 +256,21 @@ public sealed class DialogService : IDialogService
             ct);
     }
 
-    private static string FormatEntryId(EntryId id) =>
-        $"{id.Act.Value} / {id.Chapter.Value} / {id.Scene.Value} / {id.Code.Value}";
-}
-
-internal sealed class EditorDraftConfirmationService : IEditorDraftConfirmationService
-{
-    public async Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(
-        Window? owner,
+    private static Task<bool> ConfirmOnMainWindowAsync(
+        string title,
+        string message,
+        string confirmationText,
         CancellationToken ct)
     {
-        var decision = UnsavedChangesDecision.Cancel;
-        var dialog = new Window
-        {
-            Title = "Unsaved changes",
-            Width = 420,
-            Height = 180,
-            CanResize = false
-        };
-        var saveButton = new Button
-        {
-            Content = "Save",
-            IsDefault = true,
-            MinWidth = 96
-        };
-        saveButton.Click += (_, _) =>
-        {
-            decision = UnsavedChangesDecision.Save;
-            dialog.Close(true);
-        };
-        var discardButton = new Button
-        {
-            Content = "Discard",
-            MinWidth = 96
-        };
-        discardButton.Click += (_, _) =>
-        {
-            decision = UnsavedChangesDecision.Discard;
-            dialog.Close(true);
-        };
-        var cancelButton = new Button
-        {
-            Content = "Cancel",
-            IsCancel = true,
-            MinWidth = 96
-        };
-        cancelButton.Click += (_, _) => dialog.Close(false);
-
-        dialog.Content = new StackPanel
-        {
-            Margin = new Thickness(16),
-            Spacing = 16,
-            Children =
-            {
-                new TextBlock
-                {
-                    Text = "You have unsaved changes.",
-                    TextWrapping = TextWrapping.Wrap
-                },
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    Spacing = 8,
-                    Children = { cancelButton, discardButton, saveButton }
-                }
-            }
-        };
-
-        ct.ThrowIfCancellationRequested();
-
-        if (owner is not null && owner.IsVisible)
-        {
-            dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            _ = await ModalDialogOperation.AwaitResultAsync(
-                dialog.ShowDialog<bool>(owner),
-                () => Dispatcher.UIThread.Post(() => dialog.Close(false)),
-                ct);
-            return decision;
-        }
-
-        dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        dialog.Closed += (_, _) => closed.TrySetResult(true);
-        dialog.Show();
-        _ = await ModalDialogOperation.AwaitResultAsync(
-            closed.Task,
-            () => Dispatcher.UIThread.Post(() => dialog.Close(false)),
-            ct);
-        return decision;
+        var owner = (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        return owner is null || !owner.IsVisible
+            ? Task.FromResult(false)
+            : new ConfirmationDialog(title, message, confirmationText).ShowDialogAsync(owner, ct);
     }
 
-    public async Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken ct)
-    {
-        var discard = false;
-        var dialog = new Window
-        {
-            Title = "Discard draft",
-            Width = 420,
-            Height = 180,
-            CanResize = false
-        };
-        var discardButton = new Button
-        {
-            Content = "Discard",
-            IsDefault = true,
-            MinWidth = 96
-        };
-        discardButton.Click += (_, _) =>
-        {
-            discard = true;
-            dialog.Close(true);
-        };
-        var cancelButton = new Button
-        {
-            Content = "Cancel",
-            IsCancel = true,
-            MinWidth = 96
-        };
-        cancelButton.Click += (_, _) => dialog.Close(false);
+    private static string FormatLineCount(int lineCount) =>
+        lineCount == 1 ? "1 line" : $"{lineCount} lines";
 
-        dialog.Content = new StackPanel
-        {
-            Margin = new Thickness(16),
-            Spacing = 16,
-            Children =
-            {
-                new TextBlock
-                {
-                    Text = "Discard unsaved draft changes?",
-                    TextWrapping = TextWrapping.Wrap
-                },
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    Spacing = 8,
-                    Children = { cancelButton, discardButton }
-                }
-            }
-        };
-
-        ct.ThrowIfCancellationRequested();
-
-        if (owner is not null && owner.IsVisible)
-        {
-            dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            _ = await ModalDialogOperation.AwaitResultAsync(
-                dialog.ShowDialog<bool>(owner),
-                () => Dispatcher.UIThread.Post(() => dialog.Close(false)),
-                ct);
-            return discard;
-        }
-
-        dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        dialog.Closed += (_, _) => closed.TrySetResult(true);
-        dialog.Show();
-        _ = await ModalDialogOperation.AwaitResultAsync(
-            closed.Task,
-            () => Dispatcher.UIThread.Post(() => dialog.Close(false)),
-            ct);
-        return discard;
-    }
+    private static string FormatEntryId(EntryId id) =>
+        $"{id.Act.Value} / {id.Chapter.Value} / {id.Scene.Value} / {id.Code.Value}";
 }

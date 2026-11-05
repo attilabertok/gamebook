@@ -2,7 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Errors;
+using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
@@ -152,6 +153,27 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
+    private static EntryTreeNodeViewModel? FindEntryTreeNode(
+        IEnumerable<EntryTreeNodeViewModel> nodes,
+        EntryId id)
+    {
+        foreach (var node in nodes)
+        {
+            if (node.EntryId == id)
+            {
+                return node;
+            }
+
+            var descendant = FindEntryTreeNode(node.Children, id);
+            if (descendant is not null)
+            {
+                return descendant;
+            }
+        }
+
+        return null;
+    }
+
     private async void OnOpened(object? sender, EventArgs e)
     {
         Opened -= OnOpened;
@@ -287,7 +309,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        Domain.EntryId? targetId = null;
+        EntryId? targetId = null;
         try
         {
             using (viewModel.EntryEditor.DisableEditing())
@@ -556,7 +578,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void EntryEditor_TargetOpenRequested(Domain.EntryId targetId)
+    private async void EntryEditor_TargetOpenRequested(EntryId targetId)
     {
         if (IsShuttingDown() || !viewModel.EntryEditor.IsEditingEnabled)
         {
@@ -597,7 +619,7 @@ public partial class MainWindow : Window
 
     private async Task NavigateHistoryAsync(
         Func<
-            Func<Domain.EntryId, CancellationToken, Task<bool>>,
+            Func<EntryId, CancellationToken, Task<bool>>,
             Func<CancellationToken, Task<bool>>,
             Window?,
             CancellationToken,
@@ -627,7 +649,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task<bool> LoadEntryAsync(Domain.EntryId id, CancellationToken ct)
+    private async Task<bool> LoadEntryAsync(EntryId id, CancellationToken ct)
     {
         var selected = await viewModel.SelectEntryAsync(id, ct);
         if (selected)
@@ -648,6 +670,7 @@ public partial class MainWindow : Window
     private async Task<bool> ReloadEntriesAsync(CancellationToken ct)
     {
         await viewModel.RefreshAsync(ct);
+        await viewModel.Characters.RefreshAsync(ct);
         SynchronizeTreeSelection();
         return true;
     }
@@ -661,14 +684,14 @@ public partial class MainWindow : Window
             this,
             ct);
 
-    private async Task<Domain.EntryId?> CompleteDeletionAsync(CancellationToken ct)
+    private async Task<EntryId?> CompleteDeletionAsync(CancellationToken ct)
     {
         await viewModel.RefreshAsync(ct);
         SynchronizeTreeSelection();
         return null;
     }
 
-    private Task<Domain.EntryId?> HandleDeletionFailureAsync(
+    private Task<EntryId?> HandleDeletionFailureAsync(
         EditorError error,
         CancellationToken ct) =>
         error switch
@@ -678,10 +701,10 @@ public partial class MainWindow : Window
                 blocked.Id,
                 blocked.References,
                 ct),
-            _ => ShowDeleteErrorAsync(ct)
+            _ => ShowDeleteErrorAsync(ct),
         };
 
-    private async Task<Domain.EntryId?> ShowDeleteErrorAsync(CancellationToken ct)
+    private async Task<EntryId?> ShowDeleteErrorAsync(CancellationToken ct)
     {
         await dialogService.ShowErrorAsync(viewModel.EntryEditor.ErrorMessage, ct);
         return null;
@@ -692,27 +715,6 @@ public partial class MainWindow : Window
         EntryTree.SelectedItem = viewModel.SelectedEntryId is { } selectedId
             ? FindEntryTreeNode(viewModel.Acts, selectedId)
             : null;
-    }
-
-    private static EntryTreeNodeViewModel? FindEntryTreeNode(
-        IEnumerable<EntryTreeNodeViewModel> nodes,
-        Domain.EntryId id)
-    {
-        foreach (var node in nodes)
-        {
-            if (node.EntryId == id)
-            {
-                return node;
-            }
-
-            var descendant = FindEntryTreeNode(node.Children, id);
-            if (descendant is not null)
-            {
-                return descendant;
-            }
-        }
-
-        return null;
     }
 
     private bool IsShuttingDown() => windowOperationLifetime.IsShutdownRequested;

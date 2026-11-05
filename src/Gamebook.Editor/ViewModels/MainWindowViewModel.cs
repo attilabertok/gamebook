@@ -1,7 +1,11 @@
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
 
 namespace Gamebook.Editor.ViewModels;
 
@@ -15,10 +19,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     public MainWindowViewModel(
         IGamebookStore gamebookStore,
-        EntryEditorViewModel entryEditor)
+        EntryEditorViewModel entryEditor,
+        CharactersViewModel characters)
     {
         this.gamebookStore = gamebookStore ?? throw new ArgumentNullException(nameof(gamebookStore));
         EntryEditor = entryEditor ?? throw new ArgumentNullException(nameof(entryEditor));
+        Characters = characters ?? throw new ArgumentNullException(nameof(characters));
         authoringService = EntryEditor.AuthoringService;
     }
 
@@ -26,6 +32,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     public EntryEditorViewModel EntryEditor { get; }
 
+    public CharactersViewModel Characters { get; }
+
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public IReadOnlyList<EntryTreeNodeViewModel> Acts
     {
         get;
@@ -61,7 +71,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             return;
         }
 
-        if (SelectedEntryId is not EntryId selectedId)
+        if (SelectedEntryId is not { } selectedId)
         {
             EntryEditor.NewEntry();
             return;
@@ -108,13 +118,13 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         {
             await EntryEditor.LoadAsync(id, ct);
 
-            if (selectionVersion == Volatile.Read(ref this.selectionVersion))
+            if (selectionVersion != Volatile.Read(ref this.selectionVersion))
             {
-                SelectedEntryId = id;
-                return true;
+                return false;
             }
 
-            return false;
+            SelectedEntryId = id;
+            return true;
         }
         finally
         {
@@ -183,16 +193,6 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             onFailure: error => throw new InvalidOperationException(FormatError(error)));
     }
 
-    private async Task<TargetPickerViewModel> CreateValidationStartPickerAsync(CancellationToken ct)
-    {
-        var result = await gamebookStore.GetEntryIds(ct);
-        return result.Match(
-            onSuccess: static entryIds => new TargetPickerViewModel(
-                entryIds,
-                allowPlaceholderCreation: false),
-            onFailure: error => throw new InvalidOperationException(FormatError(error)));
-    }
-
     private static IReadOnlyList<EntryTreeNodeViewModel> BuildTree(IEnumerable<Entry> entries) =>
     [
         .. entries
@@ -230,6 +230,16 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             ? failure.Message
             : error.ToString() ?? "Unknown editor error.";
 
+    private async Task<TargetPickerViewModel> CreateValidationStartPickerAsync(CancellationToken ct)
+    {
+        var result = await gamebookStore.GetEntryIds(ct);
+        return result.Match(
+            onSuccess: static entryIds => new TargetPickerViewModel(
+                entryIds,
+                allowPlaceholderCreation: false),
+            onFailure: error => throw new InvalidOperationException(FormatError(error)));
+    }
+
     private bool IsCurrentRefresh(long refreshGeneration) =>
         refreshGeneration == Volatile.Read(ref this.refreshGeneration);
 
@@ -245,9 +255,3 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         return true;
     }
 }
-
-public sealed record EntryTreeNodeViewModel(
-    string Label,
-    IReadOnlyList<EntryTreeNodeViewModel> Children,
-    EntryId? EntryId = null,
-    bool IsPlaceholder = false);

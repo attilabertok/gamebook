@@ -1,4 +1,4 @@
-using Gamebook.Desktop;
+using FluentAssertions;
 using Gamebook.Editor;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
@@ -26,7 +26,7 @@ public sealed class DatabaseSelectionWorkflowTests
             },
             TestContext.Current.CancellationToken);
 
-        Assert.Equal(@"C:\stories\reader.db", activeDatabase);
+        activeDatabase.Should().Be(@"C:\stories\reader.db");
     }
 
     [Fact]
@@ -50,8 +50,8 @@ public sealed class DatabaseSelectionWorkflowTests
             },
             TestContext.Current.CancellationToken);
 
-        Assert.False(validationCalled);
-        Assert.Equal(@"C:\stories\current.db", activeDatabase);
+        validationCalled.Should().BeFalse();
+        activeDatabase.Should().Be(@"C:\stories\current.db");
     }
 
     [Fact]
@@ -63,17 +63,16 @@ public sealed class DatabaseSelectionWorkflowTests
                 new GamebookDatabaseValidationResult.Invalid(new ReaderDatabaseStartIsNotConfigured())));
         var activeDatabase = @"C:\stories\current.db";
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => workflow.OpenAsync(
+        var exception = (await FluentActions.Awaiting(() => workflow.OpenAsync(
                 (databasePath, _) =>
                 {
                     activeDatabase = databasePath;
                     return Task.CompletedTask;
                 },
-                TestContext.Current.CancellationToken));
+                TestContext.Current.CancellationToken)).Should().ThrowExactlyAsync<InvalidOperationException>()).Which;
 
-        Assert.Equal("The selected database does not have a configured start entry.", exception.Message);
-        Assert.Equal(@"C:\stories\current.db", activeDatabase);
+        exception.Message.Should().Be("The selected database does not have a configured start entry.");
+        activeDatabase.Should().Be(@"C:\stories\current.db");
     }
 
     [Fact]
@@ -96,7 +95,7 @@ public sealed class DatabaseSelectionWorkflowTests
             },
             TestContext.Current.CancellationToken);
 
-        Assert.Equal(@"C:\stories\empty.db", activeDatabase);
+        activeDatabase.Should().Be(@"C:\stories\empty.db");
     }
 
     [Fact]
@@ -118,7 +117,7 @@ public sealed class DatabaseSelectionWorkflowTests
             },
             TestContext.Current.CancellationToken);
 
-        Assert.Equal(@"C:\stories\current.db", activeDatabase);
+        activeDatabase.Should().Be(@"C:\stories\current.db");
     }
 
     [Fact]
@@ -132,8 +131,7 @@ public sealed class DatabaseSelectionWorkflowTests
             (_, _) => throw new Xunit.Sdk.XunitException("Creation should not run while opening."));
         var activeDatabase = @"C:\stories\current.db";
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => workflow.OpenAsync(
+        await FluentActions.Awaiting(() => workflow.OpenAsync(
                 hasUnsavedChanges: false,
                 _ => throw new Xunit.Sdk.XunitException("Confirmation should not run for an invalid database."),
                 (databasePath, _) =>
@@ -141,9 +139,9 @@ public sealed class DatabaseSelectionWorkflowTests
                     activeDatabase = databasePath;
                     return Task.CompletedTask;
                 },
-                TestContext.Current.CancellationToken));
+                TestContext.Current.CancellationToken)).Should().ThrowExactlyAsync<InvalidOperationException>();
 
-        Assert.Equal(@"C:\stories\current.db", activeDatabase);
+        activeDatabase.Should().Be(@"C:\stories\current.db");
     }
 
     [Fact]
@@ -171,8 +169,8 @@ public sealed class DatabaseSelectionWorkflowTests
             },
             TestContext.Current.CancellationToken);
 
-        Assert.True(confirmationRequested);
-        Assert.Equal(@"C:\stories\current.db", activeDatabase);
+        confirmationRequested.Should().BeTrue();
+        activeDatabase.Should().Be(@"C:\stories\current.db");
     }
 
     [Fact]
@@ -193,8 +191,7 @@ public sealed class DatabaseSelectionWorkflowTests
                 (_, _) => throw new Xunit.Sdk.XunitException("Creation should not run for an existing destination."));
             var activeDatabase = @"C:\stories\current.db";
 
-            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => workflow.NewAsync(
+            var exception = (await FluentActions.Awaiting(() => workflow.NewAsync(
                     hasUnsavedChanges: false,
                     _ => throw new Xunit.Sdk.XunitException("Confirmation should not run for an existing destination."),
                     (databasePath, _) =>
@@ -202,13 +199,11 @@ public sealed class DatabaseSelectionWorkflowTests
                         activeDatabase = databasePath;
                         return Task.CompletedTask;
                     },
-                    TestContext.Current.CancellationToken));
+                    TestContext.Current.CancellationToken)).Should().ThrowExactlyAsync<InvalidOperationException>()).Which;
 
-            Assert.Equal(
-                "A database already exists at the selected path. Choose another name.",
-                exception.Message);
-            Assert.Equal(@"C:\stories\current.db", activeDatabase);
-            Assert.Equal("do not overwrite", await File.ReadAllTextAsync(databasePath, TestContext.Current.CancellationToken));
+            exception.Message.Should().Be("A database already exists at the selected path. Choose another name.");
+            activeDatabase.Should().Be(@"C:\stories\current.db");
+            (await File.ReadAllTextAsync(databasePath, TestContext.Current.CancellationToken)).Should().Be("do not overwrite");
         }
         finally
         {
@@ -236,7 +231,7 @@ public sealed class DatabaseSelectionWorkflowTests
             },
             TestContext.Current.CancellationToken);
 
-        Assert.Equal(@"C:\stories\new.db", activeDatabase);
+        activeDatabase.Should().Be(@"C:\stories\new.db");
     }
 
     [Fact]
@@ -248,7 +243,7 @@ public sealed class DatabaseSelectionWorkflowTests
                 store,
                 new Editor.FakeStartEntryStore()),
             store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, Editor.EditorTestSupport.CreateCharacters(editor));
         var confirmation = new ReplacementConfirmation(UnsavedChangesDecision.Discard);
         var navigation = new EditorNavigationService(editor, confirmation);
         var authorization = new EditorDatabaseReplacementCloseAuthorization(
@@ -257,16 +252,16 @@ public sealed class DatabaseSelectionWorkflowTests
         editor.NewEntry();
         editor.Prose = "Unsaved.";
 
-        Assert.True(await authorization.AuthorizeAsync(
+        (await authorization.AuthorizeAsync(
             owner: null,
-            TestContext.Current.CancellationToken));
-        Assert.True(authorization.IsAuthorized);
-        Assert.Equal(1, confirmation.Calls);
-        Assert.Empty(store.SavedEntries);
+            TestContext.Current.CancellationToken)).Should().BeTrue();
+        authorization.IsAuthorized.Should().BeTrue();
+        confirmation.Calls.Should().Be(1);
+        store.SavedEntries.Should().BeEmpty();
 
         authorization.Revoke();
 
-        Assert.False(authorization.IsAuthorized);
+        authorization.IsAuthorized.Should().BeFalse();
     }
 
     private sealed class ReaderPicker(string? databasePath) : IDatabaseFilePicker

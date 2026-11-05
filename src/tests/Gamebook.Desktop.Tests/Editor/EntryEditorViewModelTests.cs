@@ -1,7 +1,10 @@
 using System.Collections.Immutable;
-using Gamebook.Application;
+using FluentAssertions;
 using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
 using Gamebook.Editor.ViewModels;
 using Xunit.Sdk;
 
@@ -17,19 +20,19 @@ public sealed class EntryEditorViewModelTests
         var otherScene = CreateEntry("Act A", "Chapter 1", "Scene West", "1", "Other scene.");
         var store = new FakeGamebookStore(populated, placeholder, otherScene);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
 
         await viewModel.RefreshAsync(TestContext.Current.CancellationToken);
 
-        var act = Assert.Single(viewModel.Acts);
-        Assert.Equal("Act A", act.Label);
-        var chapter = Assert.Single(act.Children);
-        Assert.Equal("Chapter 1", chapter.Label);
-        Assert.Equal(["Scene East", "Scene West"], chapter.Children.Select(node => node.Label).ToArray());
+        var act = viewModel.Acts.Should().ContainSingle().Which;
+        act.Label.Should().Be("Act A");
+        var chapter = act.Children.Should().ContainSingle().Which;
+        chapter.Label.Should().Be("Chapter 1");
+        chapter.Children.Select(node => node.Label).ToArray().Should().Equal(["Scene East", "Scene West"]);
         var eastEntries = chapter.Children[0].Children;
-        Assert.Equal(["2A", "2B"], eastEntries.Select(node => node.Label).ToArray());
-        Assert.False(eastEntries[0].IsPlaceholder);
-        Assert.True(eastEntries[1].IsPlaceholder);
+        eastEntries.Select(node => node.Label).ToArray().Should().Equal(["2A", "2B"]);
+        eastEntries[0].IsPlaceholder.Should().BeFalse();
+        eastEntries[1].IsPlaceholder.Should().BeTrue();
     }
 
     [Fact]
@@ -44,18 +47,18 @@ public sealed class EntryEditorViewModelTests
             "Second paragraph.");
         var store = new FakeGamebookStore(entry);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
 
         await viewModel.SelectEntryAsync(entry.Id, TestContext.Current.CancellationToken);
 
-        Assert.Equal(entry.Id, viewModel.SelectedEntryId);
-        Assert.True(editor.IsExistingEntry);
-        Assert.True(editor.IsIdentityReadOnly);
-        Assert.Equal("Act A", editor.Act);
-        Assert.Equal("Chapter 1", editor.Chapter);
-        Assert.Equal("Scene East", editor.Scene);
-        Assert.Equal("2A", editor.Code);
-        Assert.Equal("First paragraph.\n\nSecond paragraph.", editor.Prose);
+        viewModel.SelectedEntryId.Should().Be(entry.Id);
+        editor.IsExistingEntry.Should().BeTrue();
+        editor.IsIdentityReadOnly.Should().BeTrue();
+        editor.Act.Should().Be("Act A");
+        editor.Chapter.Should().Be("Chapter 1");
+        editor.Scene.Should().Be("Scene East");
+        editor.Code.Should().Be("2A");
+        editor.Prose.Should().Be("First paragraph.\n\nSecond paragraph.");
     }
 
     [Fact]
@@ -63,18 +66,18 @@ public sealed class EntryEditorViewModelTests
     {
         var store = new FakeGamebookStore(CreateEntry("Act A", "Chapter 1", "Scene East", "2A", "Saved."));
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
 
         viewModel.NewEntry();
 
-        Assert.Null(viewModel.SelectedEntryId);
-        Assert.False(editor.IsExistingEntry);
-        Assert.False(editor.IsIdentityReadOnly);
-        Assert.Equal(string.Empty, editor.Act);
-        Assert.Equal(string.Empty, editor.Chapter);
-        Assert.Equal(string.Empty, editor.Scene);
-        Assert.Equal(string.Empty, editor.Code);
-        Assert.Equal(string.Empty, editor.Prose);
+        viewModel.SelectedEntryId.Should().BeNull();
+        editor.IsExistingEntry.Should().BeFalse();
+        editor.IsIdentityReadOnly.Should().BeFalse();
+        editor.Act.Should().Be(string.Empty);
+        editor.Chapter.Should().Be(string.Empty);
+        editor.Scene.Should().Be(string.Empty);
+        editor.Code.Should().Be(string.Empty);
+        editor.Prose.Should().Be(string.Empty);
     }
 
     [Fact]
@@ -82,15 +85,15 @@ public sealed class EntryEditorViewModelTests
     {
         var store = new FakeGamebookStore();
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
 
         viewModel.NewEntry();
 
-        Assert.False(editor.HasUnsavedChanges);
+        editor.HasUnsavedChanges.Should().BeFalse();
 
         editor.Prose = "Draft prose.";
 
-        Assert.True(editor.HasUnsavedChanges);
+        editor.HasUnsavedChanges.Should().BeTrue();
     }
 
     [Fact]
@@ -98,7 +101,7 @@ public sealed class EntryEditorViewModelTests
     {
         var store = new FakeGamebookStore();
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         viewModel.NewEntry();
         editor.Act = "Act A";
         editor.Chapter = "Chapter 1";
@@ -108,15 +111,15 @@ public sealed class EntryEditorViewModelTests
 
         var saved = await viewModel.SaveAsync(TestContext.Current.CancellationToken);
 
-        Assert.True(saved);
-        var entry = Assert.Single(store.SavedEntries);
-        Assert.Equal(CreateEntryId("Act A", "Chapter 1", "Scene East", "2A"), entry.Id);
-        Assert.Equal(["First paragraph.", "Second paragraph."], entry.Paragraphs.Select(paragraph => paragraph.Text).ToArray());
-        Assert.True(editor.IsExistingEntry);
-        Assert.True(editor.IsIdentityReadOnly);
-        Assert.Equal(entry.Id, viewModel.SelectedEntryId);
-        var scene = Assert.Single(Assert.Single(Assert.Single(viewModel.Acts).Children).Children);
-        Assert.Equal("2A", Assert.Single(scene.Children).Label);
+        saved.Should().BeTrue();
+        var entry = store.SavedEntries.Should().ContainSingle().Which;
+        entry.Id.Should().Be(CreateEntryId("Act A", "Chapter 1", "Scene East", "2A"));
+        entry.Paragraphs.Select(paragraph => paragraph.Text).ToArray().Should().Equal(["First paragraph.", "Second paragraph."]);
+        editor.IsExistingEntry.Should().BeTrue();
+        editor.IsIdentityReadOnly.Should().BeTrue();
+        viewModel.SelectedEntryId.Should().Be(entry.Id);
+        var scene = viewModel.Acts.Should().ContainSingle().Which.Children.Should().ContainSingle().Which.Children.Should().ContainSingle().Which;
+        scene.Children.Should().ContainSingle().Which.Label.Should().Be("2A");
     }
 
     [Fact]
@@ -126,33 +129,28 @@ public sealed class EntryEditorViewModelTests
         var secondTarget = CreateEntryId("Act B", "Chapter 3", "Scene North", "9");
         var entry = new Entry(
             CreateEntryId("Act A", "Chapter 1", "Scene East", "2A"),
-            ImmutableArray.Create(new Paragraph("Original prose.")),
-            ImmutableArray.Create(
+            [new Paragraph("Original prose.")],
+            [
                 new Choice("Open the door", firstTarget),
-                new Choice("Take the stairs", secondTarget)));
+                new Choice("Take the stairs", secondTarget)
+            ]);
         var store = new FakeGamebookStore(entry);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
 
         await viewModel.SelectEntryAsync(entry.Id, TestContext.Current.CancellationToken);
         editor.Prose = "Revised prose.";
 
         var saved = await viewModel.SaveAsync(TestContext.Current.CancellationToken);
 
-        Assert.True(saved);
-        var persisted = Assert.Single(store.SavedEntries);
-        Assert.Equal(
-            ["Open the door", "Take the stairs"],
-            persisted.Choices.Select(choice => choice.Text).ToArray());
-        Assert.Equal(
-            [firstTarget, secondTarget],
-            persisted.Choices.Select(choice => choice.Target).ToArray());
+        saved.Should().BeTrue();
+        var persisted = store.SavedEntries.Should().ContainSingle().Which;
+        persisted.Choices.Select(choice => choice.Text).ToArray().Should().Equal(["Open the door", "Take the stairs"]);
+        persisted.Choices.Select(choice => choice.Target).ToArray().Should().Equal([firstTarget, secondTarget]);
         var reloaded = await store.LoadEntry(entry.Id, TestContext.Current.CancellationToken);
-        Assert.Equal(
-            [firstTarget, secondTarget],
-            reloaded.Match(
+        reloaded.Match(
                 onSuccess: static value => value.Choices.Select(choice => choice.Target).ToArray(),
-                onFailure: error => throw new XunitException(error.ToString())));
+                onFailure: error => throw new XunitException(error.ToString())).Should().Equal([firstTarget, secondTarget]);
     }
 
     [Fact]
@@ -160,10 +158,10 @@ public sealed class EntryEditorViewModelTests
     {
         var store = new FakeGamebookStore
         {
-            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked"))
+            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked")),
         };
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         viewModel.NewEntry();
         editor.Act = "Act A";
         editor.Chapter = "Chapter 1";
@@ -173,10 +171,10 @@ public sealed class EntryEditorViewModelTests
 
         var saved = await viewModel.SaveAsync(TestContext.Current.CancellationToken);
 
-        Assert.False(saved);
-        Assert.False(editor.IsExistingEntry);
-        Assert.Contains("disk is locked", editor.ErrorMessage);
-        Assert.Empty(viewModel.Acts);
+        saved.Should().BeFalse();
+        editor.IsExistingEntry.Should().BeFalse();
+        editor.ErrorMessage.Should().Contain("disk is locked");
+        viewModel.Acts.Should().BeEmpty();
     }
 
     [Fact]
@@ -186,14 +184,14 @@ public sealed class EntryEditorViewModelTests
         var other = CreateEntry("Act A", "Chapter 1", "Scene East", "2B", "Other.");
         var store = new FakeGamebookStore(selected, other);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         await viewModel.SelectEntryAsync(selected.Id, TestContext.Current.CancellationToken);
         store.Replace(CreateEntry("Act A", "Chapter 1", "Scene East", "2A", "After refresh."), other);
 
         await viewModel.RefreshAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(selected.Id, viewModel.SelectedEntryId);
-        Assert.Equal("After refresh.", editor.Prose);
+        viewModel.SelectedEntryId.Should().Be(selected.Id);
+        editor.Prose.Should().Be("After refresh.");
     }
 
     [Fact]
@@ -202,7 +200,7 @@ public sealed class EntryEditorViewModelTests
         var store = new FakeGamebookStore(
             CreateEntry("Act A", "Chapter 1", "Scene East", "2A", "Existing entry."));
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         viewModel.NewEntry();
         editor.Act = "Act B";
         editor.Chapter = "Chapter 2";
@@ -212,14 +210,14 @@ public sealed class EntryEditorViewModelTests
 
         await viewModel.RefreshAsync(TestContext.Current.CancellationToken);
 
-        Assert.Null(viewModel.SelectedEntryId);
-        Assert.False(editor.IsExistingEntry);
-        Assert.Equal(string.Empty, editor.Act);
-        Assert.Equal(string.Empty, editor.Chapter);
-        Assert.Equal(string.Empty, editor.Scene);
-        Assert.Equal(string.Empty, editor.Code);
-        Assert.Equal(string.Empty, editor.Prose);
-        Assert.False(editor.IsDirty);
+        viewModel.SelectedEntryId.Should().BeNull();
+        editor.IsExistingEntry.Should().BeFalse();
+        editor.Act.Should().Be(string.Empty);
+        editor.Chapter.Should().Be(string.Empty);
+        editor.Scene.Should().Be(string.Empty);
+        editor.Code.Should().Be(string.Empty);
+        editor.Prose.Should().Be(string.Empty);
+        editor.IsDirty.Should().BeFalse();
     }
 
     [Fact]
@@ -230,7 +228,7 @@ public sealed class EntryEditorViewModelTests
         var store = new FakeGamebookStore(first, second);
         store.DelayLoad(first.Id);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
 
         var firstSelection = viewModel.SelectEntryAsync(first.Id, TestContext.Current.CancellationToken);
         await store.WaitForDelayedLoadToStartAsync(TestContext.Current.CancellationToken);
@@ -239,8 +237,8 @@ public sealed class EntryEditorViewModelTests
         store.ReleaseDelayedLoad();
         await firstSelection;
 
-        Assert.Equal(second.Id, viewModel.SelectedEntryId);
-        Assert.Equal("Second entry.", editor.Prose);
+        viewModel.SelectedEntryId.Should().Be(second.Id);
+        editor.Prose.Should().Be("Second entry.");
     }
 
     [Fact]
@@ -250,7 +248,7 @@ public sealed class EntryEditorViewModelTests
         var second = CreateEntry("Act A", "Chapter 1", "Scene East", "2B", "Second entry.");
         var store = new FakeGamebookStore(first, second);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         await viewModel.SelectEntryAsync(first.Id, TestContext.Current.CancellationToken);
         store.DelayLoad(second.Id);
 
@@ -261,8 +259,8 @@ public sealed class EntryEditorViewModelTests
         store.ReleaseDelayedLoad();
         await secondSelection;
 
-        Assert.Equal(second.Id, viewModel.SelectedEntryId);
-        Assert.Equal("Second entry.", editor.Prose);
+        viewModel.SelectedEntryId.Should().Be(second.Id);
+        editor.Prose.Should().Be("Second entry.");
     }
 
     [Fact]
@@ -271,7 +269,7 @@ public sealed class EntryEditorViewModelTests
         var existing = CreateEntry("Act A", "Chapter 1", "Scene East", "2A", "Existing entry.");
         var store = new FakeGamebookStore(existing);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         await viewModel.RefreshAsync(TestContext.Current.CancellationToken);
         store.DelayNextEntriesLoad();
 
@@ -285,16 +283,16 @@ public sealed class EntryEditorViewModelTests
         editor.Code = "2B";
         editor.Prose = "Newly saved entry.";
 
-        Assert.True(await viewModel.SaveAsync(TestContext.Current.CancellationToken));
+        (await viewModel.SaveAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
         var savedId = CreateEntryId("Act A", "Chapter 1", "Scene East", "2B");
-        Assert.Equal(savedId, viewModel.SelectedEntryId);
-        Assert.Equal(["2A", "2B"], GetEntryCodes(viewModel).ToArray());
+        viewModel.SelectedEntryId.Should().Be(savedId);
+        GetEntryCodes(viewModel).ToArray().Should().Equal(["2A", "2B"]);
 
         store.ReleaseDelayedEntriesLoad();
         await olderRefresh;
 
-        Assert.Equal(savedId, viewModel.SelectedEntryId);
-        Assert.Equal(["2A", "2B"], GetEntryCodes(viewModel).ToArray());
+        viewModel.SelectedEntryId.Should().Be(savedId);
+        GetEntryCodes(viewModel).ToArray().Should().Equal(["2A", "2B"]);
     }
 
     [Fact]
@@ -304,7 +302,7 @@ public sealed class EntryEditorViewModelTests
         var second = CreateEntry("Act A", "Chapter 1", "Scene East", "2B", "Second entry.");
         var store = new FakeGamebookStore(first, second);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         await viewModel.SelectEntryAsync(first.Id, TestContext.Current.CancellationToken);
         editor.Prose = "Updated first entry.";
         store.DelaySave();
@@ -314,10 +312,10 @@ public sealed class EntryEditorViewModelTests
         await viewModel.SelectEntryAsync(second.Id, TestContext.Current.CancellationToken);
 
         store.ReleaseDelayedSave();
-        Assert.True(await save);
+        (await save).Should().BeTrue();
 
-        Assert.Equal(second.Id, viewModel.SelectedEntryId);
-        Assert.Equal("Second entry.", editor.Prose);
+        viewModel.SelectedEntryId.Should().Be(second.Id);
+        editor.Prose.Should().Be("Second entry.");
     }
 
     private static EntryEditorViewModel CreateEditor(FakeGamebookStore store) =>
@@ -331,10 +329,11 @@ public sealed class EntryEditorViewModelTests
         params string?[] text) =>
         new(
             CreateEntryId(act, chapter, scene, code),
-            text
-                .Where(paragraph => paragraph is not null)
-                .Select(paragraph => new Paragraph(paragraph!))
-                .ToImmutableArray(),
+            [
+                .. text
+                    .Where(paragraph => paragraph is not null)
+                    .Select(paragraph => new Paragraph(paragraph!))
+            ],
             ImmutableArray<Choice>.Empty);
 
     private static EntryId CreateEntryId(string act, string chapter, string scene, string code) =>
@@ -345,171 +344,4 @@ public sealed class EntryEditorViewModelTests
             act => act.Children.SelectMany(
                 chapter => chapter.Children.SelectMany(
                     scene => scene.Children.Select(entry => entry.Label))));
-}
-
-internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
-{
-    private readonly Dictionary<EntryId, Entry> entries = entries.ToDictionary(entry => entry.Id);
-    private readonly Dictionary<EntryId, ImmutableArray<EntryReference>> inboundReferences = [];
-    private EntryId? delayedLoadEntryId;
-    private TaskCompletionSource? delayedLoadStarted;
-    private TaskCompletionSource? delayedLoadReleased;
-    private TaskCompletionSource? delayedSaveStarted;
-    private TaskCompletionSource? delayedSaveReleased;
-    private TaskCompletionSource? delayedEntriesLoadStarted;
-    private TaskCompletionSource? delayedEntriesLoadReleased;
-    private int delayNextEntriesLoad;
-
-    public List<Entry> SavedEntries { get; } = [];
-
-    public List<EntryId> DeletedEntries { get; } = [];
-
-    public EntryId? ConfiguredStartEntryId { get; set; }
-
-    public Result<Unit, EditorError>? SaveResult { get; init; }
-
-    public void Replace(params Entry[] entries)
-    {
-        this.entries.Clear();
-
-        foreach (var entry in entries)
-        {
-            this.entries.Add(entry.Id, entry);
-        }
-    }
-
-    public void SetInboundReferences(EntryId target, params EntryReference[] references) =>
-        inboundReferences[target] = references.ToImmutableArray();
-
-    public void DelayLoad(EntryId id)
-    {
-        delayedLoadEntryId = id;
-        delayedLoadStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        delayedLoadReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-    }
-
-    public Task WaitForDelayedLoadToStartAsync(CancellationToken ct) =>
-        (delayedLoadStarted ?? throw new InvalidOperationException("No delayed load was configured."))
-        .Task.WaitAsync(ct);
-
-    public void ReleaseDelayedLoad() =>
-        (delayedLoadReleased ?? throw new InvalidOperationException("No delayed load was configured."))
-        .TrySetResult();
-
-    public void DelayNextEntriesLoad()
-    {
-        delayedEntriesLoadStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        delayedEntriesLoadReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Volatile.Write(ref delayNextEntriesLoad, 1);
-    }
-
-    public Task WaitForDelayedEntriesLoadToStartAsync(CancellationToken ct) =>
-        (delayedEntriesLoadStarted ?? throw new InvalidOperationException("No delayed entries load was configured."))
-        .Task.WaitAsync(ct);
-
-    public void ReleaseDelayedEntriesLoad() =>
-        (delayedEntriesLoadReleased ?? throw new InvalidOperationException("No delayed entries load was configured."))
-        .TrySetResult();
-
-    public void DelaySave()
-    {
-        delayedSaveStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        delayedSaveReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-    }
-
-    public Task WaitForDelayedSaveToStartAsync(CancellationToken ct) =>
-        (delayedSaveStarted ?? throw new InvalidOperationException("No delayed save was configured."))
-        .Task.WaitAsync(ct);
-
-    public void ReleaseDelayedSave() =>
-        (delayedSaveReleased ?? throw new InvalidOperationException("No delayed save was configured."))
-        .TrySetResult();
-
-    public async Task<Result<Entry, EditorError>> LoadEntry(EntryId id, CancellationToken ct)
-    {
-        if (this.delayedLoadEntryId is EntryId delayedLoadEntryId && id == delayedLoadEntryId)
-        {
-            delayedLoadStarted!.TrySetResult();
-            await delayedLoadReleased!.Task.WaitAsync(ct);
-        }
-
-        return
-            entries.TryGetValue(id, out var entry)
-                ? Result<Entry, EditorError>.Success(entry)
-                : Result<Entry, EditorError>.Failure(new EntryDoesNotExist(id));
-    }
-
-    public Task<Result<ImmutableArray<EntryId>, EditorError>> GetEntryIds(CancellationToken ct) =>
-        Task.FromResult(Result<ImmutableArray<EntryId>, EditorError>.Success(entries.Keys.ToImmutableArray()));
-
-    public Task<Result<Unit, EditorError>> CreateEntryIfAbsent(Entry entry, CancellationToken ct)
-    {
-        entries.TryAdd(entry.Id, entry);
-        return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
-    }
-
-    public async Task<Result<Unit, EditorError>> SaveEntry(Entry entry, CancellationToken ct)
-    {
-        SavedEntries.Add(entry);
-
-        if (delayedSaveStarted is not null && delayedSaveReleased is not null)
-        {
-            delayedSaveStarted.TrySetResult();
-            await delayedSaveReleased.Task.WaitAsync(ct);
-        }
-
-        if (SaveResult is { } result)
-        {
-            return result;
-        }
-
-        entries[entry.Id] = entry;
-        return Result<Unit, EditorError>.Success(Unit.Value);
-    }
-
-    public Task<Result<Unit, EditorError>> DeleteEntry(EntryId id, CancellationToken ct)
-    {
-        if (inboundReferences.TryGetValue(id, out var references) && !references.IsEmpty)
-        {
-            return Task.FromResult(
-                Result<Unit, EditorError>.Failure(new EntryHasInboundReferences(id, references)));
-        }
-
-        if (ConfiguredStartEntryId == id)
-        {
-            return Task.FromResult(
-                Result<Unit, EditorError>.Failure(new EntryIsConfiguredStart(id)));
-        }
-
-        if (!entries.Remove(id))
-        {
-            return Task.FromResult(
-                Result<Unit, EditorError>.Failure(new EntryDoesNotExist(id)));
-        }
-
-        DeletedEntries.Add(id);
-        return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
-    }
-
-    public async Task<Result<ImmutableArray<Entry>, EditorError>> LoadEntries(CancellationToken ct)
-    {
-        var entries = this.entries.Values.ToImmutableArray();
-
-        if (Interlocked.Exchange(ref delayNextEntriesLoad, 0) != 0)
-        {
-            delayedEntriesLoadStarted!.TrySetResult();
-            await delayedEntriesLoadReleased!.Task.WaitAsync(ct);
-        }
-
-        return Result<ImmutableArray<Entry>, EditorError>.Success(entries);
-    }
-}
-
-internal sealed class FakeStartEntryStore : IGamebookStartEntryStore
-{
-    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken ct) =>
-        Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(Option<EntryId>.None()));
-
-    public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken ct) =>
-        Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(startEntryId));
 }

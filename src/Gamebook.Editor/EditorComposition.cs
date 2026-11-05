@@ -42,6 +42,7 @@ public static class EditorComposition
         services.AddTransient<GamebookDatabaseValidator>();
         services.AddTransient<GamebookDatabaseCreator>();
         services.AddSingleton<EntryEditorViewModel>();
+        services.AddSingleton<CharactersViewModel>();
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<EditorNavigationService>();
         services.AddTransient<IDialogService, DialogService>();
@@ -53,7 +54,7 @@ public static class EditorComposition
         return services.BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateOnBuild = true,
-            ValidateScopes = true
+            ValidateScopes = true,
         });
     }
 
@@ -124,13 +125,13 @@ public static class EditorComposition
             Width = 440,
             Height = 220,
             CanResize = false,
-            WindowStartupLocation = WindowStartupLocation.CenterScreen
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
         };
         var closeButton = new Button
         {
             Content = "Close",
             IsDefault = true,
-            MinWidth = 96
+            MinWidth = 96,
         };
         closeButton.Click += (_, _) => window.Close();
 
@@ -143,47 +144,22 @@ public static class EditorComposition
                 new TextBlock
                 {
                     Text = "The editor could not start.",
-                    FontWeight = FontWeight.SemiBold
+                    FontWeight = FontWeight.SemiBold,
                 },
                 new TextBlock
                 {
                     Text = message,
-                    TextWrapping = TextWrapping.Wrap
+                    TextWrapping = TextWrapping.Wrap,
                 },
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
                     HorizontalAlignment = HorizontalAlignment.Right,
-                    Children = { closeButton }
-                }
-            }
+                    Children = { closeButton },
+                },
+            },
         };
 
         return window;
-    }
-}
-
-public sealed record EditorStartupResult<TWindow>(
-    ServiceProvider? ServiceProvider,
-    ServiceProviderHost? ServiceProviderHost,
-    TWindow? Window,
-    string? FailureMessage)
-{
-    public bool Succeeded => ServiceProviderHost is not null;
-
-    public static EditorStartupResult<TWindow> Success(
-        ServiceProvider serviceProvider,
-        ServiceProviderHost serviceProviderHost,
-        TWindow window)
-    {
-        ArgumentNullException.ThrowIfNull(serviceProvider);
-        ArgumentNullException.ThrowIfNull(serviceProviderHost);
-        return new EditorStartupResult<TWindow>(serviceProvider, serviceProviderHost, window, null);
-    }
-
-    public static EditorStartupResult<TWindow> Failure(string message)
-    {
-        ArgumentNullException.ThrowIfNull(message);
-        return new EditorStartupResult<TWindow>(null, null, default, message);
     }
 }

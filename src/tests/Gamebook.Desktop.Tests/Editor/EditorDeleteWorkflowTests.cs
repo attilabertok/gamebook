@@ -3,9 +3,10 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using FluentAssertions;
 using Gamebook.Application.Authoring;
 using Gamebook.Domain;
-using Gamebook.Editor;
+using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;
@@ -24,13 +25,13 @@ public sealed class EditorDeleteWorkflowTests
         ClickDelete(workflow.Window);
         await workflow.Dialog.DeleteConfirmationRequested.WaitAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(["Updated."], Assert.Single(workflow.Store.SavedEntries).Paragraphs.Select(paragraph => paragraph.Text));
-        Assert.Empty(workflow.Store.DeletedEntries);
+        workflow.Store.SavedEntries.Should().ContainSingle().Which.Paragraphs.Select(paragraph => paragraph.Text).Should().Equal(["Updated."]);
+        workflow.Store.DeletedEntries.Should().BeEmpty();
 
         workflow.Dialog.CompleteDeleteConfirmation(true);
         await workflow.Lifetime.WaitForTrackedOperationAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal([workflow.Entry.Id], workflow.Store.DeletedEntries);
+        workflow.Store.DeletedEntries.Should().Equal([workflow.Entry.Id]);
     }
 
     [AvaloniaFact]
@@ -41,14 +42,14 @@ public sealed class EditorDeleteWorkflowTests
         ClickDelete(workflow.Window);
         await workflow.Dialog.DeleteConfirmationRequested.WaitAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal("Original.", workflow.Editor.Prose);
-        Assert.Empty(workflow.Store.SavedEntries);
-        Assert.Empty(workflow.Store.DeletedEntries);
+        workflow.Editor.Prose.Should().Be("Original.");
+        workflow.Store.SavedEntries.Should().BeEmpty();
+        workflow.Store.DeletedEntries.Should().BeEmpty();
 
         workflow.Dialog.CompleteDeleteConfirmation(true);
         await workflow.Lifetime.WaitForTrackedOperationAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal([workflow.Entry.Id], workflow.Store.DeletedEntries);
+        workflow.Store.DeletedEntries.Should().Equal([workflow.Entry.Id]);
     }
 
     [AvaloniaFact]
@@ -59,12 +60,12 @@ public sealed class EditorDeleteWorkflowTests
         ClickDelete(workflow.Window);
         await workflow.Lifetime.WaitForTrackedOperationAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(1, workflow.DraftConfirmation.Calls);
-        Assert.Equal(0, workflow.Dialog.DeleteConfirmationCalls);
-        Assert.Equal("Updated.", workflow.Editor.Prose);
-        Assert.True(workflow.Editor.IsDirty);
-        Assert.Empty(workflow.Store.SavedEntries);
-        Assert.Empty(workflow.Store.DeletedEntries);
+        workflow.DraftConfirmation.Calls.Should().Be(1);
+        workflow.Dialog.DeleteConfirmationCalls.Should().Be(0);
+        workflow.Editor.Prose.Should().Be("Updated.");
+        workflow.Editor.IsDirty.Should().BeTrue();
+        workflow.Store.SavedEntries.Should().BeEmpty();
+        workflow.Store.DeletedEntries.Should().BeEmpty();
     }
 
     [AvaloniaFact]
@@ -80,9 +81,9 @@ public sealed class EditorDeleteWorkflowTests
         workflow.Dialog.CompleteDeleteConfirmation(false);
         await workflow.Lifetime.WaitForTrackedOperationAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(1, workflow.Dialog.DeleteConfirmationCalls);
-        Assert.Empty(workflow.Store.DeletedEntries);
-        Assert.Equal(entry.Id, workflow.ViewModel.SelectedEntryId);
+        workflow.Dialog.DeleteConfirmationCalls.Should().Be(1);
+        workflow.Store.DeletedEntries.Should().BeEmpty();
+        workflow.ViewModel.SelectedEntryId.Should().Be(entry.Id);
     }
 
     [AvaloniaFact]
@@ -101,10 +102,10 @@ public sealed class EditorDeleteWorkflowTests
         workflow.Dialog.CompleteDeleteConfirmation(true);
         await workflow.Lifetime.WaitForTrackedOperationAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(1, workflow.Dialog.InboundReferencesCalls);
-        Assert.Empty(workflow.Store.DeletedEntries);
-        Assert.Equal(target.Id, workflow.ViewModel.SelectedEntryId);
-        Assert.Equal("Target.", workflow.Editor.Prose);
+        workflow.Dialog.InboundReferencesCalls.Should().Be(1);
+        workflow.Store.DeletedEntries.Should().BeEmpty();
+        workflow.ViewModel.SelectedEntryId.Should().Be(target.Id);
+        workflow.Editor.Prose.Should().Be("Target.");
     }
 
     private static async Task<DeleteWorkflow> CreateDirtyDeleteWorkflowAsync(UnsavedChangesDecision decision)
@@ -124,7 +125,7 @@ public sealed class EditorDeleteWorkflowTests
         var editor = new EntryEditorViewModel(
             new EditorAuthoringService(store, new FakeStartEntryStore()),
             store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var dialog = new WorkflowDialogService();
         var lifetime = new RecordingWindowOperationLifetime();
         var navigation = new EditorNavigationService(editor, draftConfirmation);
@@ -202,6 +203,7 @@ public sealed class EditorDeleteWorkflowTests
     {
         private readonly TaskCompletionSource deleteConfirmationRequested =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         private readonly TaskCompletionSource<bool> deleteConfirmation =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 

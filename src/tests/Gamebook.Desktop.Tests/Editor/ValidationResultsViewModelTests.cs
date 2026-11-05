@@ -3,10 +3,13 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using FluentAssertions;
 using Gamebook.Application;
 using Gamebook.Application.Authoring;
 using Gamebook.Domain;
-using Gamebook.Editor;
+using Gamebook.Domain.Errors;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;
@@ -37,18 +40,18 @@ public sealed class ValidationResultsViewModelTests
         var brokenTarget = results.Results[0];
         var ending = results.Results[1];
 
-        Assert.Equal(ValidationSeverity.Error, brokenTarget.Severity);
-        Assert.Equal("broken-target", brokenTarget.Code);
-        Assert.Equal("A choice points to a missing entry.", brokenTarget.Message);
-        Assert.Equal(relatedEntry, brokenTarget.EntryId);
-        Assert.Equal("Act I / Chapter 2 / Library / 4A", brokenTarget.EntryDisplayText);
-        Assert.Null(ending.EntryId);
-        Assert.False(ending.CanOpenEntry);
+        brokenTarget.Severity.Should().Be(ValidationSeverity.Error);
+        brokenTarget.Code.Should().Be("broken-target");
+        brokenTarget.Message.Should().Be("A choice points to a missing entry.");
+        brokenTarget.EntryId.Should().Be(relatedEntry);
+        brokenTarget.EntryDisplayText.Should().Be("Act I / Chapter 2 / Library / 4A");
+        ending.EntryId.Should().BeNull();
+        ending.CanOpenEntry.Should().BeFalse();
 
         results.SelectedResult = brokenTarget;
 
-        Assert.True(results.CanOpenSelectedEntry);
-        Assert.Equal(relatedEntry, results.SelectedEntryId);
+        results.CanOpenSelectedEntry.Should().BeTrue();
+        results.SelectedEntryId.Should().Be(relatedEntry);
     }
 
     [Fact]
@@ -60,7 +63,7 @@ public sealed class ValidationResultsViewModelTests
         var starts = new TrackingStartEntryStore();
         var authoring = new EditorAuthoringService(store, starts);
         var editor = new EntryEditorViewModel(authoring, store);
-        var window = new MainWindowViewModel(store, editor);
+        var window = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         TargetPickerViewModel? requestedPicker = null;
 
         var results = await window.ValidateGamebookAsync(
@@ -71,14 +74,10 @@ public sealed class ValidationResultsViewModelTests
             },
             TestContext.Current.CancellationToken);
 
-        Assert.NotNull(requestedPicker);
-        Assert.Equal(
-            [start.Id, ending.Id],
-            requestedPicker!.FilteredTargets.Select(option => option.EntryId).ToArray());
-        Assert.Equal([start.Id], starts.SavedStarts);
-        Assert.Contains(
-            results!.Results,
-            result => result.Severity == ValidationSeverity.Info
+        requestedPicker.Should().NotBeNull();
+        requestedPicker!.FilteredTargets.Select(option => option.EntryId).ToArray().Should().Equal([start.Id, ending.Id]);
+        starts.SavedStarts.Should().Equal([start.Id]);
+        results!.Results.Should().Contain(result => result.Severity == ValidationSeverity.Info
                 && result.Code == "ending"
                 && result.EntryId == ending.Id);
     }
@@ -92,7 +91,7 @@ public sealed class ValidationResultsViewModelTests
         var starts = new TrackingStartEntryStore();
         var authoring = new EditorAuthoringService(store, starts);
         var editor = new EntryEditorViewModel(authoring, store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var dialogs = new ValidationWorkflowDialogService(source.Id, target.Id);
         var lifetime = new RecordingWindowOperationLifetime();
         var confirmation = new FakeDraftConfirmationService(UnsavedChangesDecision.Discard);
@@ -117,12 +116,12 @@ public sealed class ValidationResultsViewModelTests
 
         await lifetime.WaitForTrackedOperationAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal([source.Id], starts.SavedStarts);
-        Assert.Equal(1, dialogs.StartSelectionCalls);
-        Assert.Equal(1, dialogs.ResultsCalls);
-        Assert.Equal(1, confirmation.Calls);
-        Assert.Equal(target.Id, viewModel.SelectedEntryId);
-        Assert.Equal("Target.", editor.Prose);
+        starts.SavedStarts.Should().Equal([source.Id]);
+        dialogs.StartSelectionCalls.Should().Be(1);
+        dialogs.ResultsCalls.Should().Be(1);
+        confirmation.Calls.Should().Be(1);
+        viewModel.SelectedEntryId.Should().Be(target.Id);
+        editor.Prose.Should().Be("Target.");
     }
 
     private static Entry CreateEntry(string code, string prose) =>
@@ -174,7 +173,7 @@ public sealed class ValidationResultsViewModelTests
             CancellationToken ct)
         {
             StartSelectionCalls++;
-            Assert.Contains(picker.FilteredTargets, option => option.EntryId == startEntryId);
+            picker.FilteredTargets.Should().Contain(option => option.EntryId == startEntryId);
             return Task.FromResult<EntryId?>(startEntryId);
         }
 
@@ -184,9 +183,7 @@ public sealed class ValidationResultsViewModelTests
             CancellationToken ct)
         {
             ResultsCalls++;
-            Assert.Contains(
-                results.Results,
-                result => result.Severity == ValidationSeverity.Info
+            results.Results.Should().Contain(result => result.Severity == ValidationSeverity.Info
                     && result.Code == "ending"
                     && result.EntryId == entryToOpen);
             return Task.FromResult<EntryId?>(entryToOpen);

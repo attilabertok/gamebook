@@ -1,5 +1,9 @@
+using FluentAssertions;
 using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 
@@ -15,11 +19,11 @@ public sealed class EditorNavigationTests
         editor.NewEntry();
         editor.Prose = "Draft prose.";
 
-        Assert.True(editor.IsDirty);
+        editor.IsDirty.Should().BeTrue();
 
         editor.Prose = string.Empty;
 
-        Assert.False(editor.IsDirty);
+        editor.IsDirty.Should().BeFalse();
     }
 
     [Fact]
@@ -29,7 +33,7 @@ public sealed class EditorNavigationTests
         var second = CreateEntry("2B", "Second.");
         var store = new FakeGamebookStore(first, second);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var confirmation = new FakeDraftConfirmationService(UnsavedChangesDecision.Save);
         var navigation = new EditorNavigationService(editor, confirmation);
         await viewModel.SelectEntryAsync(first.Id, TestContext.Current.CancellationToken);
@@ -42,11 +46,11 @@ public sealed class EditorNavigationTests
             owner: null,
             TestContext.Current.CancellationToken);
 
-        Assert.True(navigated);
-        Assert.Equal(second.Id, viewModel.SelectedEntryId);
-        Assert.Equal("Second.", editor.Prose);
-        Assert.Equal(["Updated."], Assert.Single(store.SavedEntries).Paragraphs.Select(paragraph => paragraph.Text));
-        Assert.Equal(1, confirmation.Calls);
+        navigated.Should().BeTrue();
+        viewModel.SelectedEntryId.Should().Be(second.Id);
+        editor.Prose.Should().Be("Second.");
+        store.SavedEntries.Should().ContainSingle().Which.Paragraphs.Select(paragraph => paragraph.Text).Should().Equal(["Updated."]);
+        confirmation.Calls.Should().Be(1);
     }
 
     [Fact]
@@ -56,10 +60,10 @@ public sealed class EditorNavigationTests
         var second = CreateEntry("2B", "Second.");
         var store = new FakeGamebookStore(first, second)
         {
-            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked"))
+            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked")),
         };
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(
             editor,
             new FakeDraftConfirmationService(UnsavedChangesDecision.Save));
@@ -73,10 +77,10 @@ public sealed class EditorNavigationTests
             owner: null,
             TestContext.Current.CancellationToken);
 
-        Assert.False(navigated);
-        Assert.Equal(first.Id, viewModel.SelectedEntryId);
-        Assert.Equal("Updated.", editor.Prose);
-        Assert.True(editor.IsDirty);
+        navigated.Should().BeFalse();
+        viewModel.SelectedEntryId.Should().Be(first.Id);
+        editor.Prose.Should().Be("Updated.");
+        editor.IsDirty.Should().BeTrue();
     }
 
     [Fact]
@@ -86,7 +90,7 @@ public sealed class EditorNavigationTests
         var second = CreateEntry("2B", "Second.");
         var store = new FakeGamebookStore(first, second);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(
             editor,
             new FakeDraftConfirmationService(UnsavedChangesDecision.Discard));
@@ -100,11 +104,11 @@ public sealed class EditorNavigationTests
             owner: null,
             TestContext.Current.CancellationToken);
 
-        Assert.True(navigated);
-        Assert.Equal(second.Id, viewModel.SelectedEntryId);
-        Assert.Equal("Second.", editor.Prose);
-        Assert.False(editor.IsDirty);
-        Assert.Empty(store.SavedEntries);
+        navigated.Should().BeTrue();
+        viewModel.SelectedEntryId.Should().Be(second.Id);
+        editor.Prose.Should().Be("Second.");
+        editor.IsDirty.Should().BeFalse();
+        store.SavedEntries.Should().BeEmpty();
     }
 
     [Fact]
@@ -115,7 +119,7 @@ public sealed class EditorNavigationTests
         var store = new FakeGamebookStore(first, second);
         store.DelayLoad(second.Id);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(
             editor,
             new FakeDraftConfirmationService(UnsavedChangesDecision.Discard));
@@ -132,14 +136,14 @@ public sealed class EditorNavigationTests
 
         editor.Prose = "Late edit.";
 
-        Assert.Equal("Unsaved.", editor.Prose);
+        editor.Prose.Should().Be("Unsaved.");
 
         store.ReleaseDelayedLoad();
 
-        Assert.True(await navigationTask);
-        Assert.Equal(second.Id, viewModel.SelectedEntryId);
-        Assert.Equal("Second.", editor.Prose);
-        Assert.False(editor.IsDirty);
+        (await navigationTask).Should().BeTrue();
+        viewModel.SelectedEntryId.Should().Be(second.Id);
+        editor.Prose.Should().Be("Second.");
+        editor.IsDirty.Should().BeFalse();
     }
 
     [Fact]
@@ -149,7 +153,7 @@ public sealed class EditorNavigationTests
         var second = CreateEntry("2B", "Second.");
         var store = new FakeGamebookStore(first, second);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(
             editor,
             new FakeDraftConfirmationService(UnsavedChangesDecision.Cancel));
@@ -163,11 +167,11 @@ public sealed class EditorNavigationTests
             owner: null,
             TestContext.Current.CancellationToken);
 
-        Assert.False(navigated);
-        Assert.Equal(first.Id, viewModel.SelectedEntryId);
-        Assert.Equal("Unsaved.", editor.Prose);
-        Assert.True(editor.IsDirty);
-        Assert.Empty(store.SavedEntries);
+        navigated.Should().BeFalse();
+        viewModel.SelectedEntryId.Should().Be(first.Id);
+        editor.Prose.Should().Be("Unsaved.");
+        editor.IsDirty.Should().BeTrue();
+        store.SavedEntries.Should().BeEmpty();
     }
 
     [Fact]
@@ -176,7 +180,7 @@ public sealed class EditorNavigationTests
         var first = CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(
             editor,
             new FakeDraftConfirmationService(UnsavedChangesDecision.Discard));
@@ -193,10 +197,10 @@ public sealed class EditorNavigationTests
             owner: null,
             TestContext.Current.CancellationToken);
 
-        Assert.True(created);
-        Assert.Null(viewModel.SelectedEntryId);
-        Assert.False(editor.IsDirty);
-        Assert.Equal(string.Empty, editor.Prose);
+        created.Should().BeTrue();
+        viewModel.SelectedEntryId.Should().BeNull();
+        editor.IsDirty.Should().BeFalse();
+        editor.Prose.Should().Be(string.Empty);
     }
 
     [Fact]
@@ -205,7 +209,7 @@ public sealed class EditorNavigationTests
         var first = CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(
             editor,
             new FakeDraftConfirmationService(UnsavedChangesDecision.Save));
@@ -222,10 +226,10 @@ public sealed class EditorNavigationTests
             owner: null,
             TestContext.Current.CancellationToken);
 
-        Assert.True(created);
-        Assert.Null(viewModel.SelectedEntryId);
-        Assert.False(editor.IsDirty);
-        Assert.Equal(["Updated."], Assert.Single(store.SavedEntries).Paragraphs.Select(paragraph => paragraph.Text));
+        created.Should().BeTrue();
+        viewModel.SelectedEntryId.Should().BeNull();
+        editor.IsDirty.Should().BeFalse();
+        store.SavedEntries.Should().ContainSingle().Which.Paragraphs.Select(paragraph => paragraph.Text).Should().Equal(["Updated."]);
     }
 
     [Fact]
@@ -234,10 +238,10 @@ public sealed class EditorNavigationTests
         var first = CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first)
         {
-            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked"))
+            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked")),
         };
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(
             editor,
             new FakeDraftConfirmationService(UnsavedChangesDecision.Save));
@@ -254,10 +258,10 @@ public sealed class EditorNavigationTests
             owner: null,
             TestContext.Current.CancellationToken);
 
-        Assert.False(created);
-        Assert.Equal(first.Id, viewModel.SelectedEntryId);
-        Assert.Equal("Updated.", editor.Prose);
-        Assert.True(editor.IsDirty);
+        created.Should().BeFalse();
+        viewModel.SelectedEntryId.Should().Be(first.Id);
+        editor.Prose.Should().Be("Updated.");
+        editor.IsDirty.Should().BeTrue();
     }
 
     [Fact]
@@ -266,7 +270,7 @@ public sealed class EditorNavigationTests
         var first = CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(
             editor,
             new FakeDraftConfirmationService(UnsavedChangesDecision.Cancel));
@@ -285,12 +289,12 @@ public sealed class EditorNavigationTests
             owner: null,
             TestContext.Current.CancellationToken);
 
-        Assert.False(navigated);
-        Assert.False(created);
-        Assert.Equal(first.Id, viewModel.SelectedEntryId);
-        Assert.Equal("Unsaved.", editor.Prose);
-        Assert.True(editor.IsDirty);
-        Assert.Empty(store.SavedEntries);
+        navigated.Should().BeFalse();
+        created.Should().BeFalse();
+        viewModel.SelectedEntryId.Should().Be(first.Id);
+        editor.Prose.Should().Be("Unsaved.");
+        editor.IsDirty.Should().BeTrue();
+        store.SavedEntries.Should().BeEmpty();
     }
 
     [Fact]
@@ -299,7 +303,7 @@ public sealed class EditorNavigationTests
         var first = CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(
             editor,
             new FakeDraftConfirmationService(UnsavedChangesDecision.Save));
@@ -317,10 +321,10 @@ public sealed class EditorNavigationTests
             owner: null,
             TestContext.Current.CancellationToken);
 
-        Assert.True(reloaded);
-        Assert.Equal(1, reloadCalls);
-        Assert.False(editor.IsDirty);
-        Assert.Equal(["Updated."], Assert.Single(store.SavedEntries).Paragraphs.Select(paragraph => paragraph.Text));
+        reloaded.Should().BeTrue();
+        reloadCalls.Should().Be(1);
+        editor.IsDirty.Should().BeFalse();
+        store.SavedEntries.Should().ContainSingle().Which.Paragraphs.Select(paragraph => paragraph.Text).Should().Equal(["Updated."]);
     }
 
     [Fact]
@@ -329,10 +333,10 @@ public sealed class EditorNavigationTests
         var first = CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first)
         {
-            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked"))
+            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked")),
         };
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(
             editor,
             new FakeDraftConfirmationService(UnsavedChangesDecision.Save));
@@ -350,10 +354,10 @@ public sealed class EditorNavigationTests
             owner: null,
             TestContext.Current.CancellationToken);
 
-        Assert.False(reloaded);
-        Assert.Equal(0, reloadCalls);
-        Assert.Equal("Updated.", editor.Prose);
-        Assert.True(editor.IsDirty);
+        reloaded.Should().BeFalse();
+        reloadCalls.Should().Be(0);
+        editor.Prose.Should().Be("Updated.");
+        editor.IsDirty.Should().BeTrue();
     }
 
     [Fact]
@@ -361,7 +365,7 @@ public sealed class EditorNavigationTests
     {
         var store = new FakeGamebookStore(CreateEntry("2A", "Original."));
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(
             editor,
             new FakeDraftConfirmationService(UnsavedChangesDecision.Discard));
@@ -378,11 +382,11 @@ public sealed class EditorNavigationTests
             owner: null,
             TestContext.Current.CancellationToken);
 
-        Assert.True(reloaded);
-        Assert.Null(viewModel.SelectedEntryId);
-        Assert.Equal(string.Empty, editor.Prose);
-        Assert.False(editor.IsDirty);
-        Assert.Empty(store.SavedEntries);
+        reloaded.Should().BeTrue();
+        viewModel.SelectedEntryId.Should().BeNull();
+        editor.Prose.Should().Be(string.Empty);
+        editor.IsDirty.Should().BeFalse();
+        store.SavedEntries.Should().BeEmpty();
     }
 
     [Fact]
@@ -391,7 +395,7 @@ public sealed class EditorNavigationTests
         var first = CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(
             editor,
             new FakeDraftConfirmationService(UnsavedChangesDecision.Cancel));
@@ -409,10 +413,10 @@ public sealed class EditorNavigationTests
             owner: null,
             TestContext.Current.CancellationToken);
 
-        Assert.False(reload);
-        Assert.False(reloaded);
-        Assert.Equal("Unsaved.", editor.Prose);
-        Assert.True(editor.IsDirty);
+        reload.Should().BeFalse();
+        reloaded.Should().BeFalse();
+        editor.Prose.Should().Be("Unsaved.");
+        editor.IsDirty.Should().BeTrue();
     }
 
     [Fact]
@@ -421,7 +425,7 @@ public sealed class EditorNavigationTests
         var first = CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(
             editor,
             new FakeDraftConfirmationService(UnsavedChangesDecision.Save));
@@ -433,9 +437,9 @@ public sealed class EditorNavigationTests
             owner: null,
             TestContext.Current.CancellationToken);
 
-        Assert.True(canClose);
-        Assert.False(editor.IsDirty);
-        Assert.Equal(["Updated."], Assert.Single(store.SavedEntries).Paragraphs.Select(paragraph => paragraph.Text));
+        canClose.Should().BeTrue();
+        editor.IsDirty.Should().BeFalse();
+        store.SavedEntries.Should().ContainSingle().Which.Paragraphs.Select(paragraph => paragraph.Text).Should().Equal(["Updated."]);
     }
 
     [Fact]
@@ -444,10 +448,10 @@ public sealed class EditorNavigationTests
         var first = CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first)
         {
-            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked"))
+            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked")),
         };
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(
             editor,
             new FakeDraftConfirmationService(UnsavedChangesDecision.Save));
@@ -459,9 +463,9 @@ public sealed class EditorNavigationTests
             owner: null,
             TestContext.Current.CancellationToken);
 
-        Assert.False(canClose);
-        Assert.Equal("Updated.", editor.Prose);
-        Assert.True(editor.IsDirty);
+        canClose.Should().BeFalse();
+        editor.Prose.Should().Be("Updated.");
+        editor.IsDirty.Should().BeTrue();
     }
 
     [Fact]
@@ -479,9 +483,9 @@ public sealed class EditorNavigationTests
             owner: null,
             TestContext.Current.CancellationToken);
 
-        Assert.True(canClose);
-        Assert.Equal("Unsaved.", editor.Prose);
-        Assert.True(editor.IsDirty);
+        canClose.Should().BeTrue();
+        editor.Prose.Should().Be("Unsaved.");
+        editor.IsDirty.Should().BeTrue();
     }
 
     [Fact]
@@ -499,9 +503,9 @@ public sealed class EditorNavigationTests
             owner: null,
             TestContext.Current.CancellationToken);
 
-        Assert.False(canClose);
-        Assert.Equal("Unsaved.", editor.Prose);
-        Assert.True(editor.IsDirty);
+        canClose.Should().BeFalse();
+        editor.Prose.Should().Be("Unsaved.");
+        editor.IsDirty.Should().BeTrue();
     }
 
     [Fact]
@@ -512,7 +516,7 @@ public sealed class EditorNavigationTests
         var store = new FakeGamebookStore(first, second);
         store.DelayLoad(first.Id);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(editor, new FakeDraftConfirmationService());
 
         var firstNavigation = navigation.NavigateToAsync(
@@ -523,18 +527,18 @@ public sealed class EditorNavigationTests
             TestContext.Current.CancellationToken);
         await store.WaitForDelayedLoadToStartAsync(TestContext.Current.CancellationToken);
 
-        Assert.True(await navigation.NavigateToAsync(
+        (await navigation.NavigateToAsync(
             second.Id,
             LoadWith(viewModel),
             viewModel.SaveAsync,
             null,
-            TestContext.Current.CancellationToken));
+            TestContext.Current.CancellationToken)).Should().BeTrue();
 
         store.ReleaseDelayedLoad();
 
-        Assert.False(await firstNavigation);
-        Assert.Equal(second.Id, viewModel.SelectedEntryId);
-        Assert.False(navigation.CanGoBack);
+        (await firstNavigation).Should().BeFalse();
+        viewModel.SelectedEntryId.Should().Be(second.Id);
+        navigation.CanGoBack.Should().BeFalse();
     }
 
     [Fact]
@@ -546,27 +550,27 @@ public sealed class EditorNavigationTests
         var branch = CreateEntry("2D", "Branch.");
         var store = new FakeGamebookStore(first, second, third, branch);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(editor, new FakeDraftConfirmationService());
 
-        Assert.True(await navigation.NavigateToAsync(first.Id, LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken));
-        Assert.True(await navigation.NavigateToAsync(second.Id, LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken));
-        Assert.True(await navigation.NavigateToAsync(third.Id, LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken));
-        Assert.True(navigation.CanGoBack);
-        Assert.False(navigation.CanGoForward);
+        (await navigation.NavigateToAsync(first.Id, LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken)).Should().BeTrue();
+        (await navigation.NavigateToAsync(second.Id, LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken)).Should().BeTrue();
+        (await navigation.NavigateToAsync(third.Id, LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken)).Should().BeTrue();
+        navigation.CanGoBack.Should().BeTrue();
+        navigation.CanGoForward.Should().BeFalse();
 
-        Assert.True(await navigation.GoBackAsync(LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken));
-        Assert.Equal(second.Id, viewModel.SelectedEntryId);
-        Assert.True(navigation.CanGoForward);
+        (await navigation.GoBackAsync(LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken)).Should().BeTrue();
+        viewModel.SelectedEntryId.Should().Be(second.Id);
+        navigation.CanGoForward.Should().BeTrue();
 
-        Assert.True(await navigation.GoForwardAsync(LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken));
-        Assert.Equal(third.Id, viewModel.SelectedEntryId);
+        (await navigation.GoForwardAsync(LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken)).Should().BeTrue();
+        viewModel.SelectedEntryId.Should().Be(third.Id);
 
-        Assert.True(await navigation.GoBackAsync(LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken));
-        Assert.True(await navigation.NavigateToAsync(branch.Id, LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken));
+        (await navigation.GoBackAsync(LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken)).Should().BeTrue();
+        (await navigation.NavigateToAsync(branch.Id, LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken)).Should().BeTrue();
 
-        Assert.Equal(branch.Id, viewModel.SelectedEntryId);
-        Assert.False(navigation.CanGoForward);
+        viewModel.SelectedEntryId.Should().Be(branch.Id);
+        navigation.CanGoForward.Should().BeFalse();
     }
 
     private static Func<EntryId, CancellationToken, Task<bool>> LoadWith(MainWindowViewModel viewModel) =>

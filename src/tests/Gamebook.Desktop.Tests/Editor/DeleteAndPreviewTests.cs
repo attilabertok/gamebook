@@ -3,9 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using FluentAssertions;
 using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
-using Gamebook.Editor;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
@@ -23,15 +26,14 @@ public sealed class DeleteAndPreviewTests
         var entry = CreateEntry("2A", "Delete me.");
         var store = new FakeGamebookStore(entry);
         var editor = CreateEditor(store);
-        var window = new MainWindowViewModel(store, editor);
+        var window = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         await window.SelectEntryAsync(entry.Id, TestContext.Current.CancellationToken);
 
         var result = await editor.DeleteAsync(TestContext.Current.CancellationToken);
 
-        Assert.True(result.Match(static _ => true, static _ => false));
-        Assert.Equal([entry.Id], store.DeletedEntries);
-        Assert.IsType<EntryDoesNotExist>(
-            AssertFailure(await store.LoadEntry(entry.Id, TestContext.Current.CancellationToken)));
+        result.Match(static _ => true, static _ => false).Should().BeTrue();
+        store.DeletedEntries.Should().Equal([entry.Id]);
+        AssertFailure(await store.LoadEntry(entry.Id, TestContext.Current.CancellationToken)).Should().BeOfType<EntryDoesNotExist>();
     }
 
     [AvaloniaFact]
@@ -43,21 +45,21 @@ public sealed class DeleteAndPreviewTests
         var store = new FakeGamebookStore(target, source);
         store.SetInboundReferences(target.Id, reference);
         var editor = CreateEditor(store);
-        var window = new MainWindowViewModel(store, editor);
+        var window = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         await window.SelectEntryAsync(target.Id, TestContext.Current.CancellationToken);
 
         var result = await editor.DeleteAsync(TestContext.Current.CancellationToken);
 
-        var blocked = Assert.IsType<EntryHasInboundReferences>(AssertFailure(result));
+        var blocked = AssertFailure(result).Should().BeOfType<EntryHasInboundReferences>().Which;
         var dialog = new InboundReferencesDialog(target.Id, blocked.References);
-        var displayedReference = Assert.Single(dialog.References);
-        Assert.Equal("Act A / Chapter 1 / Scene East / 1", displayedReference.SourceEntryDisplayText);
-        Assert.Equal("Enter the library", displayedReference.ChoiceText);
+        var displayedReference = dialog.References.Should().ContainSingle().Which;
+        displayedReference.SourceEntryDisplayText.Should().Be("Act A / Chapter 1 / Scene East / 1");
+        displayedReference.ChoiceText.Should().Be("Enter the library");
 
         dialog.OpenReference(displayedReference);
 
-        Assert.Equal(source.Id, dialog.OpenedReferenceId);
-        Assert.Empty(store.DeletedEntries);
+        dialog.OpenedReferenceId.Should().Be(source.Id);
+        store.DeletedEntries.Should().BeEmpty();
     }
 
     [Fact]
@@ -66,16 +68,16 @@ public sealed class DeleteAndPreviewTests
         var start = CreateEntry("2A", "Start.");
         var store = new FakeGamebookStore(start)
         {
-            ConfiguredStartEntryId = start.Id
+            ConfiguredStartEntryId = start.Id,
         };
         var editor = CreateEditor(store);
-        var window = new MainWindowViewModel(store, editor);
+        var window = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         await window.SelectEntryAsync(start.Id, TestContext.Current.CancellationToken);
 
         var result = await editor.DeleteAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(start.Id, Assert.IsType<EntryIsConfiguredStart>(AssertFailure(result)).Id);
-        Assert.Empty(store.DeletedEntries);
+        AssertFailure(result).Should().BeOfType<EntryIsConfiguredStart>().Which.Id.Should().Be(start.Id);
+        store.DeletedEntries.Should().BeEmpty();
     }
 
     [Fact]
@@ -85,7 +87,7 @@ public sealed class DeleteAndPreviewTests
         var source = CreateEntry("2A", "Saved.");
         var store = new FakeGamebookStore(source, target);
         var editor = CreateEditor(store);
-        var window = new MainWindowViewModel(store, editor);
+        var window = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         await window.SelectEntryAsync(source.Id, TestContext.Current.CancellationToken);
         editor.Prose = "First unsaved paragraph.\n\nSecond unsaved paragraph.";
         var choice = editor.AddChoice();
@@ -94,13 +96,11 @@ public sealed class DeleteAndPreviewTests
 
         var preview = editor.CreatePreview();
 
-        Assert.Equal(
-            ["First unsaved paragraph.", "Second unsaved paragraph."],
-            preview.Paragraphs);
-        var previewChoice = Assert.Single(preview.Choices);
-        Assert.Equal("Open the door", previewChoice.Text);
-        Assert.Equal(target.Id, previewChoice.Target);
-        Assert.True(editor.IsDirty);
+        preview.Paragraphs.Should().Equal(["First unsaved paragraph.", "Second unsaved paragraph."]);
+        var previewChoice = preview.Choices.Should().ContainSingle().Which;
+        previewChoice.Text.Should().Be("Open the door");
+        previewChoice.Target.Should().Be(target.Id);
+        editor.IsDirty.Should().BeTrue();
     }
 
     [AvaloniaFact]
@@ -110,7 +110,7 @@ public sealed class DeleteAndPreviewTests
         var target = CreateEntry("2B", "Target.");
         var store = new FakeGamebookStore(source, target);
         var editor = CreateEditor(store);
-        var viewModel = new MainWindowViewModel(store, editor);
+        var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var confirmation = new FakeDraftConfirmationService(UnsavedChangesDecision.Discard);
         var navigation = new EditorNavigationService(editor, confirmation);
         var dialogs = new PreviewDialogService(target.Id);
@@ -132,9 +132,9 @@ public sealed class DeleteAndPreviewTests
             .Single(button => button.Content is "Preview")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-        Assert.Equal(target.Id, viewModel.SelectedEntryId);
-        Assert.Equal("Target.", editor.Prose);
-        Assert.Equal(1, confirmation.Calls);
+        viewModel.SelectedEntryId.Should().Be(target.Id);
+        editor.Prose.Should().Be("Target.");
+        confirmation.Calls.Should().Be(1);
     }
 
     private static EntryEditorViewModel CreateEditor(FakeGamebookStore store) =>
@@ -147,7 +147,7 @@ public sealed class DeleteAndPreviewTests
                 new ChapterId("Chapter 1"),
                 new SceneId("Scene East"),
                 new EntryCode(code)),
-            ImmutableArray.Create(new Paragraph(prose)),
+            [new Paragraph(prose)],
             ImmutableArray<Choice>.Empty);
 
     private static EditorError AssertFailure<T>(Result<T, EditorError> result) =>
@@ -193,5 +193,4 @@ public sealed class DeleteAndPreviewTests
 
         public Task ShutdownAsync() => Task.CompletedTask;
     }
-
 }
