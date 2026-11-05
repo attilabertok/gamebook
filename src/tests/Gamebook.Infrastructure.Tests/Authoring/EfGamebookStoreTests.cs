@@ -1,6 +1,10 @@
 using System.Collections.Immutable;
+using FluentAssertions;
 using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -29,15 +33,12 @@ public sealed class EfGamebookStoreTests
 
         var expected = ImmutableArray.Create(entries[3], entries[2], entries[1], entries[0]);
 
-        Assert.Equal(
-            [.. expected.Select(entry => entry.Id)],
-            AssertSuccess(await store.GetEntryIds(TestContext.Current.CancellationToken)));
-        Assert.Equal(
-            expected,
-            AssertSuccess(await store.LoadEntries(TestContext.Current.CancellationToken)));
-        Assert.Equal(
-            entries[2],
-            AssertSuccess(await store.LoadEntry(entries[2].Id, TestContext.Current.CancellationToken)));
+        AssertSuccess(await store.GetEntryIds(TestContext.Current.CancellationToken))
+            .Should().Equal([.. expected.Select(entry => entry.Id)]);
+        AssertSuccess(await store.LoadEntries(TestContext.Current.CancellationToken))
+            .Should().Equal(expected);
+        AssertSuccess(await store.LoadEntry(entries[2].Id, TestContext.Current.CancellationToken))
+            .Should().Be(entries[2]);
     }
 
     [Fact]
@@ -69,11 +70,11 @@ public sealed class EfGamebookStoreTests
 
         AssertSuccess(await store.SaveEntry(updated, TestContext.Current.CancellationToken));
 
-        Assert.Equal(updated, AssertSuccess(await store.LoadEntry(sourceId, TestContext.Current.CancellationToken)));
+        AssertSuccess(await store.LoadEntry(sourceId, TestContext.Current.CancellationToken)).Should().Be(updated);
 
         await using var context = database.CreateContext();
-        Assert.Equal(2, await context.Paragraphs.CountAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(2, await context.Choices.CountAsync(TestContext.Current.CancellationToken));
+        (await context.Paragraphs.CountAsync(TestContext.Current.CancellationToken)).Should().Be(2);
+        (await context.Choices.CountAsync(TestContext.Current.CancellationToken)).Should().Be(2);
     }
 
     [Fact]
@@ -98,8 +99,8 @@ public sealed class EfGamebookStoreTests
 
         var error = AssertFailure(result);
 
-        Assert.Equal(missingTarget, Assert.IsType<EntryDoesNotExist>(error).Id);
-        Assert.Equal(source, AssertSuccess(await store.LoadEntry(source.Id, TestContext.Current.CancellationToken)));
+        error.Should().BeOfType<EntryDoesNotExist>().Which.Id.Should().Be(missingTarget);
+        AssertSuccess(await store.LoadEntry(source.Id, TestContext.Current.CancellationToken)).Should().Be(source);
     }
 
     [Fact]
@@ -117,8 +118,8 @@ public sealed class EfGamebookStoreTests
 
         var result = await store.CreateEntryIfAbsent(placeholder, TestContext.Current.CancellationToken);
 
-        Assert.Equal(existing.Id, Assert.IsType<EntryAlreadyExists>(AssertFailure(result)).Id);
-        Assert.Equal(existing, AssertSuccess(await store.LoadEntry(existing.Id, TestContext.Current.CancellationToken)));
+        AssertFailure(result).Should().BeOfType<EntryAlreadyExists>().Which.Id.Should().Be(existing.Id);
+        AssertSuccess(await store.LoadEntry(existing.Id, TestContext.Current.CancellationToken)).Should().Be(existing);
     }
 
     [Fact]
@@ -150,16 +151,15 @@ public sealed class EfGamebookStoreTests
 
         var result = await store.DeleteEntry(target.Id, TestContext.Current.CancellationToken);
 
-        var error = Assert.IsType<EntryHasInboundReferences>(AssertFailure(result));
-        Assert.Equal(target.Id, error.Id);
-        Assert.Equal(
+        var error = AssertFailure(result).Should().BeOfType<EntryHasInboundReferences>().Which;
+        error.Id.Should().Be(target.Id);
+        error.References.Should().Equal(
             [
                 new EntryReference(firstSource.Id, "First source first choice"),
                 new EntryReference(firstSource.Id, "First source second choice"),
                 new EntryReference(secondSource.Id, "Later source")
-            ],
-            error.References);
-        Assert.Equal(target, AssertSuccess(await store.LoadEntry(target.Id, TestContext.Current.CancellationToken)));
+            ]);
+        AssertSuccess(await store.LoadEntry(target.Id, TestContext.Current.CancellationToken)).Should().Be(target);
     }
 
     [Fact]
@@ -178,15 +178,15 @@ public sealed class EfGamebookStoreTests
                 StartAct = start.Id.Act.Value,
                 StartChapter = start.Id.Chapter.Value,
                 StartScene = start.Id.Scene.Value,
-                StartEntryCode = start.Id.Code.Value
+                StartEntryCode = start.Id.Code.Value,
             });
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         var result = await store.DeleteEntry(start.Id, TestContext.Current.CancellationToken);
 
-        Assert.Equal(start.Id, Assert.IsType<EntryIsConfiguredStart>(AssertFailure(result)).Id);
-        Assert.Equal(start, AssertSuccess(await store.LoadEntry(start.Id, TestContext.Current.CancellationToken)));
+        AssertFailure(result).Should().BeOfType<EntryIsConfiguredStart>().Which.Id.Should().Be(start.Id);
+        AssertSuccess(await store.LoadEntry(start.Id, TestContext.Current.CancellationToken)).Should().Be(start);
     }
 
     [Fact]
@@ -203,11 +203,11 @@ public sealed class EfGamebookStoreTests
 
         AssertSuccess(await store.DeleteEntry(entry.Id, TestContext.Current.CancellationToken));
 
-        Assert.Equal(entry.Id, Assert.IsType<EntryDoesNotExist>(
-            AssertFailure(await store.LoadEntry(entry.Id, TestContext.Current.CancellationToken))).Id);
+        AssertFailure(await store.LoadEntry(entry.Id, TestContext.Current.CancellationToken))
+            .Should().BeOfType<EntryDoesNotExist>().Which.Id.Should().Be(entry.Id);
         await using var context = database.CreateContext();
-        Assert.Equal(0, await context.Paragraphs.CountAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(0, await context.Choices.CountAsync(TestContext.Current.CancellationToken));
+        (await context.Paragraphs.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+        (await context.Choices.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
     }
 
     [Fact]
@@ -238,8 +238,8 @@ public sealed class EfGamebookStoreTests
                 choices: [new Choice("A changed choice", target.Id)]),
             TestContext.Current.CancellationToken);
 
-        Assert.IsType<EditorDatabaseFailure>(AssertFailure(result));
-        Assert.Equal(original, AssertSuccess(await normalStore.LoadEntry(original.Id, TestContext.Current.CancellationToken)));
+        AssertFailure(result).Should().BeOfType<EditorDatabaseFailure>();
+        AssertSuccess(await normalStore.LoadEntry(original.Id, TestContext.Current.CancellationToken)).Should().Be(original);
     }
 
     [Fact]
@@ -257,8 +257,132 @@ public sealed class EfGamebookStoreTests
 
         var result = await store.LoadEntry(CreateEntryId("1"), TestContext.Current.CancellationToken);
 
-        Assert.IsType<EditorDatabaseFailure>(AssertFailure(result));
+        AssertFailure(result).Should().BeOfType<EditorDatabaseFailure>();
     }
+
+    [Fact]
+    public async Task Characters_round_trip_ordered_by_name_and_reject_case_insensitive_duplicates()
+    {
+        using var database = new SqliteTestDatabase(nameof(Characters_round_trip_ordered_by_name_and_reject_case_insensitive_duplicates));
+        await MigrateAsync(database);
+        var store = new EfGamebookStore(database.CreateFactory());
+
+        AssertSuccess(await store.AddCharacter(CreateCharacter("Bob", "#00FF00"), TestContext.Current.CancellationToken));
+        AssertSuccess(await store.AddCharacter(CreateCharacter("Ann", "#FF0000"), TestContext.Current.CancellationToken));
+        var duplicate = await store.AddCharacter(CreateCharacter("ANN", "#000000"), TestContext.Current.CancellationToken);
+
+        AssertFailure(duplicate).Should().Be(new CharacterAlreadyExists(CreateName("ann")));
+        AssertSuccess(await store.LoadCharacters(TestContext.Current.CancellationToken))
+            .Should().Equal(CreateCharacter("Ann", "#FF0000"), CreateCharacter("Bob", "#00FF00"));
+        await using var context = database.CreateContext();
+        (await context.Characters.OrderBy(character => character.Name).Select(character => character.NameColor).ToListAsync(TestContext.Current.CancellationToken))
+            .Should().Equal("#FF0000", "#00FF00");
+    }
+
+    [Fact]
+    public async Task SetCharacterColor_persists_and_reports_unknown_character()
+    {
+        using var database = new SqliteTestDatabase(nameof(SetCharacterColor_persists_and_reports_unknown_character));
+        await MigrateAsync(database);
+        var store = new EfGamebookStore(database.CreateFactory());
+        AssertSuccess(await store.AddCharacter(CreateCharacter("Ann", "#FF0000"), TestContext.Current.CancellationToken));
+
+        AssertSuccess(await store.SetCharacterColor(CreateName("ann"), NameColor.FromRgb(1, 2, 3), TestContext.Current.CancellationToken));
+        var missing = await store.SetCharacterColor(CreateName("Zed"), NameColor.Default, TestContext.Current.CancellationToken);
+
+        AssertSuccess(await store.LoadCharacters(TestContext.Current.CancellationToken))
+            .Should().Equal(CreateCharacter("Ann", "#010203"));
+        AssertFailure(missing).Should().Be(new CharacterDoesNotExist(CreateName("Zed")));
+    }
+
+    [Fact]
+    public async Task RenameCharacter_rewrites_speaker_tags_in_one_transaction_and_returns_line_count()
+    {
+        using var database = new SqliteTestDatabase(nameof(RenameCharacter_rewrites_speaker_tags_in_one_transaction_and_returns_line_count));
+        await MigrateAsync(database);
+        var store = new EfGamebookStore(database.CreateFactory());
+        var first = CreateEntry("1", [new Paragraph("[Ann]: a\n[Bob]: b"), new Paragraph("Plain [Ann]: not a tag")]);
+        var second = CreateEntry("2", [new Paragraph("[ann]: c")]);
+        AssertSuccess(await store.CreateEntryIfAbsent(first, TestContext.Current.CancellationToken));
+        AssertSuccess(await store.CreateEntryIfAbsent(second, TestContext.Current.CancellationToken));
+        AssertSuccess(await store.AddCharacter(CreateCharacter("Ann", "#FF0000"), TestContext.Current.CancellationToken));
+
+        var count = AssertSuccess(await store.RenameCharacter(CreateName("Ann"), CreateName("Anna"), TestContext.Current.CancellationToken));
+
+        count.Should().Be(2);
+        AssertSuccess(await store.LoadCharacters(TestContext.Current.CancellationToken))
+            .Should().Equal(CreateCharacter("Anna", "#FF0000"));
+        AssertSuccess(await store.LoadEntry(first.Id, TestContext.Current.CancellationToken)).Paragraphs
+            .Select(paragraph => paragraph.Text).Should().Equal("[Anna]: a\n[Bob]: b", "Plain [Ann]: not a tag");
+        AssertSuccess(await store.LoadEntry(second.Id, TestContext.Current.CancellationToken)).Paragraphs
+            .Select(paragraph => paragraph.Text).Should().Equal("[Anna]: c");
+    }
+
+    [Fact]
+    public async Task RenameCharacter_onto_existing_name_fails_without_touching_paragraphs()
+    {
+        using var database = new SqliteTestDatabase(nameof(RenameCharacter_onto_existing_name_fails_without_touching_paragraphs));
+        await MigrateAsync(database);
+        var store = new EfGamebookStore(database.CreateFactory());
+        var entry = CreateEntry("1", [new Paragraph("[Ann]: a")]);
+        AssertSuccess(await store.CreateEntryIfAbsent(entry, TestContext.Current.CancellationToken));
+        AssertSuccess(await store.AddCharacter(CreateCharacter("Ann", "#FF0000"), TestContext.Current.CancellationToken));
+        AssertSuccess(await store.AddCharacter(CreateCharacter("Bob", "#00FF00"), TestContext.Current.CancellationToken));
+
+        var result = await store.RenameCharacter(CreateName("Ann"), CreateName("BOB"), TestContext.Current.CancellationToken);
+
+        AssertFailure(result).Should().Be(new CharacterAlreadyExists(CreateName("BOB")));
+        AssertSuccess(await store.LoadEntry(entry.Id, TestContext.Current.CancellationToken)).Should().Be(entry);
+        AssertSuccess(await store.LoadCharacters(TestContext.Current.CancellationToken)).Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task RenameCharacter_allows_case_only_change_and_reports_unknown_character()
+    {
+        using var database = new SqliteTestDatabase(nameof(RenameCharacter_allows_case_only_change_and_reports_unknown_character));
+        await MigrateAsync(database);
+        var store = new EfGamebookStore(database.CreateFactory());
+        var entry = CreateEntry("1", [new Paragraph("[ann]: a")]);
+        AssertSuccess(await store.CreateEntryIfAbsent(entry, TestContext.Current.CancellationToken));
+        AssertSuccess(await store.AddCharacter(CreateCharacter("ann", "#FF0000"), TestContext.Current.CancellationToken));
+
+        var count = AssertSuccess(await store.RenameCharacter(CreateName("ann"), CreateName("Ann"), TestContext.Current.CancellationToken));
+        var missing = await store.RenameCharacter(CreateName("Zed"), CreateName("Zoe"), TestContext.Current.CancellationToken);
+
+        count.Should().Be(1);
+        AssertSuccess(await store.LoadCharacters(TestContext.Current.CancellationToken))
+            .Single().Name.Value.Should().Be("Ann");
+        AssertSuccess(await store.LoadEntry(entry.Id, TestContext.Current.CancellationToken)).Paragraphs[0].Text
+            .Should().Be("[Ann]: a");
+        AssertFailure(missing).Should().Be(new CharacterDoesNotExist(CreateName("Zed")));
+    }
+
+    [Fact]
+    public async Task DeleteCharacter_removes_row_keeps_paragraph_text_and_returns_line_count()
+    {
+        using var database = new SqliteTestDatabase(nameof(DeleteCharacter_removes_row_keeps_paragraph_text_and_returns_line_count));
+        await MigrateAsync(database);
+        var store = new EfGamebookStore(database.CreateFactory());
+        var entry = CreateEntry("1", [new Paragraph("[Ann]: a\n[Ann]: b\n[Bob]: c")]);
+        AssertSuccess(await store.CreateEntryIfAbsent(entry, TestContext.Current.CancellationToken));
+        AssertSuccess(await store.AddCharacter(CreateCharacter("Ann", "#FF0000"), TestContext.Current.CancellationToken));
+
+        AssertSuccess(await store.CountCharacterLines(CreateName("ann"), TestContext.Current.CancellationToken)).Should().Be(2);
+        AssertSuccess(await store.DeleteCharacter(CreateName("Ann"), TestContext.Current.CancellationToken)).Should().Be(2);
+        var missing = await store.DeleteCharacter(CreateName("Ann"), TestContext.Current.CancellationToken);
+
+        AssertSuccess(await store.LoadCharacters(TestContext.Current.CancellationToken)).Should().BeEmpty();
+        AssertSuccess(await store.LoadEntry(entry.Id, TestContext.Current.CancellationToken)).Should().Be(entry);
+        AssertFailure(missing).Should().Be(new CharacterDoesNotExist(CreateName("Ann")));
+    }
+
+    private static CharacterName CreateName(string value) =>
+        CharacterName.Create(value).Match(static name => name, static error => throw new Xunit.Sdk.XunitException(error.Message));
+
+    private static Character CreateCharacter(string name, string hex) =>
+        new(
+            CreateName(name),
+            NameColor.TryParse(hex).Match(static color => color, static () => throw new Xunit.Sdk.XunitException("Bad colour.")));
 
     private static async Task MigrateAsync(SqliteTestDatabase database)
     {

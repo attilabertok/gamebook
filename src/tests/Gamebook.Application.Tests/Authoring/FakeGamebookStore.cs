@@ -171,7 +171,7 @@ internal sealed class FakeGamebookStore(List<string>? operationLog = null) : IGa
 
     public Task<Result<Unit, EditorError>> AddCharacter(Character character, CancellationToken ct)
     {
-        if (Characters.Any(existing => existing.Name == character.Name))
+        if (Characters.Any(existing => existing.Name.Equals(character.Name)))
         {
             return Task.FromResult(Result<Unit, EditorError>.Failure(new CharacterAlreadyExists(character.Name)));
         }
@@ -182,7 +182,7 @@ internal sealed class FakeGamebookStore(List<string>? operationLog = null) : IGa
 
     public Task<Result<Unit, EditorError>> SetCharacterColor(CharacterName name, NameColor color, CancellationToken ct)
     {
-        var index = Characters.FindIndex(existing => existing.Name == name);
+        var index = Characters.FindIndex(existing => existing.Name.Equals(name));
         if (index < 0)
         {
             return Task.FromResult(Result<Unit, EditorError>.Failure(new CharacterDoesNotExist(name)));
@@ -194,13 +194,13 @@ internal sealed class FakeGamebookStore(List<string>? operationLog = null) : IGa
 
     public Task<Result<int, EditorError>> RenameCharacter(CharacterName from, CharacterName to, CancellationToken ct)
     {
-        var index = Characters.FindIndex(existing => existing.Name == from);
+        var index = Characters.FindIndex(existing => existing.Name.Equals(from));
         if (index < 0)
         {
             return Task.FromResult(Result<int, EditorError>.Failure(new CharacterDoesNotExist(from)));
         }
 
-        if (from != to && Characters.Any(existing => existing.Name == to))
+        if (!from.Equals(to) && Characters.Any(existing => existing.Name.Equals(to)))
         {
             return Task.FromResult(Result<int, EditorError>.Failure(new CharacterAlreadyExists(to)));
         }
@@ -225,7 +225,7 @@ internal sealed class FakeGamebookStore(List<string>? operationLog = null) : IGa
 
     public Task<Result<int, EditorError>> DeleteCharacter(CharacterName name, CancellationToken ct)
     {
-        var index = Characters.FindIndex(existing => existing.Name == name);
+        var index = Characters.FindIndex(existing => existing.Name.Equals(name));
         if (index < 0)
         {
             return Task.FromResult(Result<int, EditorError>.Failure(new CharacterDoesNotExist(name)));
