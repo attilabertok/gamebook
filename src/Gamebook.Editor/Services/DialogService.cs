@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -170,6 +171,36 @@ public sealed class DialogService : IDialogService
             }.ShowDialogAsync(owner, ct);
     }
 
+    internal static TextBlock CreateParagraphBlock(ImmutableArray<PreviewLine> lines)
+    {
+        var block = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        var inlines = block.Inlines ??= [];
+
+        for (var index = 0; index < lines.Length; index++)
+        {
+            var line = lines[index];
+            if (index > 0)
+            {
+                inlines.Add(new LineBreak());
+            }
+
+            if (line.Speaker is not null)
+            {
+                var speaker = new Run($"[{line.Speaker}]: ");
+                if (line.Color is { } color)
+                {
+                    speaker.Foreground = new SolidColorBrush(Color.FromRgb(color.R, color.G, color.B));
+                }
+
+                inlines.Add(speaker);
+            }
+
+            inlines.Add(new Run(line.Text));
+        }
+
+        return block;
+    }
+
     private static async Task<EntryId?> ShowPreviewDialogAsync(
         Window owner,
         EntryPreview preview,
@@ -192,14 +223,9 @@ public sealed class DialogService : IDialogService
             Spacing = 12,
         };
 
-        foreach (var paragraph in preview.Paragraphs)
+        foreach (var paragraph in GetParagraphLines(preview))
         {
-            content.Children.Add(
-                new TextBlock
-                {
-                    Text = paragraph,
-                    TextWrapping = TextWrapping.Wrap,
-                });
+            content.Children.Add(CreateParagraphBlock(paragraph));
         }
 
         if (!preview.Choices.IsEmpty)
@@ -255,6 +281,11 @@ public sealed class DialogService : IDialogService
             () => Dispatcher.UIThread.Post(dialog.Close),
             ct);
     }
+
+    private static IEnumerable<ImmutableArray<PreviewLine>> GetParagraphLines(EntryPreview preview) =>
+        preview.Lines.Length == preview.Paragraphs.Length
+            ? preview.Lines
+            : preview.Paragraphs.Select(paragraph => ImmutableArray.Create(new PreviewLine(null, paragraph, null)));
 
     private static Task<bool> ConfirmOnMainWindowAsync(
         string title,

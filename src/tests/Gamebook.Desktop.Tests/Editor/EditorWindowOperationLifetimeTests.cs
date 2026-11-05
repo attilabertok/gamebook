@@ -1,9 +1,11 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using FluentAssertions;
 using Gamebook.Application;
 using Gamebook.Application.Authoring;
 using Gamebook.Domain;
+using Gamebook.Domain.Ids;
 using Gamebook.Editor;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
@@ -28,7 +30,7 @@ public sealed class EditorWindowOperationLifetimeTests
 
         dialogCompletion.TrySetResult(true);
 
-        Assert.True(await result);
+        (await result).Should().BeTrue();
     }
 
     [Fact]
@@ -43,8 +45,8 @@ public sealed class EditorWindowOperationLifetimeTests
 
         dialogCompletion.TrySetException(new InvalidOperationException("Dialog failed."));
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => result);
-        Assert.Equal("Dialog failed.", exception.Message);
+        var exception = (await FluentActions.Awaiting(() => result).Should().ThrowExactlyAsync<InvalidOperationException>()).Which;
+        exception.Message.Should().Be("Dialog failed.");
     }
 
     [Fact]
@@ -61,8 +63,8 @@ public sealed class EditorWindowOperationLifetimeTests
 
         dialogCompletion.TrySetResult(null);
 
-        Assert.Null(await selection);
-        Assert.Equal(0, closeRequests);
+        (await selection).Should().BeNull();
+        closeRequests.Should().Be(0);
     }
 
     [Fact]
@@ -81,8 +83,8 @@ public sealed class EditorWindowOperationLifetimeTests
         dialogCompletion.TrySetResult(null);
         shutdown.Cancel();
 
-        Assert.Null(await selection);
-        Assert.Equal(0, closeRequests);
+        (await selection).Should().BeNull();
+        closeRequests.Should().Be(0);
     }
 
     [Fact]
@@ -105,8 +107,8 @@ public sealed class EditorWindowOperationLifetimeTests
         var shutdown = lifetime.ShutdownAsync();
 
         await shutdown.WaitAsync(TestContext.Current.CancellationToken);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pickerOperation);
-        Assert.Equal(1, closeRequests);
+        await FluentActions.Awaiting(() => pickerOperation).Should().ThrowAsync<OperationCanceledException>();
+        closeRequests.Should().Be(1);
     }
 
     [Fact]
@@ -124,12 +126,12 @@ public sealed class EditorWindowOperationLifetimeTests
 
         shutdown.Cancel();
 
-        Assert.Equal(1, closeRequests);
-        Assert.False(selection.IsCompleted);
+        closeRequests.Should().Be(1);
+        selection.IsCompleted.Should().BeFalse();
 
         dialogCompletion.TrySetResult(null);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => selection);
+        await FluentActions.Awaiting(() => selection).Should().ThrowAsync<OperationCanceledException>();
     }
 
     [AvaloniaFact]
@@ -162,17 +164,17 @@ public sealed class EditorWindowOperationLifetimeTests
 
         var shutdown = lifetime.ShutdownAsync();
 
-        Assert.NotNull(dialogOperation);
-        Assert.True(closeQueued.Task.IsCompleted);
-        Assert.False(closeExecuted.Task.IsCompleted);
-        Assert.False(dialogOperation.IsCompleted);
-        Assert.False(shutdown.IsCompleted);
+        dialogOperation.Should().NotBeNull();
+        closeQueued.Task.IsCompleted.Should().BeTrue();
+        closeExecuted.Task.IsCompleted.Should().BeFalse();
+        dialogOperation.IsCompleted.Should().BeFalse();
+        shutdown.IsCompleted.Should().BeFalse();
 
         Dispatcher.UIThread.RunJobs();
 
         await closeExecuted.Task.WaitAsync(TestContext.Current.CancellationToken);
         await shutdown.WaitAsync(TestContext.Current.CancellationToken);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pickerOperation);
+        await FluentActions.Awaiting(() => pickerOperation).Should().ThrowAsync<OperationCanceledException>();
     }
 
     [AvaloniaFact]
@@ -186,12 +188,12 @@ public sealed class EditorWindowOperationLifetimeTests
 
         var shutdown = lifetime.ShutdownAsync();
 
-        Assert.False(shutdown.IsCompleted);
+        shutdown.IsCompleted.Should().BeFalse();
 
         Dispatcher.UIThread.RunJobs();
 
         await shutdown.WaitAsync(TestContext.Current.CancellationToken);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation);
+        await FluentActions.Awaiting(() => operation).Should().ThrowAsync<OperationCanceledException>();
     }
 
     [AvaloniaFact]
@@ -203,18 +205,18 @@ public sealed class EditorWindowOperationLifetimeTests
         var operation = lifetime.TrackAsync(
             ct => new DialogService().ShowPreviewAsync(
                 owner,
-                new EntryPreview(["Preview."], []),
+                new EntryPreview(["Preview."], [], []),
                 ct));
         Dispatcher.UIThread.RunJobs();
 
         var shutdown = lifetime.ShutdownAsync();
 
-        Assert.False(shutdown.IsCompleted);
+        shutdown.IsCompleted.Should().BeFalse();
 
         Dispatcher.UIThread.RunJobs();
 
         await shutdown.WaitAsync(TestContext.Current.CancellationToken);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation);
+        await FluentActions.Awaiting(() => operation).Should().ThrowAsync<OperationCanceledException>();
         owner.Close();
     }
 
@@ -230,12 +232,12 @@ public sealed class EditorWindowOperationLifetimeTests
 
         var shutdown = lifetime.ShutdownAsync();
 
-        Assert.False(shutdown.IsCompleted);
+        shutdown.IsCompleted.Should().BeFalse();
 
         Dispatcher.UIThread.RunJobs();
 
         await shutdown.WaitAsync(TestContext.Current.CancellationToken);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation);
+        await FluentActions.Awaiting(() => operation).Should().ThrowAsync<OperationCanceledException>();
         owner.Close();
     }
 
@@ -250,13 +252,13 @@ public sealed class EditorWindowOperationLifetimeTests
         var pickerOperation = lifetime.TrackAsync(ct => dialog.ShowDialogAsync(owner, ct));
         Dispatcher.UIThread.RunJobs();
 
-        Assert.True(dialog.IsVisible);
+        dialog.IsVisible.Should().BeTrue();
 
         await lifetime.ShutdownAsync();
         Dispatcher.UIThread.RunJobs();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pickerOperation);
-        Assert.False(dialog.IsVisible);
+        await FluentActions.Awaiting(() => pickerOperation).Should().ThrowAsync<OperationCanceledException>();
+        dialog.IsVisible.Should().BeFalse();
         owner.Close();
     }
 
@@ -271,13 +273,13 @@ public sealed class EditorWindowOperationLifetimeTests
         var confirmationOperation = lifetime.TrackAsync(ct => dialog.ShowDialogAsync(owner, ct));
         Dispatcher.UIThread.RunJobs();
 
-        Assert.True(dialog.IsVisible);
+        dialog.IsVisible.Should().BeTrue();
 
         await lifetime.ShutdownAsync();
         Dispatcher.UIThread.RunJobs();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => confirmationOperation);
-        Assert.False(dialog.IsVisible);
+        await FluentActions.Awaiting(() => confirmationOperation).Should().ThrowAsync<OperationCanceledException>();
+        dialog.IsVisible.Should().BeFalse();
         owner.Close();
     }
 
@@ -304,13 +306,13 @@ public sealed class EditorWindowOperationLifetimeTests
         var inboundReferencesOperation = lifetime.TrackAsync(ct => dialog.ShowDialogAsync(owner, ct));
         Dispatcher.UIThread.RunJobs();
 
-        Assert.True(dialog.IsVisible);
+        dialog.IsVisible.Should().BeTrue();
 
         await lifetime.ShutdownAsync();
         Dispatcher.UIThread.RunJobs();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => inboundReferencesOperation);
-        Assert.False(dialog.IsVisible);
+        await FluentActions.Awaiting(() => inboundReferencesOperation).Should().ThrowAsync<OperationCanceledException>();
+        dialog.IsVisible.Should().BeFalse();
         owner.Close();
     }
 
@@ -328,8 +330,7 @@ public sealed class EditorWindowOperationLifetimeTests
             new EditorServiceProviderHost(candidateProvider, new EditorWindowOperationLifetime()));
         var validationSucceeded = false;
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => coordinator.SwitchAsync(
+        await FluentActions.Awaiting(() => coordinator.SwitchAsync(
                 _ =>
                 {
                     validationSucceeded = true;
@@ -347,14 +348,14 @@ public sealed class EditorWindowOperationLifetimeTests
                     return Task.CompletedTask;
                 },
                 root => root.Host.DisposeAsync(),
-                TestContext.Current.CancellationToken));
+                TestContext.Current.CancellationToken)).Should().ThrowExactlyAsync<InvalidOperationException>();
 
-        Assert.True(validationSucceeded);
-        Assert.Same(oldRoot, coordinator.ActiveRoot);
-        Assert.False(oldProvider.IsDisposed);
-        Assert.True(candidateProvider.IsDisposed);
-        Assert.DoesNotContain("quiesce:old", events);
-        Assert.DoesNotContain("promote:candidate", events);
+        validationSucceeded.Should().BeTrue();
+        coordinator.ActiveRoot.Should().BeSameAs(oldRoot);
+        oldProvider.IsDisposed.Should().BeFalse();
+        candidateProvider.IsDisposed.Should().BeTrue();
+        events.Should().NotContain("quiesce:old");
+        events.Should().NotContain("promote:candidate");
 
         var oldRootOperationRan = false;
         await oldLifetime.TrackAsync(
@@ -364,7 +365,7 @@ public sealed class EditorWindowOperationLifetimeTests
                 return Task.CompletedTask;
             });
 
-        Assert.True(oldRootOperationRan);
+        oldRootOperationRan.Should().BeTrue();
         await oldRoot.Host.DisposeAsync();
     }
 
@@ -377,8 +378,7 @@ public sealed class EditorWindowOperationLifetimeTests
         var oldRoot = new SessionRoot("old", new EditorServiceProviderHost(oldProvider, oldLifetime));
         var coordinator = new SessionRootSwitchCoordinator<SessionRoot>(oldRoot);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => coordinator.SwitchAsync(
+        await FluentActions.Awaiting(() => coordinator.SwitchAsync(
                 _ => Task.FromException<SessionRoot>(new InvalidOperationException("candidate failed")),
                 static (_, _) => Task.CompletedTask,
                 root => root.Host.DisposeAsync().AsTask(),
@@ -388,10 +388,10 @@ public sealed class EditorWindowOperationLifetimeTests
                     return Task.CompletedTask;
                 },
                 root => root.Host.DisposeAsync(),
-                TestContext.Current.CancellationToken));
+                TestContext.Current.CancellationToken)).Should().ThrowExactlyAsync<InvalidOperationException>();
 
-        Assert.Same(oldRoot, coordinator.ActiveRoot);
-        Assert.False(oldProvider.IsDisposed);
+        coordinator.ActiveRoot.Should().BeSameAs(oldRoot);
+        oldProvider.IsDisposed.Should().BeFalse();
 
         var saveStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var cleanupStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -434,18 +434,16 @@ public sealed class EditorWindowOperationLifetimeTests
             TestContext.Current.CancellationToken);
 
         await cleanupStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
-        Assert.False(switchTask.IsCompleted);
-        Assert.False(oldProvider.IsDisposed);
-        Assert.Equal("old", coordinator.ActiveRoot.Name);
+        switchTask.IsCompleted.Should().BeFalse();
+        oldProvider.IsDisposed.Should().BeFalse();
+        coordinator.ActiveRoot.Name.Should().Be("old");
 
         releaseCleanup.TrySetResult();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => save);
+        await FluentActions.Awaiting(() => save).Should().ThrowAsync<OperationCanceledException>();
         await switchTask;
 
-        Assert.Same(candidateRoot, coordinator.ActiveRoot);
-        Assert.Equal(
-            ["save-start", "save-cleanup-start", "save-cleanup-complete", "dispose-async", "promote:candidate"],
-            events);
+        coordinator.ActiveRoot.Should().BeSameAs(candidateRoot);
+        events.Should().Equal(["save-start", "save-cleanup-start", "save-cleanup-complete", "dispose-async", "promote:candidate"]);
 
         await candidateRoot.Host.DisposeAsync();
     }
@@ -482,15 +480,15 @@ public sealed class EditorWindowOperationLifetimeTests
         var disposal = host.DisposeAsync().AsTask();
         await cleanupStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
 
-        Assert.False(provider.IsDisposed);
-        Assert.False(disposal.IsCompleted);
+        provider.IsDisposed.Should().BeFalse();
+        disposal.IsCompleted.Should().BeFalse();
 
         releaseCleanup.TrySetResult();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation);
+        await FluentActions.Awaiting(() => operation).Should().ThrowAsync<OperationCanceledException>();
         await disposal;
 
-        Assert.True(provider.IsDisposed);
-        Assert.Equal(["dispose-async"], events);
+        provider.IsDisposed.Should().BeTrue();
+        events.Should().Equal(["dispose-async"]);
     }
 
     [Fact]
@@ -508,8 +506,8 @@ public sealed class EditorWindowOperationLifetimeTests
             },
             shutdown.Token);
 
-        Assert.False(completed);
-        Assert.Empty(dialogService.Messages);
+        completed.Should().BeFalse();
+        dialogService.Messages.Should().BeEmpty();
     }
 
     private sealed class FakeAsyncDisposableProvider(List<string> events) : IDisposable, IAsyncDisposable
@@ -535,7 +533,6 @@ public sealed class EditorWindowOperationLifetimeTests
             Messages.Add(message);
             return Task.CompletedTask;
         }
-
     }
 
     private sealed record SessionRoot(string Name, EditorServiceProviderHost Host);

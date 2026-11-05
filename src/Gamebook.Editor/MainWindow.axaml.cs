@@ -337,7 +337,7 @@ public partial class MainWindow : Window
                         {
                             targetId = await dialogService.ShowPreviewAsync(
                                 this,
-                                viewModel.EntryEditor.CreatePreview(),
+                                await viewModel.EntryEditor.CreatePreviewAsync(innerCt),
                                 innerCt);
                         },
                         ct));

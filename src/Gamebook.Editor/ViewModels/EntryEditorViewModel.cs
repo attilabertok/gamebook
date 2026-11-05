@@ -1,9 +1,14 @@
-using System.ComponentModel;
-using System.Runtime.CompilerServices;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
+using Gamebook.UI;
 
 namespace Gamebook.Editor.ViewModels;
 
@@ -11,13 +16,14 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 {
     private readonly EditorAuthoringService authoringService;
     private readonly IGamebookStore gamebookStore;
+    private readonly ObservableCollection<ChoiceDraftViewModel> choices = [];
+
     private string act = string.Empty;
     private string chapter = string.Empty;
     private string scene = string.Empty;
     private string code = string.Empty;
     private string prose = string.Empty;
     private bool suppressUnsavedChangeTracking;
-    private readonly ObservableCollection<ChoiceDraftViewModel> choices = [];
     private EntryDraftSnapshot savedDraft = EntryDraftSnapshot.Empty;
     private long loadVersion;
     private int editingLockCount;
@@ -65,6 +71,8 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         set => SetEditableProperty(ref prose, value ?? string.Empty);
     }
 
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public string ErrorMessage
     {
         get;
@@ -106,16 +114,6 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
     public bool IsEditingEnabled => Volatile.Read(ref editingLockCount) == 0;
 
     internal EditorAuthoringService AuthoringService => authoringService;
-
-    internal IDisposable DisableEditing()
-    {
-        if (Interlocked.Increment(ref editingLockCount) == 1)
-        {
-            OnPropertyChanged(nameof(IsEditingEnabled));
-        }
-
-        return new EditingLock(this);
-    }
 
     public async Task LoadAsync(EntryId id, CancellationToken ct)
     {
@@ -216,44 +214,32 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         return result;
     }
 
-    public EntryPreview CreatePreview() =>
-        new(
-            [
-                .. EntryDraftParser
-                    .ParseParagraphs(Prose)
-                    .Select(paragraph => paragraph.Text)
-            ],
+    public async Task<EntryPreview> CreatePreviewAsync(CancellationToken ct)
+    {
+        var result = await authoringService.LoadCharactersAsync(ct);
+        var characters = result.Match(
+            onSuccess: static value => value,
+            onFailure: error => throw new InvalidOperationException(FormatError(error)));
+        return CreatePreview(new CharacterPalette(characters));
+    }
+
+    public EntryPreview CreatePreview(CharacterPalette? palette = null)
+    {
+        palette ??= CharacterPalette.Empty;
+        var paragraphs = EntryDraftParser.ParseParagraphs(Prose).Select(paragraph => paragraph.Text).ToImmutableArray();
+
+        return new EntryPreview(
+            paragraphs,
             [
                 .. choices
                     .Select(choice => new PreviewChoice(choice.Text, choice.Target))
+            ],
+            [
+                .. paragraphs.Select(paragraph => SpeakerTagParser
+                    .Parse(paragraph)
+                    .Select(line => new PreviewLine(line.Speaker, line.Text, palette.Resolve(line.Speaker)))
+                    .ToImmutableArray())
             ]);
-
-    private void LoadExistingEntry(Entry entry)
-    {
-        var wasDirty = IsDirty;
-        suppressUnsavedChangeTracking = true;
-        try
-        {
-            CurrentEntryId = entry.Id;
-            IsExistingEntry = true;
-            IsPlaceholder = entry.Paragraphs.IsEmpty;
-            SetProperty(ref act, entry.Id.Act.Value, nameof(Act));
-            SetProperty(ref chapter, entry.Id.Chapter.Value, nameof(Chapter));
-            SetProperty(ref scene, entry.Id.Scene.Value, nameof(Scene));
-            SetProperty(ref code, entry.Id.Code.Value, nameof(Code));
-            SetProperty(ref prose, EntryDraftParser.FormatParagraphs(entry.Paragraphs), nameof(Prose));
-            ReplaceChoices(entry.Choices.Select(choice => new ChoiceDraftViewModel
-            {
-                Text = choice.Text,
-                Target = choice.Target
-            }));
-            ErrorMessage = string.Empty;
-        }
-        finally
-        {
-            suppressUnsavedChangeTracking = false;
-            SetSavedDraft(CaptureDraft(), wasDirty);
-        }
     }
 
     public ChoiceDraftViewModel AddChoice()
@@ -341,12 +327,14 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         RequestTargetOpen(choice.Target);
     }
 
-    private void RequestTargetOpen(EntryId? target)
+    internal IDisposable DisableEditing()
     {
-        if (target is EntryId targetId)
+        if (Interlocked.Increment(ref editingLockCount) == 1)
         {
-            TargetOpenRequested?.Invoke(targetId);
+            OnPropertyChanged(nameof(IsEditingEnabled));
         }
+
+        return new EditingLock(this);
     }
 
     private static string FormatError(EditorError error) =>
@@ -354,17 +342,58 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         {
             EditorDatabaseFailure failure => failure.Message,
             InvalidEntryDraft invalidDraft => string.Join(Environment.NewLine, invalidDraft.Issues),
-            EntryDoesNotExist missing => $"Entry {FormatEntryId(missing.Id)} does not exist.",
-            EntryAlreadyExists existing => $"Entry {FormatEntryId(existing.Id)} already exists.",
+            EntryDoesNotExist missing => $"Entry {missing.Id.Format()} does not exist.",
+            EntryAlreadyExists existing => $"Entry {existing.Id.Format()} already exists.",
             EntryHasInboundReferences blocked =>
-                $"Cannot delete entry {FormatEntryId(blocked.Id)} because it is referenced by other choices.",
+                $"Cannot delete entry {blocked.Id.Format()} because it is referenced by other choices.",
             EntryIsConfiguredStart configuredStart =>
-                $"Cannot delete configured start entry {FormatEntryId(configuredStart.Id)}.",
-            _ => error.ToString() ?? "Unknown editor error."
+                $"Cannot delete configured start entry {configuredStart.Id.Format()}.",
+            _ => error.ToString() ?? "Unknown editor error.",
         };
 
-    private static string FormatEntryId(EntryId id) =>
-        $"{id.Act.Value}/{id.Chapter.Value}/{id.Scene.Value}/{id.Code.Value}";
+    private static bool DraftsMatch(EntryDraftSnapshot left, EntryDraftSnapshot right) =>
+        left.Act == right.Act
+        && left.Chapter == right.Chapter
+        && left.Scene == right.Scene
+        && left.Code == right.Code
+        && left.Prose == right.Prose
+        && left.Choices.SequenceEqual(right.Choices);
+
+    private void LoadExistingEntry(Entry entry)
+    {
+        var wasDirty = IsDirty;
+        suppressUnsavedChangeTracking = true;
+        try
+        {
+            CurrentEntryId = entry.Id;
+            IsExistingEntry = true;
+            IsPlaceholder = entry.Paragraphs.IsEmpty;
+            SetProperty(ref act, entry.Id.Act.Value, nameof(Act));
+            SetProperty(ref chapter, entry.Id.Chapter.Value, nameof(Chapter));
+            SetProperty(ref scene, entry.Id.Scene.Value, nameof(Scene));
+            SetProperty(ref code, entry.Id.Code.Value, nameof(Code));
+            SetProperty(ref prose, EntryDraftParser.FormatParagraphs(entry.Paragraphs), nameof(Prose));
+            ReplaceChoices(entry.Choices.Select(choice => new ChoiceDraftViewModel
+            {
+                Text = choice.Text,
+                Target = choice.Target,
+            }));
+            ErrorMessage = string.Empty;
+        }
+        finally
+        {
+            suppressUnsavedChangeTracking = false;
+            SetSavedDraft(CaptureDraft(), wasDirty);
+        }
+    }
+
+    private void RequestTargetOpen(EntryId? target)
+    {
+        if (target is EntryId targetId)
+        {
+            TargetOpenRequested?.Invoke(targetId);
+        }
+    }
 
     private bool SetEditableProperty<T>(
         ref T field,
@@ -478,14 +507,6 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(HasUnsavedChanges));
     }
 
-    private static bool DraftsMatch(EntryDraftSnapshot left, EntryDraftSnapshot right) =>
-        left.Act == right.Act
-        && left.Chapter == right.Chapter
-        && left.Scene == right.Scene
-        && left.Code == right.Code
-        && left.Prose == right.Prose
-        && left.Choices.SequenceEqual(right.Choices);
-
     private void EnableEditing()
     {
         if (Interlocked.Decrement(ref editingLockCount) == 0)
@@ -518,9 +539,3 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
             ImmutableArray<SaveChoiceCommand>.Empty);
     }
 }
-
-public sealed record EntryPreview(
-    ImmutableArray<string> Paragraphs,
-    ImmutableArray<PreviewChoice> Choices);
-
-public sealed record PreviewChoice(string Text, EntryId? Target);

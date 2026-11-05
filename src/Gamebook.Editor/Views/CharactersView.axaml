@@ -97,7 +97,7 @@
                              Color="{Binding ColorEditor.PickerColor}" />
 
                 <Button x:Name="DeleteButton"
-                        Content="Delete"
+                        Content="Delete character"
                         HorizontalAlignment="Left"
                         Click="DeleteButton_Click" />
             </StackPanel>
