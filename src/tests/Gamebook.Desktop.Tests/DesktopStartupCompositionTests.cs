@@ -1,5 +1,5 @@
+using FluentAssertions;
 using Gamebook.Application;
-using Gamebook.Desktop;
 using Gamebook.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -21,27 +21,18 @@ public sealed class DesktopStartupCompositionTests
         {
             using (var serviceProvider = DesktopComposition.CreateServiceProvider(baseDirectory))
             {
-                Assert.True(Directory.Exists(Path.Combine(baseDirectory, "data")));
-                Assert.NotSame(
-                    serviceProvider.GetRequiredService<IDbContextFactory<GamebookDbContext>>(),
-                    serviceProvider.GetRequiredService<IDbContextFactory<GamebookDbContext>>());
-                Assert.NotSame(
-                    serviceProvider.GetRequiredService<IEntrySource>(),
-                    serviceProvider.GetRequiredService<IEntrySource>());
-                Assert.NotSame(
-                    serviceProvider.GetRequiredService<IGamebookStartEntryStore>(),
-                    serviceProvider.GetRequiredService<IGamebookStartEntryStore>());
-                Assert.NotSame(
-                    serviceProvider.GetRequiredService<ReaderController>(),
-                    serviceProvider.GetRequiredService<ReaderController>());
+                Directory.Exists(Path.Combine(baseDirectory, "data")).Should().BeTrue();
+                serviceProvider.GetRequiredService<IDbContextFactory<GamebookDbContext>>().Should().NotBeSameAs(serviceProvider.GetRequiredService<IDbContextFactory<GamebookDbContext>>());
+                serviceProvider.GetRequiredService<IEntrySource>().Should().NotBeSameAs(serviceProvider.GetRequiredService<IEntrySource>());
+                serviceProvider.GetRequiredService<ICharacterSource>().Should().BeOfType<EfCharacterSource>();
+                serviceProvider.GetRequiredService<IGamebookStartEntryStore>().Should().NotBeSameAs(serviceProvider.GetRequiredService<IGamebookStartEntryStore>());
+                serviceProvider.GetRequiredService<ReaderController>().Should().NotBeSameAs(serviceProvider.GetRequiredService<ReaderController>());
 
                 using var context = serviceProvider
                     .GetRequiredService<IDbContextFactory<GamebookDbContext>>()
                     .CreateDbContext();
 
-                Assert.Equal(
-                    Path.Combine(baseDirectory, "data", "gamebook.db"),
-                    Path.GetFullPath(context.Database.GetDbConnection().DataSource));
+                Path.GetFullPath(context.Database.GetDbConnection().DataSource).Should().Be(Path.Combine(baseDirectory, "data", "gamebook.db"));
             }
         }
         finally
@@ -79,8 +70,8 @@ public sealed class DesktopStartupCompositionTests
                     onSuccess: static ids => ids,
                     onFailure: error => throw new Xunit.Sdk.XunitException(error.ToString()));
 
-                Assert.NotEmpty(context.Database.GetAppliedMigrations());
-                Assert.Equal(6, loadedIds.Length);
+                context.Database.GetAppliedMigrations().Should().NotBeEmpty();
+                loadedIds.Length.Should().Be(6);
             }
         }
         finally
@@ -103,8 +94,8 @@ public sealed class DesktopStartupCompositionTests
             initializeDatabase: static _ => { },
             resolveMainWindow: static _ => "unused");
 
-        Assert.Null(startup.ServiceProvider);
-        Assert.Equal("directory denied", startup.FailureMessage);
+        startup.ServiceProvider.Should().BeNull();
+        startup.FailureMessage.Should().Be("directory denied");
     }
 
     [Fact]
@@ -117,7 +108,7 @@ public sealed class DesktopStartupCompositionTests
             initializeDatabase: static _ => { },
             resolveMainWindow: static _ => throw new InvalidOperationException("main window failed"));
 
-        Assert.Null(startup.ServiceProvider);
-        Assert.Equal("main window failed", startup.FailureMessage);
+        startup.ServiceProvider.Should().BeNull();
+        startup.FailureMessage.Should().Be("main window failed");
     }
 }

@@ -1,10 +1,11 @@
 using Avalonia.Layout;
 using Avalonia.Media;
-using Gamebook.UI;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Infrastructure.Persistence;
+using Gamebook.UI;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Serilog;
 
 namespace Gamebook.Desktop;
 
@@ -23,34 +24,6 @@ internal static class DesktopComposition
         return CreateServiceProviderForDatabase(databasePath);
     }
 
-    public static ServiceProvider CreateServiceProviderForDatabase(string databasePath)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
-
-        var services = new ServiceCollection();
-        services.AddDbContextFactory<GamebookDbContext>(
-            options => options.UseSqlite($"Data Source={databasePath}"),
-            ServiceLifetime.Transient);
-        services.AddTransient<IEntrySource, EfEntrySource>();
-        services.AddTransient<IGamebookStartEntryStore, EfGamebookStartEntryStore>();
-        services.AddTransient<ReaderController>();
-        services.AddTransient<DatabaseInitializer>();
-        services.AddTransient<SampleDataSeeder>();
-        services.AddTransient<GamebookDatabaseValidator>();
-        services.AddTransient<MainWindowViewModel>();
-        services.AddTransient<IRestartConfirmationService, RestartConfirmationService>();
-        services.AddTransient<IErrorDialogService, ErrorDialogService>();
-        services.AddTransient<UiOperationGuard>();
-        services.AddSingleton<IWindowOperationLifetime, WindowOperationLifetime>();
-        services.AddTransient<MainWindow>();
-
-        return services.BuildServiceProvider(new ServiceProviderOptions
-        {
-            ValidateOnBuild = true,
-            ValidateScopes = true
-        });
-    }
-
     public static void InitializeDatabase(IServiceProvider serviceProvider)
     {
         ArgumentNullException.ThrowIfNull(serviceProvider);
@@ -59,17 +32,72 @@ internal static class DesktopComposition
         serviceProvider.GetRequiredService<SampleDataSeeder>().Seed();
     }
 
-    public static DesktopStartupResult<Window> CreateStartupResult(string baseDirectory) =>
-        CreateStartupResult(
+    public static DesktopStartupResult<Window> CreateStartupResult(string baseDirectory)
+    {
+        Log.Logger.Information("Service provider created successfully for base directory: {BaseDirectory}", baseDirectory);
+        return CreateStartupResult(
             () => CreateServiceProvider(baseDirectory),
             InitializeDatabase,
             static Window (serviceProvider) => serviceProvider.GetRequiredService<MainWindow>());
+    }
 
     public static DesktopStartupResult<MainWindow> CreateOpenedDatabaseStartupResult(string databasePath) =>
         CreateStartupResult(
             () => CreateServiceProviderForDatabase(databasePath),
             static _ => { },
             static serviceProvider => serviceProvider.GetRequiredService<MainWindow>());
+
+    public static Window CreateStartupFailureWindow(string message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        var window = new Window
+        {
+            Title = "Gamebook Reader",
+            Width = 440,
+            Height = 220,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+        };
+
+        var closeButton = new Button
+        {
+            Content = "Close",
+            IsDefault = true,
+            MinWidth = 96,
+        };
+        closeButton.Click += (_, _) => window.Close();
+
+        window.Content = new StackPanel
+        {
+            Margin = new Avalonia.Thickness(16),
+            Spacing = 16,
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = "The reader could not start.",
+                    FontWeight = FontWeight.SemiBold,
+                },
+                new TextBlock
+                {
+                    Text = message,
+                    TextWrapping = TextWrapping.Wrap,
+                },
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    Children =
+                    {
+                        closeButton,
+                    },
+                },
+            },
+        };
+
+        return window;
+    }
 
     internal static DesktopStartupResult<TWindow> CreateStartupResult<TWindow>(
         Func<ServiceProvider> createServiceProvider,
@@ -100,78 +128,35 @@ internal static class DesktopComposition
         }
     }
 
-    public static Window CreateStartupFailureWindow(string message)
+    private static ServiceProvider CreateServiceProviderForDatabase(string databasePath)
     {
-        ArgumentNullException.ThrowIfNull(message);
+        ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
 
-        var window = new Window
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSerilog(Log.Logger, dispose: false);
+        services.AddSingleton<IBusyStateCapabilityFactory, BusyStateCapabilityFactory>();
+        services.AddDbContextFactory<GamebookDbContext>(
+            options => options.UseSqlite($"Data Source={databasePath}"),
+            ServiceLifetime.Transient);
+        services.AddTransient<IEntrySource, EfEntrySource>();
+        services.AddTransient<ICharacterSource, EfCharacterSource>();
+        services.AddTransient<IGamebookStartEntryStore, EfGamebookStartEntryStore>();
+        services.AddTransient<ReaderController>();
+        services.AddTransient<DatabaseInitializer>();
+        services.AddTransient<SampleDataSeeder>();
+        services.AddTransient<GamebookDatabaseValidator>();
+        services.AddTransient<MainWindowViewModel>();
+        services.AddTransient<IRestartConfirmationService, RestartConfirmationService>();
+        services.AddTransient<IErrorDialogService, ErrorDialogService>();
+        services.AddTransient<UiOperationGuard>();
+        services.AddSingleton<IWindowOperationLifetime, WindowOperationLifetime>();
+        services.AddTransient<MainWindow>();
+
+        return services.BuildServiceProvider(new ServiceProviderOptions
         {
-            Title = "Gamebook Reader",
-            Width = 440,
-            Height = 220,
-            CanResize = false,
-            WindowStartupLocation = WindowStartupLocation.CenterScreen
-        };
-
-        var closeButton = new Button
-        {
-            Content = "Close",
-            IsDefault = true,
-            MinWidth = 96
-        };
-        closeButton.Click += (_, _) => window.Close();
-
-        window.Content = new StackPanel
-        {
-            Margin = new Avalonia.Thickness(16),
-            Spacing = 16,
-            Children =
-            {
-                new TextBlock
-                {
-                    Text = "The reader could not start.",
-                    FontWeight = FontWeight.SemiBold
-                },
-                new TextBlock
-                {
-                    Text = message,
-                    TextWrapping = TextWrapping.Wrap
-                },
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    Children =
-                    {
-                        closeButton
-                    }
-                }
-            }
-        };
-
-        return window;
-    }
-}
-
-internal sealed record DesktopStartupResult<TWindow>(
-    ServiceProvider? ServiceProvider,
-    ServiceProviderHost? ServiceProviderHost,
-    TWindow? Window,
-    string? FailureMessage)
-{
-    public static DesktopStartupResult<TWindow> Success(
-        ServiceProvider serviceProvider,
-        ServiceProviderHost serviceProviderHost,
-        TWindow window)
-    {
-        ArgumentNullException.ThrowIfNull(serviceProvider);
-        ArgumentNullException.ThrowIfNull(serviceProviderHost);
-        return new DesktopStartupResult<TWindow>(serviceProvider, serviceProviderHost, window, null);
-    }
-
-    public static DesktopStartupResult<TWindow> Failure(string message)
-    {
-        ArgumentNullException.ThrowIfNull(message);
-        return new DesktopStartupResult<TWindow>(null, null, default, message);
+            ValidateOnBuild = true,
+            ValidateScopes = true,
+        });
     }
 }
