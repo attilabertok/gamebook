@@ -13,6 +13,8 @@ public sealed class GamebookDbContext(DbContextOptions<GamebookDbContext> option
 
     internal DbSet<GamebookConfigurationEntity> GamebookConfiguration => Set<GamebookConfigurationEntity>();
 
+    internal DbSet<CharacterEntity> Characters => Set<CharacterEntity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(GamebookDbContext).Assembly);

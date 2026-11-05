@@ -16,6 +16,23 @@ namespace Gamebook.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.10");
 
+            modelBuilder.Entity("Gamebook.Infrastructure.Persistence.Entities.CharacterEntity", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("NameColor")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Name");
+
+                    b.ToTable("Characters", (string)null);
+                });
+
             modelBuilder.Entity("Gamebook.Infrastructure.Persistence.Entities.ChoiceEntity", b =>
                 {
                     b.Property<string>("SourceAct")

@@ -1,3 +1,4 @@
+using FluentAssertions;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Infrastructure.Persistence.Entities;
 using Microsoft.Data.Sqlite;
@@ -9,7 +10,6 @@ namespace Gamebook.Infrastructure.Tests;
 public sealed class SchemaTests : IDisposable
 {
     private readonly string databaseDirectory;
-    private readonly string databasePath;
     private readonly DbContextOptions<GamebookDbContext> options;
 
     static SchemaTests()
@@ -25,11 +25,11 @@ public sealed class SchemaTests : IDisposable
             Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(databaseDirectory);
 
-        databasePath = Path.Combine(databaseDirectory, "gamebook.db");
+        var databasePath1 = Path.Combine(databaseDirectory, "gamebook.db");
         var connectionString = new SqliteConnectionStringBuilder
         {
-            DataSource = databasePath,
-            Pooling = false
+            DataSource = databasePath1,
+            Pooling = false,
         }.ToString();
 
         options = new DbContextOptionsBuilder<GamebookDbContext>()
@@ -57,7 +57,7 @@ public sealed class SchemaTests : IDisposable
             TargetAct = "Act 1",
             TargetChapter = "Chapter 1",
             TargetScene = "Scene 1",
-            TargetEntryCode = "A2"
+            TargetEntryCode = "A2",
         });
 
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -65,7 +65,7 @@ public sealed class SchemaTests : IDisposable
         await using var verificationContext = CreateContext();
         var choiceCount = await verificationContext.Choices.CountAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(1, choiceCount);
+        choiceCount.Should().Be(1);
     }
 
     [Fact]
@@ -86,16 +86,13 @@ public sealed class SchemaTests : IDisposable
             TargetAct = "Act 1",
             TargetChapter = "Chapter 1",
             TargetScene = "Scene 1",
-            TargetEntryCode = "Missing"
+            TargetEntryCode = "Missing",
         });
 
-        var exception = await Assert.ThrowsAsync<DbUpdateException>(
-            () => context.SaveChangesAsync(TestContext.Current.CancellationToken));
+        var exception = (await FluentActions.Awaiting(() => context.SaveChangesAsync(TestContext.Current.CancellationToken)).Should().ThrowExactlyAsync<DbUpdateException>()).Which;
 
-        Assert.Contains(
-            "FOREIGN KEY",
-            exception.InnerException?.Message ?? exception.Message,
-            StringComparison.OrdinalIgnoreCase);
+        (exception.InnerException?.Message ?? exception.Message)
+            .Should().ContainEquivalentOf("FOREIGN KEY");
     }
 
     [Fact]
@@ -111,7 +108,7 @@ public sealed class SchemaTests : IDisposable
                 StartAct = "Act 1",
                 StartChapter = "Chapter 1",
                 StartScene = "Scene 1",
-                StartEntryCode = "Start"
+                StartEntryCode = "Start",
             });
 
             await setupContext.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -123,27 +120,48 @@ public sealed class SchemaTests : IDisposable
                 .Include(configuration => configuration.StartEntry)
                 .SingleAsync(TestContext.Current.CancellationToken);
 
-            Assert.NotNull(configuration.StartEntry);
+            configuration.StartEntry.Should().NotBeNull();
 
             context.Entries.Remove(configuration.StartEntry);
 
-            var exception = await Assert.ThrowsAsync<DbUpdateException>(
-                () => context.SaveChangesAsync(TestContext.Current.CancellationToken));
+            var exception = (await FluentActions.Awaiting(() => context.SaveChangesAsync(TestContext.Current.CancellationToken)).Should().ThrowExactlyAsync<DbUpdateException>()).Which;
 
-            Assert.Contains(
-                "FOREIGN KEY",
-                exception.InnerException?.Message ?? exception.Message,
-                StringComparison.OrdinalIgnoreCase);
+            (exception.InnerException?.Message ?? exception.Message)
+                .Should().ContainEquivalentOf("FOREIGN KEY");
         }
 
         await using var verificationContext = CreateContext();
         var persistedConfiguration = await verificationContext.GamebookConfiguration
             .SingleAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal("Act 1", persistedConfiguration.StartAct);
-        Assert.Equal("Chapter 1", persistedConfiguration.StartChapter);
-        Assert.Equal("Scene 1", persistedConfiguration.StartScene);
-        Assert.Equal("Start", persistedConfiguration.StartEntryCode);
+        persistedConfiguration.StartAct.Should().Be("Act 1");
+        persistedConfiguration.StartChapter.Should().Be("Chapter 1");
+        persistedConfiguration.StartScene.Should().Be("Scene 1");
+        persistedConfiguration.StartEntryCode.Should().Be("Start");
+    }
+
+    [Fact]
+    public async Task Characters_table_has_case_insensitive_name_key_and_colour_column()
+    {
+        await using var context = CreateContext();
+        await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+
+        var connection = context.Database.GetDbConnection();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'Characters'";
+        var ddl = (string?)await command.ExecuteScalarAsync(TestContext.Current.CancellationToken);
+
+        ddl.Should().NotBeNull();
+        ddl.Should().Contain("\"Name\" TEXT COLLATE NOCASE NOT NULL CONSTRAINT \"PK_Characters\" PRIMARY KEY");
+        ddl.Should().Contain("\"NameColor\" TEXT NOT NULL");
+
+        context.Characters.Add(new CharacterEntity { Name = "Ann", NameColor = "#FFB300" });
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        context.Characters.Add(new CharacterEntity { Name = "ANN", NameColor = "#000000" });
+
+        await FluentActions.Awaiting(() => context.SaveChangesAsync(TestContext.Current.CancellationToken))
+            .Should().ThrowExactlyAsync<DbUpdateException>();
     }
 
     public void Dispose()
@@ -156,14 +174,14 @@ public sealed class SchemaTests : IDisposable
         }
     }
 
-    private GamebookDbContext CreateContext() => new(options);
-
     private static EntryEntity CreateEntry(string act, string chapter, string scene, string code) =>
         new()
         {
             Act = act,
             Chapter = chapter,
             Scene = scene,
-            Code = code
+            Code = code,
         };
+
+    private GamebookDbContext CreateContext() => new(options);
 }
