@@ -1,14 +1,19 @@
 using System.Collections.Immutable;
+using FluentAssertions;
 using Gamebook.Application;
-using Gamebook.Desktop;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
 using Gamebook.UI;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamebook.Desktop.Tests;
 
 public sealed class ReaderViewModelBehaviorTests
 {
+    private readonly BusyStateCapabilityFactory busyStateCapabilityFactory = new(NullLoggerFactory.Instance);
+
     [Fact]
     public async Task UiOperationGuard_reports_exceptions_without_rethrowing()
     {
@@ -19,8 +24,8 @@ public sealed class ReaderViewModelBehaviorTests
             ct => throw new InvalidOperationException("database locked"),
             cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.False(completed);
-        Assert.Equal(["database locked"], errors);
+        completed.Should().BeFalse();
+        errors.Should().Equal(["database locked"]);
     }
 
     [Fact]
@@ -39,9 +44,9 @@ public sealed class ReaderViewModelBehaviorTests
             },
             cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.False(completed);
-        Assert.Equal(["startup failed"], errors);
-        Assert.Equal(["closed"], failures);
+        completed.Should().BeFalse();
+        errors.Should().Equal(["startup failed"]);
+        failures.Should().Equal(["closed"]);
     }
 
     [Fact]
@@ -62,12 +67,12 @@ public sealed class ReaderViewModelBehaviorTests
 
         await errorDialog.WaitUntilShownAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(["error:reader crashed"], events);
+        events.Should().Equal(["error:reader crashed"]);
 
         errorDialog.Release();
         await completion;
 
-        Assert.Equal(["error:reader crashed", "error-dismissed", "failure"], events);
+        events.Should().Equal(["error:reader crashed", "error-dismissed", "failure"]);
     }
 
     [Fact]
@@ -91,8 +96,8 @@ public sealed class ReaderViewModelBehaviorTests
         shutdown.Cancel();
         var completed = await completion;
 
-        Assert.False(completed);
-        Assert.Equal(["error:reader crashed"], events);
+        completed.Should().BeFalse();
+        events.Should().Equal(["error:reader crashed"]);
     }
 
     [Fact]
@@ -112,7 +117,7 @@ public sealed class ReaderViewModelBehaviorTests
             "Restart?",
             TestContext.Current.CancellationToken);
 
-        Assert.Equal(["confirm"], events);
+        events.Should().Equal(["confirm"]);
     }
 
     [Fact]
@@ -132,7 +137,7 @@ public sealed class ReaderViewModelBehaviorTests
             "Restart?",
             TestContext.Current.CancellationToken);
 
-        Assert.Equal(["confirm", "restart"], events);
+        events.Should().Equal(["confirm", "restart"]);
     }
 
     [Fact]
@@ -142,12 +147,12 @@ public sealed class ReaderViewModelBehaviorTests
         var branch = CreateEntry("2", ["Branch"]);
         var source = new FakeEntrySource(opening, branch);
         var store = new FakeStartEntryStore(Option<EntryId>.Some(branch.Id));
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, store);
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), store, NullLoggerFactory.Instance, busyStateCapabilityFactory);
 
         var picker = await viewModel.CreateEntryPickerAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal([opening.Id, branch.Id], picker.EntryOptions.Select(option => option.EntryId).ToArray());
-        Assert.Equal(branch.Id, picker.SelectedEntryId);
+        picker.EntryOptions.Select(option => option.EntryId).ToArray().Should().Equal([opening.Id, branch.Id]);
+        picker.SelectedEntryId.Should().Be(branch.Id);
     }
 
     [Fact]
@@ -158,14 +163,14 @@ public sealed class ReaderViewModelBehaviorTests
         var events = new List<string>();
         var source = new FakeEntrySource(opening, branch, events);
         var store = new FakeStartEntryStore(Option<EntryId>.None(), events);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, store);
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), store, NullLoggerFactory.Instance, busyStateCapabilityFactory);
 
         await viewModel.InitializeAsync(branch.Id, TestContext.Current.CancellationToken);
 
-        Assert.Equal(["save:2", "load:2"], events);
-        Assert.Equal(branch.Id, Assert.Single(store.SavedStarts));
-        Assert.Equal(["Branch"], ParagraphTexts(viewModel.Transcript));
-        Assert.Empty(viewModel.CurrentChoices);
+        events.Should().Equal(["save:2", "load:2"]);
+        store.SavedStarts.Should().ContainSingle().Which.Should().Be(branch.Id);
+        ParagraphTexts(viewModel.Transcript).Should().Equal(["Branch"]);
+        viewModel.CurrentChoices.Should().BeEmpty();
     }
 
     [Fact]
@@ -176,13 +181,13 @@ public sealed class ReaderViewModelBehaviorTests
         var events = new List<string>();
         var source = new FakeEntrySource(opening, branch, events);
         var store = new FakeStartEntryStore(Option<EntryId>.Some(branch.Id), events);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, store);
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), store, NullLoggerFactory.Instance, busyStateCapabilityFactory);
 
         await viewModel.InitializeConfiguredStartAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(["save:2", "load:2"], events);
-        Assert.Equal(branch.Id, Assert.Single(store.SavedStarts));
-        Assert.Equal(["Branch"], ParagraphTexts(viewModel.Transcript));
+        events.Should().Equal(["save:2", "load:2"]);
+        store.SavedStarts.Should().ContainSingle().Which.Should().Be(branch.Id);
+        ParagraphTexts(viewModel.Transcript).Should().Equal(["Branch"]);
     }
 
     [Fact]
@@ -193,13 +198,12 @@ public sealed class ReaderViewModelBehaviorTests
         var missingStart = CreateEntryId("9");
         var source = new FakeEntrySource(opening);
         var store = new FakeStartEntryStore(Option<EntryId>.Some(previousStart));
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, store);
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), store, NullLoggerFactory.Instance, busyStateCapabilityFactory);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => viewModel.InitializeAsync(missingStart, TestContext.Current.CancellationToken));
+        await FluentActions.Awaiting(() => viewModel.InitializeAsync(missingStart, TestContext.Current.CancellationToken)).Should().ThrowExactlyAsync<InvalidOperationException>();
 
-        Assert.False(viewModel.HasStarted);
-        Assert.Equal(previousStart, store.CurrentPersistedStart);
+        viewModel.HasStarted.Should().BeFalse();
+        store.CurrentPersistedStart.Should().Be(previousStart);
     }
 
     [Fact]
@@ -214,7 +218,7 @@ public sealed class ReaderViewModelBehaviorTests
             Option<EntryId>.Some(opening.Id),
             events,
             cancelSaveWhenTokenIsCancelled: true);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, store);
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), store, NullLoggerFactory.Instance, busyStateCapabilityFactory);
         using var shutdown = new CancellationTokenSource();
 
         var initialization = viewModel.InitializeAsync(branch.Id, shutdown.Token);
@@ -222,11 +226,11 @@ public sealed class ReaderViewModelBehaviorTests
 
         shutdown.Cancel();
         source.ReleaseDelayedEntry(branch.Id);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => initialization);
+        await FluentActions.Awaiting(() => initialization).Should().ThrowAsync<OperationCanceledException>();
 
-        Assert.False(viewModel.HasStarted);
-        Assert.Equal(opening.Id, store.CurrentPersistedStart);
-        Assert.Equal(["save:2", "load:2", "save:1"], events);
+        viewModel.HasStarted.Should().BeFalse();
+        store.CurrentPersistedStart.Should().Be(opening.Id);
+        events.Should().Equal(["save:2", "load:2", "save:1"]);
     }
 
     [Fact]
@@ -243,17 +247,17 @@ public sealed class ReaderViewModelBehaviorTests
             Option<EntryId>.Some(opening.Id),
             events,
             cancelSaveWhenTokenIsCancelled: true);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, store);
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), store, NullLoggerFactory.Instance, busyStateCapabilityFactory);
 
         var initialization = viewModel.InitializeAsync(branch.Id, shutdown.Token);
         await source.WaitForDelayedLoadToStartAsync(branch.Id, TestContext.Current.CancellationToken);
 
         source.ReleaseDelayedEntry(branch.Id);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => initialization);
+        await FluentActions.Awaiting(() => initialization).Should().ThrowAsync<OperationCanceledException>();
 
-        Assert.False(viewModel.HasStarted);
-        Assert.Equal(opening.Id, store.CurrentPersistedStart);
-        Assert.Equal(["save:2", "load:2", "save:1"], events);
+        viewModel.HasStarted.Should().BeFalse();
+        store.CurrentPersistedStart.Should().Be(opening.Id);
+        events.Should().Equal(["save:2", "load:2", "save:1"]);
     }
 
     [Fact]
@@ -268,7 +272,7 @@ public sealed class ReaderViewModelBehaviorTests
         var lifetime = new WindowOperationLifetime();
         var providerHost = new ServiceProviderHost(provider, lifetime);
         var store = new BlockingRollbackStartEntryStore(opening.Id, provider, events);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, store);
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), store, NullLoggerFactory.Instance, busyStateCapabilityFactory);
         var initialization = lifetime.TrackAsync(ct => viewModel.InitializeAsync(branch.Id, ct));
 
         await source.WaitForDelayedLoadToStartAsync(branch.Id, TestContext.Current.CancellationToken);
@@ -276,19 +280,19 @@ public sealed class ReaderViewModelBehaviorTests
         var disposal = providerHost.DisposeAsync().AsTask();
         await store.WaitForRollbackToStartAsync(TestContext.Current.CancellationToken);
 
-        Assert.False(provider.IsDisposed);
-        Assert.False(disposal.IsCompleted);
-        Assert.Equal(["save:2", "load:2", "save:1-start"], events);
+        provider.IsDisposed.Should().BeFalse();
+        disposal.IsCompleted.Should().BeFalse();
+        events.Should().Equal(["save:2", "load:2", "save:1-start"]);
 
         store.ReleaseRollback();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => initialization);
+        await FluentActions.Awaiting(() => initialization).Should().ThrowAsync<OperationCanceledException>();
         await disposal;
 
-        Assert.True(provider.IsDisposed);
-        Assert.Equal(0, provider.DisposeCalls);
-        Assert.Equal(1, provider.DisposeAsyncCalls);
-        Assert.Equal(opening.Id, store.CurrentPersistedStart);
-        Assert.Equal(["save:2", "load:2", "save:1-start", "save:1-complete", "dispose-async"], events);
+        provider.IsDisposed.Should().BeTrue();
+        provider.DisposeCalls.Should().Be(0);
+        provider.DisposeAsyncCalls.Should().Be(1);
+        store.CurrentPersistedStart.Should().Be(opening.Id);
+        events.Should().Equal(["save:2", "load:2", "save:1-start", "save:1-complete", "dispose-async"]);
     }
 
     [Fact]
@@ -298,44 +302,44 @@ public sealed class ReaderViewModelBehaviorTests
         var branch = CreateEntry("2", ["Branch"], "3");
         var ending = CreateEntry("3", ["Ending"]);
         var source = new FakeEntrySource(opening, branch, ending);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeStartEntryStore(Option<EntryId>.None()));
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), new FakeStartEntryStore(Option<EntryId>.None()), NullLoggerFactory.Instance, busyStateCapabilityFactory);
 
         await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
 
-        Assert.False(viewModel.CanGoBack);
-        Assert.False(viewModel.CanGoForward);
-        Assert.Equal(["Opening"], ParagraphTexts(viewModel.Transcript));
-        Assert.Equal(["Choose 2"], ChoiceTexts(viewModel.CurrentChoices));
+        viewModel.CanGoBack.Should().BeFalse();
+        viewModel.CanGoForward.Should().BeFalse();
+        ParagraphTexts(viewModel.Transcript).Should().Equal(["Opening"]);
+        ChoiceTexts(viewModel.CurrentChoices).Should().Equal(["Choose 2"]);
 
         await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
 
-        Assert.True(viewModel.CanGoBack);
-        Assert.False(viewModel.CanGoForward);
-        Assert.Equal(["Opening", "Branch"], ParagraphTexts(viewModel.Transcript));
-        Assert.Equal(["Choose 3"], ChoiceTexts(viewModel.CurrentChoices));
-        Assert.False(viewModel.IsEnding);
+        viewModel.CanGoBack.Should().BeTrue();
+        viewModel.CanGoForward.Should().BeFalse();
+        ParagraphTexts(viewModel.Transcript).Should().Equal(["Opening", "Branch"]);
+        ChoiceTexts(viewModel.CurrentChoices).Should().Equal(["Choose 3"]);
+        viewModel.IsEnding.Should().BeFalse();
 
         await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
 
-        Assert.True(viewModel.CanGoBack);
-        Assert.False(viewModel.CanGoForward);
-        Assert.Equal(["Opening", "Branch", "Ending"], ParagraphTexts(viewModel.Transcript));
-        Assert.Empty(viewModel.CurrentChoices);
-        Assert.True(viewModel.IsEnding);
+        viewModel.CanGoBack.Should().BeTrue();
+        viewModel.CanGoForward.Should().BeFalse();
+        ParagraphTexts(viewModel.Transcript).Should().Equal(["Opening", "Branch", "Ending"]);
+        viewModel.CurrentChoices.Should().BeEmpty();
+        viewModel.IsEnding.Should().BeTrue();
 
         await viewModel.GoBackAsync(TestContext.Current.CancellationToken);
 
-        Assert.True(viewModel.CanGoBack);
-        Assert.True(viewModel.CanGoForward);
-        Assert.Equal(["Opening", "Branch"], ParagraphTexts(viewModel.Transcript));
-        Assert.Equal(["Choose 3"], ChoiceTexts(viewModel.CurrentChoices));
+        viewModel.CanGoBack.Should().BeTrue();
+        viewModel.CanGoForward.Should().BeTrue();
+        ParagraphTexts(viewModel.Transcript).Should().Equal(["Opening", "Branch"]);
+        ChoiceTexts(viewModel.CurrentChoices).Should().Equal(["Choose 3"]);
 
         await viewModel.GoForwardAsync(TestContext.Current.CancellationToken);
 
-        Assert.True(viewModel.CanGoBack);
-        Assert.False(viewModel.CanGoForward);
-        Assert.True(viewModel.IsEnding);
-        Assert.Equal(["Opening", "Branch", "Ending"], ParagraphTexts(viewModel.Transcript));
+        viewModel.CanGoBack.Should().BeTrue();
+        viewModel.CanGoForward.Should().BeFalse();
+        viewModel.IsEnding.Should().BeTrue();
+        ParagraphTexts(viewModel.Transcript).Should().Equal(["Opening", "Branch", "Ending"]);
     }
 
     [Fact]
@@ -345,32 +349,32 @@ public sealed class ReaderViewModelBehaviorTests
         var branch = CreateEntry("2", ["Branch"], "3");
         var ending = CreateEntry("3", ["Ending"]);
         var source = new FakeEntrySource(opening, branch, ending);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeStartEntryStore(Option<EntryId>.None()));
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), new FakeStartEntryStore(Option<EntryId>.None()), NullLoggerFactory.Instance, busyStateCapabilityFactory);
 
         await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
         await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
         await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
 
-        Assert.True(viewModel.BackCommand.CanExecute(null));
-        Assert.False(viewModel.ForwardCommand.CanExecute(null));
+        viewModel.BackCommand.CanExecute(null).Should().BeTrue();
+        viewModel.ForwardCommand.CanExecute(null).Should().BeFalse();
 
         viewModel.BackCommand.Execute(null);
         await WaitUntilAsync(() => viewModel.CanGoForward, TestContext.Current.CancellationToken);
 
-        Assert.True(viewModel.CanGoBack);
-        Assert.True(viewModel.CanGoForward);
-        Assert.Equal(["Opening", "Branch"], ParagraphTexts(viewModel.Transcript));
-        Assert.Equal(["Choose 3"], ChoiceTexts(viewModel.CurrentChoices));
+        viewModel.CanGoBack.Should().BeTrue();
+        viewModel.CanGoForward.Should().BeTrue();
+        ParagraphTexts(viewModel.Transcript).Should().Equal(["Opening", "Branch"]);
+        ChoiceTexts(viewModel.CurrentChoices).Should().Equal(["Choose 3"]);
 
         viewModel.ForwardCommand.Execute(null);
         await WaitUntilAsync(
             () => viewModel.IsEnding && !viewModel.CanGoForward && viewModel.Transcript.Length == 3,
             TestContext.Current.CancellationToken);
 
-        Assert.True(viewModel.CanGoBack);
-        Assert.False(viewModel.CanGoForward);
-        Assert.True(viewModel.IsEnding);
-        Assert.Equal(["Opening", "Branch", "Ending"], ParagraphTexts(viewModel.Transcript));
+        viewModel.CanGoBack.Should().BeTrue();
+        viewModel.CanGoForward.Should().BeFalse();
+        viewModel.IsEnding.Should().BeTrue();
+        ParagraphTexts(viewModel.Transcript).Should().Equal(["Opening", "Branch", "Ending"]);
     }
 
     [Fact]
@@ -380,7 +384,7 @@ public sealed class ReaderViewModelBehaviorTests
         var branch = CreateEntry("2", ["Branch"], "3");
         var ending = CreateEntry("3", ["Ending"]);
         var source = new FakeEntrySource(opening, branch, ending);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeStartEntryStore(Option<EntryId>.None()));
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), new FakeStartEntryStore(Option<EntryId>.None()), NullLoggerFactory.Instance, busyStateCapabilityFactory);
         using var shutdown = new CancellationTokenSource();
         var notifications = new List<string>();
 
@@ -393,8 +397,8 @@ public sealed class ReaderViewModelBehaviorTests
         await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
         await viewModel.GoBackAsync(TestContext.Current.CancellationToken);
 
-        Assert.True(viewModel.BackCommand.CanExecute(null));
-        Assert.True(viewModel.ForwardCommand.CanExecute(null));
+        viewModel.BackCommand.CanExecute(null).Should().BeTrue();
+        viewModel.ForwardCommand.CanExecute(null).Should().BeTrue();
 
         shutdown.Cancel();
         await WaitUntilAsync(
@@ -402,15 +406,15 @@ public sealed class ReaderViewModelBehaviorTests
                 && notifications.Count(notification => notification == "forward") > 0,
             TestContext.Current.CancellationToken);
 
-        Assert.False(viewModel.BackCommand.CanExecute(null));
-        Assert.False(viewModel.ForwardCommand.CanExecute(null));
+        viewModel.BackCommand.CanExecute(null).Should().BeFalse();
+        viewModel.ForwardCommand.CanExecute(null).Should().BeFalse();
 
         viewModel.BackCommand.Execute(null);
         viewModel.ForwardCommand.Execute(null);
 
-        Assert.Equal(["Opening", "Branch"], ParagraphTexts(viewModel.Transcript));
-        Assert.Equal(["Choose 3"], ChoiceTexts(viewModel.CurrentChoices));
-        Assert.Equal([opening.Id, branch.Id, ending.Id], source.LoadedIds);
+        ParagraphTexts(viewModel.Transcript).Should().Equal(["Opening", "Branch"]);
+        ChoiceTexts(viewModel.CurrentChoices).Should().Equal(["Choose 3"]);
+        source.LoadedIds.Should().Equal([opening.Id, branch.Id, ending.Id]);
     }
 
     [Fact]
@@ -422,16 +426,15 @@ public sealed class ReaderViewModelBehaviorTests
             [new Paragraph("Opening")],
             [new Choice("Choose 2", missingTarget)]);
         var source = new FakeEntrySource(opening);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeStartEntryStore(Option<EntryId>.None()));
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), new FakeStartEntryStore(Option<EntryId>.None()), NullLoggerFactory.Instance, busyStateCapabilityFactory);
 
         await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken));
+        await FluentActions.Awaiting(() => viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken)).Should().ThrowExactlyAsync<InvalidOperationException>();
 
-        Assert.Equal(["Opening"], ParagraphTexts(viewModel.Transcript));
-        Assert.False(viewModel.CanGoBack);
-        Assert.False(viewModel.CanGoForward);
+        ParagraphTexts(viewModel.Transcript).Should().Equal(["Opening"]);
+        viewModel.CanGoBack.Should().BeFalse();
+        viewModel.CanGoForward.Should().BeFalse();
     }
 
     [Fact]
@@ -442,7 +445,7 @@ public sealed class ReaderViewModelBehaviorTests
         var ending = CreateEntry("3", ["Ending"]);
         var source = new FakeEntrySource(opening, branch, ending)
             .WithDelayedEntry(ending.Id);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeStartEntryStore(Option<EntryId>.None()));
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), new FakeStartEntryStore(Option<EntryId>.None()), NullLoggerFactory.Instance, busyStateCapabilityFactory);
 
         await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
         await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
@@ -450,20 +453,20 @@ public sealed class ReaderViewModelBehaviorTests
         var followTask = viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
         await source.WaitForDelayedLoadToStartAsync(ending.Id, TestContext.Current.CancellationToken);
 
-        Assert.True(viewModel.IsBusy);
-        Assert.False(viewModel.CanGoBack);
-        Assert.False(viewModel.CanGoForward);
-        Assert.False(viewModel.CanChoose);
-        Assert.False(viewModel.BackCommand.CanExecute(null));
+        viewModel.Busy.IsBusy.Should().BeTrue();
+        viewModel.CanGoBack.Should().BeFalse();
+        viewModel.CanGoForward.Should().BeFalse();
+        viewModel.CanChoose.Should().BeFalse();
+        viewModel.BackCommand.CanExecute(null).Should().BeFalse();
 
         await viewModel.GoBackAsync(TestContext.Current.CancellationToken);
 
         source.ReleaseDelayedEntry(ending.Id);
         await followTask;
 
-        Assert.False(viewModel.IsBusy);
-        Assert.Equal(["Opening", "Branch", "Ending"], ParagraphTexts(viewModel.Transcript));
-        Assert.True(viewModel.CanGoBack);
+        viewModel.Busy.IsBusy.Should().BeFalse();
+        ParagraphTexts(viewModel.Transcript).Should().Equal(["Opening", "Branch", "Ending"]);
+        viewModel.CanGoBack.Should().BeTrue();
     }
 
     [Fact]
@@ -474,7 +477,7 @@ public sealed class ReaderViewModelBehaviorTests
         var ending = CreateEntry("3", ["Ending"]);
         var source = new FakeEntrySource(opening, branch, ending);
         var store = new FakeStartEntryStore(Option<EntryId>.None());
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, store);
+        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), store, NullLoggerFactory.Instance, busyStateCapabilityFactory);
 
         await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
         await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
@@ -483,10 +486,10 @@ public sealed class ReaderViewModelBehaviorTests
 
         await viewModel.RestartAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(["Branch"], ParagraphTexts(viewModel.Transcript));
-        Assert.False(viewModel.CanGoBack);
-        Assert.False(viewModel.CanGoForward);
-        Assert.Equal([opening.Id, branch.Id, ending.Id, branch.Id], source.LoadedIds.ToArray());
+        ParagraphTexts(viewModel.Transcript).Should().Equal(["Branch"]);
+        viewModel.CanGoBack.Should().BeFalse();
+        viewModel.CanGoForward.Should().BeFalse();
+        source.LoadedIds.ToArray().Should().Equal([opening.Id, branch.Id, ending.Id, branch.Id]);
     }
 
     [Fact]
@@ -498,18 +501,21 @@ public sealed class ReaderViewModelBehaviorTests
         var viewModel = new MainWindowViewModel(
             new ReaderController(source),
             source,
-            new FakeStartEntryStore(Option<EntryId>.None()));
+            new FakeCharacterSource(),
+            new FakeStartEntryStore(Option<EntryId>.None()),
+            NullLoggerFactory.Instance,
+            busyStateCapabilityFactory);
         using var shutdown = new CancellationTokenSource();
 
         await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
         await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
         shutdown.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => viewModel.GoBackAsync(shutdown.Token));
+        await FluentActions.Awaiting(() => viewModel.GoBackAsync(shutdown.Token)).Should().ThrowAsync<OperationCanceledException>();
 
-        Assert.Equal(["Opening", "Branch"], ParagraphTexts(viewModel.Transcript));
-        Assert.True(viewModel.CanGoBack);
-        Assert.False(viewModel.CanGoForward);
+        ParagraphTexts(viewModel.Transcript).Should().Equal(["Opening", "Branch"]);
+        viewModel.CanGoBack.Should().BeTrue();
+        viewModel.CanGoForward.Should().BeFalse();
     }
 
     [Fact]
@@ -522,7 +528,10 @@ public sealed class ReaderViewModelBehaviorTests
         var viewModel = new MainWindowViewModel(
             new ReaderController(source),
             source,
-            new FakeStartEntryStore(Option<EntryId>.None()));
+            new FakeCharacterSource(),
+            new FakeStartEntryStore(Option<EntryId>.None()),
+            NullLoggerFactory.Instance,
+            busyStateCapabilityFactory);
         using var shutdown = new CancellationTokenSource();
 
         await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
@@ -532,11 +541,11 @@ public sealed class ReaderViewModelBehaviorTests
 
         shutdown.Cancel();
         source.ReleaseDelayedEntry(ending.Id);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => followTask);
-        await WaitUntilAsync(() => !viewModel.IsBusy, TestContext.Current.CancellationToken);
+        await FluentActions.Awaiting(() => followTask).Should().ThrowAsync<OperationCanceledException>();
+        await WaitUntilAsync(() => !viewModel.Busy.IsBusy, TestContext.Current.CancellationToken);
 
-        Assert.Equal(["Opening"], ParagraphTexts(viewModel.Transcript));
-        Assert.Equal(["Choose 2"], ChoiceTexts(viewModel.CurrentChoices));
+        ParagraphTexts(viewModel.Transcript).Should().Equal(["Opening"]);
+        ChoiceTexts(viewModel.CurrentChoices).Should().Equal(["Choose 2"]);
     }
 
     private static Entry CreateEntry(string code, string[] paragraphs, params string[] targets)
@@ -567,253 +576,5 @@ public sealed class ReaderViewModelBehaviorTests
         {
             await Task.Delay(TimeSpan.FromMilliseconds(10), ct);
         }
-    }
-}
-
-file sealed class FakeErrorDialogService(List<string> errors) : IErrorDialogService
-{
-    public Task ShowErrorAsync(string message, CancellationToken ct)
-    {
-        errors.Add(message);
-        return Task.CompletedTask;
-    }
-}
-
-file sealed class BlockingErrorDialogService(List<string> events) : IErrorDialogService
-{
-    private readonly TaskCompletionSource shown = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-    public async Task ShowErrorAsync(string message, CancellationToken ct)
-    {
-        events.Add($"error:{message}");
-        shown.TrySetResult();
-        await release.Task.WaitAsync(ct);
-        events.Add("error-dismissed");
-    }
-
-    public Task WaitUntilShownAsync(CancellationToken ct) => shown.Task.WaitAsync(ct);
-
-    public void Release() => release.TrySetResult();
-}
-
-file sealed class FakeRestartConfirmationService(bool shouldConfirm, List<string> events) : IRestartConfirmationService
-{
-    public Task<bool> ConfirmRestartAsync(Avalonia.Controls.Window? owner, string message, CancellationToken ct)
-    {
-        events.Add("confirm");
-        return Task.FromResult(shouldConfirm);
-    }
-}
-
-file sealed class FakeEntrySource : IEntrySource
-{
-    private readonly Dictionary<EntryId, Entry> entries;
-    private readonly List<string> events;
-    private readonly Dictionary<EntryId, DelayedLoad> delayedLoads = [];
-    private readonly Dictionary<EntryId, Action> afterSuccessfulLoads = [];
-
-    public FakeEntrySource(params Entry[] entries)
-        : this(entries, [])
-    {
-    }
-
-    public FakeEntrySource(IEnumerable<Entry> entries, List<string> events)
-    {
-        this.entries = entries.ToDictionary(entry => entry.Id);
-        this.events = events;
-    }
-
-    public FakeEntrySource(Entry first, Entry second, List<string> events)
-        : this([first, second], events)
-    {
-    }
-
-    public FakeEntrySource(Entry first, Entry second, Entry third)
-        : this([first, second, third], [])
-    {
-    }
-
-    public List<EntryId> LoadedIds { get; } = [];
-
-    public FakeEntrySource WithDelayedEntry(EntryId entryId)
-    {
-        delayedLoads[entryId] = new DelayedLoad();
-        return this;
-    }
-
-    public FakeEntrySource WithCancellationRequestedAfterSuccessfulLoad(
-        EntryId entryId,
-        CancellationTokenSource cancellation)
-    {
-        ArgumentNullException.ThrowIfNull(cancellation);
-        afterSuccessfulLoads[entryId] = cancellation.Cancel;
-        return this;
-    }
-
-    public Task WaitForDelayedLoadToStartAsync(EntryId entryId, CancellationToken ct) =>
-        delayedLoads[entryId].Started.Task.WaitAsync(ct);
-
-    public void ReleaseDelayedEntry(EntryId entryId) =>
-        delayedLoads[entryId].Release.TrySetResult();
-
-    public Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken ct) =>
-        Task.FromResult(
-            Result<ImmutableArray<EntryId>, ReaderError>.Success(
-                [.. entries.Keys.OrderBy(id => id.Code.Value)]));
-
-    public Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken ct)
-    {
-        LoadedIds.Add(id);
-        events.Add($"load:{id.Code.Value}");
-
-        if (delayedLoads.TryGetValue(id, out var delayedLoad))
-        {
-            delayedLoad.Started.TrySetResult();
-            return WaitForReleaseAsync(delayedLoad, id, ct);
-        }
-
-        return Task.FromResult(CreateLoadResult(id));
-    }
-
-    private async Task<Result<Entry, ReaderError>> WaitForReleaseAsync(DelayedLoad delayedLoad, EntryId id, CancellationToken ct)
-    {
-        await delayedLoad.Release.Task.WaitAsync(ct);
-
-        return CreateLoadResult(id);
-    }
-
-    private Result<Entry, ReaderError> CreateLoadResult(EntryId id)
-    {
-        var loadResult = entries.TryGetValue(id, out var entry)
-            ? Result<Entry, ReaderError>.Success(entry)
-            : Result<Entry, ReaderError>.Failure(new EntryNotFound(id));
-
-        loadResult.Match(
-            _ =>
-            {
-                if (afterSuccessfulLoads.TryGetValue(id, out var onSuccess))
-                {
-                    onSuccess();
-                }
-
-                return 0;
-            },
-            _ => 0);
-
-        return loadResult;
-    }
-
-    private sealed class DelayedLoad
-    {
-        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    }
-}
-
-file sealed class FakeStartEntryStore(
-    Option<EntryId> persistedStart,
-    List<string>? events = null,
-    bool cancelSaveWhenTokenIsCancelled = false) : IGamebookStartEntryStore
-{
-    private readonly List<string> events = events ?? [];
-    private Option<EntryId> persistedStart = persistedStart;
-
-    public List<EntryId> SavedStarts { get; } = [];
-
-    public EntryId? CurrentPersistedStart => persistedStart.Match<EntryId?>(
-        onSome: static entryId => entryId,
-        onNone: static () => null);
-
-    public void SetPersistedStart(EntryId entryId) => persistedStart = Option<EntryId>.Some(entryId);
-
-    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken ct) =>
-        Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(persistedStart));
-
-    public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken ct)
-    {
-        if (cancelSaveWhenTokenIsCancelled)
-        {
-            ct.ThrowIfCancellationRequested();
-        }
-
-        persistedStart = startEntryId;
-
-        startEntryId.Match(
-            onSome: entryId =>
-            {
-                SavedStarts.Add(entryId);
-                events.Add($"save:{entryId.Code.Value}");
-                return 0;
-            },
-            onNone: () => 0);
-
-        return Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(startEntryId));
-    }
-}
-
-file sealed class BlockingRollbackStartEntryStore(
-    EntryId previousStart,
-    FakeDisposableProvider provider,
-    List<string> events) : IGamebookStartEntryStore
-{
-    private readonly TaskCompletionSource rollbackStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly TaskCompletionSource rollbackRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private Option<EntryId> persistedStart = Option<EntryId>.Some(previousStart);
-
-    public EntryId? CurrentPersistedStart => persistedStart.Match<EntryId?>(
-        onSome: static entryId => entryId,
-        onNone: static () => null);
-
-    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken ct) =>
-        Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(persistedStart));
-
-    public async Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken ct)
-    {
-        var entryId = startEntryId.Match(
-            onSome: static value => value,
-            onNone: static () => throw new InvalidOperationException("This test expects a configured start entry."));
-
-        if (entryId == previousStart)
-        {
-            events.Add($"save:{entryId.Code.Value}-start");
-            Assert.False(provider.IsDisposed);
-            rollbackStarted.TrySetResult();
-            await rollbackRelease.Task.WaitAsync(ct);
-            persistedStart = startEntryId;
-            events.Add($"save:{entryId.Code.Value}-complete");
-            return Result<Option<EntryId>, ReaderError>.Success(startEntryId);
-        }
-
-        persistedStart = startEntryId;
-        events.Add($"save:{entryId.Code.Value}");
-        return Result<Option<EntryId>, ReaderError>.Success(startEntryId);
-    }
-
-    public Task WaitForRollbackToStartAsync(CancellationToken ct) => rollbackStarted.Task.WaitAsync(ct);
-
-    public void ReleaseRollback() => rollbackRelease.TrySetResult();
-}
-
-file sealed class FakeDisposableProvider(List<string> events) : IDisposable, IAsyncDisposable
-{
-    public bool IsDisposed { get; private set; }
-    public int DisposeCalls { get; private set; }
-    public int DisposeAsyncCalls { get; private set; }
-
-    public void Dispose()
-    {
-        DisposeCalls++;
-        IsDisposed = true;
-        events.Add("dispose");
-    }
-
-    public ValueTask DisposeAsync()
-    {
-        DisposeAsyncCalls++;
-        IsDisposed = true;
-        events.Add("dispose-async");
-        return ValueTask.CompletedTask;
     }
 }

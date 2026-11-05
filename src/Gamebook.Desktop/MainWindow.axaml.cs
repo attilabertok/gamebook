@@ -1,13 +1,15 @@
 using System.ComponentModel;
 using System.Windows.Input;
-using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using Gamebook.UI;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Desktop.Views;
+using Gamebook.Domain.Ids;
 using Gamebook.Infrastructure.Persistence;
+using Gamebook.UI;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamebook.Desktop;
 
@@ -20,6 +22,7 @@ public partial class MainWindow : Window
     private readonly UiOperationGuard uiOperationGuard;
     private readonly IWindowOperationLifetime windowOperationLifetime;
     private readonly GamebookDatabaseValidator databaseValidator;
+    private readonly ILoggerFactory loggerFactory;
     private readonly IClassicDesktopStyleApplicationLifetime? desktopLifetime;
     private Func<string, CancellationToken, Task>? switchDatabaseAsync;
     private Task? shutdownTask;
@@ -31,32 +34,24 @@ public partial class MainWindow : Window
     {
     }
 
-    private MainWindow(DesignTimeDependencies dependencies)
-        : this(
-            dependencies.ViewModel,
-            dependencies.RestartConfirmationService,
-            dependencies.UiOperationGuard,
-            dependencies.WindowOperationLifetime,
-            dependencies.DatabaseValidator)
-    {
-    }
-
     public MainWindow(
         MainWindowViewModel viewModel,
         IRestartConfirmationService restartConfirmationService,
         UiOperationGuard uiOperationGuard,
         IWindowOperationLifetime windowOperationLifetime,
-        GamebookDatabaseValidator databaseValidator)
+        GamebookDatabaseValidator databaseValidator,
+        ILoggerFactory loggerFactory)
     {
         this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         this.restartConfirmationService = restartConfirmationService ?? throw new ArgumentNullException(nameof(restartConfirmationService));
         this.uiOperationGuard = uiOperationGuard ?? throw new ArgumentNullException(nameof(uiOperationGuard));
         this.windowOperationLifetime = windowOperationLifetime ?? throw new ArgumentNullException(nameof(windowOperationLifetime));
         this.databaseValidator = databaseValidator ?? throw new ArgumentNullException(nameof(databaseValidator));
+        this.loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
         this.viewModel.SetOperationCancellationToken(this.windowOperationLifetime.OperationCancellationToken);
         desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
         desktopLifetime?.Exit += OnDesktopExit;
-        HomeCommand = new DelegateCommand(RestartFromHomeAsync, () => !IsShuttingDown() && this.viewModel.HasStarted && !this.viewModel.IsBusy);
+        HomeCommand = new DelegateCommand(RestartFromHomeAsync, () => !IsShuttingDown() && this.viewModel.HasStarted && !this.viewModel.Busy.IsBusy);
 
         InitializeComponent();
         DataContext = this.viewModel;
@@ -66,7 +61,35 @@ public partial class MainWindow : Window
         this.viewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
 
+    private MainWindow(DesignTimeDependencies dependencies)
+        : this(
+            dependencies.ViewModel,
+            dependencies.RestartConfirmationService,
+            dependencies.UiOperationGuard,
+            dependencies.WindowOperationLifetime,
+            dependencies.DatabaseValidator,
+            NullLoggerFactory.Instance)
+    {
+    }
+
     public ICommand HomeCommand { get; }
+
+    internal static async Task RestartFromHomeAsync(
+        IRestartConfirmationService restartConfirmationService,
+        Func<CancellationToken, Task> restartAsync,
+        Window? owner,
+        string message,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(restartConfirmationService);
+        ArgumentNullException.ThrowIfNull(restartAsync);
+        ArgumentNullException.ThrowIfNull(message);
+
+        if (await restartConfirmationService.ConfirmRestartAsync(owner, message, ct))
+        {
+            await restartAsync(ct);
+        }
+    }
 
     internal void SetDatabaseSwitcher(Func<string, CancellationToken, Task> switchDatabaseAsync) =>
         this.switchDatabaseAsync = switchDatabaseAsync ?? throw new ArgumentNullException(nameof(switchDatabaseAsync));
@@ -90,6 +113,24 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
+    private static DesignTimeDependencies CreateDesignTimeDependencies()
+    {
+        var windowOperationLifetime = new WindowOperationLifetime();
+        return new DesignTimeDependencies(
+            new MainWindowViewModel(
+                new ReaderController(new DesignTimeEntrySource()),
+                new DesignTimeEntrySource(),
+                new DesignTimeCharacterSource(),
+                new DesignTimeStartEntryStore(),
+                NullLoggerFactory.Instance,
+                new BusyStateCapabilityFactory(NullLoggerFactory.Instance),
+                windowOperationLifetime),
+            new RestartConfirmationService(),
+            new UiOperationGuard(new ErrorDialogService()),
+            windowOperationLifetime,
+            new GamebookDatabaseValidator());
+    }
+
     private async Task RestartFromHomeAsync()
     {
         try
@@ -101,23 +142,6 @@ public partial class MainWindow : Window
         }
         catch (OperationCanceledException) when (IsShuttingDown())
         {
-        }
-    }
-
-    internal static async Task RestartFromHomeAsync(
-        IRestartConfirmationService restartConfirmationService,
-        Func<CancellationToken, Task> restartAsync,
-        Window? owner,
-        string message,
-        CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(restartConfirmationService);
-        ArgumentNullException.ThrowIfNull(restartAsync);
-        ArgumentNullException.ThrowIfNull(message);
-
-        if (await restartConfirmationService.ConfirmRestartAsync(owner, message, ct))
-        {
-            await restartAsync(ct);
         }
     }
 
@@ -143,7 +167,7 @@ public partial class MainWindow : Window
 
                         var dialog = new EntryPickerDialog
                         {
-                            DataContext = pickerViewModel
+                            DataContext = pickerViewModel,
                         };
 
                         var selectedEntryId = await DialogWindowHost.ShowDialogAsync<EntryId?>(dialog, this, innerCt);
@@ -152,7 +176,7 @@ public partial class MainWindow : Window
                             return;
                         }
 
-                        if (selectedEntryId is not EntryId entryId)
+                        if (selectedEntryId is not { } entryId)
                         {
                             Close();
                             return;
@@ -161,7 +185,7 @@ public partial class MainWindow : Window
                         await viewModel.InitializeAsync(entryId, innerCt);
                         initialLoadCompleted = true;
                     },
-                    onFailure: innerCt =>
+                    onFailure: _ =>
                     {
                         if (IsShuttingDown())
                         {
@@ -180,18 +204,20 @@ public partial class MainWindow : Window
 
     private async void ChoiceButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: Choice choice })
+        if (sender is not Button { Tag: Choice choice })
         {
-            try
-            {
-                await windowOperationLifetime.TrackAsync(
-                    ct => uiOperationGuard.RunAsync(
-                        innerCt => viewModel.FollowChoiceAsync(choice, innerCt),
-                        cancellationToken: ct));
-            }
-            catch (OperationCanceledException) when (IsShuttingDown())
-            {
-            }
+            return;
+        }
+
+        try
+        {
+            await windowOperationLifetime.TrackAsync(
+                ct => uiOperationGuard.RunAsync(
+                    innerCt => viewModel.FollowChoiceAsync(choice, innerCt),
+                    cancellationToken: ct));
+        }
+        catch (OperationCanceledException) when (IsShuttingDown())
+        {
         }
     }
 
@@ -239,23 +265,23 @@ public partial class MainWindow : Window
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(MainWindowViewModel.HasStarted) or nameof(MainWindowViewModel.IsBusy)
-            && HomeCommand is DelegateCommand command)
+        switch (e.PropertyName)
         {
-            command.RaiseCanExecuteChanged();
-        }
-
-        if (e.PropertyName == nameof(MainWindowViewModel.Transcript))
-        {
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (IsShuttingDown())
+            case nameof(MainWindowViewModel.HasStarted) or nameof(MainWindowViewModel.Busy.IsBusy)
+                when HomeCommand is DelegateCommand command:
+                command.RaiseCanExecuteChanged();
+                break;
+            case nameof(MainWindowViewModel.Transcript):
+                Dispatcher.UIThread.Post(() =>
                 {
-                    return;
-                }
+                    if (IsShuttingDown())
+                    {
+                        return;
+                    }
 
-                TranscriptEndAnchor.BringIntoView();
-            });
+                    TranscriptEndAnchor.BringIntoView();
+                });
+                break;
         }
     }
 
@@ -304,118 +330,10 @@ public partial class MainWindow : Window
 
     private bool IsShuttingDown() => windowOperationLifetime.IsShutdownRequested;
 
-    private static DesignTimeDependencies CreateDesignTimeDependencies()
-    {
-        var windowOperationLifetime = new WindowOperationLifetime();
-        return new DesignTimeDependencies(
-            new MainWindowViewModel(
-                new ReaderController(new DesignTimeEntrySource()),
-                new DesignTimeEntrySource(),
-                new DesignTimeStartEntryStore(),
-                windowOperationLifetime),
-            new RestartConfirmationService(),
-            new UiOperationGuard(new ErrorDialogService()),
-            windowOperationLifetime,
-            new GamebookDatabaseValidator());
-    }
-
     private sealed record DesignTimeDependencies(
         MainWindowViewModel ViewModel,
         IRestartConfirmationService RestartConfirmationService,
         UiOperationGuard UiOperationGuard,
         IWindowOperationLifetime WindowOperationLifetime,
         GamebookDatabaseValidator DatabaseValidator);
-}
-
-file sealed class DesignTimeEntrySource : IEntrySource
-{
-    public Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken ct) =>
-        Task.FromResult(Result<ImmutableArray<EntryId>, ReaderError>.Success(ImmutableArray<EntryId>.Empty));
-
-    public Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken ct) =>
-        Task.FromResult(Result<Entry, ReaderError>.Failure(new EntryNotFound(id)));
-}
-
-file sealed class DesignTimeStartEntryStore : IGamebookStartEntryStore
-{
-    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken ct) =>
-        Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(Option<EntryId>.None()));
-
-    public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken ct) =>
-        Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(startEntryId));
-}
-
-public interface IRestartConfirmationService
-{
-    Task<bool> ConfirmRestartAsync(Window? owner, string message, CancellationToken ct);
-}
-
-internal sealed class RestartConfirmationService : IRestartConfirmationService
-{
-    public Task<bool> ConfirmRestartAsync(Window? owner, string message, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(message);
-
-        var confirmed = false;
-        var dialog = new Window
-        {
-            Title = "Restart reader",
-            Width = 420,
-            Height = 180,
-            CanResize = false
-        };
-
-        var messageBlock = new TextBlock
-        {
-            Text = message,
-            TextWrapping = Avalonia.Media.TextWrapping.Wrap
-        };
-
-        var confirmButton = new Button
-        {
-            Content = "Restart",
-            IsDefault = true,
-            MinWidth = 96
-        };
-        confirmButton.Click += (_, _) =>
-        {
-            confirmed = true;
-            dialog.Close(true);
-        };
-
-        var cancelButton = new Button
-        {
-            Content = "Cancel",
-            IsCancel = true,
-            MinWidth = 96
-        };
-        cancelButton.Click += (_, _) =>
-        {
-            confirmed = false;
-            dialog.Close(false);
-        };
-
-        dialog.Content = new StackPanel
-        {
-            Margin = new Thickness(16),
-            Spacing = 16,
-            Children =
-            {
-                messageBlock,
-                new StackPanel
-                {
-                    Orientation = Avalonia.Layout.Orientation.Horizontal,
-                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
-                    Spacing = 8,
-                    Children =
-                    {
-                        cancelButton,
-                        confirmButton
-                    }
-                }
-            }
-        };
-
-        return DialogWindowHost.ShowConfirmationAsync(dialog, owner, () => confirmed, ct);
-    }
 }
