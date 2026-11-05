@@ -49,6 +49,17 @@ and saves the selected start before it runs validation. Results show severity,
 code, message, and related entry; use **Open** or double-click a result to
 navigate to its entry. Normal unsaved-draft protection still applies.
 
+### Speakers and characters
+
+Prose can attribute a line to a speaker with a `[Name]: text` prefix at the start
+of a line; lines without a tag are narration. The **Characters** tab of the editor
+manages the character list (name and colour), stored in the database. The editor
+preview and the reader render the `[Name]:` tag in the character's colour (names
+match case-insensitively). A speaker with no matching character is shown in the
+default text colour, and validation reports an unknown-speaker warning for it. The
+reader reloads the characters whenever reading starts or restarts, so editor changes
+appear after Home/restart.
+
 ## Selecting a database for the current session
 
 Both applications provide **Open…** to select a local `*.db` file with the
