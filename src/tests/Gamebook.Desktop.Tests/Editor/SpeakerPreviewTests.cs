@@ -67,6 +67,7 @@ public sealed class SpeakerPreviewTests
         runs.Select(run => run.Text).Should().Equal("[Ann]: ", "Hello.", "[Zed]: ", "Who?");
         runs[0].Foreground.Should().BeOfType<SolidColorBrush>().Which.Color.Should().Be(Color.FromRgb(1, 2, 3));
         runs[2].IsSet(TextElement.ForegroundProperty).Should().BeFalse();
+        runs[1].IsSet(TextElement.ForegroundProperty).Should().BeFalse();
         block.Inlines!.OfType<LineBreak>().Should().ContainSingle();
     }
 

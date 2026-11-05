@@ -14,21 +14,23 @@ public sealed class CharacterItemViewModel : INotifyPropertyChanged
         ArgumentNullException.ThrowIfNull(character);
 
         Name = character.Name;
-        Color = character.Color;
+        PersistedColor = character.Color;
         editName = character.Name.Value;
         ColorEditor = new ColorEditorViewModel(character.Color);
-        ColorEditor.ColorChanged += OnEditorColorChanged;
+        ColorEditor.PropertyChanged += OnEditorPropertyChanged;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
-
-    public event Action<CharacterItemViewModel, NameColor>? ColorChanged;
 
     public CharacterName Name { get; }
 
     public ColorEditorViewModel ColorEditor { get; }
 
-    public NameColor Color { get; private set; }
+    public NameColor PersistedColor { get; private set; }
+
+    public NameColor Color => ColorEditor.Color;
+
+    public bool IsColorPending => !Color.Equals(PersistedColor);
 
     public IBrush SwatchBrush => new SolidColorBrush(Avalonia.Media.Color.FromRgb(Color.R, Color.G, Color.B));
 
@@ -46,12 +48,28 @@ public sealed class CharacterItemViewModel : INotifyPropertyChanged
         }
     }
 
-    private void OnEditorColorChanged(NameColor color)
+    public void Revert() => ColorEditor.SetColor(PersistedColor);
+
+    public void MarkPersisted(NameColor color)
     {
-        Color = color;
+        PersistedColor = color;
+        OnPropertyChanged(nameof(PersistedColor));
+        OnPropertyChanged(nameof(IsColorPending));
+    }
+
+    private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ColorEditorViewModel.Color))
+        {
+            NotifyColorChanged();
+        }
+    }
+
+    private void NotifyColorChanged()
+    {
         OnPropertyChanged(nameof(Color));
         OnPropertyChanged(nameof(SwatchBrush));
-        ColorChanged?.Invoke(this, color);
+        OnPropertyChanged(nameof(IsColorPending));
     }
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>

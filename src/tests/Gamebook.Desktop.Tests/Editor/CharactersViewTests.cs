@@ -45,17 +45,16 @@ public sealed class CharactersViewTests
         viewModel.Selected.Should().NotBeNull();
 
         view.FindControl<TextBox>("HexBox")!.Text = "#112233";
-        await viewModel.PendingColorSave;
 
         viewModel.Selected!.SwatchBrush.Should().BeOfType<SolidColorBrush>()
             .Which.Color.Should().Be(Color.FromRgb(0x11, 0x22, 0x33));
         view.FindControl<NumericUpDown>("GreenBox")!.Value.Should().Be(0x22);
+        store.Characters.Single().Color.Should().Be(NameColor.Default);
+
+        view.FindControl<Button>("ApplyButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await WaitUntilAsync(() => !viewModel.Selected.IsColorPending);
+
         store.Characters.Single().Color.Should().Be(NameColor.FromRgb(0x11, 0x22, 0x33));
-
-        view.FindControl<NumericUpDown>("RedBox")!.Value = 255;
-        await viewModel.PendingColorSave;
-
-        viewModel.Selected.ColorEditor.Hex.Should().Be("#FF2233");
         window.Close();
     }
 

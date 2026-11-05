@@ -4,7 +4,11 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="760" d:DesignHeight="480"
              x:Class="Gamebook.Editor.Views.CharactersView"
+             xmlns:views="using:Gamebook.Editor.Views"
              x:CompileBindings="False">
+    <UserControl.Resources>
+        <views:ChannelConverter x:Key="ChannelConverter" />
+    </UserControl.Resources>
     <Grid ColumnDefinitions="260,*" ColumnSpacing="16">
         <DockPanel Grid.Column="0" LastChildFill="True">
             <TextBlock DockPanel.Dock="Top"
@@ -51,6 +55,7 @@
         </DockPanel>
 
         <Border Grid.Column="1"
+                IsEnabled="{Binding !IsBusy}"
                 IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
             <StackPanel DataContext="{Binding Selected}" Spacing="12">
                 <TextBlock Text="Name" FontWeight="SemiBold" />
@@ -73,7 +78,12 @@
                     <TextBox x:Name="HexBox"
                              Width="120"
                              PlaceholderText="#RRGGBB"
-                             Text="{Binding ColorEditor.Hex}" />
+                             Text="{Binding ColorEditor.Hex}"
+                             KeyDown="HexBox_KeyDown" />
+                    <TextBlock Text="● unapplied"
+                               Foreground="DarkOrange"
+                               VerticalAlignment="Center"
+                               IsVisible="{Binding IsColorPending}" />
                 </StackPanel>
                 <TextBlock Text="{Binding ColorEditor.HexError}"
                            IsVisible="{Binding ColorEditor.HexError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
@@ -82,19 +92,30 @@
                     <TextBlock Text="R" VerticalAlignment="Center" />
                     <NumericUpDown x:Name="RedBox"
                                    Minimum="0" Maximum="255" Increment="1" FormatString="0" Width="130"
-                                   Value="{Binding ColorEditor.R}" />
+                                   Value="{Binding ColorEditor.R, Converter={StaticResource ChannelConverter}}" />
                     <TextBlock Text="G" VerticalAlignment="Center" />
                     <NumericUpDown x:Name="GreenBox"
                                    Minimum="0" Maximum="255" Increment="1" FormatString="0" Width="130"
-                                   Value="{Binding ColorEditor.G}" />
+                                   Value="{Binding ColorEditor.G, Converter={StaticResource ChannelConverter}}" />
                     <TextBlock Text="B" VerticalAlignment="Center" />
                     <NumericUpDown x:Name="BlueBox"
                                    Minimum="0" Maximum="255" Increment="1" FormatString="0" Width="130"
-                                   Value="{Binding ColorEditor.B}" />
+                                   Value="{Binding ColorEditor.B, Converter={StaticResource ChannelConverter}}" />
                 </StackPanel>
                 <ColorPicker x:Name="Picker"
                              HorizontalAlignment="Left"
                              Color="{Binding ColorEditor.PickerColor}" />
+
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="ApplyButton"
+                            Content="Apply"
+                            IsEnabled="{Binding IsColorPending}"
+                            Click="ApplyButton_Click" />
+                    <Button x:Name="RevertButton"
+                            Content="Revert"
+                            IsEnabled="{Binding IsColorPending}"
+                            Click="RevertButton_Click" />
+                </StackPanel>
 
                 <Button x:Name="DeleteButton"
                         Content="Delete character"

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -30,8 +31,6 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
 
     public ReadOnlyObservableCollection<CharacterItemViewModel> Items { get; }
 
-    public Task PendingColorSave { get; private set; } = Task.CompletedTask;
-
     public CharacterItemViewModel? Selected
     {
         get => selected;
@@ -59,8 +58,7 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
     public Task<bool> RefreshAsync(CancellationToken ct) =>
         RunExclusiveAsync(async () =>
         {
-            await ReloadAsync(selected?.Name, ct);
-            return true;
+            return await ReloadAsync(selected?.Name, ct);
         });
 
     public Task<bool> AddAsync(string? name, CancellationToken ct) =>
@@ -73,8 +71,7 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
             }
 
             NewName = string.Empty;
-            await ReloadAsync(CharacterName.Create(name).Match(static value => value, static _ => null!), ct);
-            return true;
+            return await ReloadAsync(CharacterName.Create(name).Match(static value => value, static _ => null!), ct);
         });
 
     public Task<bool> RenameAsync(CharacterItemViewModel item, string? newName, CancellationToken ct)
@@ -109,8 +106,7 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
                 return false;
             }
 
-            await ReloadAsync(target, ct);
-            return true;
+            return await ReloadAsync(target, ct);
         });
     }
 
@@ -133,7 +129,33 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
                 return false;
             }
 
-            await ReloadAsync(null, ct);
+            return await ReloadAsync(null, ct);
+        });
+    }
+
+    public Task<bool> ApplyColorAsync(CharacterItemViewModel item, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+
+        return RunExclusiveAsync(async () =>
+        {
+            var color = item.Color;
+            try
+            {
+                var result = await authoringService.SetCharacterColorAsync(item.Name, color, ct);
+                if (!Succeeded(result))
+                {
+                    item.Revert();
+                    return false;
+                }
+            }
+            catch
+            {
+                item.Revert();
+                throw;
+            }
+
+            item.MarkPersisted(color);
             return true;
         });
     }
@@ -161,6 +183,15 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
         {
             return await operation();
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            ErrorMessage = exception.GetBaseException().Message;
+            return false;
+        }
         finally
         {
             IsBusy = false;
@@ -179,44 +210,29 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
             });
     }
 
-    private async Task ReloadAsync(CharacterName? select, CancellationToken ct)
+    private async Task<bool> ReloadAsync(CharacterName? select, CancellationToken ct)
     {
         var result = await authoringService.LoadCharactersAsync(ct);
         var characters = result.Match(
-            onSuccess: static value => value,
-            onFailure: error => throw new InvalidOperationException(FormatError(error)));
-
-        foreach (var item in items)
+            onSuccess: static value => (ImmutableArray<Character>?)value,
+            onFailure: error =>
+            {
+                ErrorMessage = FormatError(error);
+                return null;
+            });
+        if (characters is not { } loaded)
         {
-            item.ColorChanged -= OnItemColorChanged;
+            return false;
         }
 
         items.Clear();
-        foreach (var character in characters)
+        foreach (var character in loaded)
         {
-            var item = new CharacterItemViewModel(character);
-            item.ColorChanged += OnItemColorChanged;
-            items.Add(item);
+            items.Add(new CharacterItemViewModel(character));
         }
 
         Selected = select is null ? null : items.FirstOrDefault(item => item.Name.Equals(select));
-    }
-
-    private void OnItemColorChanged(CharacterItemViewModel item, NameColor color) =>
-        PendingColorSave = SaveColorAsync(PendingColorSave, item.Name, color);
-
-    private async Task SaveColorAsync(Task previous, CharacterName name, NameColor color)
-    {
-        await previous;
-        try
-        {
-            var result = await authoringService.SetCharacterColorAsync(name, color, CancellationToken.None);
-            _ = Succeeded(result);
-        }
-        catch (Exception exception)
-        {
-            ErrorMessage = exception.GetBaseException().Message;
-        }
+        return true;
     }
 
     private bool Succeeded<T>(Result<T, EditorError> result) =>

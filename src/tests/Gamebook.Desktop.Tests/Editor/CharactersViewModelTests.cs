@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Reflection;
 using FluentAssertions;
 using Gamebook.Application.Authoring;
 using Gamebook.Domain;
@@ -61,19 +62,96 @@ public sealed class CharactersViewModelTests
     }
 
     [Fact]
-    public async Task Changing_the_selected_color_persists_it()
+    public async Task Editing_the_color_does_not_save_until_applied()
     {
         var store = new FakeGamebookStore();
         store.Characters.Add(Character("Ann"));
         var viewModel = Create(store, new RecordingDialogService());
         await viewModel.RefreshAsync(Ct);
-        viewModel.Selected = viewModel.Items[0];
+        var item = viewModel.Items[0];
 
-        viewModel.Selected.ColorEditor.Hex = "#102030";
-        await viewModel.PendingColorSave;
+        foreach (var hex in new[] { "#", "#1", "#102", "#102030" })
+        {
+            item.ColorEditor.Hex = hex;
+        }
+
+        store.Characters.Single().Color.Should().Be(NameColor.Default);
+        item.IsColorPending.Should().BeTrue();
+        item.Color.Should().Be(NameColor.FromRgb(0x10, 0x20, 0x30));
+
+        (await viewModel.ApplyColorAsync(item, Ct)).Should().BeTrue();
 
         store.Characters.Single().Color.Should().Be(NameColor.FromRgb(0x10, 0x20, 0x30));
-        viewModel.Items[0].Color.Should().Be(NameColor.FromRgb(0x10, 0x20, 0x30));
+        item.IsColorPending.Should().BeFalse();
+        item.PersistedColor.Should().Be(NameColor.FromRgb(0x10, 0x20, 0x30));
+    }
+
+    [Fact]
+    public async Task Revert_restores_the_persisted_color()
+    {
+        var store = new FakeGamebookStore();
+        store.Characters.Add(Character("Ann"));
+        var viewModel = Create(store, new RecordingDialogService());
+        await viewModel.RefreshAsync(Ct);
+        var item = viewModel.Items[0];
+        item.ColorEditor.Hex = "#102030";
+
+        item.Revert();
+
+        item.Color.Should().Be(NameColor.Default);
+        item.ColorEditor.Hex.Should().Be("#FFB300");
+        item.IsColorPending.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Apply_failure_rolls_back_and_keeps_the_error_visible()
+    {
+        var store = new FakeGamebookStore();
+        store.Characters.Add(Character("Ann"));
+        var viewModel = Create(ThrowingStore.Create(store, nameof(IGamebookStore.SetCharacterColor)), new RecordingDialogService());
+        await viewModel.RefreshAsync(Ct);
+        var item = viewModel.Items[0];
+        item.ColorEditor.Hex = "#102030";
+
+        (await viewModel.ApplyColorAsync(item, Ct)).Should().BeFalse();
+
+        item.Color.Should().Be(NameColor.Default);
+        item.ColorEditor.Hex.Should().Be("#FFB300");
+        viewModel.ErrorMessage.Should().Contain("boom");
+        viewModel.IsBusy.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Reload_failure_after_a_successful_add_sets_the_error_instead_of_throwing()
+    {
+        var store = new FakeGamebookStore();
+        var viewModel = Create(ThrowingStore.Create(store, nameof(IGamebookStore.LoadCharacters)), new RecordingDialogService());
+
+        var added = await viewModel.AddAsync("Ann", Ct);
+
+        added.Should().BeFalse();
+        store.Characters.Should().ContainSingle();
+        viewModel.ErrorMessage.Should().Contain("boom");
+        viewModel.IsBusy.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Apply_is_serialised_with_other_exclusive_operations()
+    {
+        var store = new FakeGamebookStore(Entry("[Ann]: hi"));
+        store.Characters.Add(Character("Ann"));
+        var dialogs = new RecordingDialogService { Gate = new TaskCompletionSource<bool>() };
+        var viewModel = Create(store, dialogs);
+        await viewModel.RefreshAsync(Ct);
+        var item = viewModel.Items[0];
+        item.ColorEditor.Hex = "#102030";
+
+        var delete = viewModel.DeleteAsync(item, Ct);
+        (await viewModel.ApplyColorAsync(item, Ct)).Should().BeFalse();
+        store.Characters.Single().Color.Should().Be(NameColor.Default);
+
+        dialogs.Gate.SetResult(true);
+        await delete;
     }
 
     [Fact]
@@ -167,7 +245,7 @@ public sealed class CharactersViewModelTests
         store.Characters.Should().BeEmpty();
     }
 
-    private static CharactersViewModel Create(FakeGamebookStore store, IDialogService dialogs) =>
+    private static CharactersViewModel Create(IGamebookStore store, IDialogService dialogs) =>
         new(new EditorAuthoringService(store, new FakeStartEntryStore()), dialogs);
 
     private static Character Character(string name) =>
@@ -201,6 +279,31 @@ public sealed class CharactersViewModelTests
         {
             DeleteConfirmations.Add(lineCount);
             return Gate?.Task ?? Task.FromResult(Answer);
+        }
+    }
+
+    private class ThrowingStore : DispatchProxy
+    {
+        private IGamebookStore inner = null!;
+        private string failing = string.Empty;
+
+        public static IGamebookStore Create(IGamebookStore inner, string failing)
+        {
+            var proxy = DispatchProxy.Create<IGamebookStore, ThrowingStore>();
+            var store = (ThrowingStore)(object)proxy;
+            store.inner = inner;
+            store.failing = failing;
+            return proxy;
+        }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            if (targetMethod!.Name == failing)
+            {
+                throw new InvalidOperationException("boom");
+            }
+
+            return targetMethod.Invoke(inner, args);
         }
     }
 }

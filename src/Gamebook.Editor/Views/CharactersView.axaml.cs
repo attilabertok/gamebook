@@ -44,6 +44,22 @@ public partial class CharactersView : UserControl
         await RunAsync((viewModel, ct) =>
             viewModel.Selected is { } item ? viewModel.RenameAsync(item, item.EditName, ct) : Task.CompletedTask);
 
+    private async void ApplyButton_Click(object? sender, RoutedEventArgs e) =>
+        await RunAsync((viewModel, ct) =>
+            viewModel.Selected is { } item ? viewModel.ApplyColorAsync(item, ct) : Task.CompletedTask);
+
+    private void RevertButton_Click(object? sender, RoutedEventArgs e) => ViewModel?.Selected?.Revert();
+
+    private async void HexBox_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            await RunAsync((viewModel, ct) =>
+                viewModel.Selected is { } item ? viewModel.ApplyColorAsync(item, ct) : Task.CompletedTask);
+        }
+    }
+
     private async void DeleteButton_Click(object? sender, RoutedEventArgs e) =>
         await RunAsync((viewModel, ct) =>
             viewModel.Selected is { } item ? viewModel.DeleteAsync(item, ct) : Task.CompletedTask);
