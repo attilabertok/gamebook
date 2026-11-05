@@ -1,0 +1,9 @@
+using Gamebook.Domain.Errors;
+using Gamebook.Domain.Foundation;
+
+namespace Gamebook.Application;
+
+public interface ICharacterSource
+{
+    Task<Result<ImmutableArray<Character>, ReaderError>> LoadCharacters(CancellationToken ct);
+}
