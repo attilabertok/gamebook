@@ -1,3 +1,5 @@
+using Gamebook.Domain.Ids;
+
 namespace Gamebook.Application.Authoring;
 
 public static class GamebookValidation
@@ -38,11 +40,15 @@ public static class GamebookValidation
 
     public static ImmutableArray<ValidationIssue> Validate(
         EntryId startEntryId,
-        ImmutableArray<Entry> entries)
+        ImmutableArray<Entry> entries,
+        ImmutableArray<Character> characters = default)
     {
         GamebookValidationGuards.ValidateEntryId(startEntryId, nameof(startEntryId));
         GamebookValidationGuards.ValidateEntries(entries, nameof(entries));
 
+        var knownSpeakers = (characters.IsDefault ? [] : characters)
+            .Select(character => character.Name.Value)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var entryMap = entries.ToImmutableDictionary(entry => entry.Id);
         var reachable = ReachableFrom(startEntryId, entryMap);
         var inboundReferences = BuildInboundReferenceSet(entryMap);
@@ -51,6 +57,7 @@ public static class GamebookValidation
         foreach (var entry in OrderEntries(entryMap.Values))
         {
             AddInvalidChoiceIssues(entry, entryMap, issues);
+            AddUnknownSpeakerIssues(entry, knownSpeakers, issues);
 
             if (entry.Paragraphs.IsEmpty)
             {
@@ -93,6 +100,26 @@ public static class GamebookValidation
         }
 
         return issues.ToImmutable();
+    }
+
+    private static void AddUnknownSpeakerIssues(
+        Entry entry,
+        HashSet<string> knownSpeakers,
+        ImmutableArray<ValidationIssue>.Builder issues)
+    {
+        var reported = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var speaker in entry.Paragraphs.SelectMany(paragraph => SpeakerTagParser.SpeakerNames(paragraph.Text)))
+        {
+            if (!knownSpeakers.Contains(speaker) && reported.Add(speaker))
+            {
+                issues.Add(new ValidationIssue(
+                    ValidationSeverity.Warning,
+                    "unknown-speaker",
+                    $"Entry {FormatEntryId(entry.Id)} has lines spoken by [{speaker}], which is not a defined character.",
+                    entry.Id));
+            }
+        }
     }
 
     private static void AddInvalidChoiceIssues(
@@ -149,32 +176,4 @@ public static class GamebookValidation
 
     private static string FormatEntryId(EntryId entryId) =>
         $"{entryId.Act.Value}/{entryId.Chapter.Value}/{entryId.Scene.Value}/{entryId.Code.Value}";
-}
-
-file static class GamebookValidationGuards
-{
-    public static void ValidateEntryId(EntryId entryId, string paramName)
-    {
-        try
-        {
-            _ = entryId.Act;
-        }
-        catch (InvalidOperationException exception)
-        {
-            throw new ArgumentException("EntryId must not be default.", paramName, exception);
-        }
-    }
-
-    public static void ValidateEntries(ImmutableArray<Entry> entries, string paramName)
-    {
-        if (entries.IsDefault)
-        {
-            throw new ArgumentException("Collection must not be default.", paramName);
-        }
-
-        if (entries.Any(entry => entry is null))
-        {
-            throw new ArgumentException("Collection must not contain null items.", paramName);
-        }
-    }
 }

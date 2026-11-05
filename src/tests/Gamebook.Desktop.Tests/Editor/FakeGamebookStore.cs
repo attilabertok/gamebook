@@ -28,6 +28,8 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
 
     public Result<Unit, EditorError>? SaveResult { get; init; }
 
+    public List<Character> Characters { get; } = [];
+
     public void Replace(params Entry[] entries)
     {
         this.entries.Clear();
@@ -163,8 +165,6 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
 
         return Result<ImmutableArray<Entry>, EditorError>.Success(entries);
     }
-
-    public List<Character> Characters { get; } = [];
 
     public Task<Result<ImmutableArray<Character>, EditorError>> LoadCharacters(CancellationToken ct) =>
         Task.FromResult(Result<ImmutableArray<Character>, EditorError>.Success(

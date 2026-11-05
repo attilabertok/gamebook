@@ -26,6 +26,8 @@ internal sealed class FakeGamebookStore(List<string>? operationLog = null) : IGa
 
     public int LoadEntriesCallCount { get; private set; }
 
+    public List<Character> Characters { get; } = [];
+
     public FakeGamebookStore WithEntries(params Entry[] entries)
     {
         foreach (var entry in entries)
@@ -162,8 +164,6 @@ internal sealed class FakeGamebookStore(List<string>? operationLog = null) : IGa
         operationLog?.Add("load-entries");
         return Task.FromResult(Result<ImmutableArray<Entry>, EditorError>.Success([.. entries.Values]));
     }
-
-    public List<Character> Characters { get; } = [];
 
     public Task<Result<ImmutableArray<Character>, EditorError>> LoadCharacters(CancellationToken ct) =>
         Task.FromResult(Result<ImmutableArray<Character>, EditorError>.Success(

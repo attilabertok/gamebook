@@ -15,7 +15,7 @@ namespace Gamebook.Infrastructure.Persistence.Migrations
                 columns: table => new
                 {
                     Name = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false, collation: "NOCASE"),
-                    NameColor = table.Column<string>(type: "TEXT", maxLength: 7, nullable: false)
+                    NameColor = table.Column<string>(type: "TEXT", maxLength: 7, nullable: false),
                 },
                 constraints: table =>
                 {

@@ -1,6 +1,11 @@
 using System.Collections.Immutable;
+using FluentAssertions;
 using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
+using Gamebook.Domain.Errors;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
 using Xunit.Sdk;
 
 namespace Gamebook.Application.Tests.Authoring;
@@ -8,11 +13,10 @@ namespace Gamebook.Application.Tests.Authoring;
 public sealed class EditorAuthoringServiceTests
 {
     public static TheoryData<ReaderError> StartStoreReaderErrors =>
-        new()
-        {
-            new EntryNotFound(CreateEntryId("9Z")),
-            new DatabaseFailure("start-store failed"),
-        };
+    [
+        new EntryNotFound(CreateEntryId("9Z")),
+        new DatabaseFailure("start-store failed")
+    ];
 
     [Fact]
     public async Task SaveEntryAsync_ValidDraftPersistsBuiltEntryAndAllowsSelfTarget()
@@ -34,19 +38,13 @@ public sealed class EditorAuthoringServiceTests
         var savedEntry = AssertSuccess(
             await service.SaveEntryAsync(command, TestContext.Current.CancellationToken));
 
-        Assert.Equal(CreateEntryId("4A"), savedEntry.Id);
-        Assert.Equal(
-            ["Lantern light flickered.", "Dust swirled near the door."],
-            savedEntry.Paragraphs.Select(paragraph => paragraph.Text).ToArray());
-        Assert.Equal(["Wait", "Open the door"], savedEntry.Choices.Select(choice => choice.Text).ToArray());
-        Assert.Equal(
-            [CreateEntryId("4A"), externalTarget],
-            savedEntry.Choices.Select(choice => choice.Target).ToArray());
-        Assert.Equal(savedEntry, Assert.Single(store.SaveRequests));
-        Assert.Empty(store.CreateRequests);
-        Assert.Equal(
-            ["save-entry:1/2/3/4A"],
-            operationLog);
+        savedEntry.Id.Should().Be(CreateEntryId("4A"));
+        savedEntry.Paragraphs.Select(paragraph => paragraph.Text).ToArray().Should().Equal(["Lantern light flickered.", "Dust swirled near the door."]);
+        savedEntry.Choices.Select(choice => choice.Text).ToArray().Should().Equal(["Wait", "Open the door"]);
+        savedEntry.Choices.Select(choice => choice.Target).ToArray().Should().Equal([CreateEntryId("4A"), externalTarget]);
+        store.SaveRequests.Should().ContainSingle().Which.Should().Be(savedEntry);
+        store.CreateRequests.Should().BeEmpty();
+        operationLog.Should().Equal(["save-entry:1/2/3/4A"]);
     }
 
     [Fact]
@@ -61,9 +59,9 @@ public sealed class EditorAuthoringServiceTests
         var error = AssertFailure(
             await service.SaveEntryAsync(command, TestContext.Current.CancellationToken));
 
-        Assert.IsType<InvalidEntryDraft>(error);
-        Assert.Empty(store.SaveRequests);
-        Assert.Empty(store.CreateRequests);
+        error.Should().BeOfType<InvalidEntryDraft>();
+        store.SaveRequests.Should().BeEmpty();
+        store.CreateRequests.Should().BeEmpty();
     }
 
     [Fact]
@@ -78,10 +76,10 @@ public sealed class EditorAuthoringServiceTests
         var error = AssertFailure(
             await service.SaveEntryAsync(command, TestContext.Current.CancellationToken));
 
-        var missing = Assert.IsType<EntryDoesNotExist>(error);
-        Assert.Equal(missingTarget, missing.Id);
-        Assert.Single(store.SaveRequests);
-        Assert.False(store.ContainsEntry(CreateEntryId("4A")));
+        var missing = error.Should().BeOfType<EntryDoesNotExist>().Which;
+        missing.Id.Should().Be(missingTarget);
+        store.SaveRequests.Should().ContainSingle();
+        store.ContainsEntry(CreateEntryId("4A")).Should().BeFalse();
     }
 
     [Fact]
@@ -95,12 +93,12 @@ public sealed class EditorAuthoringServiceTests
         var placeholder = AssertSuccess(
             await service.CreatePlaceholderAsync(placeholderId, TestContext.Current.CancellationToken));
 
-        Assert.Equal(placeholderId, placeholder.Id);
-        Assert.Empty(placeholder.Paragraphs);
-        Assert.Empty(placeholder.Choices);
-        Assert.Equal(placeholder, Assert.Single(store.CreateRequests));
-        Assert.Empty(store.SaveRequests);
-        Assert.Equal(["create-entry:1/2/3/7C"], operationLog);
+        placeholder.Id.Should().Be(placeholderId);
+        placeholder.Paragraphs.Should().BeEmpty();
+        placeholder.Choices.Should().BeEmpty();
+        store.CreateRequests.Should().ContainSingle().Which.Should().Be(placeholder);
+        store.SaveRequests.Should().BeEmpty();
+        operationLog.Should().Equal(["create-entry:1/2/3/7C"]);
     }
 
     [Fact]
@@ -117,9 +115,9 @@ public sealed class EditorAuthoringServiceTests
         var error = AssertFailure(
             await service.CreatePlaceholderAsync(placeholderId, TestContext.Current.CancellationToken));
 
-        Assert.IsType<InvalidEntryDraft>(error);
-        Assert.Empty(store.CreateRequests);
-        Assert.Empty(store.SaveRequests);
+        error.Should().BeOfType<InvalidEntryDraft>();
+        store.CreateRequests.Should().BeEmpty();
+        store.SaveRequests.Should().BeEmpty();
     }
 
     [Fact]
@@ -137,13 +135,11 @@ public sealed class EditorAuthoringServiceTests
         var error = AssertFailure(
             await service.CreatePlaceholderAsync(placeholderId, TestContext.Current.CancellationToken));
 
-        var conflict = Assert.IsType<EntryAlreadyExists>(error);
-        Assert.Equal(placeholderId, conflict.Id);
-        Assert.Single(store.CreateRequests);
-        Assert.Empty(store.SaveRequests);
-        Assert.Equal(
-            existingEntry,
-            AssertSuccess(await store.LoadEntry(placeholderId, TestContext.Current.CancellationToken)));
+        var conflict = error.Should().BeOfType<EntryAlreadyExists>().Which;
+        conflict.Id.Should().Be(placeholderId);
+        store.CreateRequests.Should().ContainSingle();
+        store.SaveRequests.Should().BeEmpty();
+        AssertSuccess(await store.LoadEntry(placeholderId, TestContext.Current.CancellationToken)).Should().Be(existingEntry);
     }
 
     [Fact]
@@ -163,16 +159,14 @@ public sealed class EditorAuthoringServiceTests
         var error = AssertFailure(
             await service.DeleteEntryAsync(targetId, TestContext.Current.CancellationToken));
 
-        var blocked = Assert.IsType<EntryHasInboundReferences>(error);
-        Assert.Equal(targetId, blocked.Id);
-        Assert.Equal(references, blocked.References);
-        var request = Assert.Single(store.DeleteRequests);
-        Assert.Equal(targetId, request.Id);
-        Assert.Equal(0, startStore.LoadCallCount);
-        Assert.True(store.ContainsEntry(targetId));
-        Assert.Equal(
-            ["delete-entry:1/2/3/4A"],
-            operationLog);
+        var blocked = error.Should().BeOfType<EntryHasInboundReferences>().Which;
+        blocked.Id.Should().Be(targetId);
+        blocked.References.Should().Equal(references);
+        var request = store.DeleteRequests.Should().ContainSingle().Which;
+        request.Id.Should().Be(targetId);
+        startStore.LoadCallCount.Should().Be(0);
+        store.ContainsEntry(targetId).Should().BeTrue();
+        operationLog.Should().Equal(["delete-entry:1/2/3/4A"]);
     }
 
     [Fact]
@@ -190,15 +184,13 @@ public sealed class EditorAuthoringServiceTests
         var error = AssertFailure(
             await service.DeleteEntryAsync(targetId, TestContext.Current.CancellationToken));
 
-        var configuredStart = Assert.IsType<EntryIsConfiguredStart>(error);
-        Assert.Equal(targetId, configuredStart.Id);
-        var request = Assert.Single(store.DeleteRequests);
-        Assert.Equal(targetId, request.Id);
-        Assert.True(store.ContainsEntry(targetId));
-        Assert.Equal(0, startStore.LoadCallCount);
-        Assert.Equal(
-            ["delete-entry:1/2/3/4A"],
-            operationLog);
+        var configuredStart = error.Should().BeOfType<EntryIsConfiguredStart>().Which;
+        configuredStart.Id.Should().Be(targetId);
+        var request = store.DeleteRequests.Should().ContainSingle().Which;
+        request.Id.Should().Be(targetId);
+        store.ContainsEntry(targetId).Should().BeTrue();
+        startStore.LoadCallCount.Should().Be(0);
+        operationLog.Should().Equal(["delete-entry:1/2/3/4A"]);
     }
 
     [Fact]
@@ -214,14 +206,12 @@ public sealed class EditorAuthoringServiceTests
         var deleted = AssertSuccess(
             await service.DeleteEntryAsync(targetId, TestContext.Current.CancellationToken));
 
-        Assert.Equal(Unit.Value, deleted);
-        var request = Assert.Single(store.DeleteRequests);
-        Assert.Equal(targetId, request.Id);
-        Assert.Equal(0, startStore.LoadCallCount);
-        Assert.False(store.ContainsEntry(targetId));
-        Assert.Equal(
-            ["delete-entry:1/2/3/4A"],
-            operationLog);
+        deleted.Should().Be(Unit.Value);
+        var request = store.DeleteRequests.Should().ContainSingle().Which;
+        request.Id.Should().Be(targetId);
+        startStore.LoadCallCount.Should().Be(0);
+        store.ContainsEntry(targetId).Should().BeFalse();
+        operationLog.Should().Equal(["delete-entry:1/2/3/4A"]);
     }
 
     [Fact]
@@ -237,10 +227,10 @@ public sealed class EditorAuthoringServiceTests
         var deleted = AssertSuccess(
             await service.DeleteEntryAsync(targetId, TestContext.Current.CancellationToken));
 
-        Assert.Equal(Unit.Value, deleted);
-        Assert.Equal(0, startStore.LoadCallCount);
-        Assert.Single(store.DeleteRequests);
-        Assert.False(store.ContainsEntry(targetId));
+        deleted.Should().Be(Unit.Value);
+        startStore.LoadCallCount.Should().Be(0);
+        store.DeleteRequests.Should().ContainSingle();
+        store.ContainsEntry(targetId).Should().BeFalse();
     }
 
     [Theory]
@@ -260,7 +250,7 @@ public sealed class EditorAuthoringServiceTests
                 TestContext.Current.CancellationToken));
 
         AssertMappedReaderError(readerError, error);
-        Assert.Equal(0, store.LoadEntriesCallCount);
+        store.LoadEntriesCallCount.Should().Be(0);
     }
 
     [Fact]
@@ -282,7 +272,7 @@ public sealed class EditorAuthoringServiceTests
         AssertIssue(issues, ValidationSeverity.Warning, "unreachable-entry", "1");
         AssertIssue(issues, ValidationSeverity.Warning, "no-inbound-reference", "1");
         AssertIssue(issues, ValidationSeverity.Info, "ending", "2");
-        Assert.Empty(startStore.SaveRequests);
+        startStore.SaveRequests.Should().BeEmpty();
     }
 
     [Fact]
@@ -299,9 +289,9 @@ public sealed class EditorAuthoringServiceTests
                 Option<EntryId>.None(),
                 TestContext.Current.CancellationToken));
 
-        Assert.IsType<StartEntrySelectionRequired>(error);
-        Assert.Equal(0, store.LoadEntriesCallCount);
-        Assert.Empty(startStore.SaveRequests);
+        error.Should().BeOfType<StartEntrySelectionRequired>();
+        store.LoadEntriesCallCount.Should().Be(0);
+        startStore.SaveRequests.Should().BeEmpty();
     }
 
     [Fact]
@@ -322,14 +312,12 @@ public sealed class EditorAuthoringServiceTests
                 Option<EntryId>.Some(selectedStart),
                 TestContext.Current.CancellationToken));
 
-        Assert.Equal(
-            ["load-start", "save-start:1/2/3/1", "load-entries"],
-            operationLog);
+        operationLog.Should().Equal(["load-start", "save-start:1/2/3/1", "load-entries"]);
         AssertOptionSome(startStore.SaveRequests.Single(), selectedStart);
-        var ending = Assert.Single(issues);
-        Assert.Equal(ValidationSeverity.Info, ending.Severity);
-        Assert.Equal("ending", ending.Code);
-        Assert.Equal("2", ending.EntryId!.Value.Code.Value);
+        var ending = issues.Should().ContainSingle().Which;
+        ending.Severity.Should().Be(ValidationSeverity.Info);
+        ending.Code.Should().Be("ending");
+        ending.EntryId!.Value.Code.Value.Should().Be("2");
     }
 
     [Fact]
@@ -345,23 +333,72 @@ public sealed class EditorAuthoringServiceTests
 
         var deleted = AssertSuccess(await service.DeleteEntryAsync(targetId, cancellation.Token));
 
-        Assert.Equal(Unit.Value, deleted);
-        Assert.Empty(startStore.LoadCancellationTokens);
-        var request = Assert.Single(store.DeleteRequests);
-        Assert.Equal(cancellation.Token, request.CancellationToken);
+        deleted.Should().Be(Unit.Value);
+        startStore.LoadCancellationTokens.Should().BeEmpty();
+        var request = store.DeleteRequests.Should().ContainSingle().Which;
+        request.CancellationToken.Should().Be(cancellation.Token);
     }
+
+    [Fact]
+    public async Task ValidateGamebookAsync_WarnsAboutSpeakersWithoutCharacters()
+    {
+        var store = new FakeGamebookStore()
+            .WithEntries(CreateEntry("1", paragraphs: [new Paragraph("[Ann]: hi\n[Bob]: yo")]));
+        store.Characters.Add(new Character(CreateName("ann"), NameColor.Default));
+        var startStore = new FakeStartEntryStore().WithLoadedStart(Option<EntryId>.Some(CreateEntryId("1")));
+        var service = new EditorAuthoringService(store, startStore);
+
+        var issues = AssertSuccess(
+            await service.ValidateGamebookAsync(Option<EntryId>.None(), TestContext.Current.CancellationToken));
+
+        var warning = issues.Should().ContainSingle(issue => issue.Code == "unknown-speaker").Which;
+        warning.Severity.Should().Be(ValidationSeverity.Warning);
+        warning.Message.Should().Contain("Bob");
+    }
+
+    [Fact]
+    public async Task CharacterOperations_AddRenameCountAndDelete_DelegateToStore()
+    {
+        var store = new FakeGamebookStore()
+            .WithEntries(CreateEntry("1", paragraphs: [new Paragraph("[Ann]: hi\n[Ann]: yo")]));
+        var service = new EditorAuthoringService(store, new FakeStartEntryStore());
+        var ct = TestContext.Current.CancellationToken;
+
+        AssertSuccess(await service.AddCharacterAsync(" Ann ", NameColor.Default, ct));
+        AssertSuccess(await service.CountCharacterLinesAsync(CreateName("Ann"), ct)).Should().Be(2);
+        AssertSuccess(await service.RenameCharacterAsync(CreateName("Ann"), "Anna", ct)).Should().Be(2);
+        AssertSuccess(await service.LoadCharactersAsync(ct)).Single().Name.Value.Should().Be("Anna");
+        AssertSuccess(await service.DeleteCharacterAsync(CreateName("Anna"), ct)).Should().Be(2);
+        AssertSuccess(await service.LoadCharactersAsync(ct)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CharacterOperations_InvalidNameOrDuplicate_ReturnErrors()
+    {
+        var store = new FakeGamebookStore();
+        var service = new EditorAuthoringService(store, new FakeStartEntryStore());
+        var ct = TestContext.Current.CancellationToken;
+        AssertSuccess(await service.AddCharacterAsync("Ann", NameColor.Default, ct));
+
+        AssertFailure(await service.AddCharacterAsync("[Bad]", NameColor.Default, ct)).Should().BeOfType<InvalidCharacter>();
+        AssertFailure(await service.AddCharacterAsync("ANN", NameColor.Default, ct)).Should().BeOfType<CharacterAlreadyExists>();
+        AssertFailure(await service.RenameCharacterAsync(CreateName("Ann"), string.Empty, ct)).Should().BeOfType<InvalidCharacter>();
+        AssertFailure(await service.SetCharacterColorAsync(CreateName("Zed"), NameColor.Default, ct)).Should().BeOfType<CharacterDoesNotExist>();
+    }
+
+    private static CharacterName CreateName(string value) =>
+        CharacterName.Create(value).Match(static name => name, static error => throw new XunitException(error.Message));
 
     private static ValidationIssue AssertIssue(
         ImmutableArray<ValidationIssue> issues,
         ValidationSeverity severity,
         string code,
         string entryCode) =>
-        Assert.Single(
-            issues.Where(issue =>
+        issues.Where(issue =>
                 issue.Severity == severity
                 && issue.Code == code
                 && issue.EntryId is { } entryId
-                && entryId.Code.Value == entryCode));
+                && entryId.Code.Value == entryCode).Should().ContainSingle().Which;
 
     private static void AssertOptionSome(Option<EntryId> option, EntryId expected)
     {
@@ -369,7 +406,7 @@ public sealed class EditorAuthoringServiceTests
             onSome: static entryId => entryId,
             onNone: static () => throw new XunitException("Expected a selected start entry."));
 
-        Assert.Equal(expected, value);
+        value.Should().Be(expected);
     }
 
     private static void AssertMappedReaderError(ReaderError readerError, EditorError editorError)
@@ -377,13 +414,13 @@ public sealed class EditorAuthoringServiceTests
         switch (readerError)
         {
             case EntryNotFound notFound:
-                var missing = Assert.IsType<EntryDoesNotExist>(editorError);
-                Assert.Equal(notFound.Id, missing.Id);
+                var missing = editorError.Should().BeOfType<EntryDoesNotExist>().Which;
+                missing.Id.Should().Be(notFound.Id);
                 break;
 
             case DatabaseFailure failure:
-                var databaseFailure = Assert.IsType<EditorDatabaseFailure>(editorError);
-                Assert.Equal(failure.Message, databaseFailure.Message);
+                var databaseFailure = editorError.Should().BeOfType<EditorDatabaseFailure>().Which;
+                databaseFailure.Message.Should().Be(failure.Message);
                 break;
 
             default:
@@ -404,7 +441,7 @@ public sealed class EditorAuthoringServiceTests
             scene,
             code,
             text,
-            choices.ToImmutableArray());
+            [.. choices]);
 
     private static Entry CreateEntry(
         string code,
@@ -412,8 +449,8 @@ public sealed class EditorAuthoringServiceTests
         Choice[]? choices = null) =>
         new(
             CreateEntryId(code),
-            (paragraphs ?? [new Paragraph($"Entry {code}.")]).ToImmutableArray(),
-            (choices ?? []).ToImmutableArray());
+            [.. paragraphs ?? [new Paragraph($"Entry {code}.")]],
+            [.. choices ?? []]);
 
     private static Choice CreateChoice(string text, string targetCode) =>
         new(text, CreateEntryId(targetCode));
@@ -431,229 +468,3 @@ public sealed class EditorAuthoringServiceTests
             onSuccess: static _ => throw new XunitException("Expected failure."),
             onFailure: static error => error);
 }
-
-file sealed class FakeGamebookStore(List<string>? operationLog = null) : IGamebookStore
-{
-    private readonly List<string>? operationLog = operationLog;
-    private readonly Dictionary<EntryId, Entry> entries = [];
-    private readonly HashSet<EntryId> existingEntryIds = [];
-    private readonly Dictionary<EntryId, ImmutableArray<EntryReference>> inboundReferences = [];
-    private EntryId? configuredStartEntryIdAtDelete;
-    private Result<Unit, EditorError>? saveFailure;
-    private Result<Unit, EditorError>? createFailure;
-    private Result<Unit, EditorError>? deleteFailure;
-
-    public List<Entry> SaveRequests { get; } = [];
-
-    public List<Entry> CreateRequests { get; } = [];
-
-    public List<DeleteEntryRequest> DeleteRequests { get; } = [];
-
-    public int LoadEntriesCallCount { get; private set; }
-
-    public FakeGamebookStore WithEntries(params Entry[] entries)
-    {
-        foreach (var entry in entries)
-        {
-            this.entries[entry.Id] = entry;
-            existingEntryIds.Add(entry.Id);
-        }
-
-        return this;
-    }
-
-    public FakeGamebookStore WithExistingEntry(EntryId id)
-    {
-        existingEntryIds.Add(id);
-        return this;
-    }
-
-    public FakeGamebookStore WithInboundReferences(EntryId id, ImmutableArray<EntryReference> references)
-    {
-        inboundReferences[id] = references;
-        return this;
-    }
-
-    public FakeGamebookStore WithConfiguredStartAtDelete(EntryId id)
-    {
-        configuredStartEntryIdAtDelete = id;
-        return this;
-    }
-
-    public FakeGamebookStore WithSaveFailure(EditorError error)
-    {
-        saveFailure = Result<Unit, EditorError>.Failure(error);
-        return this;
-    }
-
-    public FakeGamebookStore WithCreateFailure(EditorError error)
-    {
-        createFailure = Result<Unit, EditorError>.Failure(error);
-        return this;
-    }
-
-    public FakeGamebookStore WithDeleteFailure(EditorError error)
-    {
-        deleteFailure = Result<Unit, EditorError>.Failure(error);
-        return this;
-    }
-
-    public bool ContainsEntry(EntryId id) => entries.ContainsKey(id);
-
-    public Task<Result<Entry, EditorError>> LoadEntry(EntryId id, CancellationToken ct) =>
-        Task.FromResult(
-            entries.TryGetValue(id, out var entry)
-                ? Result<Entry, EditorError>.Success(entry)
-                : Result<Entry, EditorError>.Failure(new EntryDoesNotExist(id)));
-
-    public Task<Result<ImmutableArray<EntryId>, EditorError>> GetEntryIds(CancellationToken ct) =>
-        Task.FromResult(Result<ImmutableArray<EntryId>, EditorError>.Success(entries.Keys.ToImmutableArray()));
-
-    public Task<Result<Unit, EditorError>> SaveEntry(Entry entry, CancellationToken ct)
-    {
-        SaveRequests.Add(entry);
-        operationLog?.Add($"save-entry:{FormatEntryId(entry.Id)}");
-
-        if (saveFailure is { } failure)
-        {
-            return Task.FromResult(failure);
-        }
-
-        foreach (var target in entry.Choices.Select(choice => choice.Target).Distinct())
-        {
-            if (target != entry.Id && !existingEntryIds.Contains(target))
-            {
-                return Task.FromResult(Result<Unit, EditorError>.Failure(new EntryDoesNotExist(target)));
-            }
-        }
-
-        entries[entry.Id] = entry;
-        existingEntryIds.Add(entry.Id);
-        return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
-    }
-
-    public Task<Result<Unit, EditorError>> CreateEntryIfAbsent(Entry entry, CancellationToken ct)
-    {
-        CreateRequests.Add(entry);
-        operationLog?.Add($"create-entry:{FormatEntryId(entry.Id)}");
-
-        if (createFailure is { } failure)
-        {
-            return Task.FromResult(failure);
-        }
-
-        if (existingEntryIds.Contains(entry.Id))
-        {
-            return Task.FromResult(Result<Unit, EditorError>.Failure(new EntryAlreadyExists(entry.Id)));
-        }
-
-        entries[entry.Id] = entry;
-        existingEntryIds.Add(entry.Id);
-        return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
-    }
-
-    public Task<Result<Unit, EditorError>> DeleteEntry(EntryId id, CancellationToken ct)
-    {
-        var request = new DeleteEntryRequest(id, ct);
-        DeleteRequests.Add(request);
-        operationLog?.Add($"delete-entry:{FormatEntryId(id)}");
-
-        if (deleteFailure is { } failure)
-        {
-            return Task.FromResult(failure);
-        }
-
-        if (inboundReferences.TryGetValue(id, out var references)
-            && !references.IsEmpty)
-        {
-            return Task.FromResult(Result<Unit, EditorError>.Failure(new EntryHasInboundReferences(id, references)));
-        }
-
-        var isConfiguredStart = configuredStartEntryIdAtDelete is { } configuredStartAtDelete
-            ? configuredStartAtDelete == id
-            : false;
-
-        if (isConfiguredStart)
-        {
-            return Task.FromResult(Result<Unit, EditorError>.Failure(new EntryIsConfiguredStart(id)));
-        }
-
-        entries.Remove(id);
-        existingEntryIds.Remove(id);
-        return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
-    }
-
-    public Task<Result<ImmutableArray<Entry>, EditorError>> LoadEntries(CancellationToken ct)
-    {
-        LoadEntriesCallCount++;
-        operationLog?.Add("load-entries");
-        return Task.FromResult(Result<ImmutableArray<Entry>, EditorError>.Success(entries.Values.ToImmutableArray()));
-    }
-
-    private static string FormatEntryId(EntryId entryId) =>
-        $"{entryId.Act.Value}/{entryId.Chapter.Value}/{entryId.Scene.Value}/{entryId.Code.Value}";
-
-}
-
-file sealed class FakeStartEntryStore(List<string>? operationLog = null) : IGamebookStartEntryStore
-{
-    private readonly List<string>? operationLog = operationLog;
-    private Result<Option<EntryId>, ReaderError> loadResult =
-        Result<Option<EntryId>, ReaderError>.Success(Option<EntryId>.None());
-    private Result<Option<EntryId>, ReaderError>? saveFailure;
-
-    public int LoadCallCount { get; private set; }
-
-    public List<Option<EntryId>> SaveRequests { get; } = [];
-
-    public List<CancellationToken> LoadCancellationTokens { get; } = [];
-
-    public FakeStartEntryStore WithLoadedStart(Option<EntryId> startEntryId)
-    {
-        loadResult = Result<Option<EntryId>, ReaderError>.Success(startEntryId);
-        return this;
-    }
-
-    public FakeStartEntryStore WithLoadFailure(ReaderError error)
-    {
-        loadResult = Result<Option<EntryId>, ReaderError>.Failure(error);
-        return this;
-    }
-
-    public FakeStartEntryStore WithSaveFailure(ReaderError error)
-    {
-        saveFailure = Result<Option<EntryId>, ReaderError>.Failure(error);
-        return this;
-    }
-
-    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken ct)
-    {
-        LoadCallCount++;
-        LoadCancellationTokens.Add(ct);
-        operationLog?.Add("load-start");
-        return Task.FromResult(loadResult);
-    }
-
-    public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken ct)
-    {
-        SaveRequests.Add(startEntryId);
-        operationLog?.Add($"save-start:{FormatOption(startEntryId)}");
-
-        if (saveFailure is { } failure)
-        {
-            return Task.FromResult(failure);
-        }
-
-        loadResult = Result<Option<EntryId>, ReaderError>.Success(startEntryId);
-        return Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(startEntryId));
-    }
-
-    private static string FormatOption(Option<EntryId> startEntryId) =>
-        startEntryId.Match(
-            onSome: entryId => $"{entryId.Act.Value}/{entryId.Chapter.Value}/{entryId.Scene.Value}/{entryId.Code.Value}",
-            onNone: static () => "<none>");
-}
-
-file sealed record DeleteEntryRequest(
-    EntryId Id,
-    CancellationToken CancellationToken);

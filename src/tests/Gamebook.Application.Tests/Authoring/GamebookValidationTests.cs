@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
+using FluentAssertions;
 using Gamebook.Application.Authoring;
 using Gamebook.Domain;
+using Gamebook.Domain.Ids;
 
 namespace Gamebook.Application.Tests.Authoring;
 
@@ -17,7 +19,7 @@ public sealed class GamebookValidationTests
                 CreateEntry("3", choices: [CreateChoice("To 4", "4")]),
                 CreateEntry("4", choices: [CreateChoice("Back to 2", "2")])));
 
-        Assert.Equal(["1", "2", "3", "4"], EntryCodes(reachable));
+        EntryCodes(reachable).Should().Equal(["1", "2", "3", "4"]);
     }
 
     [Fact]
@@ -30,7 +32,7 @@ public sealed class GamebookValidationTests
                 CreateEntry("2", choices: [CreateChoice("To 3", "3")]),
                 CreateEntry("3", choices: [CreateChoice("Back to 1", "1")])));
 
-        Assert.Equal(["1", "2", "3"], EntryCodes(reachable));
+        EntryCodes(reachable).Should().Equal(["1", "2", "3"]);
     }
 
     [Fact]
@@ -41,7 +43,40 @@ public sealed class GamebookValidationTests
             CreateEntryMap(
                 CreateEntry("1", choices: [CreateChoice("Wait", "1")])));
 
-        Assert.Equal(["1"], EntryCodes(reachable));
+        EntryCodes(reachable).Should().Equal(["1"]);
+    }
+
+    [Fact]
+    public void Validate_UnknownSpeakers_WarnOncePerDistinctSpeakerPerEntryCaseInsensitively()
+    {
+        var known = new Character(CharacterName.Create("Ann").Match(n => n, _ => throw new InvalidOperationException()), NameColor.Default);
+
+        var issues = GamebookValidation.Validate(
+            CreateEntryId("1"),
+            [
+                CreateEntry(
+                    "1",
+                    paragraphs:
+                    [
+                        new Paragraph("[ann]: hi\n[Bob]: yo\n[BOB]: again"),
+                        new Paragraph("[Cid]: hey"),
+                    ]),
+            ],
+            [known]);
+
+        var warnings = issues.Where(issue => issue.Code == "unknown-speaker").ToList();
+        warnings.Should().HaveCount(2);
+        warnings.Should().OnlyContain(issue => issue.Severity == ValidationSeverity.Warning && issue.EntryId == CreateEntryId("1"));
+        warnings[0].Message.Should().Contain("Bob");
+        warnings[1].Message.Should().Contain("Cid");
+    }
+
+    [Fact]
+    public void Validate_WithoutSpeakerTags_EmitsNoUnknownSpeakerIssues()
+    {
+        var issues = GamebookValidation.Validate(CreateEntryId("1"), [CreateEntry("1")]);
+
+        issues.Should().NotContain(issue => issue.Code == "unknown-speaker");
     }
 
     [Fact]
@@ -56,7 +91,7 @@ public sealed class GamebookValidationTests
                 CreateEntry("4", choices: [CreateChoice("Back to 3", "3")]),
             ]);
 
-        Assert.Equal(2, issues.Length);
+        issues.Length.Should().Be(2);
         AssertIssue(issues, ValidationSeverity.Warning, "unreachable-entry", "3");
         AssertIssue(issues, ValidationSeverity.Warning, "unreachable-entry", "4");
     }
@@ -71,11 +106,11 @@ public sealed class GamebookValidationTests
                 CreateEntry("2"),
             ]);
 
-        var issue = Assert.Single(issues);
-        Assert.Equal(ValidationSeverity.Info, issue.Severity);
-        Assert.Equal("ending", issue.Code);
-        Assert.Equal("2", issue.EntryId!.Value.Code.Value);
-        Assert.False(string.IsNullOrWhiteSpace(issue.Message));
+        var issue = issues.Should().ContainSingle().Which;
+        issue.Severity.Should().Be(ValidationSeverity.Info);
+        issue.Code.Should().Be("ending");
+        issue.EntryId!.Value.Code.Value.Should().Be("2");
+        string.IsNullOrWhiteSpace(issue.Message).Should().BeFalse();
     }
 
     [Fact]
@@ -91,11 +126,11 @@ public sealed class GamebookValidationTests
                     choices: [CreateChoice("Back to 1", "1")]),
             ]);
 
-        var issue = Assert.Single(issues);
-        Assert.Equal(ValidationSeverity.Warning, issue.Severity);
-        Assert.Equal("empty-entry", issue.Code);
-        Assert.Equal("2", issue.EntryId!.Value.Code.Value);
-        Assert.False(string.IsNullOrWhiteSpace(issue.Message));
+        var issue = issues.Should().ContainSingle().Which;
+        issue.Severity.Should().Be(ValidationSeverity.Warning);
+        issue.Code.Should().Be("empty-entry");
+        issue.EntryId!.Value.Code.Value.Should().Be("2");
+        string.IsNullOrWhiteSpace(issue.Message).Should().BeFalse();
     }
 
     [Fact]
@@ -111,11 +146,9 @@ public sealed class GamebookValidationTests
 
         AssertIssue(issues, ValidationSeverity.Warning, "no-inbound-reference", "3");
         AssertIssue(issues, ValidationSeverity.Warning, "unreachable-entry", "3");
-        Assert.DoesNotContain(
-            issues,
-            issue => issue.Code == "no-inbound-reference"
-                && issue.EntryId is { } entryId
-                && entryId.Code.Value == "1");
+        issues.Should().NotContain(issue => issue.Code == "no-inbound-reference"
+                && issue.EntryId.HasValue
+                && issue.EntryId.Value.Code.Value == "1");
     }
 
     [Fact]
@@ -128,11 +161,11 @@ public sealed class GamebookValidationTests
                 CreateEntry("2", choices: [CreateChoice("Back to 1", "1")]),
             ]);
 
-        var issue = Assert.Single(issues);
-        Assert.Equal(ValidationSeverity.Error, issue.Severity);
-        Assert.Equal("invalid-choice", issue.Code);
-        Assert.Equal("1", issue.EntryId!.Value.Code.Value);
-        Assert.Contains("Choice 1", issue.Message, StringComparison.Ordinal);
+        var issue = issues.Should().ContainSingle().Which;
+        issue.Severity.Should().Be(ValidationSeverity.Error);
+        issue.Code.Should().Be("invalid-choice");
+        issue.EntryId!.Value.Code.Value.Should().Be("1");
+        issue.Message.Should().Contain("Choice 1");
     }
 
     [Fact]
@@ -144,11 +177,11 @@ public sealed class GamebookValidationTests
                 CreateEntry("1", choices: [CreateChoice("To 9", "9")]),
             ]);
 
-        var issue = Assert.Single(issues);
-        Assert.Equal(ValidationSeverity.Error, issue.Severity);
-        Assert.Equal("broken-target", issue.Code);
-        Assert.Equal("1", issue.EntryId!.Value.Code.Value);
-        Assert.Contains("9", issue.Message, StringComparison.Ordinal);
+        var issue = issues.Should().ContainSingle().Which;
+        issue.Severity.Should().Be(ValidationSeverity.Error);
+        issue.Code.Should().Be("broken-target");
+        issue.EntryId!.Value.Code.Value.Should().Be("1");
+        issue.Message.Should().Contain("9");
     }
 
     private static ValidationIssue AssertIssue(
@@ -157,14 +190,13 @@ public sealed class GamebookValidationTests
         string code,
         string entryCode)
     {
-        var issue = Assert.Single(
-            issues.Where(issue =>
+        var issue = issues.Where(issue =>
                 issue.Severity == severity
                 && issue.Code == code
                 && issue.EntryId is { } entryId
-                && entryId.Code.Value == entryCode));
+                && entryId.Code.Value == entryCode).Should().ContainSingle().Which;
 
-        Assert.False(string.IsNullOrWhiteSpace(issue.Message));
+        string.IsNullOrWhiteSpace(issue.Message).Should().BeFalse();
         return issue;
     }
 
