@@ -1,4 +1,10 @@
 using System.Collections.Immutable;
+using FluentAssertions;
+using Gamebook.Domain.Effects;
+using Gamebook.Domain.Errors;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
+using Gamebook.Domain.Messages;
 
 namespace Gamebook.Domain.Tests;
 
@@ -11,22 +17,22 @@ public sealed class ReaderReducerTests
 
         var started = ReaderReducer.Update(ReaderState.Empty, new StartReading(entryA.Id));
 
-        Assert.True(started.State.IsLoading);
-        Assert.Empty(started.State.Current.Trail);
-        Assert.False(started.State.CanGoBack);
-        Assert.False(started.State.CanGoForward);
+        started.State.IsLoading.Should().BeTrue();
+        started.State.Current.Trail.Should().BeEmpty();
+        started.State.CanGoBack.Should().BeFalse();
+        started.State.CanGoForward.Should().BeFalse();
         AssertLoadEffect(started.Effect, entryA.Id);
 
         var completed = ReaderReducer.Update(
             started.State,
             new EntryLoaded(Result<Entry, ReaderError>.Success(entryA)));
 
-        Assert.False(completed.State.IsLoading);
+        completed.State.IsLoading.Should().BeFalse();
         AssertTrail(completed.State.Current, "A");
-        Assert.Equal(["A-1", "A-2"], ParagraphTexts(completed.State.Current.Transcript));
-        Assert.Equal(["Choose B"], ChoiceTexts(completed.State.Current.CurrentChoices));
-        Assert.Empty(StackTrails(completed.State.Back));
-        Assert.Empty(StackTrails(completed.State.Forward));
+        ParagraphTexts(completed.State.Current.Transcript).Should().Equal(["A-1", "A-2"]);
+        ChoiceTexts(completed.State.Current.CurrentChoices).Should().Equal(["Choose B"]);
+        StackTrails(completed.State.Back).Should().BeEmpty();
+        StackTrails(completed.State.Forward).Should().BeEmpty();
         AssertNoEffect(completed.Effect);
     }
 
@@ -42,9 +48,9 @@ public sealed class ReaderReducerTests
         state = FollowTo(state, entryC);
 
         AssertTrail(state.Current, "A", "B", "C");
-        Assert.Equal(["A->B", "A"], StackTrails(state.Back));
-        Assert.Empty(StackTrails(state.Forward));
-        Assert.Equal(["Choose D"], ChoiceTexts(state.Current.CurrentChoices));
+        StackTrails(state.Back).Should().Equal(["A->B", "A"]);
+        StackTrails(state.Forward).Should().BeEmpty();
+        ChoiceTexts(state.Current.CurrentChoices).Should().Equal(["Choose D"]);
     }
 
     [Fact]
@@ -61,8 +67,8 @@ public sealed class ReaderReducerTests
         var update = ReaderReducer.Update(state, new GoBack());
 
         AssertTrail(update.State.Current, "A", "B");
-        Assert.Equal(["A"], StackTrails(update.State.Back));
-        Assert.Equal(["A->B->C"], StackTrails(update.State.Forward));
+        StackTrails(update.State.Back).Should().Equal(["A"]);
+        StackTrails(update.State.Forward).Should().Equal(["A->B->C"]);
         AssertNoEffect(update.Effect);
     }
 
@@ -81,8 +87,8 @@ public sealed class ReaderReducerTests
         var update = ReaderReducer.Update(state, new GoForward());
 
         AssertTrail(update.State.Current, "A", "B", "C");
-        Assert.Equal(["A->B", "A"], StackTrails(update.State.Back));
-        Assert.Empty(StackTrails(update.State.Forward));
+        StackTrails(update.State.Back).Should().Equal(["A->B", "A"]);
+        StackTrails(update.State.Forward).Should().BeEmpty();
         AssertNoEffect(update.Effect);
     }
 
@@ -101,8 +107,8 @@ public sealed class ReaderReducerTests
         state = FollowTo(state, entryD);
 
         AssertTrail(state.Current, "A", "B", "D");
-        Assert.Equal(["A->B", "A"], StackTrails(state.Back));
-        Assert.Empty(StackTrails(state.Forward));
+        StackTrails(state.Back).Should().Equal(["A->B", "A"]);
+        StackTrails(state.Forward).Should().BeEmpty();
     }
 
     [Fact]
@@ -114,10 +120,10 @@ public sealed class ReaderReducerTests
 
         var update = ReaderReducer.Update(state, new FollowEntry(invalidTarget));
 
-        Assert.Same(state, update.State);
-        Assert.False(update.State.IsLoading);
+        update.State.Should().BeSameAs(state);
+        update.State.IsLoading.Should().BeFalse();
         AssertTrail(update.State.Current, "A");
-        Assert.Equal(["Choose B"], ChoiceTexts(update.State.Current.CurrentChoices));
+        ChoiceTexts(update.State.Current.CurrentChoices).Should().Equal(["Choose B"]);
         AssertNoEffect(update.Effect);
     }
 
@@ -132,10 +138,10 @@ public sealed class ReaderReducerTests
 
         var update = ReaderReducer.Update(state, new FollowEntry(invalidTarget));
 
-        Assert.Same(state, update.State);
-        Assert.False(update.State.IsLoading);
+        update.State.Should().BeSameAs(state);
+        update.State.IsLoading.Should().BeFalse();
         AssertTrail(update.State.Current, "A", "B");
-        Assert.Empty(update.State.Current.CurrentChoices);
+        update.State.Current.CurrentChoices.Should().BeEmpty();
         AssertNoEffect(update.Effect);
     }
 
@@ -150,10 +156,10 @@ public sealed class ReaderReducerTests
 
         AssertTrail(back.State.Current, "A");
         AssertTrail(forward.State.Current, "A");
-        Assert.Empty(StackTrails(back.State.Back));
-        Assert.Empty(StackTrails(back.State.Forward));
-        Assert.Empty(StackTrails(forward.State.Back));
-        Assert.Empty(StackTrails(forward.State.Forward));
+        StackTrails(back.State.Back).Should().BeEmpty();
+        StackTrails(back.State.Forward).Should().BeEmpty();
+        StackTrails(forward.State.Back).Should().BeEmpty();
+        StackTrails(forward.State.Forward).Should().BeEmpty();
         AssertNoEffect(back.Effect);
         AssertNoEffect(forward.Effect);
     }
@@ -171,9 +177,9 @@ public sealed class ReaderReducerTests
 
         var started = ReaderReducer.Update(state, new Restart());
 
-        Assert.True(started.State.IsLoading);
+        started.State.IsLoading.Should().BeTrue();
         AssertTrail(started.State.Current, "A", "B", "C");
-        Assert.Equal(["A->B", "A"], StackTrails(started.State.Back));
+        StackTrails(started.State.Back).Should().Equal(["A->B", "A"]);
         AssertLoadEffect(started.Effect, entryA.Id);
 
         var completed = ReaderReducer.Update(
@@ -181,8 +187,8 @@ public sealed class ReaderReducerTests
             new EntryLoaded(Result<Entry, ReaderError>.Success(entryA)));
 
         AssertTrail(completed.State.Current, "A");
-        Assert.Empty(StackTrails(completed.State.Back));
-        Assert.Empty(StackTrails(completed.State.Forward));
+        StackTrails(completed.State.Back).Should().BeEmpty();
+        StackTrails(completed.State.Forward).Should().BeEmpty();
         AssertNoEffect(completed.Effect);
     }
 
@@ -201,9 +207,9 @@ public sealed class ReaderReducerTests
             ReaderReducer.Update(state, new GoBack()).State,
             new GoForward()).State;
 
-        Assert.NotSame(state, roundTripped);
-        Assert.Equal(state, roundTripped);
-        Assert.Equal(state.GetHashCode(), roundTripped.GetHashCode());
+        roundTripped.Should().NotBeSameAs(state);
+        roundTripped.Should().Be(state);
+        roundTripped.GetHashCode().Should().Be(state.GetHashCode());
     }
 
     [Fact]
@@ -215,7 +221,43 @@ public sealed class ReaderReducerTests
         var state = StartWith(entryA);
         state = FollowTo(state, entryB);
 
-        Assert.Equal(["A-1", "A-2", "B-1", "B-2"], ParagraphTexts(state.Current.Transcript));
+        ParagraphTexts(state.Current.Transcript).Should().Equal(["A-1", "A-2", "B-1", "B-2"]);
+    }
+
+    [Fact]
+    public void Story_InterleavesSelectedChoicesAndFollowsBackAndForward()
+    {
+        var entryA = CreateEntry("A", ["A-1"], "B");
+        var entryB = CreateEntry("B", ["B-1"]);
+
+        var state = FollowTo(StartWith(entryA), entryB);
+
+        var blank = Paragraph.Empty.Text;
+        var full = new[] { "A-1", blank, "Choose B", "B-1", blank };
+
+        state.Current.Story.Select(item => item.Text).Should().Equal(full);
+        state.Current.Story[2].IsChoice.Should().BeTrue();
+
+        var back = ReaderReducer.Update(state, new GoBack()).State;
+        back.Current.Story.Select(item => item.Text).Should().Equal(["A-1", blank]);
+
+        var forward = ReaderReducer.Update(back, new GoForward()).State;
+        forward.Current.Story.Select(item => item.Text).Should().Equal(full);
+    }
+
+    [Fact]
+    public void Story_ExposesSpeakerLinesOnItems()
+    {
+        var entryA = CreateEntry("A", ["[Ann]: Hi\nNarration"], "B");
+        var entryB = CreateEntry("B", ["B-1"]);
+
+        var story = FollowTo(StartWith(entryA), entryB).Current.Story;
+
+        story[0].Text.Should().Be("[Ann]: Hi\nNarration");
+        story[0].Lines.Should().Equal(new StoryLine("Ann", "Hi"), new StoryLine(null, "Narration"));
+        story[1].Lines.Should().Equal(new StoryLine(null, Paragraph.Empty.Text));
+        story[2].IsChoice.Should().BeTrue();
+        story[2].Lines.Should().Equal(new StoryLine(null, "Choose B"));
     }
 
     [Fact]
@@ -233,20 +275,20 @@ public sealed class ReaderReducerTests
 
         var started = ReaderReducer.Update(state, new FollowEntry(targetD));
 
-        Assert.True(started.State.IsLoading);
+        started.State.IsLoading.Should().BeTrue();
         AssertTrail(started.State.Current, "A", "B");
-        Assert.Equal(["A"], StackTrails(started.State.Back));
-        Assert.Equal(["A->B->C"], StackTrails(started.State.Forward));
+        StackTrails(started.State.Back).Should().Equal(["A"]);
+        StackTrails(started.State.Forward).Should().Equal(["A->B->C"]);
         AssertLoadEffect(started.Effect, targetD);
 
         var completed = ReaderReducer.Update(
             started.State,
             new EntryLoaded(Result<Entry, ReaderError>.Failure(new EntryNotFound(targetD))));
 
-        Assert.False(completed.State.IsLoading);
+        completed.State.IsLoading.Should().BeFalse();
         AssertTrail(completed.State.Current, "A", "B");
-        Assert.Equal(["A"], StackTrails(completed.State.Back));
-        Assert.Equal(["A->B->C"], StackTrails(completed.State.Forward));
+        StackTrails(completed.State.Back).Should().Equal(["A"]);
+        StackTrails(completed.State.Forward).Should().Equal(["A->B->C"]);
         AssertNoEffect(completed.Effect);
     }
 
@@ -287,7 +329,7 @@ public sealed class ReaderReducerTests
         new(new ActId("1"), new ChapterId("1"), new SceneId("1"), new EntryCode(code));
 
     private static void AssertTrail(ReadingFrame frame, params string[] expectedCodes) =>
-        Assert.Equal(expectedCodes, frame.Trail.Select(entry => entry.Id.Code.Value).ToArray());
+        frame.Trail.Select(entry => entry.Id.Code.Value).ToArray().Should().Equal(expectedCodes);
 
     private static string[] StackTrails(ImmutableStack<ReadingFrame> stack) =>
         [.. stack.Select(frame => string.Join("->", frame.Trail.Select(entry => entry.Id.Code.Value)))];
@@ -301,10 +343,10 @@ public sealed class ReaderReducerTests
     private static void AssertLoadEffect(Option<ReaderEffect> effect, EntryId expectedId)
     {
         var loadEffect = effect.Match(
-            some => Assert.IsType<LoadEntry>(some),
+            some => some.Should().BeOfType<LoadEntry>().Which,
             () => throw new InvalidOperationException("Expected a load effect."));
 
-        Assert.Equal(expectedId, loadEffect.Id);
+        loadEffect.Id.Should().Be(expectedId);
     }
 
     private static void AssertNoEffect(Option<ReaderEffect> effect)
@@ -313,6 +355,6 @@ public sealed class ReaderReducerTests
             _ => true,
             () => false);
 
-        Assert.False(hasEffect);
+        hasEffect.Should().BeFalse();
     }
 }
