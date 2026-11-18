@@ -38,20 +38,6 @@ public sealed class EditorDatabaseSelectionWorkflow
                                    ?? throw new ArgumentNullException(nameof(createDatabaseAsync));
     }
 
-    private static Func<string, CancellationToken, Task<GamebookDatabaseValidationResult>> GetValidator(
-        GamebookDatabaseValidator databaseValidator)
-    {
-        ArgumentNullException.ThrowIfNull(databaseValidator);
-        return databaseValidator.ValidateForEditor;
-    }
-
-    private static Func<string, CancellationToken, Task<GamebookDatabaseCreationResult>> GetCreator(
-        GamebookDatabaseCreator databaseCreator)
-    {
-        ArgumentNullException.ThrowIfNull(databaseCreator);
-        return databaseCreator.Create;
-    }
-
     public async Task OpenAsync(
         bool hasUnsavedChanges,
         Func<CancellationToken, Task<bool>> confirmDiscardChangesAsync,
@@ -120,6 +106,20 @@ public sealed class EditorDatabaseSelectionWorkflow
         await activateDatabaseAsync(databasePath, ct);
     }
 
+    private static Func<string, CancellationToken, Task<GamebookDatabaseValidationResult>> GetValidator(
+        GamebookDatabaseValidator databaseValidator)
+    {
+        ArgumentNullException.ThrowIfNull(databaseValidator);
+        return GamebookDatabaseValidator.ValidateForEditor;
+    }
+
+    private static Func<string, CancellationToken, Task<GamebookDatabaseCreationResult>> GetCreator(
+        GamebookDatabaseCreator databaseCreator)
+    {
+        ArgumentNullException.ThrowIfNull(databaseCreator);
+        return databaseCreator.Create;
+    }
+
     private static string? GetSelectedPath(
         DatabaseFilePickerResult selection,
         string unavailableMessage) =>
@@ -129,6 +129,6 @@ public sealed class EditorDatabaseSelectionWorkflow
             DatabaseFilePickerResult.Cancelled => null,
             DatabaseFilePickerResult.Unavailable => throw new InvalidOperationException(unavailableMessage),
             DatabaseFilePickerResult.NonLocal => throw new InvalidOperationException(NonLocalSelectionMessage),
-            _ => throw new InvalidOperationException("The database selection result is not recognized.")
+            _ => throw new InvalidOperationException("The database selection result is not recognized."),
         };
 }

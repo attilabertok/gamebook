@@ -1,6 +1,8 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using Gamebook.UI;
+using Serilog;
 
 namespace Gamebook.Desktop;
 
@@ -22,22 +24,46 @@ public partial class App : Avalonia.Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var startup = DesktopComposition.CreateStartupResult(AppContext.BaseDirectory);
+            Dispatcher.UnhandledException += OnUnhandledUiException;
 
             if (startup.ServiceProviderHost is not null
-                && startup.Window is Window window)
+                && startup.Window is { } window)
             {
+                Log.Logger.Information("Gamebook reader started successfully.");
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 rootSwitcher = new SessionRootSwitchCoordinator<WindowRoot>(
                     ActivateWindow(window, startup.ServiceProviderHost, desktop));
             }
             else
             {
+                Log.Logger.Fatal(
+                    "Gamebook reader failed to start: {FailureMessage}",
+                    startup.FailureMessage ?? ErrorMessage.TheReaderCouldNotStart);
                 desktop.MainWindow = DesktopComposition.CreateStartupFailureWindow(
-                    startup.FailureMessage ?? "The reader could not start.");
+                    startup.FailureMessage ?? ErrorMessage.TheReaderCouldNotStart);
             }
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void OnUnhandledUiException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        Log.Logger.Fatal(
+            e.Exception,
+            "Unhandled exception on Avalonia UI thread");
+    }
+
+    private static WindowRoot CreateCandidateRoot(string databasePath)
+    {
+        var startup = DesktopComposition.CreateOpenedDatabaseStartupResult(databasePath);
+        if (startup.ServiceProviderHost is null || startup.Window is null)
+        {
+            throw new InvalidOperationException(
+                startup.FailureMessage ?? ErrorMessage.TheSelectedDatabaseCouldNotBeOpened);
+        }
+
+        return new WindowRoot(startup.Window, startup.ServiceProviderHost);
     }
 
     private WindowRoot ActivateWindow(
@@ -47,7 +73,7 @@ public partial class App : Avalonia.Application
     {
         if (window is not MainWindow mainWindow)
         {
-            throw new InvalidOperationException("The active reader window is invalid.");
+            throw new InvalidOperationException(ErrorMessage.TheActiveReaderWindowIsInvalid);
         }
 
         mainWindow.SetDatabaseSwitcher(SwitchToDatabaseAsync);
@@ -66,11 +92,11 @@ public partial class App : Avalonia.Application
     {
         if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
         {
-            throw new InvalidOperationException("Database switching is not available.");
+            throw new InvalidOperationException(ErrorMessage.DatabaseSwitchingIsNotAvailable);
         }
 
         var rootSwitcher = this.rootSwitcher
-            ?? throw new InvalidOperationException("Database switching is not available.");
+            ?? throw new InvalidOperationException(ErrorMessage.DatabaseSwitchingIsNotAvailable);
 
         await rootSwitcher.SwitchAsync(
             _ => Task.FromResult(CreateCandidateRoot(databasePath)),
@@ -86,23 +112,11 @@ public partial class App : Avalonia.Application
             ct);
     }
 
-    private static WindowRoot CreateCandidateRoot(string databasePath)
-    {
-        var startup = DesktopComposition.CreateOpenedDatabaseStartupResult(databasePath);
-        if (startup.ServiceProviderHost is null || startup.Window is null)
-        {
-            throw new InvalidOperationException(
-                startup.FailureMessage ?? "The selected database could not be opened.");
-        }
-
-        return new WindowRoot(startup.Window, startup.ServiceProviderHost);
-    }
-
     private Task CloseRootAndWaitAsync(WindowRoot root)
     {
         if (!windowClosedCompletions.TryGetValue(root.Window, out var closedCompletion))
         {
-            throw new InvalidOperationException("The active database window is not registered.");
+            throw new InvalidOperationException(ErrorMessage.TheActiveDatabaseWindowIsNotRegistered);
         }
 
         replacementWindows.Add(root.Window);

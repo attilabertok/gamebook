@@ -1,6 +1,7 @@
-using Avalonia.Platform.Storage;
-using Gamebook.UI;
 using System.Reflection;
+using Avalonia.Platform.Storage;
+using GameBook.Testing.Common;
+using Gamebook.UI;
 
 namespace Gamebook.Desktop.Tests;
 
@@ -13,14 +14,14 @@ public sealed class DatabaseFilePickerTests
             canOpen: true,
             openFiles: [TestStorageFile.Create(new Uri("file:///C:/stories/open.db"))]);
         var picker = new AvaloniaDatabaseFilePicker(storageProvider.Provider);
+        IEnumerable<string> expectedPatterns = ["*.db"];
 
         var result = await picker.PickExistingDatabaseAsync(
             "Open Gamebook database",
             TestContext.Current.CancellationToken);
 
-        var selected = Assert.IsType<DatabaseFilePickerResult.Selected>(result);
-        Assert.Equal(@"C:\stories\open.db", selected.Path);
-        AssertDatabaseFileType(storageProvider.OpenOptions!.FileTypeFilter);
+        var selected = result.Should().BeSelectedWithPath(@"C:\stories\open.db");
+        storageProvider.OpenOptions!.Should().HavePatternsEquivalentTo(expectedPatterns);
     }
 
     [Fact]
@@ -30,15 +31,15 @@ public sealed class DatabaseFilePickerTests
             canSave: true,
             saveFile: TestStorageFile.Create(new Uri("file:///C:/stories/new.db")));
         var picker = new AvaloniaDatabaseFilePicker(storageProvider.Provider);
+        IEnumerable<string> expectedPatterns = ["*.db"];
 
         var result = await picker.PickNewDatabaseAsync(
             "Create Gamebook database",
             TestContext.Current.CancellationToken);
 
-        var selected = Assert.IsType<DatabaseFilePickerResult.Selected>(result);
-        Assert.Equal(@"C:\stories\new.db", selected.Path);
-        Assert.Equal("db", storageProvider.SaveOptions!.DefaultExtension);
-        AssertDatabaseFileType(storageProvider.SaveOptions.FileTypeChoices);
+        result.Should().BeSelectedWithPath(@"C:\stories\new.db");
+        storageProvider.SaveOptions!.Should().HaveDefaultExtension("db")
+            .And.HavePatternsEquivalentTo(expectedPatterns);
     }
 
     [Fact]
@@ -51,7 +52,7 @@ public sealed class DatabaseFilePickerTests
             "Open Gamebook database",
             TestContext.Current.CancellationToken);
 
-        Assert.IsType<DatabaseFilePickerResult.Cancelled>(result);
+        result.Should().BeOfType<DatabaseFilePickerResult.Cancelled>();
     }
 
     [Fact]
@@ -64,7 +65,7 @@ public sealed class DatabaseFilePickerTests
             "Create Gamebook database",
             TestContext.Current.CancellationToken);
 
-        Assert.IsType<DatabaseFilePickerResult.Cancelled>(result);
+        result.Should().BeOfType<DatabaseFilePickerResult.Cancelled>();
     }
 
     [Fact]
@@ -77,8 +78,8 @@ public sealed class DatabaseFilePickerTests
             "Open Gamebook database",
             TestContext.Current.CancellationToken);
 
-        Assert.IsType<DatabaseFilePickerResult.Unavailable>(result);
-        Assert.Null(storageProvider.OpenOptions);
+        result.Should().BeOfType<DatabaseFilePickerResult.Unavailable>();
+        storageProvider.OpenOptions.Should().BeNull();
     }
 
     [Fact]
@@ -91,8 +92,8 @@ public sealed class DatabaseFilePickerTests
             "Create Gamebook database",
             TestContext.Current.CancellationToken);
 
-        Assert.IsType<DatabaseFilePickerResult.Unavailable>(result);
-        Assert.Null(storageProvider.SaveOptions);
+        result.Should().BeOfType<DatabaseFilePickerResult.Unavailable>();
+        storageProvider.SaveOptions.Should().BeNull();
     }
 
     [Fact]
@@ -107,7 +108,7 @@ public sealed class DatabaseFilePickerTests
             "Open Gamebook database",
             TestContext.Current.CancellationToken);
 
-        Assert.IsType<DatabaseFilePickerResult.NonLocal>(result);
+        result.Should().BeOfType<DatabaseFilePickerResult.NonLocal>();
     }
 
     [Fact]
@@ -122,14 +123,7 @@ public sealed class DatabaseFilePickerTests
             "Create Gamebook database",
             TestContext.Current.CancellationToken);
 
-        Assert.IsType<DatabaseFilePickerResult.NonLocal>(result);
-    }
-
-    private static void AssertDatabaseFileType(IReadOnlyList<FilePickerFileType>? fileTypes)
-    {
-        var fileType = Assert.Single(fileTypes!);
-
-        Assert.Equal(["*.db"], fileType.Patterns);
+        result.Should().BeOfType<DatabaseFilePickerResult.NonLocal>();
     }
 
     private class TestStorageProvider : DispatchProxy
@@ -173,7 +167,7 @@ public sealed class DatabaseFilePickerTests
                 "get_CanPickFolder" => false,
                 nameof(IStorageProvider.OpenFilePickerAsync) => OpenDialog(args!),
                 nameof(IStorageProvider.SaveFilePickerAsync) => SaveDialog(args!),
-                _ => throw new NotSupportedException(targetMethod.Name)
+                _ => throw new NotSupportedException(targetMethod.Name),
             };
         }
 
@@ -208,7 +202,7 @@ public sealed class DatabaseFilePickerTests
                 "get_Path" => Path,
                 "get_CanBookmark" => false,
                 nameof(IDisposable.Dispose) => null,
-                _ => throw new NotSupportedException(targetMethod.Name)
+                _ => throw new NotSupportedException(targetMethod.Name),
             };
     }
 }

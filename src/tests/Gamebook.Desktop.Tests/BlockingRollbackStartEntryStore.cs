@@ -1,0 +1,50 @@
+using FluentAssertions;
+using Gamebook.Application;
+using Gamebook.Domain.Errors;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
+
+namespace Gamebook.Desktop.Tests;
+
+internal sealed class BlockingRollbackStartEntryStore(
+    EntryId previousStart,
+    FakeDisposableProvider provider,
+    List<string> events) : IGamebookStartEntryStore
+{
+    private readonly TaskCompletionSource rollbackStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource rollbackRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private Option<EntryId> persistedStart = Option<EntryId>.Some(previousStart);
+
+    public EntryId? CurrentPersistedStart => persistedStart.Match<EntryId?>(
+        onSome: static entryId => entryId,
+        onNone: static () => null);
+
+    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken ct) =>
+        Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(persistedStart));
+
+    public async Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken ct)
+    {
+        var entryId = startEntryId.Match(
+            onSome: static value => value,
+            onNone: static () => throw new InvalidOperationException("This test expects a configured start entry."));
+
+        if (entryId == previousStart)
+        {
+            events.Add($"save:{entryId.Code.Value}-start");
+            provider.IsDisposed.Should().BeFalse();
+            rollbackStarted.TrySetResult();
+            await rollbackRelease.Task.WaitAsync(ct);
+            persistedStart = startEntryId;
+            events.Add($"save:{entryId.Code.Value}-complete");
+            return Result<Option<EntryId>, ReaderError>.Success(startEntryId);
+        }
+
+        persistedStart = startEntryId;
+        events.Add($"save:{entryId.Code.Value}");
+        return Result<Option<EntryId>, ReaderError>.Success(startEntryId);
+    }
+
+    public Task WaitForRollbackToStartAsync(CancellationToken ct) => rollbackStarted.Task.WaitAsync(ct);
+
+    public void ReleaseRollback() => rollbackRelease.TrySetResult();
+}

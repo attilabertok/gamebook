@@ -1,3 +1,4 @@
+using AutoFixture;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
@@ -17,6 +18,38 @@ namespace Gamebook.Desktop.Tests.Editor;
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class CharactersViewTests
 {
+    [AvaloniaFact]
+    public async Task Invalid_hex_can_be_reverted_without_changing_the_saved_colour()
+    {
+        var fixture = new EditorFixture();
+        var character = fixture.Create<Character>();
+        fixture.Store.Characters.Add(character);
+        var model = fixture.Create<CharactersViewModel>();
+        await model.RefreshAsync(TestContext.Current.CancellationToken);
+        model.Selected = model.Items.Single();
+        var view = new CharactersView { DataContext = model };
+        var window = new Window { Content = view };
+        try
+        {
+            window.Show();
+            view.FindControl<TextBox>("HexBox")!.Text = fixture.Data.Random.String2(fixture.RepeatCount, "ghijklmnopqrstuvwxyz");
+            model.Selected.HasPendingColour.Should().BeTrue();
+            model.Selected.IsColorPending.Should().BeFalse();
+            var revert = view.FindControl<Button>("RevertButton")!;
+
+            revert.IsEnabled.Should().BeTrue();
+            revert.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            model.Selected.HasPendingColour.Should().BeFalse();
+            model.Selected.ColorEditor.Hex.Should().Be(character.Color.Hex);
+            fixture.Store.Characters.Single().Color.Should().Be(character.Color);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public void Main_window_has_Entries_and_Characters_tabs()
     {

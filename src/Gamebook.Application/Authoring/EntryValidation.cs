@@ -1,3 +1,7 @@
+using Gamebook.Application.Authoring.Errors;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
+
 namespace Gamebook.Application.Authoring;
 
 public static class EntryValidation
@@ -77,14 +81,3 @@ public static class EntryValidation
         }
     }
 }
-
-public abstract record EntryValidationIssue(string Code, string Message);
-
-public sealed record BlankEntryMetadata(string FieldName)
-    : EntryValidationIssue("blank-entry-metadata", $"{FieldName} is required.");
-
-public sealed record BlankChoiceText(int ChoiceIndex)
-    : EntryValidationIssue("blank-choice-text", $"Choice {ChoiceIndex + 1} text is required.");
-
-public sealed record MissingChoiceTarget(int ChoiceIndex)
-    : EntryValidationIssue("missing-choice-target", $"Choice {ChoiceIndex + 1} target is required.");

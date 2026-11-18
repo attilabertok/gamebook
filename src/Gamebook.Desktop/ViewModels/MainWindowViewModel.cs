@@ -1,5 +1,4 @@
 using System.Runtime.ExceptionServices;
-using System.Windows.Input;
 
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
@@ -20,8 +19,6 @@ public sealed partial class MainWindowViewModel :
     private readonly ICharacterSource characterSource;
     private readonly IGamebookStartEntryStore startEntryStore;
     private readonly ILoggerFactory loggerFactory;
-    private readonly DelegateCommand backCommand;
-    private readonly DelegateCommand forwardCommand;
     private CharacterPalette palette = CharacterPalette.Empty;
     private CancellationTokenRegistration operationCancellationRegistration;
     private bool isOperationCancellationRequested;
@@ -45,23 +42,22 @@ public sealed partial class MainWindowViewModel :
         this.loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
         ArgumentNullException.ThrowIfNull(busyStateCapabilityFactory);
         Busy = busyStateCapabilityFactory.Create(nameof(MainWindowViewModel), NotifyBusyChanged);
-        windowOperationLifetime ??= new WindowOperationLifetime();
-        backCommand = new DelegateCommand(
-            () => windowOperationLifetime.TrackAsync(GoBackAsync),
-            () => CanGoBack);
-        forwardCommand = new DelegateCommand(
-            () => windowOperationLifetime.TrackAsync(GoForwardAsync),
-            () => CanGoForward);
+        if (windowOperationLifetime is not null)
+        {
+            SetOperationCancellationToken(windowOperationLifetime.OperationCancellationToken);
+        }
     }
 
     public ImmutableArray<Paragraph> Transcript => controller.State.Current.Transcript;
 
-    public ImmutableArray<StoryItemViewModel> Story =>
-        [
-            .. controller.State.Current.Story.Select(item => new StoryItemViewModel(
-                item.IsChoice,
-                [.. item.Lines.Select(line => new StoryLineViewModel(line.Speaker, line.Text, palette.Resolve(line.Speaker)))])),
-        ];
+    public ReadingFrame CurrentReadingFrame => controller.State.Current;
+
+    public ImmutableArray<ReadingFrame> ReachableReadingFrames =>
+        [controller.State.Current, .. controller.State.Back, .. controller.State.Forward];
+
+    public ReaderStoryPresentation StoryPresentation => ReaderStoryProjection.Build(controller.State.Current, palette);
+
+    public ImmutableArray<StoryItemViewModel> Story => StoryPresentation.Items;
 
     public ImmutableArray<Choice> CurrentChoices => controller.State.Current.CurrentChoices;
 
@@ -74,10 +70,6 @@ public sealed partial class MainWindowViewModel :
     public bool IsEnding => HasStarted && CurrentChoices.IsEmpty;
 
     public bool CanChoose => !isOperationCancellationRequested && !Busy.IsBusy && !CurrentChoices.IsEmpty;
-
-    public ICommand BackCommand => backCommand;
-
-    public ICommand ForwardCommand => forwardCommand;
 
     public BusyStateCapability Busy { get; }
 
@@ -318,6 +310,7 @@ public sealed partial class MainWindowViewModel :
 
     private void OnReaderStateChanged()
     {
+        OnPropertyChanged(nameof(CurrentReadingFrame));
         OnPropertyChanged(nameof(Transcript));
         OnPropertyChanged(nameof(Story));
         OnPropertyChanged(nameof(CurrentChoices));
@@ -327,8 +320,6 @@ public sealed partial class MainWindowViewModel :
         OnPropertyChanged(nameof(Busy.IsBusy));
         OnPropertyChanged(nameof(IsEnding));
         OnPropertyChanged(nameof(CanChoose));
-        backCommand.RaiseCanExecuteChanged();
-        forwardCommand.RaiseCanExecuteChanged();
     }
 
     private void OnOperationCancellationRequested()
@@ -342,7 +333,5 @@ public sealed partial class MainWindowViewModel :
         OnPropertyChanged(nameof(CanGoBack));
         OnPropertyChanged(nameof(CanGoForward));
         OnPropertyChanged(nameof(CanChoose));
-        backCommand.RaiseCanExecuteChanged();
-        forwardCommand.RaiseCanExecuteChanged();
     }
 }

@@ -33,6 +33,7 @@
     <ProjectReference Include="..\..\Gamebook.Editor\Gamebook.Editor.csproj" />
     <ProjectReference Include="..\..\Gamebook.Application\Gamebook.Application.csproj" />
     <ProjectReference Include="..\..\Gamebook.Domain\Gamebook.Domain.csproj" />
+    <ProjectReference Include="..\GameBook.Testing.Common\GameBook.Testing.Common.csproj" />
   </ItemGroup>
 
 </Project>

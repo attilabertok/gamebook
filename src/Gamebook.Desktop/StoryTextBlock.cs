@@ -1,8 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
 using Avalonia.Media;
 using Gamebook.Desktop.ViewModels;
+using Gamebook.UI.Story;
 
 namespace Gamebook.Desktop;
 
@@ -27,7 +27,6 @@ public sealed class StoryTextBlock : TextBlock
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-
         if (change.Property == ItemProperty)
         {
             Rebuild();
@@ -38,32 +37,12 @@ public sealed class StoryTextBlock : TextBlock
     {
         var inlines = Inlines ??= [];
         inlines.Clear();
-
-        if (Item is null)
+        if (Item is { } item)
         {
-            return;
-        }
-
-        for (var index = 0; index < Item.Lines.Length; index++)
-        {
-            var line = Item.Lines[index];
-            if (index > 0)
-            {
-                inlines.Add(new LineBreak());
-            }
-
-            if (line.Speaker is not null)
-            {
-                var speaker = new Run($"[{line.Speaker}]: ");
-                if (line.Color is { } color)
-                {
-                    speaker.Foreground = new SolidColorBrush(Color.FromRgb(color.R, color.G, color.B));
-                }
-
-                inlines.Add(speaker);
-            }
-
-            inlines.Add(new Run(line.Text));
+            StoryParagraphRenderer.Append(
+                inlines,
+                [.. item.Lines.Select(line => new StoryLinePresentation(line.Speaker, line.Text, line.Color))],
+                item.Palette);
         }
     }
 }

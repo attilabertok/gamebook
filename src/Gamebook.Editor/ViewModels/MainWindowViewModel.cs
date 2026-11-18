@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
@@ -6,6 +7,7 @@ using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
+using Gamebook.Editor.Services;
 
 namespace Gamebook.Editor.ViewModels;
 
@@ -13,19 +15,32 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 {
     private readonly IGamebookStore gamebookStore;
     private readonly EditorAuthoringService authoringService;
+    private readonly EditorSessionContext session;
     private long selectionVersion;
     private long completedSelectionVersion;
     private long refreshGeneration;
+    private SaveFeedback saveFeedback;
+    private ImmutableArray<EntrySearchItem> searchItems = [];
+    private string searchText = string.Empty;
+    private Option<EntryCreationContext> explicitCreationContext;
+    private EntryFilterOption selectedEntryFilter = EntryFilterOption.All;
+    private Option<ValidationReportSnapshot> validationReport;
+    private long contentVersion;
 
     public MainWindowViewModel(
         IGamebookStore gamebookStore,
         EntryEditorViewModel entryEditor,
-        CharactersViewModel characters)
+        CharactersViewModel characters,
+        EditorSessionContext? session = null)
     {
         this.gamebookStore = gamebookStore ?? throw new ArgumentNullException(nameof(gamebookStore));
         EntryEditor = entryEditor ?? throw new ArgumentNullException(nameof(entryEditor));
         Characters = characters ?? throw new ArgumentNullException(nameof(characters));
         authoringService = EntryEditor.AuthoringService;
+        this.session = session ?? new EditorSessionContext(Path.Combine(AppContext.BaseDirectory, "data", "gamebook.db"));
+        EntryEditor.PropertyChanged += OnEntryEditorPropertyChanged;
+        Characters.ContentChanged += InvalidateSavedContent;
+        Characters.CharacterRenamed += ApplyCharacterRename;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -33,6 +48,66 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public EntryEditorViewModel EntryEditor { get; }
 
     public CharactersViewModel Characters { get; }
+
+    public EditorNavigationService? Navigation { get; private set; }
+
+    public string DatabasePath => session.DatabasePath;
+
+    public string BookDisplayName => session.BookDisplayName;
+
+    public string WindowTitle => session.WindowTitle;
+
+    public bool IsSaving => saveFeedback == SaveFeedback.Saving;
+
+    public bool CanSave => EntryEditor.IsDirty && EntryEditor.IsEditingEnabled && !IsSaving;
+
+    public DraftState CurrentDraftState => EntryEditor.IsDirty ? DraftState.Unsaved : DraftState.Clean;
+
+    public string SaveStatusText => saveFeedback.Display(CurrentDraftState);
+
+    public EntryCreationContext SelectedCreationContext => explicitCreationContext.Match(
+        selected => selected,
+        () => EntryCreationContext.FromDraft(EntryEditor.Act, EntryEditor.Chapter, EntryEditor.Scene));
+
+    public string CreationDestination => string.IsNullOrWhiteSpace(SelectedCreationContext.DisplayText)
+        ? "Select a location or create your first chapter"
+        : $"New entries in: {SelectedCreationContext.DisplayText}";
+
+    public string SearchText
+    {
+        get => searchText;
+        set
+        {
+            if (SetProperty(ref searchText, value ?? string.Empty))
+            {
+                NotifySearchResults();
+            }
+        }
+    }
+
+    public ImmutableArray<EntryFilterOption> EntryFilters { get; } = [EntryFilterOption.All, new(EntryFilter.Placeholders, "Placeholders"), new(EntryFilter.ValidationIssues, "Validation issues")];
+
+    public EntryFilterOption SelectedEntryFilter
+    {
+        get => selectedEntryFilter;
+        set
+        {
+            if (SetProperty(ref selectedEntryFilter, value ?? EntryFilterOption.All))
+            {
+                NotifySearchResults();
+            }
+        }
+    }
+
+    public string ValidationStatus => validationReport.Match(
+        report => report.ContentVersion == contentVersion ? "Validation matches saved content" : "Validation may be stale — validate again",
+        () => "Run Validate book to populate the issue filter");
+
+    public bool IsSearching => !string.IsNullOrWhiteSpace(SearchText) || SelectedEntryFilter.Kind != EntryFilter.All;
+
+    public bool HasNoSearchResults => IsSearching && SearchResults.IsEmpty;
+
+    public ImmutableArray<EntrySearchItem> SearchResults => [.. searchItems.Where(MatchesSearch)];
 
     [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
     [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
@@ -48,6 +123,14 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         private set => SetProperty(ref field, value);
     }
 
+    public void AttachNavigation(EditorNavigationService navigation) => Navigation = navigation;
+
+    public void SelectCreationContext(EntryCreationContext context)
+    {
+        explicitCreationContext = Option<EntryCreationContext>.Some(context);
+        NotifyCreationDestination();
+    }
+
     public async Task RefreshAsync(CancellationToken ct)
     {
         var refreshGeneration = Interlocked.Increment(ref this.refreshGeneration);
@@ -56,7 +139,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             onSuccess: static value => value,
             onFailure: error => throw new InvalidOperationException(FormatError(error)));
 
-        var acts = BuildTree(entries);
+        var acts = EntryTreeProjection.Build(entries);
 
         if (!IsCurrentRefresh(refreshGeneration))
         {
@@ -64,6 +147,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }
 
         Acts = acts;
+        ApplySearchEntries(entries);
 
         var selectionVersion = Volatile.Read(ref this.selectionVersion);
         if (selectionVersion != Volatile.Read(ref completedSelectionVersion))
@@ -106,7 +190,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
         if (IsCurrentRefresh(refreshGeneration))
         {
-            Acts = BuildTree(entries);
+            Acts = EntryTreeProjection.Build(entries);
+            ApplySearchEntries(entries);
         }
     }
 
@@ -124,6 +209,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             }
 
             SelectedEntryId = id;
+            FollowDraftCreationLocation();
             return true;
         }
         finally
@@ -135,29 +221,53 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }
     }
 
-    public void NewEntry()
+    public void NewEntry() => NewEntry(SelectedCreationContext);
+
+    public void NewEntry(EntryCreationContext context)
     {
         var selectionVersion = Interlocked.Increment(ref this.selectionVersion);
         Volatile.Write(ref completedSelectionVersion, selectionVersion);
         SelectedEntryId = null;
-        EntryEditor.NewEntry();
+        EntryEditor.NewEntry(context);
+        FollowDraftCreationLocation();
     }
 
     public async Task<bool> SaveAsync(CancellationToken ct)
     {
         var selectionVersion = Volatile.Read(ref this.selectionVersion);
-        if (!await EntryEditor.SaveAsync(ct))
+        SetSaveFeedback(SaveFeedback.Saving);
+        try
         {
-            return false;
-        }
+            if (!await EntryEditor.SaveAsync(ct))
+            {
+                return false;
+            }
 
-        if (selectionVersion == Volatile.Read(ref this.selectionVersion))
+            if (selectionVersion == Volatile.Read(ref this.selectionVersion))
+            {
+                SelectedEntryId = EntryEditor.CurrentEntryId;
+                NotifyCreationDestination();
+
+                SetSaveFeedback(SaveFeedback.Saved);
+            }
+
+            await RefreshAsync(ct);
+            return true;
+        }
+        finally
         {
-            SelectedEntryId = EntryEditor.CurrentEntryId;
+            if (IsSaving)
+            {
+                SetSaveFeedback(SaveFeedback.Idle);
+            }
         }
+    }
 
-        await RefreshAsync(ct);
-        return true;
+    public async Task<Result<PlaytestViewModel, EditorError>> CreatePlaytestAsync(CancellationToken ct)
+    {
+        var entries = await gamebookStore.LoadEntries(ct);
+        var characters = await authoringService.LoadCharactersAsync(ct);
+        return entries.Bind(saved => characters.Map(cast => new PlaytestViewModel(saved, new Gamebook.UI.CharacterPalette(cast))));
     }
 
     public async Task<ValidationResultsViewModel?> ValidateGamebookAsync(
@@ -174,7 +284,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         if (!startSelectionRequired)
         {
             return initialResult.Match(
-                onSuccess: static issues => new ValidationResultsViewModel(issues),
+                onSuccess: SaveValidationReport,
                 onFailure: error => throw new InvalidOperationException(FormatError(error)));
         }
 
@@ -189,41 +299,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             Option<EntryId>.Some(startEntryId),
             ct);
         return validationResult.Match(
-            onSuccess: static issues => new ValidationResultsViewModel(issues),
+            onSuccess: SaveValidationReport,
             onFailure: error => throw new InvalidOperationException(FormatError(error)));
     }
-
-    private static IReadOnlyList<EntryTreeNodeViewModel> BuildTree(IEnumerable<Entry> entries) =>
-    [
-        .. entries
-            .OrderBy(entry => entry.Id.Act.Value, StringComparer.Ordinal)
-            .GroupBy(entry => entry.Id.Act.Value, StringComparer.Ordinal)
-            .Select(act => new EntryTreeNodeViewModel(
-                act.Key,
-                [
-                    .. act
-                        .OrderBy(entry => entry.Id.Chapter.Value, StringComparer.Ordinal)
-                        .GroupBy(entry => entry.Id.Chapter.Value, StringComparer.Ordinal)
-                        .Select(chapter => new EntryTreeNodeViewModel(
-                            chapter.Key,
-                            [
-                                .. chapter
-                                    .OrderBy(entry => entry.Id.Scene.Value, StringComparer.Ordinal)
-                                    .GroupBy(entry => entry.Id.Scene.Value, StringComparer.Ordinal)
-                                    .Select(scene => new EntryTreeNodeViewModel(
-                                        scene.Key,
-                                        [
-                                            .. scene
-                                                .OrderBy(entry => entry.Id.Code.Value, StringComparer.Ordinal)
-                                                .Select(entry => new EntryTreeNodeViewModel(
-                                                    entry.Id.Code.Value,
-                                                    [],
-                                                    entry.Id,
-                                                    entry.Paragraphs.IsEmpty))
-                                        ]))
-                            ]))
-                ]))
-    ];
 
     private static string FormatError(EditorError error) =>
         error is EditorDatabaseFailure failure
@@ -236,12 +314,96 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         return result.Match(
             onSuccess: static entryIds => new TargetPickerViewModel(
                 entryIds,
-                allowPlaceholderCreation: false),
+                placeholderCreation: PlaceholderCreation.Disabled),
             onFailure: error => throw new InvalidOperationException(FormatError(error)));
     }
 
     private bool IsCurrentRefresh(long refreshGeneration) =>
         refreshGeneration == Volatile.Read(ref this.refreshGeneration);
+
+    private void ApplySearchEntries(IEnumerable<Entry> entries)
+    {
+        searchItems = [.. entries.Select(EntrySearchItem.From)];
+        EntryEditor.SetKnownLocations(searchItems.Select(item => item.Id));
+        InvalidateSavedContent();
+        NotifySearchResults();
+    }
+
+    private bool MatchesSearch(EntrySearchItem item) => item.Matches(SearchText) && MatchesEntryFilter(item);
+
+    private bool MatchesEntryFilter(EntrySearchItem item) => SelectedEntryFilter.Kind switch
+    {
+        EntryFilter.Placeholders => item.IsPlaceholder,
+        EntryFilter.ValidationIssues => validationReport.Match(report => report.Issues.Any(issue => issue.EntryId == item.Id), () => false),
+        _ => true,
+    };
+
+    private ValidationResultsViewModel SaveValidationReport(ImmutableArray<ValidationIssue> issues)
+    {
+        validationReport = Option<ValidationReportSnapshot>.Some(new(issues, contentVersion));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ValidationStatus)));
+        NotifySearchResults();
+        return new ValidationResultsViewModel(issues);
+    }
+
+    private void InvalidateSavedContent()
+    {
+        contentVersion++;
+        Characters.InvalidateReferences();
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ValidationStatus)));
+    }
+
+    private void ApplyCharacterRename(CharacterReferenceRename rename)
+    {
+        EntryEditor.ApplyCharacterRename(rename);
+        searchItems = [.. searchItems.Select(item => item.RenameCharacter(rename))];
+        NotifySearchResults();
+    }
+
+    private void NotifySearchResults()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SearchResults)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSearching)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasNoSearchResults)));
+    }
+
+    private void SetSaveFeedback(SaveFeedback value)
+    {
+        saveFeedback = value;
+        NotifySaveStatus();
+    }
+
+    private void OnEntryEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(EntryEditor.Act) or nameof(EntryEditor.Chapter) or nameof(EntryEditor.Scene))
+        {
+            NotifyCreationDestination();
+        }
+
+        if (e.PropertyName is nameof(EntryEditor.IsDirty) or nameof(EntryEditor.IsEditingEnabled))
+        {
+            NotifySaveStatus();
+        }
+    }
+
+    private void FollowDraftCreationLocation()
+    {
+        explicitCreationContext = Option<EntryCreationContext>.None();
+        NotifyCreationDestination();
+    }
+
+    private void NotifyCreationDestination()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedCreationContext)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CreationDestination)));
+    }
+
+    private void NotifySaveStatus()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSaving)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanSave)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SaveStatusText)));
+    }
 
     private bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
     {

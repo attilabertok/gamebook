@@ -390,8 +390,8 @@ public sealed class EfGamebookStore(IDbContextFactory<GamebookDbContext> dbConte
                 .ToListAsync(ct);
             foreach (var paragraph in paragraphs)
             {
-                var (text, count) = SpeakerTagParser.Rename(paragraph.Text, from.Value, to.Value);
-                if (count > 0)
+                var (text, referenceCount) = new CharacterReferenceRename(from, to).Apply(paragraph.Text);
+                if (referenceCount > 0)
                 {
                     if (text.Length > ParagraphEntity.TextMaxLength)
                     {
@@ -400,7 +400,7 @@ public sealed class EfGamebookStore(IDbContextFactory<GamebookDbContext> dbConte
                     }
 
                     paragraph.Text = text;
-                    rewrittenLines += count;
+                    rewrittenLines += referenceCount;
                 }
             }
 

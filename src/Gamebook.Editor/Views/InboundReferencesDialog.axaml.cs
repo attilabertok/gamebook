@@ -3,8 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Gamebook.Application.Authoring;
-using Gamebook.Domain;
-using Gamebook.Editor;
+using Gamebook.Domain.Ids;
 
 namespace Gamebook.Editor.Views;
 
@@ -28,7 +27,7 @@ public partial class InboundReferencesDialog : Window
 
         TargetEntryId = targetEntryId;
         References = [.. references.Select(static reference => new InboundReferenceViewModel(reference))];
-        Message = $"Cannot delete entry {FormatEntryId(targetEntryId)}.";
+        Message = $"Cannot delete entry {targetEntryId.Format()}.";
         DataContext = null;
         DataContext = this;
     }
@@ -69,17 +68,4 @@ public partial class InboundReferencesDialog : Window
     }
 
     private void CloseButton_Click(object? sender, RoutedEventArgs e) => Close();
-
-    private static string FormatEntryId(EntryId id) =>
-        $"{id.Act.Value} / {id.Chapter.Value} / {id.Scene.Value} / {id.Code.Value}";
-}
-
-public sealed record InboundReferenceViewModel(EntryReference Reference)
-{
-    public EntryId SourceEntryId => Reference.SourceEntryId;
-
-    public string SourceEntryDisplayText =>
-        $"{SourceEntryId.Act.Value} / {SourceEntryId.Chapter.Value} / {SourceEntryId.Scene.Value} / {SourceEntryId.Code.Value}";
-
-    public string ChoiceText => Reference.ChoiceText;
 }

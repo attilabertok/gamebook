@@ -2,12 +2,14 @@ using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Gamebook.Application.Authoring;
-using Gamebook.Domain;
+using Gamebook.Domain.Ids;
 
 namespace Gamebook.Editor.ViewModels;
 
 public sealed class ValidationResultsViewModel : INotifyPropertyChanged
 {
+    private string selectedSeverity = "All";
+
     public ValidationResultsViewModel(ImmutableArray<ValidationIssue> issues)
     {
         if (issues.IsDefault)
@@ -31,6 +33,30 @@ public sealed class ValidationResultsViewModel : INotifyPropertyChanged
 
     public ImmutableArray<ValidationResultViewModel> Results { get; }
 
+    public ImmutableArray<string> SeverityFilters { get; } = ["All", "Error", "Warning", "Info"];
+
+    public string SelectedSeverity
+    {
+        get => selectedSeverity;
+        set
+        {
+            selectedSeverity = value;
+            SelectedResult = null;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(FilteredResults));
+        }
+    }
+
+    public ImmutableArray<ValidationResultViewModel> FilteredResults => [.. Results.Where(MatchesSeverity)];
+
+    public string BookDisplayName { get; init; } = string.Empty;
+
+    public string ScopeDescription { get; init; } = "Saved content";
+
+    public string Summary => Results.IsEmpty
+        ? "No issues found"
+        : string.Join(" · ", Results.GroupBy(result => result.Severity).Select(group => $"{group.Count()} {group.Key}"));
+
     public ValidationResultViewModel? SelectedResult
     {
         get;
@@ -52,23 +78,15 @@ public sealed class ValidationResultsViewModel : INotifyPropertyChanged
 
     public bool CanOpenSelectedEntry => SelectedResult?.CanOpenEntry == true;
 
+    public ValidationResultsViewModel WithContext(string bookDisplayName, ValidationContentScope scope) =>
+        new([.. Results.Select(result => result.Issue)])
+        {
+            BookDisplayName = bookDisplayName,
+            ScopeDescription = scope == ValidationContentScope.SavedContentExcludingDraft ? "Saved content — unsaved changes were not included" : "Saved content",
+        };
+
+    private bool MatchesSeverity(ValidationResultViewModel result) => SelectedSeverity == "All" || result.Severity.ToString() == SelectedSeverity;
+
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-}
-
-public sealed record ValidationResultViewModel(ValidationIssue Issue)
-{
-    public ValidationSeverity Severity => Issue.Severity;
-
-    public string Code => Issue.Code;
-
-    public string Message => Issue.Message;
-
-    public EntryId? EntryId => Issue.EntryId;
-
-    public bool CanOpenEntry => EntryId is EntryId;
-
-    public string EntryDisplayText => EntryId is { } entryId
-        ? TargetPickerViewModel.FormatEntryId(entryId)
-        : "—";
 }

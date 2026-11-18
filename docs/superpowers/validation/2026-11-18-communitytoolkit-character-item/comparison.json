@@ -1,0 +1,89 @@
+{
+  "SourceBranch": "feature/editor-ux",
+  "SourceHead": "73529b7897b25970a7190b2b9f80d7db7e9a6334",
+  "TrialBranch": "spike/communitytoolkit-character-item",
+  "ComparisonBasis": "Captured current worktree, not HEAD",
+  "BaselineSourceSha256": "FA28E1368429873B6AA994446E5ADAA89060E90B3EA80441270A2E192E0811D3",
+  "TrialSourceSha256": "ABD4870EA139515FF10ABF1B480649B5145FF6DC62CB0A2897FFF80F1E5EB595",
+  "SameTestSource": true,
+  "PhysicalLinesBefore": 88,
+  "PhysicalLinesAfter": 75,
+  "NonemptyLinesBefore": 67,
+  "NonemptyLinesAfter": 56,
+  "SourceBytesBefore": 2668,
+  "SourceBytesAfter": 2288,
+  "NewTestPhysicalLines": 150,
+  "Scenarios": [
+    {
+      "Scenario": "corrected-colour",
+      "IdenticalStateAndOrderedNotifications": true,
+      "PropertyChangedCount": 17
+    },
+    {
+      "Scenario": "edited-colour",
+      "IdenticalStateAndOrderedNotifications": true,
+      "PropertyChangedCount": 15
+    },
+    {
+      "Scenario": "invalid-colour",
+      "IdenticalStateAndOrderedNotifications": true,
+      "PropertyChangedCount": 4
+    },
+    {
+      "Scenario": "normalized-name",
+      "IdenticalStateAndOrderedNotifications": true,
+      "PropertyChangedCount": 1
+    },
+    {
+      "Scenario": "persisted-colour",
+      "IdenticalStateAndOrderedNotifications": true,
+      "PropertyChangedCount": 4
+    },
+    {
+      "Scenario": "persisted-equal-colour",
+      "IdenticalStateAndOrderedNotifications": true,
+      "PropertyChangedCount": 4
+    },
+    {
+      "Scenario": "reverted-colour",
+      "IdenticalStateAndOrderedNotifications": true,
+      "PropertyChangedCount": 15
+    }
+  ],
+  "PublicMembersBefore": 31,
+  "PublicMembersRemoved": [],
+  "PublicMembersAdded": [
+    "System.ComponentModel.PropertyChangingEventHandler PropertyChanging",
+    "Void add_PropertyChanging(System.ComponentModel.PropertyChangingEventHandler)",
+    "Void remove_PropertyChanging(System.ComponentModel.PropertyChangingEventHandler)"
+  ],
+  "InterfacesAdded": [
+    "System.ComponentModel.INotifyPropertyChanging"
+  ],
+  "PropertyChangingEventsAdded": [
+    "EditName"
+  ],
+  "EditorAssemblyBytesBefore": 395776,
+  "EditorAssemblyBytesAfter": 395264,
+  "ToolkitRuntimeDllBytes": 146760,
+  "ToolkitLicenseNoticeBytes": 9758.0,
+  "ReaderContainsToolkit": false,
+  "BaselineTrx": "C:\\Users\\Asus\\AppData\\Local\\Temp\\gamebook-tests-d439c51572844621879c0fd8fe076346\\Asus_DESKTOP-SMFULAE_2026-11-18_03_26_18_net10.0.trx",
+  "TrialTrx": "C:\\Users\\Asus\\AppData\\Local\\Temp\\gamebook-tests-9b2f50fbc07b468c9bad8a605d3bf5b5\\Asus_DESKTOP-SMFULAE_2026-11-18_03_34_37_net10.0.trx",
+  "FullSuitePassed": 541,
+  "FullSuiteCounts": {
+    "Domain": 74,
+    "Application": 60,
+    "Infrastructure": 91,
+    "Desktop": 316
+  },
+  "FullSuitePeakPrivateMemoryPerOwnedProcessMB": 123,
+  "NativeProbePassed": null,
+  "NativePeakPrivateMemoryPerOwnedProcessMB": 209,
+  "IndexContentPreserved": true,
+  "CurrentCheckoutMatchesTestedPilot": false,
+  "ConcurrentSourceSha256": "05959F7F5B2516065577327CDE21C1B0234F10A508050E9B3A0636FC837D34C6",
+  "TestedSourceArtifact": "CharacterItemViewModel.tested-toolkit.cs.txt",
+  "ConcurrentEditStatus": "Shared-base version preserved and independently validated in shared-base-comparison.json; it is broader than the original pilot.",
+  "NativeEvidenceScope": "Successful native probe used the concurrently rebuilt shared-base binaries; see shared-base-comparison.json."
+}

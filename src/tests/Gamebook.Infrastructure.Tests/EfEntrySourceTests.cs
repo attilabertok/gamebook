@@ -1,10 +1,11 @@
 using System.Collections.Immutable;
+using FluentAssertions;
 using Gamebook.Domain;
+using Gamebook.Domain.Errors;
+using Gamebook.Domain.Ids;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Infrastructure.Persistence.Entities;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using SQLitePCL;
 
 namespace Gamebook.Infrastructure.Tests;
 
@@ -31,7 +32,7 @@ public sealed class EfEntrySourceTests
                     Scene = "Scene 1",
                     EntryCode = "1",
                     Ordinal = 2,
-                    Text = "第二段：灯笼在风中轻轻摇晃。"
+                    Text = "第二段：灯笼在风中轻轻摇晃。",
                 },
                 new ParagraphEntity
                 {
@@ -40,7 +41,7 @@ public sealed class EfEntrySourceTests
                     Scene = "Scene 1",
                     EntryCode = "1",
                     Ordinal = 1,
-                    Text = "Первый абзац: шаги гулко звучат в пустом зале."
+                    Text = "Первый абзац: шаги гулко звучат в пустом зале.",
                 });
             context.Choices.AddRange(
                 new ChoiceEntity
@@ -54,7 +55,7 @@ public sealed class EfEntrySourceTests
                     TargetAct = "Act 1",
                     TargetChapter = "Chapter 1",
                     TargetScene = "Scene 1",
-                    TargetEntryCode = "2B"
+                    TargetEntryCode = "2B",
                 },
                 new ChoiceEntity
                 {
@@ -67,7 +68,7 @@ public sealed class EfEntrySourceTests
                     TargetAct = "Act 1",
                     TargetChapter = "Chapter 1",
                     TargetScene = "Scene 1",
-                    TargetEntryCode = "2A"
+                    TargetEntryCode = "2A",
                 });
 
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -81,8 +82,7 @@ public sealed class EfEntrySourceTests
 
         var entry = PersistenceTestData.UnwrapSuccess(result);
 
-        Assert.Equal(
-            new Entry(
+        entry.Should().Be(new Entry(
                 PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "1"),
                 [
                     new Paragraph("Первый абзац: шаги гулко звучат в пустом зале."),
@@ -91,8 +91,7 @@ public sealed class EfEntrySourceTests
                 [
                     new Choice("Open the cedar door", PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "2A")),
                     new Choice("Follow the silver thread", PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "2B"))
-                ]),
-            entry);
+                ]));
     }
 
     [Fact]
@@ -112,7 +111,7 @@ public sealed class EfEntrySourceTests
 
         var error = PersistenceTestData.UnwrapFailure(result);
 
-        Assert.Equal(new EntryNotFound(missingId), error);
+        error.Should().Be(new EntryNotFound(missingId));
     }
 
     [Fact]
@@ -141,16 +140,14 @@ public sealed class EfEntrySourceTests
 
         var ids = PersistenceTestData.UnwrapSuccess(result);
 
-        Assert.Equal(
-            [
+        ids.Should().Equal([
                 PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "1"),
                 PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "2A"),
                 PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "2B"),
                 PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "4A"),
                 PersistenceTestData.CreateEntryId("Act 1", "Chapter 2", "Scene 1", "3"),
                 PersistenceTestData.CreateEntryId("Act 2", "Chapter 1", "Scene 1", "1")
-            ],
-            ids);
+            ]);
     }
 
     [Fact]
@@ -171,7 +168,7 @@ public sealed class EfEntrySourceTests
 
         var error = PersistenceTestData.UnwrapFailure(result);
 
-        Assert.IsType<DatabaseFailure>(error);
+        error.Should().BeOfType<DatabaseFailure>();
     }
 
     [Fact]
@@ -213,32 +210,24 @@ public sealed class EfEntrySourceTests
                 CreateSeededEntryId("4B"),
                 TestContext.Current.CancellationToken));
 
-        Assert.Equal(
-            [
+        ids.Should().Equal([
                 CreateSeededEntryId("1"),
                 CreateSeededEntryId("2A"),
                 CreateSeededEntryId("2B"),
                 CreateSeededEntryId("3"),
                 CreateSeededEntryId("4A"),
                 CreateSeededEntryId("4B")
-            ],
-            ids);
-        Assert.Equal(
-            [CreateSeededEntryId("2A"), CreateSeededEntryId("2B")],
-            opening.Choices.Select(choice => choice.Target).ToImmutableArray());
-        Assert.Equal(
-            [CreateSeededEntryId("3"), CreateSeededEntryId("4A")],
-            cedarDoor.Choices.Select(choice => choice.Target).ToImmutableArray());
-        Assert.Equal(
-            [CreateSeededEntryId("4B")],
-            silverThread.Choices.Select(choice => choice.Target).ToImmutableArray());
-        Assert.Empty(endingThree.Choices);
-        Assert.Empty(endingFourA.Choices);
-        Assert.Empty(endingFourB.Choices);
+            ]);
+        opening.Choices.Select(choice => choice.Target).ToImmutableArray().Should().Equal([CreateSeededEntryId("2A"), CreateSeededEntryId("2B")]);
+        cedarDoor.Choices.Select(choice => choice.Target).ToImmutableArray().Should().Equal([CreateSeededEntryId("3"), CreateSeededEntryId("4A")]);
+        silverThread.Choices.Select(choice => choice.Target).ToImmutableArray().Should().Equal([CreateSeededEntryId("4B")]);
+        endingThree.Choices.Should().BeEmpty();
+        endingFourA.Choices.Should().BeEmpty();
+        endingFourB.Choices.Should().BeEmpty();
 
         await using var context = database.CreateContext();
-        Assert.Equal(6, await context.Entries.CountAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(5, await context.Choices.CountAsync(TestContext.Current.CancellationToken));
+        (await context.Entries.CountAsync(TestContext.Current.CancellationToken)).Should().Be(6);
+        (await context.Choices.CountAsync(TestContext.Current.CancellationToken)).Should().Be(5);
     }
 
     [Fact]
@@ -262,7 +251,7 @@ public sealed class EfEntrySourceTests
                     Scene = "Scene 1",
                     EntryCode = "1",
                     Ordinal = 1,
-                    Text = "A custom beginning that must stay untouched."
+                    Text = "A custom beginning that must stay untouched.",
                 });
 
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -276,18 +265,16 @@ public sealed class EfEntrySourceTests
         var customEntry = PersistenceTestData.UnwrapSuccess(
             await source.LoadEntry(customEntryId, TestContext.Current.CancellationToken));
 
-        Assert.Equal([customEntryId], ids);
-        Assert.Equal(
-            new Entry(
+        ids.Should().Equal([customEntryId]);
+        customEntry.Should().Be(new Entry(
                 customEntryId,
                 [new Paragraph("A custom beginning that must stay untouched.")],
-                []),
-            customEntry);
+                []));
 
         await using var verificationContext = database.CreateContext();
-        Assert.Equal(1, await verificationContext.Entries.CountAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(1, await verificationContext.Paragraphs.CountAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(0, await verificationContext.Choices.CountAsync(TestContext.Current.CancellationToken));
+        (await verificationContext.Entries.CountAsync(TestContext.Current.CancellationToken)).Should().Be(1);
+        (await verificationContext.Paragraphs.CountAsync(TestContext.Current.CancellationToken)).Should().Be(1);
+        (await verificationContext.Choices.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
     }
 
     [Fact]
@@ -311,12 +298,12 @@ public sealed class EfEntrySourceTests
 
         var exception = await Record.ExceptionAsync(() => seeder.Seed(TestContext.Current.CancellationToken));
 
-        Assert.Null(exception);
+        exception.Should().BeNull();
 
         await using var verificationContext = database.CreateContext();
-        Assert.Equal(1, await verificationContext.Entries.CountAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(0, await verificationContext.Paragraphs.CountAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(0, await verificationContext.Choices.CountAsync(TestContext.Current.CancellationToken));
+        (await verificationContext.Entries.CountAsync(TestContext.Current.CancellationToken)).Should().Be(1);
+        (await verificationContext.Paragraphs.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+        (await verificationContext.Choices.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
     }
 
     [Fact]
@@ -341,104 +328,14 @@ public sealed class EfEntrySourceTests
         start.TrySetResult();
         var exception = await Record.ExceptionAsync(() => Task.WhenAll(seedAttempts));
 
-        Assert.Null(exception);
+        exception.Should().BeNull();
 
         await using var context = database.CreateContext();
-        Assert.Equal(6, await context.Entries.CountAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(10, await context.Paragraphs.CountAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(5, await context.Choices.CountAsync(TestContext.Current.CancellationToken));
+        (await context.Entries.CountAsync(TestContext.Current.CancellationToken)).Should().Be(6);
+        (await context.Paragraphs.CountAsync(TestContext.Current.CancellationToken)).Should().Be(10);
+        (await context.Choices.CountAsync(TestContext.Current.CancellationToken)).Should().Be(5);
     }
 
     private static EntryId CreateSeededEntryId(string code) =>
         PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", code);
-}
-
-internal sealed class SqliteTestDatabase : IDisposable
-{
-    private readonly string databaseDirectory;
-    private readonly DbContextOptions<GamebookDbContext> options;
-
-    static SqliteTestDatabase()
-    {
-        Batteries_V2.Init();
-    }
-
-    public SqliteTestDatabase(string testName)
-    {
-        databaseDirectory = Path.Combine(
-            AppContext.BaseDirectory,
-            testName,
-            Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(databaseDirectory);
-
-        DatabasePath = Path.Combine(databaseDirectory, "gamebook.db");
-        ConnectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = DatabasePath,
-            ForeignKeys = true,
-            Pooling = false
-        }.ToString();
-
-        options = new DbContextOptionsBuilder<GamebookDbContext>()
-            .UseSqlite(ConnectionString)
-            .Options;
-    }
-
-    public string ConnectionString { get; }
-
-    public string DatabasePath { get; }
-
-    public SqliteConnection CreateConnection() => new(ConnectionString);
-
-    public IDbContextFactory<GamebookDbContext> CreateFactory() => new TestDbContextFactory(options);
-
-    public GamebookDbContext CreateContext() => new(options);
-
-    public void Dispose()
-    {
-        SqliteConnection.ClearAllPools();
-
-        if (Directory.Exists(databaseDirectory))
-        {
-            Directory.Delete(databaseDirectory, recursive: true);
-        }
-    }
-}
-
-internal sealed class TestDbContextFactory(DbContextOptions<GamebookDbContext> options) : IDbContextFactory<GamebookDbContext>
-{
-    public GamebookDbContext CreateDbContext() => new(options);
-
-    public Task<GamebookDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(CreateDbContext());
-}
-
-internal static class PersistenceTestData
-{
-    public static EntryEntity CreateEntryEntity(string act, string chapter, string scene, string code) =>
-        new()
-        {
-            Act = act,
-            Chapter = chapter,
-            Scene = scene,
-            Code = code
-        };
-
-    public static EntryId CreateEntryId(string act, string chapter, string scene, string code) =>
-        new(new ActId(act), new ChapterId(chapter), new SceneId(scene), new EntryCode(code));
-
-    public static T UnwrapSuccess<T>(Result<T, ReaderError> result) =>
-        result.Match(
-            onSuccess: static value => value,
-            onFailure: error => throw new Xunit.Sdk.XunitException($"Expected success but received {error.GetType().Name}."));
-
-    public static TError UnwrapFailure<T, TError>(Result<T, TError> result) =>
-        result.Match(
-            onSuccess: _ => throw new Xunit.Sdk.XunitException("Expected failure but received success."),
-            onFailure: error => error);
-
-    public static EntryId? UnwrapEntryIdOption(Option<EntryId> option) =>
-        option.Match<EntryId?>(
-            onSome: static value => value,
-            onNone: static () => null);
 }

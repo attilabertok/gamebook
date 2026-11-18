@@ -1,0 +1,166 @@
+{
+  "failure": null,
+  "steps": [
+    {
+      "name": "reader-opening-colours",
+      "evidence": {
+        "screenshot": "reader-opening-colours.png",
+        "width": 944,
+        "height": 601,
+        "dpi": 96,
+        "colorPixels": [
+          22,
+          41,
+          54
+        ]
+      },
+      "elapsedSeconds": 46.63
+    },
+    {
+      "name": "reader-twenty-choices",
+      "evidence": {
+        "screenshot": "reader-twenty-choices.png",
+        "width": 944,
+        "height": 601,
+        "dpi": 96
+      },
+      "elapsedSeconds": 47.04
+    },
+    {
+      "name": "reader-history-and-cycle",
+      "evidence": "Back, Forward and a repeated opening occurrence remained navigable.",
+      "elapsedSeconds": 48.46
+    },
+    {
+      "name": "reader-ending-and-restart",
+      "evidence": "Restart confirmed/cancelled correctly; ending feedback was visible.",
+      "elapsedSeconds": 50.41
+    },
+    {
+      "name": "reader-open-cancel-and-rejection",
+      "evidence": "Cancel and invalid SQLite retained the existing history.",
+      "elapsedSeconds": 57.62
+    },
+    {
+      "name": "reader-second-book-colours",
+      "evidence": {
+        "screenshot": "reader-second-book-colours.png",
+        "width": 944,
+        "height": 601,
+        "dpi": 96,
+        "colorPixels": [
+          22,
+          34,
+          50
+        ]
+      },
+      "elapsedSeconds": 63.58
+    },
+    {
+      "name": "reader-small-window",
+      "evidence": {
+        "screenshot": "reader-small-window.png",
+        "width": 624,
+        "height": 441,
+        "dpi": 96
+      },
+      "elapsedSeconds": 64.13
+    },
+    {
+      "name": "editor-selected-entry",
+      "evidence": {
+        "screenshot": "editor-selected-entry.png",
+        "width": 944,
+        "height": 601,
+        "dpi": 96
+      },
+      "elapsedSeconds": 103.49
+    },
+    {
+      "name": "editor-draft-protection-and-save",
+      "evidence": "Cancel retained unsaved prose and the isolated draft then saved successfully.",
+      "elapsedSeconds": 106.47
+    },
+    {
+      "name": "editor-playtest-colours",
+      "evidence": {
+        "screenshot": "editor-playtest-colours.png",
+        "width": 2047,
+        "height": 901,
+        "dpi": 96,
+        "colorPixels": [
+          22,
+          14,
+          10
+        ]
+      },
+      "elapsedSeconds": 109.05
+    },
+    {
+      "name": "editor-preview-colours",
+      "evidence": {
+        "screenshot": "editor-preview-colours.png",
+        "width": 2047,
+        "height": 901,
+        "dpi": 96,
+        "colorPixels": [
+          22,
+          14,
+          10
+        ]
+      },
+      "elapsedSeconds": 111.24
+    },
+    {
+      "name": "reader-editor-book-before-colour-save",
+      "evidence": {
+        "screenshot": "reader-editor-book-before-colour-save.png",
+        "width": 944,
+        "height": 601,
+        "dpi": 96,
+        "colorPixels": [
+          22,
+          41,
+          54
+        ]
+      },
+      "elapsedSeconds": 117.17
+    },
+    {
+      "name": "editor-shared-dialog-and-character-navigation",
+      "evidence": "Preview mention opened character detail; delete cancellation retained it; saved a new colour in the isolated book.",
+      "elapsedSeconds": 117.74
+    },
+    {
+      "name": "reader-restarted-saved-colour",
+      "evidence": {
+        "screenshot": "reader-restarted-saved-colour.png",
+        "width": 944,
+        "height": 601,
+        "dpi": 96,
+        "colorPixels": [
+          22,
+          34,
+          54
+        ]
+      },
+      "elapsedSeconds": 118.7
+    },
+    {
+      "name": "reader-missing-target-recovery",
+      "evidence": {
+        "screenshot": "reader-missing-target-recovery.png",
+        "width": 944,
+        "height": 601,
+        "dpi": 96
+      },
+      "elapsedSeconds": 151.17
+    },
+    {
+      "name": "native-journeys-complete",
+      "evidence": "Isolated reader/editor journeys completed without changing OS theme, DPI or clipboard.",
+      "elapsedSeconds": 151.19
+    }
+  ],
+  "workingArea": "{X=0,Y=38,Width=2560,Height=1002}"
+}

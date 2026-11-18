@@ -1,0 +1,25 @@
+using System.Diagnostics.CodeAnalysis;
+using Gamebook.Domain.Foundation;
+
+namespace Gamebook.Domain.Ids;
+
+public readonly partial record struct ActId
+{
+    public ActId(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        Value = value;
+        IsInitialized = true;
+    }
+
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
+    public string Value
+    {
+        get => IsInitialized
+            ? field
+            : throw new InvalidOperationException(ErrorMessage.ActIdMustBeConstructedBeforeUse);
+    } = null!;
+
+    internal bool IsInitialized { get; }
+}

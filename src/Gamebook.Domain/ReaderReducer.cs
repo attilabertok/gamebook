@@ -1,4 +1,10 @@
 using System.Collections.Immutable;
+using Gamebook.Domain.Effects;
+using Gamebook.Domain.Errors;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
+using Gamebook.Domain.Loads;
+using Gamebook.Domain.Messages;
 
 namespace Gamebook.Domain;
 
@@ -19,7 +25,7 @@ public static class ReaderReducer
             GoForward _ => MoveForward(state),
             Restart => BeginRestart(state),
             EntryLoaded loaded => CompleteLoad(state, loaded.Result),
-            _ => throw new ArgumentOutOfRangeException(nameof(message), message, "Unknown reader message.")
+            _ => throw new ArgumentOutOfRangeException(nameof(message), message, "Unknown reader message."),
         };
     }
 
@@ -69,12 +75,12 @@ public static class ReaderReducer
         var nextState = pendingLoad switch
         {
             StartPendingReaderLoad => CreateLoadedState(entry),
-            FollowPendingReaderLoad => new ReaderState(
-                state.Current.Append(entry),
+            FollowPendingReaderLoad follow => new ReaderState(
+                state.Current.Append(entry, state.Current.CurrentChoices.First(choice => choice.Target == follow.Target)),
                 state.Back.Push(state.Current),
                 ImmutableStack<ReadingFrame>.Empty),
             RestartPendingReaderLoad => CreateLoadedState(entry),
-            _ => throw new ArgumentOutOfRangeException(nameof(pendingLoad), pendingLoad, "Unknown pending load.")
+            _ => throw new ArgumentOutOfRangeException(nameof(pendingLoad), pendingLoad, "Unknown pending load."),
         };
 
         return NoEffect(nextState);
@@ -115,7 +121,7 @@ public static class ReaderReducer
     }
 
     private static (ReaderState State, Option<ReaderEffect> Effect) NoEffect(ReaderState state) =>
-        (state, Option<ReaderEffect>.None());
+        (State: state, Option<ReaderEffect>.None());
 
     private static bool CanFollowTo(ReadingFrame current, EntryId target) =>
         current.CurrentChoices.Any(choice => choice.Target == target);

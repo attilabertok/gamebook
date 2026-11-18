@@ -96,6 +96,7 @@ public sealed class ColorEditorViewModelTests
                 nameof(ColorEditorViewModel.B),
                 nameof(ColorEditorViewModel.PickerColor),
                 nameof(ColorEditorViewModel.Color),
+                nameof(ColorEditorViewModel.SelectedKnownColor),
             ],
             options => options.WithoutStrictOrdering());
         colors.Should().Equal([NameColor.FromRgb(0x11, 0x22, 0x33)]);

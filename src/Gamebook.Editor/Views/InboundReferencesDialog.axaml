@@ -8,10 +8,6 @@
         x:Class="Gamebook.Editor.Views.InboundReferencesDialog"
         x:CompileBindings="False"
         Title="Cannot delete entry"
-        Width="620"
-        Height="440"
-        MinWidth="480"
-        MinHeight="300"
         WindowStartupLocation="CenterOwner">
     <Grid Margin="16"
           RowDefinitions="Auto,*,Auto"
@@ -59,7 +55,6 @@
             <Button Content="Close"
                     IsDefault="True"
                     IsCancel="True"
-                    MinWidth="96"
                     Click="CloseButton_Click" />
         </StackPanel>
     </Grid>

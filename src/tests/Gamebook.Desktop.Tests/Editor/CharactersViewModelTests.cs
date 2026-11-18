@@ -104,7 +104,7 @@ public sealed class CharactersViewModelTests
     }
 
     [Fact]
-    public async Task Apply_failure_rolls_back_and_keeps_the_error_visible()
+    public async Task Apply_failure_preserves_the_pending_colour_and_keeps_the_error_visible()
     {
         var store = new FakeGamebookStore();
         store.Characters.Add(Character("Ann"));
@@ -115,8 +115,8 @@ public sealed class CharactersViewModelTests
 
         (await viewModel.ApplyColorAsync(item, Ct)).Should().BeFalse();
 
-        item.Color.Should().Be(NameColor.Default);
-        item.ColorEditor.Hex.Should().Be("#FFB300");
+        item.Color.Hex.Should().Be("#102030");
+        item.ColorEditor.Hex.Should().Be("#102030");
         viewModel.ErrorMessage.Should().Contain("boom");
         viewModel.IsBusy.Should().BeFalse();
     }

@@ -1,6 +1,9 @@
+using Gamebook.Domain.Effects;
+using Gamebook.Domain.Messages;
+
 namespace Gamebook.Application;
 
-public sealed class ReaderEffectRunner(IEntrySource entrySource)
+public sealed partial class ReaderEffectRunner(IEntrySource entrySource)
 {
     private readonly IEntrySource entrySource = entrySource ?? throw new ArgumentNullException(nameof(entrySource));
 
@@ -11,7 +14,7 @@ public sealed class ReaderEffectRunner(IEntrySource entrySource)
         return effect switch
         {
             LoadEntry load => new EntryLoaded(await entrySource.LoadEntry(load.Id, ct)),
-            _ => throw new ArgumentOutOfRangeException(nameof(effect), effect, "Unknown reader effect.")
+            _ => throw new ArgumentOutOfRangeException(nameof(effect), effect, ErrorMessage.UnknownReaderEffect),
         };
     }
 }

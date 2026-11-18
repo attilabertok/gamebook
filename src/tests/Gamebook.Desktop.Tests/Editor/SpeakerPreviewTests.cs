@@ -57,11 +57,12 @@ public sealed class SpeakerPreviewTests
     [AvaloniaFact]
     public void Preview_block_renders_the_speaker_run_with_its_color()
     {
-        var block = DialogService.CreateParagraphBlock(
+        var block = Gamebook.Editor.Views.PreviewParagraphRenderer.Create(
         [
             new PreviewLine("Ann", "Hello.", NameColor.FromRgb(1, 2, 3)),
             new PreviewLine("Zed", "Who?", null),
-        ]);
+        ],
+        Gamebook.UI.CharacterPalette.Empty);
 
         var runs = block.Inlines!.OfType<Run>().ToList();
         runs.Select(run => run.Text).Should().Equal("[Ann]: ", "Hello.", "[Zed]: ", "Who?");

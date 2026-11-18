@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using AutoFixture;
 using FluentAssertions;
 using Gamebook.Application;
 using Gamebook.Desktop.ViewModels;
@@ -350,15 +351,19 @@ public sealed class ReaderViewModelBehaviorTests
         var ending = CreateEntry("3", ["Ending"]);
         var source = new FakeEntrySource(opening, branch, ending);
         var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), new FakeStartEntryStore(Option<EntryId>.None()), NullLoggerFactory.Instance, busyStateCapabilityFactory);
+        using var commandFixture = new ReaderFixture();
+        commandFixture.Inject(viewModel);
+        using var actions = commandFixture.Freeze<Gamebook.Desktop.Services.ReaderActions>();
+        using var commands = commandFixture.Create<Gamebook.Desktop.Services.ReaderCommands>();
 
         await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
         await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
         await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
 
-        viewModel.BackCommand.CanExecute(null).Should().BeTrue();
-        viewModel.ForwardCommand.CanExecute(null).Should().BeFalse();
+        commands.Back.CanExecute(null).Should().BeTrue();
+        commands.Forward.CanExecute(null).Should().BeFalse();
 
-        viewModel.BackCommand.Execute(null);
+        commands.Back.Execute(null);
         await WaitUntilAsync(() => viewModel.CanGoForward, TestContext.Current.CancellationToken);
 
         viewModel.CanGoBack.Should().BeTrue();
@@ -366,7 +371,7 @@ public sealed class ReaderViewModelBehaviorTests
         ParagraphTexts(viewModel.Transcript).Should().Equal(["Opening", "Branch"]);
         ChoiceTexts(viewModel.CurrentChoices).Should().Equal(["Choose 3"]);
 
-        viewModel.ForwardCommand.Execute(null);
+        commands.Forward.Execute(null);
         await WaitUntilAsync(
             () => viewModel.IsEnding && !viewModel.CanGoForward && viewModel.Transcript.Length == 3,
             TestContext.Current.CancellationToken);
@@ -385,20 +390,24 @@ public sealed class ReaderViewModelBehaviorTests
         var ending = CreateEntry("3", ["Ending"]);
         var source = new FakeEntrySource(opening, branch, ending);
         var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), new FakeStartEntryStore(Option<EntryId>.None()), NullLoggerFactory.Instance, busyStateCapabilityFactory);
+        using var commandFixture = new ReaderFixture();
+        commandFixture.Inject(viewModel);
+        using var actions = commandFixture.Freeze<Gamebook.Desktop.Services.ReaderActions>();
+        using var commands = commandFixture.Create<Gamebook.Desktop.Services.ReaderCommands>();
         using var shutdown = new CancellationTokenSource();
         var notifications = new List<string>();
 
         viewModel.SetOperationCancellationToken(shutdown.Token);
-        viewModel.BackCommand.CanExecuteChanged += (_, _) => notifications.Add("back");
-        viewModel.ForwardCommand.CanExecuteChanged += (_, _) => notifications.Add("forward");
+        commands.Back.CanExecuteChanged += (_, _) => notifications.Add("back");
+        commands.Forward.CanExecuteChanged += (_, _) => notifications.Add("forward");
 
         await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
         await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
         await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
         await viewModel.GoBackAsync(TestContext.Current.CancellationToken);
 
-        viewModel.BackCommand.CanExecute(null).Should().BeTrue();
-        viewModel.ForwardCommand.CanExecute(null).Should().BeTrue();
+        commands.Back.CanExecute(null).Should().BeTrue();
+        commands.Forward.CanExecute(null).Should().BeTrue();
 
         shutdown.Cancel();
         await WaitUntilAsync(
@@ -406,11 +415,11 @@ public sealed class ReaderViewModelBehaviorTests
                 && notifications.Count(notification => notification == "forward") > 0,
             TestContext.Current.CancellationToken);
 
-        viewModel.BackCommand.CanExecute(null).Should().BeFalse();
-        viewModel.ForwardCommand.CanExecute(null).Should().BeFalse();
+        commands.Back.CanExecute(null).Should().BeFalse();
+        commands.Forward.CanExecute(null).Should().BeFalse();
 
-        viewModel.BackCommand.Execute(null);
-        viewModel.ForwardCommand.Execute(null);
+        commands.Back.Execute(null);
+        commands.Forward.Execute(null);
 
         ParagraphTexts(viewModel.Transcript).Should().Equal(["Opening", "Branch"]);
         ChoiceTexts(viewModel.CurrentChoices).Should().Equal(["Choose 3"]);
@@ -446,6 +455,10 @@ public sealed class ReaderViewModelBehaviorTests
         var source = new FakeEntrySource(opening, branch, ending)
             .WithDelayedEntry(ending.Id);
         var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), new FakeStartEntryStore(Option<EntryId>.None()), NullLoggerFactory.Instance, busyStateCapabilityFactory);
+        using var commandFixture = new ReaderFixture();
+        commandFixture.Inject(viewModel);
+        using var actions = commandFixture.Freeze<Gamebook.Desktop.Services.ReaderActions>();
+        using var commands = commandFixture.Create<Gamebook.Desktop.Services.ReaderCommands>();
 
         await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
         await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
@@ -457,7 +470,7 @@ public sealed class ReaderViewModelBehaviorTests
         viewModel.CanGoBack.Should().BeFalse();
         viewModel.CanGoForward.Should().BeFalse();
         viewModel.CanChoose.Should().BeFalse();
-        viewModel.BackCommand.CanExecute(null).Should().BeFalse();
+        commands.Back.CanExecute(null).Should().BeFalse();
 
         await viewModel.GoBackAsync(TestContext.Current.CancellationToken);
 

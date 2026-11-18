@@ -319,6 +319,22 @@ public sealed class EfGamebookStoreTests
     }
 
     [Fact]
+    public async Task RenameCharacter_updates_inline_mentions_and_preserves_literal_escapes()
+    {
+        using var database = new SqliteTestDatabase(nameof(RenameCharacter_updates_inline_mentions_and_preserves_literal_escapes));
+        await MigrateAsync(database);
+        var store = new EfGamebookStore(database.CreateFactory());
+        var entry = CreateEntry("1", [new Paragraph("[Ann]: Hello. Find @[ann]. Ann @@[Ann].")]);
+        AssertSuccess(await store.CreateEntryIfAbsent(entry, TestContext.Current.CancellationToken));
+        AssertSuccess(await store.AddCharacter(CreateCharacter("Ann", "#FF0000"), TestContext.Current.CancellationToken));
+
+        var count = AssertSuccess(await store.RenameCharacter(CreateName("Ann"), CreateName("Anna"), TestContext.Current.CancellationToken));
+
+        count.Should().Be(2);
+        AssertSuccess(await store.LoadEntry(entry.Id, TestContext.Current.CancellationToken)).Paragraphs[0].Text.Should().Be("[Anna]: Hello. Find @[Anna]. Ann @@[Ann].");
+    }
+
+    [Fact]
     public async Task RenameCharacter_onto_existing_name_fails_without_touching_paragraphs()
     {
         using var database = new SqliteTestDatabase(nameof(RenameCharacter_onto_existing_name_fails_without_touching_paragraphs));

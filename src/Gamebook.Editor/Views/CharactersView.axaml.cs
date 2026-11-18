@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Gamebook.Domain.Ids;
 using Gamebook.Editor.ViewModels;
 
 namespace Gamebook.Editor.Views;
@@ -11,6 +12,8 @@ public partial class CharactersView : UserControl
     {
         InitializeComponent();
     }
+
+    public event Action<EntryId>? EntryOpenRequested;
 
     public Func<Func<CancellationToken, Task>, Task>? OperationRunner { get; set; }
 
@@ -29,20 +32,50 @@ public partial class CharactersView : UserControl
     }
 
     private async void AddButton_Click(object? sender, RoutedEventArgs e) =>
-        await RunAsync((viewModel, ct) => viewModel.AddAsync(viewModel.NewName, ct));
+        await RunAsync((viewModel, ct) => viewModel.AddWithDraftProtectionAsync(viewModel.NewName, TopLevel.GetTopLevel(this) as Window, ct));
+
+    private async void CharacterList_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (CharacterList.SelectedItem is not CharacterItemViewModel requested)
+        {
+            return;
+        }
+
+        if (ReferenceEquals(ViewModel?.Selected, requested))
+        {
+            return;
+        }
+
+        await RunAsync(async (viewModel, ct) =>
+        {
+            await viewModel.TrySelectAsync(requested, TopLevel.GetTopLevel(this) as Window, ct);
+            CharacterList.SelectedItem = viewModel.Selected;
+        });
+    }
+
+    private void OpenReferenceButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: CharacterEntryReferences reference })
+        {
+            EntryOpenRequested?.Invoke(reference.EntryId);
+        }
+    }
+
+    private async void RefreshReferencesButton_Click(object? sender, RoutedEventArgs e) =>
+        await RunAsync((viewModel, ct) => viewModel.RefreshReferencesAsync(ct));
 
     private async void NewNameBox_KeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)
         {
             e.Handled = true;
-            await RunAsync((viewModel, ct) => viewModel.AddAsync(viewModel.NewName, ct));
+            await RunAsync((viewModel, ct) => viewModel.AddWithDraftProtectionAsync(viewModel.NewName, TopLevel.GetTopLevel(this) as Window, ct));
         }
     }
 
     private async void RenameButton_Click(object? sender, RoutedEventArgs e) =>
         await RunAsync((viewModel, ct) =>
-            viewModel.Selected is { } item ? viewModel.RenameAsync(item, item.EditName, ct) : Task.CompletedTask);
+            viewModel.Selected is { } item ? viewModel.RenameWithDraftProtectionAsync(item, item.EditName, TopLevel.GetTopLevel(this) as Window, ct) : Task.CompletedTask);
 
     private async void ApplyButton_Click(object? sender, RoutedEventArgs e) =>
         await RunAsync((viewModel, ct) =>

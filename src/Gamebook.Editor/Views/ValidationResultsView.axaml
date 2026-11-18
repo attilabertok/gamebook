@@ -8,21 +8,21 @@
         x:Class="Gamebook.Editor.Views.ValidationResultsView"
         x:CompileBindings="False"
         Title="Gamebook validation"
-        Width="900"
-        Height="520"
-        MinWidth="640"
-        MinHeight="360"
         WindowStartupLocation="CenterOwner">
     <Grid Margin="16"
           RowDefinitions="Auto,*,Auto"
           RowSpacing="12">
-        <TextBlock Text="Validation results"
-                   FontWeight="SemiBold" />
+        <StackPanel Spacing="4">
+            <TextBlock Text="{Binding BookDisplayName}" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding ScopeDescription}" />
+            <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" />
+            <ComboBox ItemsSource="{Binding SeverityFilters}" SelectedItem="{Binding SelectedSeverity}" AutomationProperties.Name="Filter by severity" />
+        </StackPanel>
 
         <Grid Grid.Row="1"
               RowDefinitions="Auto,*"
               RowSpacing="6">
-            <Grid ColumnDefinitions="100,150,*,190,Auto"
+            <Grid ColumnDefinitions="Auto,Auto,3*,2*,Auto"
                   ColumnSpacing="12">
                 <TextBlock Grid.Column="0" Text="Severity" FontWeight="SemiBold" />
                 <TextBlock Grid.Column="1" Text="Code" FontWeight="SemiBold" />
@@ -32,12 +32,12 @@
 
             <ListBox Grid.Row="1"
                      x:Name="ResultsList"
-                     ItemsSource="{Binding Results}"
+                     ItemsSource="{Binding FilteredResults}"
                      SelectedItem="{Binding SelectedResult}"
                      DoubleTapped="ResultsList_DoubleTapped">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <Grid ColumnDefinitions="100,150,*,190,Auto"
+                        <Grid ColumnDefinitions="Auto,Auto,3*,2*,Auto"
                               ColumnSpacing="12"
                               Margin="0,4">
                             <TextBlock Grid.Column="0"

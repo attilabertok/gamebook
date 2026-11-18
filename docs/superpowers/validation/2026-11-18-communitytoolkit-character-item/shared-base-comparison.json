@@ -1,0 +1,48 @@
+{
+  "Scope": "Concurrent shared-base variant; preserved, not authored by this pilot",
+  "Files": [
+    {
+      "Path": "src/Gamebook.UI/ViewModelBase.cs",
+      "Sha256": "262BB3B87F59A569C159C4A79ED570A218158B2E9BFC604B1DFDE070A8AF1D88",
+      "PhysicalLines": 41
+    },
+    {
+      "Path": "src/Gamebook.UI/Gamebook.UI.csproj",
+      "Sha256": "6F5F33CCA0115FD0EF4C6860A4EC06250B61423F9B935D8D051C5ED9AFD02CC5",
+      "PhysicalLines": 29
+    },
+    {
+      "Path": "src/Gamebook.Editor/Gamebook.Editor.csproj",
+      "Sha256": "F89E88B11BE6EF4EAB3F2572F8B553E84923FBDDD68D8555348B0A0CC80315D0",
+      "PhysicalLines": 33
+    },
+    {
+      "Path": "src/Gamebook.Editor/ViewModels/CharacterItemViewModel.cs",
+      "Sha256": "05959F7F5B2516065577327CDE21C1B0234F10A508050E9B3A0636FC837D34C6",
+      "PhysicalLines": 76
+    },
+    {
+      "Path": "Directory.Packages.props",
+      "Sha256": "7CA711D0D966C41BC5F64914812D360E6985DF2ACAB698A7145AAD68838094CF",
+      "PhysicalLines": 36
+    }
+  ],
+  "NativeArtifactRoot": "C:/Users/Asus/AppData/Local/Temp/gamebook-mvvm-native-20b3613ef86d41d981a67b9a6471aeb4",
+  "NativeStartUtc": "2026-11-18T02:53:11Z",
+  "PriorBuildUtc": "2026-11-18T02:49:44Z",
+  "FullSuitePassed": 544,
+  "FullSuiteCounts": {
+    "Domain": 74,
+    "Application": 60,
+    "Infrastructure": 91,
+    "Desktop": 319
+  },
+  "FullSuitePeakPrivateMemoryPerOwnedProcessMB": 197,
+  "BuildWarnings": 0,
+  "MatchedStateAndOrderedNotificationScenarios": 7,
+  "MatchingPropertyChangedEvents": 60,
+  "NativeProbePassed": true,
+  "NativePeakPrivateMemoryPerOwnedProcessMB": 209,
+  "ReaderContainsToolkit": true,
+  "ExistingPublicMembersRemoved": []
+}

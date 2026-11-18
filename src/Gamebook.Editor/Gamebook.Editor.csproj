@@ -29,4 +29,5 @@
     <ProjectReference Include="..\Gamebook.UI\Gamebook.UI.csproj" />
     <ProjectReference Include="..\Gamebook.Infrastructure\Gamebook.Infrastructure.csproj" />
   </ItemGroup>
+
 </Project>

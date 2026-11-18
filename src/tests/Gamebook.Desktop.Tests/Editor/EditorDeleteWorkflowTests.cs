@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
@@ -18,7 +19,7 @@ namespace Gamebook.Desktop.Tests.Editor;
 public sealed class EditorDeleteWorkflowTests
 {
     [AvaloniaFact]
-    public async Task Delete_button_saves_a_dirty_entry_before_confirming_and_deleting()
+    public async Task Delete_menu_saves_a_dirty_entry_before_confirming_and_deleting()
     {
         var workflow = await CreateDirtyDeleteWorkflowAsync(UnsavedChangesDecision.Save);
 
@@ -35,7 +36,7 @@ public sealed class EditorDeleteWorkflowTests
     }
 
     [AvaloniaFact]
-    public async Task Delete_button_discards_a_dirty_entry_before_confirming_and_deleting()
+    public async Task Delete_menu_discards_a_dirty_entry_before_confirming_and_deleting()
     {
         var workflow = await CreateDirtyDeleteWorkflowAsync(UnsavedChangesDecision.Discard);
 
@@ -53,7 +54,7 @@ public sealed class EditorDeleteWorkflowTests
     }
 
     [AvaloniaFact]
-    public async Task Delete_button_keeps_a_dirty_entry_when_the_dirty_guard_is_cancelled()
+    public async Task Delete_menu_keeps_a_dirty_entry_when_the_dirty_guard_is_cancelled()
     {
         var workflow = await CreateDirtyDeleteWorkflowAsync(UnsavedChangesDecision.Cancel);
 
@@ -69,7 +70,7 @@ public sealed class EditorDeleteWorkflowTests
     }
 
     [AvaloniaFact]
-    public async Task Delete_button_does_not_delete_when_delete_confirmation_is_cancelled()
+    public async Task Delete_menu_does_not_delete_when_delete_confirmation_is_cancelled()
     {
         var entry = CreateEntry("2A", "Original.");
         var workflow = await CreateDeleteWorkflowAsync(
@@ -154,12 +155,11 @@ public sealed class EditorDeleteWorkflowTests
 
     private static void ClickDelete(Gamebook.Editor.MainWindow window)
     {
-        var deleteButton = window
-            .GetLogicalDescendants()
-            .OfType<Button>()
-            .Single(button => button.Content is "Delete");
+        var entryActions = window.FindControl<Button>("EntryActionsButton")!;
+        var deleteItem = ((MenuFlyout)entryActions.Flyout!).Items.OfType<MenuItem>()
+            .Single(item => AutomationProperties.GetName(item) == "Delete entry");
 
-        deleteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        deleteItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
     }
 
     private static Entry CreateEntry(string code, string prose) =>

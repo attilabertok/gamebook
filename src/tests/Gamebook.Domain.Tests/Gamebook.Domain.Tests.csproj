@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Gamebook.Domain\Gamebook.Domain.csproj" />
+    <ProjectReference Include="..\GameBook.Testing.Common\GameBook.Testing.Common.csproj" />
   </ItemGroup>
 
 </Project>

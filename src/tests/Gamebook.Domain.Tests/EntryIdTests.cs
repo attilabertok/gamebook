@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using FluentAssertions;
+using Gamebook.Domain.Ids;
 
 namespace Gamebook.Domain.Tests;
 
@@ -7,26 +9,26 @@ public sealed class EntryIdTests
     [Fact]
     public void TypedIds_WithSameValue_AreEqual()
     {
-        Assert.Equal(new ActId("1"), new ActId("1"));
-        Assert.NotEqual(new ActId("1"), new ActId("2"));
+        new ActId("1").Should().Be(new ActId("1"));
+        new ActId("2").Should().NotBe(new ActId("1"));
 
-        Assert.Equal(new ChapterId("2"), new ChapterId("2"));
-        Assert.NotEqual(new ChapterId("2"), new ChapterId("3"));
+        new ChapterId("2").Should().Be(new ChapterId("2"));
+        new ChapterId("3").Should().NotBe(new ChapterId("2"));
 
-        Assert.Equal(new SceneId("3"), new SceneId("3"));
-        Assert.NotEqual(new SceneId("3"), new SceneId("4"));
+        new SceneId("3").Should().Be(new SceneId("3"));
+        new SceneId("4").Should().NotBe(new SceneId("3"));
 
-        Assert.Equal(new EntryCode("4A"), new EntryCode("4A"));
-        Assert.NotEqual(new EntryCode("4A"), new EntryCode("4B"));
+        new EntryCode("4A").Should().Be(new EntryCode("4A"));
+        new EntryCode("4B").Should().NotBe(new EntryCode("4A"));
     }
 
     [Fact]
     public void DefaultTypedIds_RejectValueAccess()
     {
-        Assert.Throws<InvalidOperationException>(() => _ = default(ActId).Value);
-        Assert.Throws<InvalidOperationException>(() => _ = default(ChapterId).Value);
-        Assert.Throws<InvalidOperationException>(() => _ = default(SceneId).Value);
-        Assert.Throws<InvalidOperationException>(() => _ = default(EntryCode).Value);
+        FluentActions.Invoking(() => _ = default(ActId).Value).Should().ThrowExactly<InvalidOperationException>();
+        FluentActions.Invoking(() => _ = default(ChapterId).Value).Should().ThrowExactly<InvalidOperationException>();
+        FluentActions.Invoking(() => _ = default(SceneId).Value).Should().ThrowExactly<InvalidOperationException>();
+        FluentActions.Invoking(() => _ = default(EntryCode).Value).Should().ThrowExactly<InvalidOperationException>();
     }
 
     [Fact]
@@ -36,23 +38,23 @@ public sealed class EntryIdTests
         var second = new EntryId(new ActId("1"), new ChapterId("2"), new SceneId("3"), new EntryCode("4A"));
         var different = new EntryId(new ActId("1"), new ChapterId("2"), new SceneId("3"), new EntryCode("4B"));
 
-        Assert.Equal(first, second);
-        Assert.NotEqual(first, different);
+        second.Should().Be(first);
+        different.Should().NotBe(first);
     }
 
     [Fact]
     public void EntryId_RejectsDefaultComponents()
     {
-        Assert.Throws<ArgumentException>(() => new EntryId(default, new ChapterId("2"), new SceneId("3"), new EntryCode("4A")));
-        Assert.Throws<ArgumentException>(() => new EntryId(new ActId("1"), default, new SceneId("3"), new EntryCode("4A")));
-        Assert.Throws<ArgumentException>(() => new EntryId(new ActId("1"), new ChapterId("2"), default, new EntryCode("4A")));
-        Assert.Throws<ArgumentException>(() => new EntryId(new ActId("1"), new ChapterId("2"), new SceneId("3"), default));
+        FluentActions.Invoking(() => new EntryId(default, new ChapterId("2"), new SceneId("3"), new EntryCode("4A"))).Should().ThrowExactly<ArgumentException>();
+        FluentActions.Invoking(() => new EntryId(new ActId("1"), default, new SceneId("3"), new EntryCode("4A"))).Should().ThrowExactly<ArgumentException>();
+        FluentActions.Invoking(() => new EntryId(new ActId("1"), new ChapterId("2"), default, new EntryCode("4A"))).Should().ThrowExactly<ArgumentException>();
+        FluentActions.Invoking(() => new EntryId(new ActId("1"), new ChapterId("2"), new SceneId("3"), default)).Should().ThrowExactly<ArgumentException>();
     }
 
     [Fact]
     public void DefaultEntryId_RejectsComponentAccess()
     {
-        Assert.Throws<InvalidOperationException>(() => _ = default(EntryId).Act);
+        FluentActions.Invoking(() => _ = default(EntryId).Act).Should().ThrowExactly<InvalidOperationException>();
     }
 
     [Fact]
@@ -67,10 +69,10 @@ public sealed class EntryIdTests
             ],
             [new Choice("Folytatás", target)]);
 
-        Assert.Equal(new EntryCode("4A"), entry.Id.Code);
-        Assert.Equal("Árvíztűrő tükörfúrógép.", entry.Paragraphs[0].Text);
-        Assert.Equal("魔法の本を開く。", entry.Paragraphs[1].Text);
-        Assert.Equal(target, entry.Choices[0].Target);
+        entry.Id.Code.Should().Be(new EntryCode("4A"));
+        entry.Paragraphs[0].Text.Should().Be("Árvíztűrő tükörfúrógép.");
+        entry.Paragraphs[1].Text.Should().Be("魔法の本を開く。");
+        entry.Choices[0].Target.Should().Be(target);
     }
 
     [Fact]
@@ -100,32 +102,32 @@ public sealed class EntryIdTests
                 new Choice("Keep walking", secondId)
             ]);
 
-        Assert.Equal(first, second);
-        Assert.Equal(first.GetHashCode(), second.GetHashCode());
+        second.Should().Be(first);
+        second.GetHashCode().Should().Be(first.GetHashCode());
     }
 
     [Fact]
     public void EntryCode_RejectsNullText()
     {
-        Assert.Throws<ArgumentNullException>(() => new EntryCode(null!));
+        FluentActions.Invoking(() => new EntryCode(null!)).Should().ThrowExactly<ArgumentNullException>();
     }
 
     [Fact]
     public void Paragraph_RejectsNullText()
     {
-        Assert.Throws<ArgumentNullException>(() => new Paragraph(null!));
+        FluentActions.Invoking(() => new Paragraph(null!)).Should().ThrowExactly<ArgumentNullException>();
     }
 
     [Fact]
     public void Paragraph_WithExpressionRejectsNullText()
     {
-        Assert.Throws<ArgumentNullException>(() => new Paragraph("Valid") with { Text = null! });
+        FluentActions.Invoking(() => new Paragraph("Valid") with { Text = null! }).Should().ThrowExactly<ArgumentNullException>();
     }
 
     [Fact]
     public void Choice_RejectsDefaultTarget()
     {
-        Assert.Throws<ArgumentException>(() => new Choice("Continue", default));
+        FluentActions.Invoking(() => new Choice("Continue", default)).Should().ThrowExactly<ArgumentException>();
     }
 
     [Fact]
@@ -133,13 +135,13 @@ public sealed class EntryIdTests
     {
         var id = new EntryId(new ActId("1"), new ChapterId("2"), new SceneId("3"), new EntryCode("4A"));
 
-        Assert.Throws<ArgumentException>(() => new Entry(id, default, ImmutableArray<Choice>.Empty));
+        FluentActions.Invoking(() => new Entry(id, default, ImmutableArray<Choice>.Empty)).Should().ThrowExactly<ArgumentException>();
     }
 
     [Fact]
     public void Entry_RejectsDefaultId()
     {
-        Assert.Throws<ArgumentException>(() => new Entry(default, ImmutableArray<Paragraph>.Empty, ImmutableArray<Choice>.Empty));
+        FluentActions.Invoking(() => new Entry(default, ImmutableArray<Paragraph>.Empty, ImmutableArray<Choice>.Empty)).Should().ThrowExactly<ArgumentException>();
     }
 
     [Fact]
@@ -148,6 +150,6 @@ public sealed class EntryIdTests
         var id = new EntryId(new ActId("1"), new ChapterId("2"), new SceneId("3"), new EntryCode("4A"));
         var entry = new Entry(id, ImmutableArray<Paragraph>.Empty, ImmutableArray<Choice>.Empty);
 
-        Assert.Throws<ArgumentException>(() => entry with { Choices = default });
+        FluentActions.Invoking(() => entry with { Choices = default }).Should().ThrowExactly<ArgumentException>();
     }
 }

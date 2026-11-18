@@ -1,12 +1,13 @@
+using FluentAssertions;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Infrastructure.Persistence.Entities;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using SQLitePCL;
 
-namespace Gamebook.Infrastructure.Tests;
+namespace Gamebook.Infrastructure.Tests.Persistence;
 
-public sealed class GamebookDatabaseValidatorTests
+public sealed partial class GamebookDatabaseValidatorTests
 {
     static GamebookDatabaseValidatorTests()
     {
@@ -19,11 +20,11 @@ public sealed class GamebookDatabaseValidatorTests
         using var database = new SqliteTestDatabase(nameof(ValidateForReader_accepts_a_writable_current_schema_database_with_a_configured_entry));
         await MigrateWithStartEntry(database);
 
-        var result = await new GamebookDatabaseValidator().ValidateForReader(
+        var result = await GamebookDatabaseValidator.ValidateForReader(
             database.DatabasePath,
             TestContext.Current.CancellationToken);
 
-        Assert.IsType<GamebookDatabaseValidationResult.Valid>(result);
+        result.Should().BeOfType<GamebookDatabaseValidationResult.Valid>();
     }
 
     [Fact]
@@ -38,12 +39,12 @@ public sealed class GamebookDatabaseValidatorTests
             FileAccess.ReadWrite,
             FileShare.None);
 
-        var result = await new GamebookDatabaseValidator().ValidateForEditor(
+        var result = await GamebookDatabaseValidator.ValidateForEditor(
             database.DatabasePath,
             TestContext.Current.CancellationToken);
 
-        var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
-        Assert.IsType<GamebookDatabaseNotAccessible>(invalid.Error);
+        var invalid = result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which;
+        invalid.Error.Should().BeOfType<GamebookDatabaseNotAccessible>();
     }
 
     [Fact]
@@ -51,16 +52,16 @@ public sealed class GamebookDatabaseValidatorTests
     {
         using var directory = new TemporaryDatabaseDirectory(nameof(ValidateForEditor_rejects_a_non_sqlite_file_without_changing_it));
         var databasePath = directory.GetPath("not-a-database.db");
-        var expectedContents = new byte[] { 0x47, 0x61, 0x6D, 0x65, 0x62, 0x6F, 0x6F, 0x6B };
+        var expectedContents = "Gamebook"u8.ToArray();
         await File.WriteAllBytesAsync(databasePath, expectedContents, TestContext.Current.CancellationToken);
 
-        var result = await new GamebookDatabaseValidator().ValidateForEditor(
+        var result = await GamebookDatabaseValidator.ValidateForEditor(
             databasePath,
             TestContext.Current.CancellationToken);
 
-        var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
-        Assert.IsType<GamebookDatabaseNotSqlite>(invalid.Error);
-        Assert.Equal(expectedContents, await File.ReadAllBytesAsync(databasePath, TestContext.Current.CancellationToken));
+        var invalid = result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which;
+        invalid.Error.Should().BeOfType<GamebookDatabaseNotSqlite>();
+        (await File.ReadAllBytesAsync(databasePath, TestContext.Current.CancellationToken)).Should().Equal(expectedContents);
     }
 
     [Fact]
@@ -73,16 +74,14 @@ public sealed class GamebookDatabaseValidatorTests
             database.DatabasePath,
             TestContext.Current.CancellationToken);
 
-        var result = await new GamebookDatabaseValidator().ValidateForEditor(
+        var result = await GamebookDatabaseValidator.ValidateForEditor(
             database.DatabasePath,
             TestContext.Current.CancellationToken);
 
-        var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
-        var pending = Assert.IsType<GamebookDatabaseMigrationsPending>(invalid.Error);
-        Assert.Equal([migrations.Last()], pending.MigrationIds);
-        Assert.Equal(
-            contentsBeforeValidation,
-            await File.ReadAllBytesAsync(database.DatabasePath, TestContext.Current.CancellationToken));
+        var invalid = result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which;
+        var pending = invalid.Error.Should().BeOfType<GamebookDatabaseMigrationsPending>().Which;
+        pending.MigrationIds.Should().Equal([migrations.Last()]);
+        (await File.ReadAllBytesAsync(database.DatabasePath, TestContext.Current.CancellationToken)).Should().Equal(contentsBeforeValidation);
     }
 
     [Fact]
@@ -95,12 +94,12 @@ public sealed class GamebookDatabaseValidatorTests
             await connection.OpenAsync(TestContext.Current.CancellationToken);
         }
 
-        var result = await new GamebookDatabaseValidator().ValidateForEditor(
+        var result = await GamebookDatabaseValidator.ValidateForEditor(
             databasePath,
             TestContext.Current.CancellationToken);
 
-        var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
-        Assert.IsType<GamebookDatabaseMigrationsPending>(invalid.Error);
+        var invalid = result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which;
+        invalid.Error.Should().BeOfType<GamebookDatabaseMigrationsPending>();
     }
 
     [Fact]
@@ -113,15 +112,15 @@ public sealed class GamebookDatabaseValidatorTests
         await ExecuteAsync(
             database.DatabasePath,
             "INSERT INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ($migrationId, '10.0.0')",
-            ("$migrationId", newerMigration));
+            ("$migrationId", Value: newerMigration));
 
-        var result = await new GamebookDatabaseValidator().ValidateForEditor(
+        var result = await GamebookDatabaseValidator.ValidateForEditor(
             database.DatabasePath,
             TestContext.Current.CancellationToken);
 
-        var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
-        var tooNew = Assert.IsType<GamebookDatabaseSchemaTooNew>(invalid.Error);
-        Assert.Equal([newerMigration], tooNew.MigrationIds);
+        var invalid = result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which;
+        var tooNew = invalid.Error.Should().BeOfType<GamebookDatabaseSchemaTooNew>().Which;
+        tooNew.MigrationIds.Should().Equal([newerMigration]);
     }
 
     [Fact]
@@ -133,13 +132,13 @@ public sealed class GamebookDatabaseValidatorTests
             await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
         }
 
-        var result = await new GamebookDatabaseValidator().ValidateForEditor(
+        var result = await GamebookDatabaseValidator.ValidateForEditor(
             database.DatabasePath,
             TestContext.Current.CancellationToken);
 
-        Assert.IsType<GamebookDatabaseValidationResult.Valid>(result);
+        result.Should().BeOfType<GamebookDatabaseValidationResult.Valid>();
         await using var verificationContext = database.CreateContext();
-        Assert.Equal(0, await verificationContext.Entries.CountAsync(TestContext.Current.CancellationToken));
+        (await verificationContext.Entries.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
     }
 
     [Fact]
@@ -154,7 +153,7 @@ public sealed class GamebookDatabaseValidatorTests
             (ForReader: true, TableName: "Entries"),
             (ForReader: true, TableName: "Paragraphs"),
             (ForReader: true, TableName: "Choices"),
-            (ForReader: true, TableName: "GamebookConfiguration")
+            (ForReader: true, TableName: "GamebookConfiguration"),
         };
 
         foreach (var (forReader, tableName) in testCases)
@@ -177,17 +176,15 @@ public sealed class GamebookDatabaseValidatorTests
 
             var validator = new GamebookDatabaseValidator();
             var result = forReader
-                ? await validator.ValidateForReader(database.DatabasePath, TestContext.Current.CancellationToken)
-                : await validator.ValidateForEditor(database.DatabasePath, TestContext.Current.CancellationToken);
+                ? await GamebookDatabaseValidator.ValidateForReader(database.DatabasePath, TestContext.Current.CancellationToken)
+                : await GamebookDatabaseValidator.ValidateForEditor(database.DatabasePath, TestContext.Current.CancellationToken);
 
-            var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
-            Assert.IsType<GamebookDatabaseInvalidSchema>(invalid.Error);
-            Assert.Equal(appliedMigrations, await GetAppliedMigrationsAsync(database.DatabasePath));
-            Assert.False(await TableExistsAsync(database.DatabasePath, tableName));
-            Assert.Equal(schemaBeforeValidation, await GetSchemaAsync(database.DatabasePath));
-            Assert.Equal(
-                contentsBeforeValidation,
-                await File.ReadAllBytesAsync(database.DatabasePath, TestContext.Current.CancellationToken));
+            var invalid = result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which;
+            invalid.Error.Should().BeOfType<GamebookDatabaseInvalidSchema>();
+            (await GetAppliedMigrationsAsync(database.DatabasePath)).Should().Equal(appliedMigrations);
+            (await TableExistsAsync(database.DatabasePath, tableName)).Should().BeFalse();
+            (await GetSchemaAsync(database.DatabasePath)).Should().Equal(schemaBeforeValidation);
+            (await File.ReadAllBytesAsync(database.DatabasePath, TestContext.Current.CancellationToken)).Should().Equal(contentsBeforeValidation);
         }
     }
 
@@ -219,17 +216,15 @@ public sealed class GamebookDatabaseValidatorTests
 
             var validator = new GamebookDatabaseValidator();
             var result = forReader
-                ? await validator.ValidateForReader(database.DatabasePath, TestContext.Current.CancellationToken)
-                : await validator.ValidateForEditor(database.DatabasePath, TestContext.Current.CancellationToken);
+                ? await GamebookDatabaseValidator.ValidateForReader(database.DatabasePath, TestContext.Current.CancellationToken)
+                : await GamebookDatabaseValidator.ValidateForEditor(database.DatabasePath, TestContext.Current.CancellationToken);
 
-            var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
-            Assert.IsType<GamebookDatabaseInvalidSchema>(invalid.Error);
-            Assert.Equal(appliedMigrations, await GetAppliedMigrationsAsync(database.DatabasePath));
-            Assert.False(await ColumnExistsAsync(database.DatabasePath, "Paragraphs", "Text"));
-            Assert.Equal(schemaBeforeValidation, await GetSchemaAsync(database.DatabasePath));
-            Assert.Equal(
-                contentsBeforeValidation,
-                await File.ReadAllBytesAsync(database.DatabasePath, TestContext.Current.CancellationToken));
+            var invalid = result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which;
+            invalid.Error.Should().BeOfType<GamebookDatabaseInvalidSchema>();
+            (await GetAppliedMigrationsAsync(database.DatabasePath)).Should().Equal(appliedMigrations);
+            (await ColumnExistsAsync(database.DatabasePath, "Paragraphs", "Text")).Should().BeFalse();
+            (await GetSchemaAsync(database.DatabasePath)).Should().Equal(schemaBeforeValidation);
+            (await File.ReadAllBytesAsync(database.DatabasePath, TestContext.Current.CancellationToken)).Should().Equal(contentsBeforeValidation);
         }
     }
 
@@ -263,16 +258,14 @@ public sealed class GamebookDatabaseValidatorTests
 
             var validator = new GamebookDatabaseValidator();
             var result = forReader
-                ? await validator.ValidateForReader(database.DatabasePath, TestContext.Current.CancellationToken)
-                : await validator.ValidateForEditor(database.DatabasePath, TestContext.Current.CancellationToken);
+                ? await GamebookDatabaseValidator.ValidateForReader(database.DatabasePath, TestContext.Current.CancellationToken)
+                : await GamebookDatabaseValidator.ValidateForEditor(database.DatabasePath, TestContext.Current.CancellationToken);
 
-            var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
-            Assert.IsType<GamebookDatabaseInvalidSchema>(invalid.Error);
-            Assert.Equal(appliedMigrations, await GetAppliedMigrationsAsync(database.DatabasePath));
-            Assert.Equal(schemaBeforeValidation, await GetSchemaAsync(database.DatabasePath));
-            Assert.Equal(
-                contentsBeforeValidation,
-                await File.ReadAllBytesAsync(database.DatabasePath, TestContext.Current.CancellationToken));
+            var invalid = result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which;
+            invalid.Error.Should().BeOfType<GamebookDatabaseInvalidSchema>();
+            (await GetAppliedMigrationsAsync(database.DatabasePath)).Should().Equal(appliedMigrations);
+            (await GetSchemaAsync(database.DatabasePath)).Should().Equal(schemaBeforeValidation);
+            (await File.ReadAllBytesAsync(database.DatabasePath, TestContext.Current.CancellationToken)).Should().Equal(contentsBeforeValidation);
         }
     }
 
@@ -285,12 +278,12 @@ public sealed class GamebookDatabaseValidatorTests
             await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
         }
 
-        var result = await new GamebookDatabaseValidator().ValidateForReader(
+        var result = await GamebookDatabaseValidator.ValidateForReader(
             database.DatabasePath,
             TestContext.Current.CancellationToken);
 
-        var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
-        Assert.IsType<ReaderDatabaseHasNoEntries>(invalid.Error);
+        var invalid = result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which;
+        invalid.Error.Should().BeOfType<ReaderDatabaseHasNoEntries>();
     }
 
     [Fact]
@@ -304,12 +297,12 @@ public sealed class GamebookDatabaseValidatorTests
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        var result = await new GamebookDatabaseValidator().ValidateForReader(
+        var result = await GamebookDatabaseValidator.ValidateForReader(
             database.DatabasePath,
             TestContext.Current.CancellationToken);
 
-        var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
-        Assert.IsType<ReaderDatabaseStartIsNotConfigured>(invalid.Error);
+        var invalid = result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which;
+        invalid.Error.Should().BeOfType<ReaderDatabaseStartIsNotConfigured>();
     }
 
     [Fact]
@@ -331,12 +324,12 @@ public sealed class GamebookDatabaseValidatorTests
             """,
             foreignKeys: false);
 
-        var result = await new GamebookDatabaseValidator().ValidateForReader(
+        var result = await GamebookDatabaseValidator.ValidateForReader(
             database.DatabasePath,
             TestContext.Current.CancellationToken);
 
-        var invalid = Assert.IsType<GamebookDatabaseValidationResult.Invalid>(result);
-        Assert.IsType<ReaderDatabaseStartIsDangling>(invalid.Error);
+        var invalid = result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which;
+        invalid.Error.Should().BeOfType<ReaderDatabaseStartIsDangling>();
     }
 
     private static async Task MigrateWithStartEntry(SqliteTestDatabase database)
@@ -349,7 +342,7 @@ public sealed class GamebookDatabaseValidatorTests
             StartAct = "Act 1",
             StartChapter = "Chapter 1",
             StartScene = "Scene 1",
-            StartEntryCode = "Start"
+            StartEntryCode = "Start",
         });
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
@@ -552,7 +545,8 @@ public sealed class GamebookDatabaseValidatorTests
         await using var connection = CreateConnection(databasePath, foreignKeys: true);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = $"SELECT EXISTS (SELECT 1 FROM pragma_table_info('{tableName}') WHERE name = $columnName)";
+        command.CommandText =
+            $"SELECT EXISTS (SELECT 1 FROM pragma_table_info('{tableName}') WHERE name = $columnName)";
         command.Parameters.AddWithValue("$columnName", columnName);
 
         return Convert.ToInt64(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken)) == 1;
@@ -610,7 +604,7 @@ public sealed class GamebookDatabaseValidatorTests
             {
                 DataSource = databasePath,
                 ForeignKeys = foreignKeys,
-                Pooling = false
+                Pooling = false,
             }.ToString());
 
     private sealed record SqliteSchemaObject(

@@ -1,40 +1,46 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d"
-        d:DesignWidth="460"
-        d:DesignHeight="180"
         x:Class="Gamebook.Desktop.Views.EntryPickerDialog"
         x:CompileBindings="False"
         Title="Choose starting entry"
-        Width="460"
-        Height="180"
-        CanResize="False"
+        SizeToContent="WidthAndHeight"
         WindowStartupLocation="CenterOwner">
-    <StackPanel Margin="16"
-                Spacing="12">
-        <TextBlock Text="Choose the entry where the reader should begin."
-                   TextWrapping="Wrap" />
-
-        <ComboBox ItemsSource="{Binding EntryOptions}"
-                  SelectedItem="{Binding SelectedOption}">
-            <ComboBox.ItemTemplate>
+    <Grid Margin="16" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="12">
+        <TextBlock Text="Choose where to start reading." TextWrapping="Wrap" />
+        <TextBox x:Name="SearchBox"
+                 Grid.Row="1"
+                 Text="{Binding SearchText, Mode=TwoWay}"
+                 PlaceholderText="Search act, chapter, scene or entry"
+                 AutomationProperties.Name="Search starting entries" />
+        <ListBox x:Name="EntryOptionsList"
+                 Grid.Row="2"
+                 ItemsSource="{Binding FilteredOptions}"
+                 SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 AutomationProperties.Name="Starting entry results">
+            <ListBox.ItemTemplate>
                 <DataTemplate>
-                    <TextBlock Text="{Binding DisplayText}" />
+                    <TextBlock Text="{Binding DisplayText}" TextWrapping="Wrap" />
                 </DataTemplate>
-            </ComboBox.ItemTemplate>
-        </ComboBox>
-
-        <StackPanel Orientation="Horizontal"
-                    HorizontalAlignment="Right"
-                    Spacing="8">
-            <Button Content="Cancel"
-                    Click="CancelButton_Click" />
-            <Button Content="Start"
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <StackPanel Grid.Row="3" Spacing="8">
+            <TextBlock Text="{Binding EmptyMessage}"
+                       IsVisible="{Binding HasNoMatches}"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="Your selection becomes this book's configured starting entry."
+                       TextWrapping="Wrap" />
+        </StackPanel>
+        <WrapPanel Grid.Row="4"
+                   HorizontalAlignment="Right"
+                   ItemSpacing="8"
+                   LineSpacing="8">
+            <Button x:Name="StartReadingButton"
+                    Content="Start reading"
                     IsDefault="True"
                     IsEnabled="{Binding CanConfirm}"
                     Click="StartButton_Click" />
-        </StackPanel>
-    </StackPanel>
+            <Button Content="Cancel" IsCancel="True" Click="CancelButton_Click" />
+        </WrapPanel>
+    </Grid>
 </Window>

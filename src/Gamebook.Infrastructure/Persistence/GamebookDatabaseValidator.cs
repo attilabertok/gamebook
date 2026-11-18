@@ -4,14 +4,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Gamebook.Infrastructure.Persistence;
 
-public sealed class GamebookDatabaseValidator
+public sealed partial class GamebookDatabaseValidator
 {
-    public Task<GamebookDatabaseValidationResult> ValidateForReader(
+    private enum GamebookDatabaseConsumer
+    {
+        Reader,
+        Editor,
+    }
+
+    public static Task<GamebookDatabaseValidationResult> ValidateForReader(
         string databasePath,
         CancellationToken ct = default) =>
         Validate(databasePath, GamebookDatabaseConsumer.Reader, ct);
 
-    public Task<GamebookDatabaseValidationResult> ValidateForEditor(
+    public static Task<GamebookDatabaseValidationResult> ValidateForEditor(
         string databasePath,
         CancellationToken ct = default) =>
         Validate(databasePath, GamebookDatabaseConsumer.Editor, ct);
@@ -103,7 +109,7 @@ public sealed class GamebookDatabaseValidator
             Mode = SqliteOpenMode.ReadWrite,
             ForeignKeys = true,
             Pooling = false,
-            DefaultTimeout = 0
+            DefaultTimeout = 0,
         }.ToString();
         var options = new DbContextOptionsBuilder<GamebookDbContext>()
             .UseSqlite(connectionString)
@@ -620,50 +626,4 @@ public sealed class GamebookDatabaseValidator
         bool IsUnique,
         IReadOnlyList<string> Columns,
         string SchemaSql);
-
-    private enum GamebookDatabaseConsumer
-    {
-        Reader,
-        Editor
-    }
 }
-
-public abstract record GamebookDatabaseValidationResult
-{
-    private GamebookDatabaseValidationResult()
-    {
-    }
-
-    public sealed record Valid(string DatabasePath) : GamebookDatabaseValidationResult;
-
-    public sealed record Invalid(GamebookDatabaseValidationError Error) : GamebookDatabaseValidationResult;
-}
-
-public abstract record GamebookDatabaseValidationError(string Message);
-
-public sealed record GamebookDatabaseNotFound(string DatabasePath)
-    : GamebookDatabaseValidationError("The selected database file no longer exists.");
-
-public sealed record GamebookDatabaseNotAccessible(string DatabasePath)
-    : GamebookDatabaseValidationError("The selected database cannot be opened for reading and writing.");
-
-public sealed record GamebookDatabaseNotSqlite(string DatabasePath)
-    : GamebookDatabaseValidationError("The selected file is not a SQLite database.");
-
-public sealed record GamebookDatabaseMigrationsPending(IReadOnlyList<string> MigrationIds)
-    : GamebookDatabaseValidationError("The selected database requires migrations before it can be opened.");
-
-public sealed record GamebookDatabaseSchemaTooNew(IReadOnlyList<string> MigrationIds)
-    : GamebookDatabaseValidationError("The selected database was created by a newer version of Gamebook.");
-
-public sealed record GamebookDatabaseInvalidSchema(string DatabasePath)
-    : GamebookDatabaseValidationError("The selected database does not have a valid Gamebook schema.");
-
-public sealed record ReaderDatabaseHasNoEntries()
-    : GamebookDatabaseValidationError("The selected database has no entries and cannot be opened by Reader.");
-
-public sealed record ReaderDatabaseStartIsNotConfigured()
-    : GamebookDatabaseValidationError("The selected database does not have a configured start entry.");
-
-public sealed record ReaderDatabaseStartIsDangling()
-    : GamebookDatabaseValidationError("The selected database's configured start entry does not exist.");

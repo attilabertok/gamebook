@@ -1,3 +1,7 @@
+using System.Diagnostics.CodeAnalysis;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
+
 namespace Gamebook.Application.Authoring;
 
 public sealed record EntryReference
@@ -18,6 +22,8 @@ public sealed record EntryReference
         }
     }
 
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public string ChoiceText
     {
         get;
@@ -27,19 +33,4 @@ public sealed record EntryReference
             field = value;
         }
     } = null!;
-}
-
-file static class EntryReferenceGuards
-{
-    public static void ValidateEntryId(EntryId entryId, string paramName)
-    {
-        try
-        {
-            _ = entryId.Act;
-        }
-        catch (InvalidOperationException exception)
-        {
-            throw new ArgumentException("EntryId must not be default.", paramName, exception);
-        }
-    }
 }

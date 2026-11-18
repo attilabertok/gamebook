@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using Avalonia.Controls;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
@@ -19,6 +20,12 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
     private string newName = string.Empty;
     private bool isBusy;
     private CharacterItemViewModel? selected;
+    private CharacterReferenceIndex referenceIndex = CharacterReferenceIndex.Empty;
+    private long referenceVersion;
+    private long loadedReferenceVersion = -1;
+    private string searchText = string.Empty;
+    private CharacterReferenceFilter selectedReferenceFilter;
+    private ReferenceLoadState referenceLoadState;
 
     public CharactersViewModel(EditorAuthoringService authoringService, IDialogService dialogService)
     {
@@ -29,12 +36,23 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    public event Action? ContentChanged;
+
+    public event Action<CharacterReferenceRename>? CharacterRenamed;
+
     public ReadOnlyObservableCollection<CharacterItemViewModel> Items { get; }
 
     public CharacterItemViewModel? Selected
     {
         get => selected;
-        set => SetProperty(ref selected, value);
+        set
+        {
+            if (SetProperty(ref selected, value))
+            {
+                NotifyReferences();
+                OnPropertyChanged(nameof(HasSelectedCharacter));
+            }
+        }
     }
 
     public string ErrorMessage
@@ -55,6 +73,112 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
         private set => SetProperty(ref isBusy, value);
     }
 
+    public string SearchText
+    {
+        get => searchText;
+        set
+        {
+            if (SetProperty(ref searchText, value ?? string.Empty))
+            {
+                OnPropertyChanged(nameof(FilteredItems));
+            }
+        }
+    }
+
+    public IEnumerable<CharacterItemViewModel> FilteredItems => Items.Where(item => item.Name.Value.Contains(SearchText, StringComparison.OrdinalIgnoreCase));
+
+    public bool IsReferenceIndexStale => referenceVersion != loadedReferenceVersion;
+
+    public bool HasSelectedCharacter => Selected is not null;
+
+    public bool HasPendingColour => Selected?.HasPendingColour == true;
+
+    public CharacterReferenceFilter[] ReferenceFilters { get; } = Enum.GetValues<CharacterReferenceFilter>();
+
+    public CharacterReferenceFilter SelectedReferenceFilter
+    {
+        get => selectedReferenceFilter;
+        set
+        {
+            if (SetProperty(ref selectedReferenceFilter, value))
+            {
+                NotifyReferences();
+            }
+        }
+    }
+
+    public string ReferenceStatus => referenceLoadState switch
+    {
+        ReferenceLoadState.Loading => "Loading references…",
+        ReferenceLoadState.Failed => "Could not load references. Use Refresh to retry.",
+        ReferenceLoadState.Ready when IsReferenceIndexStale => "Results need refreshing",
+        ReferenceLoadState.Ready => "Saved content",
+        _ => "References not loaded",
+    };
+
+    public ImmutableArray<CharacterSceneReferences> ReferenceScenes => Selected is { } item
+        ? CharacterReferencesViewModel.Group(referenceIndex.ForName(item.Name.Value).Where(MatchesReferenceFilter))
+        : [];
+
+    public string ReferenceSummary => $"{ReferenceScenes.Length} scenes · {ReferenceScenes.Sum(scene => scene.Entries.Length)} entries";
+
+    public bool HasNoReferences => referenceLoadState == ReferenceLoadState.Ready && ReferenceScenes.IsEmpty;
+
+    public void InvalidateReferences()
+    {
+        Interlocked.Increment(ref referenceVersion);
+        OnPropertyChanged(nameof(IsReferenceIndexStale));
+        OnPropertyChanged(nameof(ReferenceStatus));
+    }
+
+    public Task<bool> RefreshReferencesAsync(CancellationToken ct) => RunExclusiveAsync(() => LoadReferencesAsync(ct));
+
+    public async Task<bool> EnsurePendingColourAsync(Window? owner, CancellationToken ct)
+    {
+        if (Selected is not { HasPendingColour: true } item)
+        {
+            return true;
+        }
+
+        var decision = await dialogService.ConfirmPendingColourAsync(owner, item.Name, ct);
+        ct.ThrowIfCancellationRequested();
+        return decision switch
+        {
+            UnsavedChangesDecision.Save => await ApplyColorAsync(item, ct),
+            UnsavedChangesDecision.Discard => DiscardColour(item),
+            _ => false,
+        };
+    }
+
+    public async Task<bool> TrySelectByNameAsync(string name, Window? owner, CancellationToken ct)
+    {
+        var item = Items.FirstOrDefault(character => string.Equals(character.Name.Value, name, StringComparison.OrdinalIgnoreCase));
+        if (item is null)
+        {
+            await dialogService.ShowErrorAsync($"Character '{name}' is not in the character catalogue.", ct);
+            return false;
+        }
+
+        if (!await TrySelectAsync(item, owner, ct))
+        {
+            return false;
+        }
+
+        SearchText = string.Empty;
+        return true;
+    }
+
+    public async Task<bool> TrySelectAsync(CharacterItemViewModel item, Window? owner, CancellationToken ct)
+    {
+        if (!await EnsurePendingColourAsync(owner, ct))
+        {
+            return false;
+        }
+
+        Selected = item;
+        return true;
+    }
+
     public Task<bool> RefreshAsync(CancellationToken ct) =>
         RunExclusiveAsync(async () =>
         {
@@ -71,65 +195,48 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
             }
 
             NewName = string.Empty;
+            ContentChanged?.Invoke();
             return await ReloadAsync(CharacterName.Create(name).Match(static value => value, static _ => null!), ct);
         });
+
+    public async Task<bool> AddWithDraftProtectionAsync(string? name, Window? owner, CancellationToken ct) =>
+        await EnsurePendingColourAsync(owner, ct) && await AddAsync(name, ct);
+
+    public async Task<bool> RenameWithDraftProtectionAsync(CharacterItemViewModel item, string? name, Window? owner, CancellationToken ct) =>
+        await EnsurePendingColourAsync(owner, ct) && await RenameAsync(item, name, ct);
 
     public Task<bool> RenameAsync(CharacterItemViewModel item, string? newName, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(item);
-
-        return RunExclusiveAsync(async () =>
-        {
-            var parsed = CharacterName.Create(newName);
-            var target = parsed.Match(static value => value, static _ => null!);
-            if (target is null)
-            {
-                ErrorMessage = parsed.Match(static _ => string.Empty, static error => error.Message);
-                return false;
-            }
-
-            if (string.Equals(target.Value, item.Name.Value, StringComparison.Ordinal))
-            {
-                return false;
-            }
-
-            var count = await CountLinesAsync(item.Name, ct);
-            if (count is not { } lineCount
-                || !await dialogService.ConfirmRenameCharacterAsync(item.Name, target, lineCount, ct))
-            {
-                return false;
-            }
-
-            var result = await authoringService.RenameCharacterAsync(item.Name, newName, ct);
-            if (!Succeeded(result))
-            {
-                return false;
-            }
-
-            return await ReloadAsync(target, ct);
-        });
+        return RunExclusiveAsync(() => CharacterName.Create(newName).Match(
+            target => RenameValidatedAsync(item, target, ct),
+            error => ReportFailureAsync(error.Message)));
     }
 
     public Task<bool> DeleteAsync(CharacterItemViewModel item, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(item);
-
         return RunExclusiveAsync(async () =>
         {
-            var count = await CountLinesAsync(item.Name, ct);
-            if (count is not { } lineCount
-                || !await dialogService.ConfirmDeleteCharacterAsync(item.Name, lineCount, ct))
-            {
-                return false;
-            }
+            var usage = await authoringService.LoadCharacterUsageAsync(item.Name, ct);
+            return await usage.Match(
+                async counts =>
+                {
+                    if (!await dialogService.ConfirmDeleteCharacterAsync(item.Name, counts, ct))
+                    {
+                        return false;
+                    }
 
-            var result = await authoringService.DeleteCharacterAsync(item.Name, ct);
-            if (!Succeeded(result))
-            {
-                return false;
-            }
+                    var result = await authoringService.DeleteCharacterAsync(item.Name, ct);
+                    if (!Succeeded(result))
+                    {
+                        return false;
+                    }
 
-            return await ReloadAsync(null, ct);
+                    ContentChanged?.Invoke();
+                    return await ReloadAsync(null, ct);
+                },
+                error => ReportFailureAsync(FormatError(error)));
         });
     }
 
@@ -139,20 +246,16 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
 
         return RunExclusiveAsync(async () =>
         {
-            var color = item.Color;
-            try
+            if (!item.CanApplyColour)
             {
-                var result = await authoringService.SetCharacterColorAsync(item.Name, color, ct);
-                if (!Succeeded(result))
-                {
-                    item.Revert();
-                    return false;
-                }
+                return false;
             }
-            catch
+
+            var color = item.Color;
+            var result = await authoringService.SetCharacterColorAsync(item.Name, color, ct);
+            if (!Succeeded(result))
             {
-                item.Revert();
-                throw;
+                return false;
             }
 
             item.MarkPersisted(color);
@@ -169,6 +272,47 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
             CharacterDoesNotExist missing => $"Character '{missing.Name.Value}' does not exist.",
             _ => error.ToString() ?? "Unknown editor error.",
         };
+
+    private static bool DiscardColour(CharacterItemViewModel item)
+    {
+        item.Revert();
+        return true;
+    }
+
+    private async Task<bool> RenameValidatedAsync(CharacterItemViewModel item, CharacterName target, CancellationToken ct)
+    {
+        if (string.Equals(target.Value, item.Name.Value, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var usage = await authoringService.LoadCharacterUsageAsync(item.Name, ct);
+        return await usage.Match(
+            async counts =>
+            {
+                if (!await dialogService.ConfirmRenameCharacterAsync(item.Name, target, counts, ct))
+                {
+                    return false;
+                }
+
+                var result = await authoringService.RenameCharacterAsync(item.Name, target.Value, ct);
+                if (!Succeeded(result))
+                {
+                    return false;
+                }
+
+                CharacterRenamed?.Invoke(new CharacterReferenceRename(item.Name, target));
+                ContentChanged?.Invoke();
+                return await ReloadAsync(target, ct);
+            },
+            error => ReportFailureAsync(FormatError(error)));
+    }
+
+    private Task<bool> ReportFailureAsync(string message)
+    {
+        ErrorMessage = message;
+        return Task.FromResult(false);
+    }
 
     private async Task<bool> RunExclusiveAsync(Func<Task<bool>> operation)
     {
@@ -232,8 +376,72 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
         }
 
         Selected = select is null ? null : items.FirstOrDefault(item => item.Name.Equals(select));
+        OnPropertyChanged(nameof(FilteredItems));
+        await LoadReferencesAsync(ct);
         return true;
     }
+
+    private async Task<bool> LoadReferencesAsync(CancellationToken ct)
+    {
+        referenceLoadState = ReferenceLoadState.Loading;
+        NotifyReferences();
+        try
+        {
+            var version = Volatile.Read(ref referenceVersion);
+            var result = await authoringService.LoadCharacterReferencesAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            return result.Match(
+                index =>
+                {
+                    if (version != Volatile.Read(ref referenceVersion))
+                    {
+                        referenceLoadState = ReferenceLoadState.NotLoaded;
+                        NotifyReferences();
+                        return false;
+                    }
+
+                    referenceIndex = index;
+                    loadedReferenceVersion = version;
+                    referenceLoadState = ReferenceLoadState.Ready;
+                    NotifyReferences();
+                    return true;
+                },
+                error =>
+                {
+                    ErrorMessage = FormatError(error);
+                    referenceLoadState = ReferenceLoadState.Failed;
+                    NotifyReferences();
+                    return false;
+                });
+        }
+        finally
+        {
+            if (referenceLoadState == ReferenceLoadState.Loading)
+            {
+                referenceLoadState = ReferenceLoadState.NotLoaded;
+                NotifyReferences();
+            }
+        }
+    }
+
+    private void NotifyReferences()
+    {
+        OnPropertyChanged(nameof(ReferenceScenes));
+        OnPropertyChanged(nameof(ReferenceSummary));
+        OnPropertyChanged(nameof(HasNoReferences));
+        OnPropertyChanged(nameof(IsReferenceIndexStale));
+        OnPropertyChanged(nameof(ReferenceStatus));
+    }
+
+    private bool MatchesReferenceFilter(CharacterReference reference) => SelectedReferenceFilter switch
+    {
+        CharacterReferenceFilter.Speaking => reference.Kind == CharacterReferenceKind.Speaker,
+        CharacterReferenceFilter.Mentioned => reference.Kind == CharacterReferenceKind.Mention,
+        _ => true,
+    };
+
+    private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 
     private bool Succeeded<T>(Result<T, EditorError> result) =>
         result.Match(

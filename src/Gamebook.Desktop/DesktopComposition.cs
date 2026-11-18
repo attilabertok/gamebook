@@ -1,5 +1,3 @@
-using Avalonia.Layout;
-using Avalonia.Media;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
@@ -50,52 +48,12 @@ internal static class DesktopComposition
     public static Window CreateStartupFailureWindow(string message)
     {
         ArgumentNullException.ThrowIfNull(message);
-
-        var window = new Window
-        {
-            Title = "Gamebook Reader",
-            Width = 440,
-            Height = 220,
-            CanResize = false,
-            WindowStartupLocation = WindowStartupLocation.CenterScreen,
-        };
-
-        var closeButton = new Button
-        {
-            Content = "Close",
-            IsDefault = true,
-            MinWidth = 96,
-        };
-        closeButton.Click += (_, _) => window.Close();
-
-        window.Content = new StackPanel
-        {
-            Margin = new Avalonia.Thickness(16),
-            Spacing = 16,
-            Children =
-            {
-                new TextBlock
-                {
-                    Text = "The reader could not start.",
-                    FontWeight = FontWeight.SemiBold,
-                },
-                new TextBlock
-                {
-                    Text = message,
-                    TextWrapping = TextWrapping.Wrap,
-                },
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    Children =
-                    {
-                        closeButton,
-                    },
-                },
-            },
-        };
-
+        var window = new Gamebook.UI.Dialogs.WindowFactory().Create<Gamebook.UI.Dialogs.MessageDialog>();
+        window.Configure(new Gamebook.UI.Dialogs.MessageRequest(
+            "Gamebook Reader",
+            $"The reader could not start.{Environment.NewLine}{message}",
+            "Close"));
+        window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         return window;
     }
 
@@ -133,6 +91,7 @@ internal static class DesktopComposition
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
 
         var services = new ServiceCollection();
+        services.AddSingleton(new ReaderSessionContext(databasePath));
         services.AddLogging();
         services.AddSerilog(Log.Logger, dispose: false);
         services.AddSingleton<IBusyStateCapabilityFactory, BusyStateCapabilityFactory>();
@@ -148,6 +107,8 @@ internal static class DesktopComposition
         services.AddTransient<GamebookDatabaseValidator>();
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<IRestartConfirmationService, RestartConfirmationService>();
+        services.AddSingleton<Gamebook.UI.Dialogs.IWindowFactory, Gamebook.UI.Dialogs.WindowFactory>();
+        services.AddSingleton<Gamebook.UI.Dialogs.IDialogHost, Gamebook.UI.Dialogs.DialogHost>();
         services.AddTransient<IErrorDialogService, ErrorDialogService>();
         services.AddTransient<UiOperationGuard>();
         services.AddSingleton<IWindowOperationLifetime, WindowOperationLifetime>();

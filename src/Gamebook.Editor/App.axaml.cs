@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -43,6 +42,18 @@ public partial class App : Avalonia.Application
         base.OnFrameworkInitializationCompleted();
     }
 
+    private static WindowRoot CreateCandidateRoot(string databasePath)
+    {
+        var startup = EditorComposition.CreateOpenedDatabaseStartupResult(databasePath);
+        if (startup.ServiceProviderHost is null || startup.Window is null)
+        {
+            throw new InvalidOperationException(
+                startup.FailureMessage ?? "The selected database could not be opened.");
+        }
+
+        return new WindowRoot(startup.Window, startup.ServiceProviderHost);
+    }
+
     private WindowRoot ActivateWindow(
         MainWindow window,
         ServiceProviderHost serviceProviderHost,
@@ -82,18 +93,6 @@ public partial class App : Avalonia.Application
             },
             DisposeCandidateRootAsync,
             ct);
-    }
-
-    private static WindowRoot CreateCandidateRoot(string databasePath)
-    {
-        var startup = EditorComposition.CreateOpenedDatabaseStartupResult(databasePath);
-        if (startup.ServiceProviderHost is null || startup.Window is null)
-        {
-            throw new InvalidOperationException(
-                startup.FailureMessage ?? "The selected database could not be opened.");
-        }
-
-        return new WindowRoot(startup.Window, startup.ServiceProviderHost);
     }
 
     private Task CloseRootAndWaitAsync(WindowRoot root)

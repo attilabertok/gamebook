@@ -8,6 +8,7 @@ internal sealed class EditorDatabaseReplacementCloseAuthorization(
 {
     private readonly EditorNavigationService navigationService =
         navigationService ?? throw new ArgumentNullException(nameof(navigationService));
+
     private readonly Func<CancellationToken, Task<bool>> saveAsync =
         saveAsync ?? throw new ArgumentNullException(nameof(saveAsync));
 

@@ -1,4 +1,7 @@
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Loads;
 
 namespace Gamebook.Domain;
 
@@ -21,7 +24,7 @@ public sealed record ReaderState
         Current = current;
         Back = back;
         Forward = forward;
-        this.PendingLoad = pendingLoad;
+        PendingLoad = pendingLoad;
     }
 
     public static ReaderState Empty { get; } = new(
@@ -29,6 +32,8 @@ public sealed record ReaderState
         ImmutableStack<ReadingFrame>.Empty,
         ImmutableStack<ReadingFrame>.Empty);
 
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public ReadingFrame Current
     {
         get;
@@ -39,6 +44,8 @@ public sealed record ReaderState
         }
     } = null!;
 
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public ImmutableStack<ReadingFrame> Back
     {
         get;
@@ -49,6 +56,8 @@ public sealed record ReaderState
         }
     } = null!;
 
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public ImmutableStack<ReadingFrame> Forward
     {
         get;
@@ -67,9 +76,6 @@ public sealed record ReaderState
 
     internal PendingReaderLoad? PendingLoad { get; }
 
-    internal ReaderState WithPending(PendingReaderLoad? pendingLoad) =>
-        new(Current, Back, Forward, pendingLoad);
-
     public bool Equals(ReaderState? other)
     {
         return ReferenceEquals(this, other)
@@ -82,13 +88,16 @@ public sealed record ReaderState
 
     public override int GetHashCode()
     {
-        var hash = new HashCode();
+        HashCode hash = default;
         hash.Add(Current);
         hash.Add(PendingLoad);
         AddHistoryToHash(ref hash, Back);
         AddHistoryToHash(ref hash, Forward);
         return hash.ToHashCode();
     }
+
+    internal ReaderState WithPending(PendingReaderLoad? pendingLoad) =>
+        new(Current, Back, Forward, pendingLoad);
 
     private static void AddHistoryToHash(ref HashCode hash, ImmutableStack<ReadingFrame> history)
     {
@@ -100,11 +109,3 @@ public sealed record ReaderState
         }
     }
 }
-
-internal abstract record PendingReaderLoad(EntryId Target);
-
-internal sealed record StartPendingReaderLoad(EntryId Target) : PendingReaderLoad(Target);
-
-internal sealed record FollowPendingReaderLoad(EntryId Target) : PendingReaderLoad(Target);
-
-internal sealed record RestartPendingReaderLoad(EntryId Target) : PendingReaderLoad(Target);

@@ -1,9 +1,10 @@
+using FluentAssertions;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 using SQLitePCL;
 
-namespace Gamebook.Infrastructure.Tests;
+namespace Gamebook.Infrastructure.Tests.Persistence;
 
 public sealed class GamebookDatabaseCreatorTests
 {
@@ -22,21 +23,19 @@ public sealed class GamebookDatabaseCreatorTests
             databasePath,
             TestContext.Current.CancellationToken);
 
-        var created = Assert.IsType<GamebookDatabaseCreationResult.Created>(result);
-        Assert.Equal(databasePath, created.DatabasePath);
-        Assert.True(File.Exists(databasePath));
+        var created = result.Should().BeOfType<GamebookDatabaseCreationResult.Created>().Which;
+        created.DatabasePath.Should().Be(databasePath);
+        File.Exists(databasePath).Should().BeTrue();
 
-        var validation = await new GamebookDatabaseValidator().ValidateForEditor(
+        var validation = await GamebookDatabaseValidator.ValidateForEditor(
             databasePath,
             TestContext.Current.CancellationToken);
-        Assert.IsType<GamebookDatabaseValidationResult.Valid>(validation);
+        validation.Should().BeOfType<GamebookDatabaseValidationResult.Valid>();
 
         await using var context = CreateContext(databasePath);
-        Assert.Equal(
-            context.Database.GetMigrations(),
-            await context.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(1, await context.GamebookConfiguration.CountAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(0, await context.Entries.CountAsync(TestContext.Current.CancellationToken));
+        (await context.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken)).Should().Equal(context.Database.GetMigrations());
+        (await context.GamebookConfiguration.CountAsync(TestContext.Current.CancellationToken)).Should().Be(1);
+        (await context.Entries.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
     }
 
     [Fact]
@@ -44,16 +43,16 @@ public sealed class GamebookDatabaseCreatorTests
     {
         using var directory = new TemporaryDatabaseDirectory(nameof(Create_refuses_an_existing_file_without_overwriting_or_migrating_it));
         var databasePath = directory.GetPath("existing.db");
-        var expectedContents = new byte[] { 0x64, 0x6F, 0x20, 0x6E, 0x6F, 0x74, 0x20, 0x74, 0x6F, 0x75, 0x63, 0x68 };
+        var expectedContents = "do not touch"u8.ToArray();
         await File.WriteAllBytesAsync(databasePath, expectedContents, TestContext.Current.CancellationToken);
 
         var result = await new GamebookDatabaseCreator().Create(
             databasePath,
             TestContext.Current.CancellationToken);
 
-        var failed = Assert.IsType<GamebookDatabaseCreationResult.Failed>(result);
-        Assert.IsType<GamebookDatabaseAlreadyExists>(failed.Error);
-        Assert.Equal(expectedContents, await File.ReadAllBytesAsync(databasePath, TestContext.Current.CancellationToken));
+        var failed = result.Should().BeOfType<GamebookDatabaseCreationResult.Failed>().Which;
+        failed.Error.Should().BeOfType<GamebookDatabaseAlreadyExists>();
+        (await File.ReadAllBytesAsync(databasePath, TestContext.Current.CancellationToken)).Should().Equal(expectedContents);
     }
 
     [Fact]
@@ -64,11 +63,10 @@ public sealed class GamebookDatabaseCreatorTests
         using var cancellationSource = new CancellationTokenSource();
         cancellationSource.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => new GamebookDatabaseCreator().Create(databasePath, cancellationSource.Token));
+        await FluentActions.Awaiting(() => new GamebookDatabaseCreator().Create(databasePath, cancellationSource.Token)).Should().ThrowAsync<OperationCanceledException>();
 
-        Assert.False(File.Exists(databasePath));
-        Assert.Empty(directory.GetFilePaths());
+        File.Exists(databasePath).Should().BeFalse();
+        directory.GetFilePaths().Should().BeEmpty();
     }
 
     [Fact]
@@ -87,11 +85,11 @@ public sealed class GamebookDatabaseCreatorTests
 
         var result = await creator.Create(databasePath, TestContext.Current.CancellationToken);
 
-        var failed = Assert.IsType<GamebookDatabaseCreationResult.Failed>(result);
-        Assert.IsType<GamebookDatabaseCreationFailed>(failed.Error);
-        Assert.True(migrationStarted);
-        Assert.False(File.Exists(databasePath));
-        Assert.Empty(directory.GetFilePaths());
+        var failed = result.Should().BeOfType<GamebookDatabaseCreationResult.Failed>().Which;
+        failed.Error.Should().BeOfType<GamebookDatabaseCreationFailed>();
+        migrationStarted.Should().BeTrue();
+        File.Exists(databasePath).Should().BeFalse();
+        directory.GetFilePaths().Should().BeEmpty();
     }
 
     [Fact]
@@ -109,10 +107,10 @@ public sealed class GamebookDatabaseCreatorTests
 
         var result = await creator.Create(databasePath, TestContext.Current.CancellationToken);
 
-        var failed = Assert.IsType<GamebookDatabaseCreationResult.Failed>(result);
-        Assert.IsType<GamebookDatabaseAlreadyExists>(failed.Error);
-        Assert.Equal(expectedContents, await File.ReadAllBytesAsync(databasePath, TestContext.Current.CancellationToken));
-        Assert.Equal([databasePath], directory.GetFilePaths());
+        var failed = result.Should().BeOfType<GamebookDatabaseCreationResult.Failed>().Which;
+        failed.Error.Should().BeOfType<GamebookDatabaseAlreadyExists>();
+        (await File.ReadAllBytesAsync(databasePath, TestContext.Current.CancellationToken)).Should().Equal(expectedContents);
+        directory.GetFilePaths().Should().Equal([databasePath]);
     }
 
     [Fact]
@@ -145,15 +143,15 @@ public sealed class GamebookDatabaseCreatorTests
         publish.TrySetResult();
         var results = await Task.WhenAll(firstAttempt, secondAttempt);
 
-        Assert.Single(results.OfType<GamebookDatabaseCreationResult.Created>());
-        var failed = Assert.Single(results.OfType<GamebookDatabaseCreationResult.Failed>());
-        Assert.IsType<GamebookDatabaseAlreadyExists>(failed.Error);
-        Assert.Equal([databasePath], directory.GetFilePaths());
+        results.OfType<GamebookDatabaseCreationResult.Created>().Should().ContainSingle();
+        var failed = results.OfType<GamebookDatabaseCreationResult.Failed>().Should().ContainSingle().Which;
+        failed.Error.Should().BeOfType<GamebookDatabaseAlreadyExists>();
+        directory.GetFilePaths().Should().Equal([databasePath]);
 
-        var validation = await new GamebookDatabaseValidator().ValidateForEditor(
+        var validation = await GamebookDatabaseValidator.ValidateForEditor(
             databasePath,
             TestContext.Current.CancellationToken);
-        Assert.IsType<GamebookDatabaseValidationResult.Valid>(validation);
+        validation.Should().BeOfType<GamebookDatabaseValidationResult.Valid>();
     }
 
     [Fact]
@@ -167,9 +165,9 @@ public sealed class GamebookDatabaseCreatorTests
 
         var result = await creator.Create(databasePath, TestContext.Current.CancellationToken);
 
-        var failed = Assert.IsType<GamebookDatabaseCreationResult.Failed>(result);
-        Assert.IsType<GamebookDatabaseCreationFailed>(failed.Error);
-        Assert.False(File.Exists(databasePath));
+        var failed = result.Should().BeOfType<GamebookDatabaseCreationResult.Failed>().Which;
+        failed.Error.Should().BeOfType<GamebookDatabaseCreationFailed>();
+        File.Exists(databasePath).Should().BeFalse();
     }
 
     [Fact]
@@ -183,10 +181,9 @@ public sealed class GamebookDatabaseCreatorTests
             (_, _) => throw new InvalidOperationException("Initialization should not run."),
             _ => throw new IOException("Cleanup failed."));
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => creator.Create(databasePath, cancellationSource.Token));
+        await FluentActions.Awaiting(() => creator.Create(databasePath, cancellationSource.Token)).Should().ThrowAsync<OperationCanceledException>();
 
-        Assert.False(File.Exists(databasePath));
+        File.Exists(databasePath).Should().BeFalse();
     }
 
     private static GamebookDbContext CreateContext(string databasePath)
@@ -197,39 +194,10 @@ public sealed class GamebookDatabaseCreatorTests
                 {
                     DataSource = databasePath,
                     ForeignKeys = true,
-                    Pooling = false
+                    Pooling = false,
                 }.ToString())
             .Options;
 
         return new GamebookDbContext(options);
-    }
-}
-
-internal sealed class TemporaryDatabaseDirectory : IDisposable
-{
-    private readonly string directoryPath;
-
-    public TemporaryDatabaseDirectory(string testName)
-    {
-        directoryPath = Path.Combine(
-            AppContext.BaseDirectory,
-            testName,
-            Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directoryPath);
-    }
-
-    public string GetPath(string fileName) => Path.Combine(directoryPath, fileName);
-
-    public IReadOnlyList<string> GetFilePaths() =>
-        [.. Directory.GetFiles(directoryPath).OrderBy(path => path, StringComparer.Ordinal)];
-
-    public void Dispose()
-    {
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-
-        if (Directory.Exists(directoryPath))
-        {
-            Directory.Delete(directoryPath, recursive: true);
-        }
     }
 }

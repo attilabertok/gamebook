@@ -1,25 +1,7 @@
+using System.Diagnostics.CodeAnalysis;
+using Gamebook.Domain.Foundation;
+
 namespace Gamebook.Application.Authoring;
-
-public sealed record SaveChoiceCommand
-{
-    public SaveChoiceCommand(string text, EntryId? target)
-    {
-        Text = text;
-        Target = target;
-    }
-
-    public string Text
-    {
-        get;
-        init
-        {
-            ArgumentNullException.ThrowIfNull(value);
-            field = value;
-        }
-    } = null!;
-
-    public EntryId? Target { get; init; }
-}
 
 public sealed record SaveEntryCommand
 {
@@ -39,6 +21,8 @@ public sealed record SaveEntryCommand
         Choices = choices;
     }
 
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public string Act
     {
         get;
@@ -49,6 +33,8 @@ public sealed record SaveEntryCommand
         }
     } = null!;
 
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public string Chapter
     {
         get;
@@ -59,6 +45,8 @@ public sealed record SaveEntryCommand
         }
     } = null!;
 
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public string Scene
     {
         get;
@@ -69,6 +57,8 @@ public sealed record SaveEntryCommand
         }
     } = null!;
 
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public string Code
     {
         get;
@@ -79,6 +69,8 @@ public sealed record SaveEntryCommand
         }
     } = null!;
 
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public string Text
     {
         get;

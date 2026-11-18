@@ -67,6 +67,12 @@ public sealed partial class EditorAuthoringService(
     public Task<Result<int, EditorError>> CountCharacterLinesAsync(CharacterName name, CancellationToken ct) =>
         gamebookStore.CountCharacterLines(name, ct);
 
+    public async Task<Result<CharacterReferenceIndex, EditorError>> LoadCharacterReferencesAsync(CancellationToken ct) =>
+        (await gamebookStore.LoadEntries(ct)).Map(entries => CharacterReferenceIndex.Build(entries));
+
+    public async Task<Result<CharacterUsageCounts, EditorError>> LoadCharacterUsageAsync(CharacterName name, CancellationToken ct) =>
+        (await LoadCharacterReferencesAsync(ct)).Map(index => index.UsageFor(name.Value));
+
     public async Task<Result<ImmutableArray<ValidationIssue>, EditorError>> ValidateGamebookAsync(
         Option<EntryId> selectedStartEntryId,
         CancellationToken ct)

@@ -1,0 +1,86 @@
+[
+  {
+    "File": "src/Gamebook.Desktop/Services/ReaderActions.cs",
+    "PhysicalLines": 149,
+    "SetPropertyOccurrences": 0,
+    "ExplicitNotificationOccurrences": 2
+  },
+  {
+    "File": "src/Gamebook.Desktop/ViewModels/EntryPickerViewModel.cs",
+    "PhysicalLines": 106,
+    "SetPropertyOccurrences": 0,
+    "ExplicitNotificationOccurrences": 7
+  },
+  {
+    "File": "src/Gamebook.Desktop/ViewModels/MainWindowViewModel.cs",
+    "PhysicalLines": 337,
+    "SetPropertyOccurrences": 0,
+    "ExplicitNotificationOccurrences": 14
+  },
+  {
+    "File": "src/Gamebook.Editor/Services/EditorNavigationService.cs",
+    "PhysicalLines": 182,
+    "SetPropertyOccurrences": 0,
+    "ExplicitNotificationOccurrences": 2
+  },
+  {
+    "File": "src/Gamebook.Editor/ViewModels/CharactersViewModel.cs",
+    "PhysicalLines": 466,
+    "SetPropertyOccurrences": 6,
+    "ExplicitNotificationOccurrences": 13
+  },
+  {
+    "File": "src/Gamebook.Editor/ViewModels/ChoiceDraftViewModel.cs",
+    "PhysicalLines": 78,
+    "SetPropertyOccurrences": 2,
+    "ExplicitNotificationOccurrences": 9
+  },
+  {
+    "File": "src/Gamebook.Editor/ViewModels/ColorEditorViewModel.cs",
+    "PhysicalLines": 138,
+    "SetPropertyOccurrences": 0,
+    "ExplicitNotificationOccurrences": 13
+  },
+  {
+    "File": "src/Gamebook.Editor/ViewModels/EntryEditorViewModel.cs",
+    "PhysicalLines": 664,
+    "SetPropertyOccurrences": 16,
+    "ExplicitNotificationOccurrences": 20
+  },
+  {
+    "File": "src/Gamebook.Editor/ViewModels/MainWindowViewModel.cs",
+    "PhysicalLines": 419,
+    "SetPropertyOccurrences": 4,
+    "ExplicitNotificationOccurrences": 11
+  },
+  {
+    "File": "src/Gamebook.Editor/ViewModels/PlaytestViewModel.cs",
+    "PhysicalLines": 73,
+    "SetPropertyOccurrences": 0,
+    "ExplicitNotificationOccurrences": 2
+  },
+  {
+    "File": "src/Gamebook.Editor/ViewModels/TargetPickerViewModel.cs",
+    "PhysicalLines": 194,
+    "SetPropertyOccurrences": 3,
+    "ExplicitNotificationOccurrences": 8
+  },
+  {
+    "File": "src/Gamebook.Editor/ViewModels/ValidationResultsViewModel.cs",
+    "PhysicalLines": 92,
+    "SetPropertyOccurrences": 0,
+    "ExplicitNotificationOccurrences": 7
+  },
+  {
+    "File": "src/Gamebook.UI/BusyStateCapability.cs",
+    "PhysicalLines": 80,
+    "SetPropertyOccurrences": 0,
+    "ExplicitNotificationOccurrences": 1
+  },
+  {
+    "File": "src/Gamebook.UI/ViewModelBase.cs",
+    "PhysicalLines": 43,
+    "SetPropertyOccurrences": 0,
+    "ExplicitNotificationOccurrences": 2
+  }
+]

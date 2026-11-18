@@ -1,3 +1,6 @@
+using FluentAssertions;
+using Gamebook.Domain.Foundation;
+
 namespace Gamebook.Domain.Tests;
 
 public sealed class UnitTests
@@ -8,10 +11,10 @@ public sealed class UnitTests
         var first = Unit.Value;
         var second = Unit.Value;
 
-        Assert.Equal(first, second);
-        Assert.True(first == second);
-        Assert.False(first != second);
-        Assert.Equal(first.GetHashCode(), second.GetHashCode());
+        second.Should().Be(first);
+        (first == second).Should().BeTrue();
+        (first != second).Should().BeFalse();
+        second.GetHashCode().Should().Be(first.GetHashCode());
     }
 
     [Fact]
@@ -21,8 +24,8 @@ public sealed class UnitTests
         object otherUnit = Unit.Value;
         object nonUnit = new object();
 
-        Assert.True(unit.Equals(otherUnit));
-        Assert.False(unit.Equals(nonUnit));
-        Assert.False(unit.Equals(null));
+        unit.Equals(otherUnit).Should().BeTrue();
+        unit.Equals(nonUnit).Should().BeFalse();
+        unit.Equals(null).Should().BeFalse();
     }
 }

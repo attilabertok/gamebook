@@ -20,7 +20,7 @@ internal sealed class ChoiceEntityConfiguration : IEntityTypeConfiguration<Choic
             choice.SourceChapter,
             choice.SourceScene,
             choice.SourceEntryCode,
-            choice.Ordinal
+            choice.Ordinal,
         });
 
         builder.Property(choice => choice.SourceAct)
@@ -67,7 +67,7 @@ internal sealed class ChoiceEntityConfiguration : IEntityTypeConfiguration<Choic
             choice.TargetAct,
             choice.TargetChapter,
             choice.TargetScene,
-            choice.TargetEntryCode
+            choice.TargetEntryCode,
         });
     }
 }

@@ -1,0 +1,175 @@
+{
+  "date": "2026-11-18",
+  "iconProvider": "Optris.Icons.Avalonia.FontAwesome 12.0.7",
+  "targetFramework": "net10.0",
+  "theme": "System dark appearance",
+  "peakPrivateMemoryPerOwnedProcessMB": 208,
+  "memoryLimitPerOwnedProcessMB": 512,
+  "commandBudgetSeconds": 180,
+  "native": {
+    "failure": null,
+    "steps": [
+      {
+        "name": "reader-opening-colours",
+        "evidence": {
+          "screenshot": "reader-opening-colours.png",
+          "width": 944,
+          "height": 601,
+          "dpi": 96,
+          "colorPixels": [
+            22,
+            41,
+            54
+          ]
+        },
+        "elapsedSeconds": 23.95
+      },
+      {
+        "name": "reader-twenty-choices",
+        "evidence": {
+          "screenshot": "reader-twenty-choices.png",
+          "width": 944,
+          "height": 601,
+          "dpi": 96
+        },
+        "elapsedSeconds": 24.37
+      },
+      {
+        "name": "reader-history-and-cycle",
+        "evidence": "Back, Forward and a repeated opening occurrence remained navigable.",
+        "elapsedSeconds": 25.66
+      },
+      {
+        "name": "reader-ending-and-restart",
+        "evidence": "Restart confirmed/cancelled correctly; ending feedback was visible.",
+        "elapsedSeconds": 26.97
+      },
+      {
+        "name": "reader-open-cancel-and-rejection",
+        "evidence": "Cancel and invalid SQLite retained the existing history.",
+        "elapsedSeconds": 33.33
+      },
+      {
+        "name": "reader-second-book-colours",
+        "evidence": {
+          "screenshot": "reader-second-book-colours.png",
+          "width": 944,
+          "height": 601,
+          "dpi": 96,
+          "colorPixels": [
+            22,
+            34,
+            50
+          ]
+        },
+        "elapsedSeconds": 38.61
+      },
+      {
+        "name": "reader-small-window",
+        "evidence": {
+          "screenshot": "reader-small-window.png",
+          "width": 624,
+          "height": 441,
+          "dpi": 96
+        },
+        "elapsedSeconds": 39.14
+      },
+      {
+        "name": "editor-selected-entry",
+        "evidence": {
+          "screenshot": "editor-selected-entry.png",
+          "width": 944,
+          "height": 601,
+          "dpi": 96
+        },
+        "elapsedSeconds": 62.58
+      },
+      {
+        "name": "editor-draft-protection-and-save",
+        "evidence": "Cancel retained unsaved prose and the isolated draft then saved successfully.",
+        "elapsedSeconds": 64.75
+      },
+      {
+        "name": "editor-playtest-colours",
+        "evidence": {
+          "screenshot": "editor-playtest-colours.png",
+          "width": 2047,
+          "height": 901,
+          "dpi": 96,
+          "colorPixels": [
+            22,
+            14,
+            10
+          ]
+        },
+        "elapsedSeconds": 66.61
+      },
+      {
+        "name": "editor-preview-colours",
+        "evidence": {
+          "screenshot": "editor-preview-colours.png",
+          "width": 2047,
+          "height": 901,
+          "dpi": 96,
+          "colorPixels": [
+            22,
+            14,
+            10
+          ]
+        },
+        "elapsedSeconds": 68.42
+      },
+      {
+        "name": "reader-editor-book-before-colour-save",
+        "evidence": {
+          "screenshot": "reader-editor-book-before-colour-save.png",
+          "width": 944,
+          "height": 601,
+          "dpi": 96,
+          "colorPixels": [
+            22,
+            41,
+            54
+          ]
+        },
+        "elapsedSeconds": 74.78
+      },
+      {
+        "name": "editor-shared-dialog-and-character-navigation",
+        "evidence": "Preview mention opened character detail; delete cancellation retained it; saved a new colour in the isolated book.",
+        "elapsedSeconds": 75.32
+      },
+      {
+        "name": "reader-restarted-saved-colour",
+        "evidence": {
+          "screenshot": "reader-restarted-saved-colour.png",
+          "width": 944,
+          "height": 601,
+          "dpi": 96,
+          "colorPixels": [
+            22,
+            34,
+            54
+          ]
+        },
+        "elapsedSeconds": 76.22
+      },
+      {
+        "name": "reader-missing-target-recovery",
+        "evidence": {
+          "screenshot": "reader-missing-target-recovery.png",
+          "width": 944,
+          "height": 601,
+          "dpi": 96
+        },
+        "elapsedSeconds": 100.91
+      },
+      {
+        "name": "native-journeys-complete",
+        "evidence": "Isolated reader/editor journeys completed without changing OS theme, DPI or clipboard.",
+        "elapsedSeconds": 100.93
+      }
+    ],
+    "workingArea": "{X=0,Y=38,Width=2560,Height=1002}"
+  }
+}

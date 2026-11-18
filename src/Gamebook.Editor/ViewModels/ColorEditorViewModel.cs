@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Avalonia.Media;
 using Gamebook.Domain;
+using Gamebook.UI.Palettes;
 
 namespace Gamebook.Editor.ViewModels;
 
@@ -23,6 +24,20 @@ public sealed class ColorEditorViewModel : INotifyPropertyChanged
 
     public NameColor Color => color;
 
+    public IReadOnlyList<NamedColor> KnownColors => NamedColors.All;
+
+    public NamedColor? SelectedKnownColor
+    {
+        get => string.IsNullOrEmpty(HexError) ? KnownColors.FirstOrDefault(choice => choice.Color == color) : null;
+        set
+        {
+            if (value is { } choice && ShouldSelectKnownColor(choice))
+            {
+                ApplyColor(choice.Color, ColorChangeNotification.Raise, HexTextUpdate.Replace);
+            }
+        }
+    }
+
     public string Hex
     {
         get => hex;
@@ -35,7 +50,7 @@ public sealed class ColorEditorViewModel : INotifyPropertyChanged
                 onSome: parsed =>
                 {
                     HexError = string.Empty;
-                    ApplyColor(parsed, raiseColorChanged: true, updateHex: false);
+                    ApplyColor(parsed, ColorChangeNotification.Raise, HexTextUpdate.Preserve);
                     return true;
                 },
                 onNone: () =>
@@ -55,6 +70,7 @@ public sealed class ColorEditorViewModel : INotifyPropertyChanged
             {
                 hexError = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(SelectedKnownColor));
             }
         }
     }
@@ -80,11 +96,11 @@ public sealed class ColorEditorViewModel : INotifyPropertyChanged
     public Avalonia.Media.Color PickerColor
     {
         get => Avalonia.Media.Color.FromRgb(color.R, color.G, color.B);
-        set => ApplyColor(NameColor.FromRgb(value.R, value.G, value.B), raiseColorChanged: true, updateHex: true);
+        set => ApplyColor(NameColor.FromRgb(value.R, value.G, value.B), ColorChangeNotification.Raise, HexTextUpdate.Replace);
     }
 
     public void SetColor(NameColor value) =>
-        ApplyColor(value, raiseColorChanged: false, updateHex: true);
+        ApplyColor(value, ColorChangeNotification.Suppress, HexTextUpdate.Replace);
 
     private void SetChannel(int value, byte current, Func<NameColor, byte, NameColor> update)
     {
@@ -98,16 +114,16 @@ public sealed class ColorEditorViewModel : INotifyPropertyChanged
 
         if (value != current)
         {
-            ApplyColor(update(color, (byte)value), raiseColorChanged: true, updateHex: true);
+            ApplyColor(update(color, (byte)value), ColorChangeNotification.Raise, HexTextUpdate.Replace);
         }
     }
 
-    private void ApplyColor(NameColor value, bool raiseColorChanged, bool updateHex)
+    private void ApplyColor(NameColor value, ColorChangeNotification notification, HexTextUpdate hexUpdate)
     {
         var changed = !value.Equals(color);
         color = value;
 
-        if (updateHex && hex != value.Hex)
+        if (ShouldReplaceHex(hexUpdate, value))
         {
             hex = value.Hex;
             HexError = string.Empty;
@@ -124,8 +140,9 @@ public sealed class ColorEditorViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(B));
         OnPropertyChanged(nameof(PickerColor));
         OnPropertyChanged(nameof(Color));
+        OnPropertyChanged(nameof(SelectedKnownColor));
 
-        if (raiseColorChanged)
+        if (notification == ColorChangeNotification.Raise)
         {
             ColorChanged?.Invoke(value);
         }
@@ -133,4 +150,8 @@ public sealed class ColorEditorViewModel : INotifyPropertyChanged
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+
+    private bool ShouldReplaceHex(HexTextUpdate update, NameColor value) => update == HexTextUpdate.Replace && hex != value.Hex;
+
+    private bool ShouldSelectKnownColor(NamedColor choice) => choice.Color != color || !string.IsNullOrEmpty(HexError);
 }

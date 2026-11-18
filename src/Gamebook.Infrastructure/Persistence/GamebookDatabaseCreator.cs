@@ -137,13 +137,33 @@ public sealed class GamebookDatabaseCreator
             DataSource = databasePath,
             Mode = SqliteOpenMode.ReadWrite,
             ForeignKeys = true,
-            Pooling = false
+            Pooling = false,
         }.ToString();
         var options = new DbContextOptionsBuilder<GamebookDbContext>()
             .UseSqlite(connectionString)
             .Options;
 
         return new GamebookDbContext(options);
+    }
+
+    private static void DeletePrivateDatabaseArtifacts(string privateDatabasePath)
+    {
+        foreach (var artifactPath in new[]
+                 {
+                     privateDatabasePath,
+                     $"{privateDatabasePath}-journal",
+                     $"{privateDatabasePath}-shm",
+                     $"{privateDatabasePath}-wal",
+                 })
+        {
+            try
+            {
+                File.Delete(artifactPath);
+            }
+            catch
+            {
+            }
+        }
     }
 
     private void TryDeletePrivateDatabaseArtifacts(string privateDatabasePath)
@@ -156,43 +176,4 @@ public sealed class GamebookDatabaseCreator
         {
         }
     }
-
-    private static void DeletePrivateDatabaseArtifacts(string privateDatabasePath)
-    {
-        foreach (var artifactPath in new[]
-                 {
-                     privateDatabasePath,
-                     $"{privateDatabasePath}-journal",
-                     $"{privateDatabasePath}-shm",
-                     $"{privateDatabasePath}-wal"
-                 })
-        {
-            try
-            {
-                File.Delete(artifactPath);
-            }
-            catch
-            {
-            }
-        }
-    }
 }
-
-public abstract record GamebookDatabaseCreationResult
-{
-    private GamebookDatabaseCreationResult()
-    {
-    }
-
-    public sealed record Created(string DatabasePath) : GamebookDatabaseCreationResult;
-
-    public sealed record Failed(GamebookDatabaseCreationError Error) : GamebookDatabaseCreationResult;
-}
-
-public abstract record GamebookDatabaseCreationError(string Message);
-
-public sealed record GamebookDatabaseAlreadyExists(string DatabasePath)
-    : GamebookDatabaseCreationError("A database already exists at the selected path. Choose another name.");
-
-public sealed record GamebookDatabaseCreationFailed(string DatabasePath)
-    : GamebookDatabaseCreationError("The new database could not be created.");

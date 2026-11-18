@@ -3,76 +3,111 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:Gamebook.Desktop"
+        xmlns:icons="using:Gamebook.UI.Icons"
         mc:Ignorable="d"
         d:DesignWidth="960"
         d:DesignHeight="720"
         x:Class="Gamebook.Desktop.MainWindow"
         x:Name="RootWindow"
         x:CompileBindings="False"
-        Title="Gamebook Reader">
+        Title="{Binding Session.WindowTitle, ElementName=RootWindow}">
     <DockPanel Margin="16" LastChildFill="True">
-        <StackPanel DockPanel.Dock="Top"
-                    Orientation="Horizontal"
-                    Spacing="8"
-                    Margin="0,0,0,16">
-            <Button Content="Back"
-                    Command="{Binding BackCommand}"
-                    IsEnabled="{Binding CanGoBack}" />
-            <Button Content="Forward"
-                    Command="{Binding ForwardCommand}"
-                    IsEnabled="{Binding CanGoForward}" />
-            <Button Content="Home"
-                    Command="{Binding HomeCommand, ElementName=RootWindow}" />
-            <Button Content="Open…"
-                    Click="OpenDatabaseButton_Click" />
+        <WrapPanel x:Name="ReaderToolbar" DockPanel.Dock="Top"
+                   ItemSpacing="16"
+                   LineSpacing="8"
+                   Margin="0,0,0,16">
+            <WrapPanel x:Name="ReaderNavigationCommands" ItemSpacing="8" LineSpacing="8">
+                <WrapPanel ItemSpacing="8">
+                    <Button AutomationProperties.Name="Back"
+                            ToolTip.Tip="Back (Alt+Left)"
+                            Command="{Binding Commands.Back, ElementName=RootWindow}">
+                        <icons:SymbolIcon Symbol="Back" />
+                    </Button>
+                    <Button AutomationProperties.Name="Forward"
+                            ToolTip.Tip="Forward (Alt+Right)"
+                            Command="{Binding Commands.Forward, ElementName=RootWindow}">
+                        <icons:SymbolIcon Symbol="Forward" />
+                    </Button>
+                </WrapPanel>
+                <Button AutomationProperties.Name="Open book…"
+                        ToolTip.Tip="Open book (Ctrl+O)"
+                        Command="{Binding Commands.OpenBook, ElementName=RootWindow}">
+                    <icons:IconLabel Symbol="OpenBook" Label="Open book…" />
+                </Button>
+            </WrapPanel>
+            <Button x:Name="RestartStoryButton" AutomationProperties.Name="Restart story"
+                    ToolTip.Tip="Restart story (Ctrl+R)"
+                    Command="{Binding Commands.Restart, ElementName=RootWindow}">
+                <icons:IconLabel Symbol="Revert" Label="Restart story" />
+            </Button>
+        </WrapPanel>
+
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" Spacing="8">
+            <TextBlock x:Name="ReaderWorkingText"
+                       Text="{Binding Actions.Feedback.WorkingMessage, ElementName=RootWindow}"
+                       IsVisible="{Binding Actions.Feedback.IsWorking, ElementName=RootWindow}"
+                       TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite" />
+            <ProgressBar IsIndeterminate="True"
+                         IsVisible="{Binding Actions.Feedback.IsWorking, ElementName=RootWindow}"
+                         AutomationProperties.Name="Reader operation in progress" />
+            <TextBlock x:Name="ReaderRecoveryText"
+                       Text="{Binding Actions.Feedback.FailureMessage, ElementName=RootWindow}"
+                       IsVisible="{Binding Actions.Feedback.HasFailure, ElementName=RootWindow}"
+                       TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite" />
+            <SelectableTextBlock x:Name="BookPathText"
+                             Text="{Binding Session.DatabasePath, ElementName=RootWindow}"
+                             TextTrimming="CharacterEllipsis"
+                             ToolTip.Tip="{Binding Session.DatabasePath, ElementName=RootWindow}"
+                             AutomationProperties.Name="Active book path" />
         </StackPanel>
 
-        <Grid RowDefinitions="*,Auto"
-              RowSpacing="16">
-            <ScrollViewer Grid.Row="0"
-                          VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Spacing="12">
-                    <ItemsControl ItemsSource="{Binding Story}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <local:StoryTextBlock Item="{Binding}"
-                                                      Classes.choice="{Binding IsChoice}" />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                        <ItemsControl.Styles>
-                            <Style Selector="local|StoryTextBlock.choice">
-                                <Setter Property="FontStyle" Value="Italic" />
-                                <Setter Property="FontWeight" Value="SemiBold" />
-                                <Setter Property="Margin" Value="12,0,0,0" />
-                            </Style>
-                        </ItemsControl.Styles>
-                    </ItemsControl>
+        <ScrollViewer x:Name="ReadingScrollViewer"
+                      Focusable="True"
+                      AutomationProperties.Name="Story reading area"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="12">
+                <ItemsControl x:Name="StoryItemsControl" ItemsSource="{Binding Story}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <local:StoryTextBlock Item="{Binding}"
+                                                  Classes.choice="{Binding IsChoice}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                    <ItemsControl.Styles>
+                        <Style Selector="local|StoryTextBlock.choice">
+                            <Setter Property="FontStyle" Value="Italic" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                            <Setter Property="Margin" Value="12,0,0,0" />
+                        </Style>
+                    </ItemsControl.Styles>
+                </ItemsControl>
 
-                    <TextBlock Text="The story ends here."
-                               IsVisible="{Binding IsEnding}"
-                               FontStyle="Italic"
-                               Opacity="0.75" />
+                <Border x:Name="CurrentPassageFeedbackAnchor" />
+                <TextBlock x:Name="EndingText"
+                           Text="The story ends here."
+                           IsVisible="{Binding IsEnding}"
+                           FontStyle="Italic"
+                           Opacity="0.75" />
 
-                    <Border x:Name="TranscriptEndAnchor"
-                            Height="1"
-                            Opacity="0" />
-                </StackPanel>
-            </ScrollViewer>
-
-            <ItemsControl Grid.Row="1"
-                          ItemsSource="{Binding CurrentChoices}"
-                          IsEnabled="{Binding CanChoose}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Button Content="{Binding Text}"
-                                Tag="{Binding}"
-                                HorizontalAlignment="Stretch"
-                                Margin="0,0,0,8"
-                                Click="ChoiceButton_Click" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </Grid>
+                <ItemsControl x:Name="CurrentChoicesControl"
+                              ItemsSource="{Binding CurrentChoices}"
+                              IsEnabled="{Binding Actions.CanChoose, ElementName=RootWindow}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Tag="{Binding}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    Margin="0,0,0,8"
+                                    Click="ChoiceButton_Click">
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
     </DockPanel>
 </Window>

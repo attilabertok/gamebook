@@ -1,6 +1,8 @@
-using Gamebook.Domain;
+using FluentAssertions;
+using Gamebook.Domain.Errors;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
 using Gamebook.Infrastructure.Persistence;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace Gamebook.Infrastructure.Tests;
@@ -23,7 +25,7 @@ public sealed class StartEntryStoreTests
 
         var startEntry = PersistenceTestData.UnwrapSuccess(result);
 
-        Assert.Null(PersistenceTestData.UnwrapEntryIdOption(startEntry));
+        PersistenceTestData.UnwrapEntryIdOption(startEntry).Should().BeNull();
     }
 
     [Fact]
@@ -49,7 +51,7 @@ public sealed class StartEntryStoreTests
         _ = PersistenceTestData.UnwrapSuccess(saveResult);
         var loaded = PersistenceTestData.UnwrapSuccess(loadResult);
 
-        Assert.Equal(expected, PersistenceTestData.UnwrapEntryIdOption(loaded));
+        PersistenceTestData.UnwrapEntryIdOption(loaded).Should().Be(expected);
     }
 
     [Fact]
@@ -73,8 +75,8 @@ public sealed class StartEntryStoreTests
         var clearResult = await store.SaveStartEntry(Option<EntryId>.None(), TestContext.Current.CancellationToken);
         var loadResult = await store.LoadStartEntry(TestContext.Current.CancellationToken);
 
-        Assert.Null(PersistenceTestData.UnwrapEntryIdOption(PersistenceTestData.UnwrapSuccess(clearResult)));
-        Assert.Null(PersistenceTestData.UnwrapEntryIdOption(PersistenceTestData.UnwrapSuccess(loadResult)));
+        PersistenceTestData.UnwrapEntryIdOption(PersistenceTestData.UnwrapSuccess(clearResult)).Should().BeNull();
+        PersistenceTestData.UnwrapEntryIdOption(PersistenceTestData.UnwrapSuccess(loadResult)).Should().BeNull();
     }
 
     [Fact]
@@ -92,7 +94,7 @@ public sealed class StartEntryStoreTests
 
         var result = await store.LoadStartEntry(TestContext.Current.CancellationToken);
 
-        Assert.IsType<DatabaseFailure>(PersistenceTestData.UnwrapFailure(result));
+        PersistenceTestData.UnwrapFailure(result).Should().BeOfType<DatabaseFailure>();
     }
 
     [Fact]
@@ -111,7 +113,7 @@ public sealed class StartEntryStoreTests
             Option<EntryId>.Some(PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "4A")),
             TestContext.Current.CancellationToken);
 
-        Assert.IsType<DatabaseFailure>(PersistenceTestData.UnwrapFailure(result));
+        PersistenceTestData.UnwrapFailure(result).Should().BeOfType<DatabaseFailure>();
     }
 
     [Fact]
@@ -126,8 +128,8 @@ public sealed class StartEntryStoreTests
         var appliedMigrations = await verificationContext.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
         var entryCount = await verificationContext.Entries.CountAsync(TestContext.Current.CancellationToken);
 
-        Assert.NotEmpty(appliedMigrations);
-        Assert.Equal(0, entryCount);
+        appliedMigrations.Should().NotBeEmpty();
+        entryCount.Should().Be(0);
     }
 
     #pragma warning disable xUnit1051
@@ -143,8 +145,8 @@ public sealed class StartEntryStoreTests
         var appliedMigrations = verificationContext.Database.GetAppliedMigrations();
         var entryCount = verificationContext.Entries.Count();
 
-        Assert.NotEmpty(appliedMigrations);
-        Assert.Equal(0, entryCount);
+        appliedMigrations.Should().NotBeEmpty();
+        entryCount.Should().Be(0);
     }
 
     [Fact]
@@ -162,7 +164,7 @@ public sealed class StartEntryStoreTests
         seeder.Seed();
 
         using var verificationContext = database.CreateContext();
-        Assert.Equal(6, verificationContext.Entries.Count());
+        verificationContext.Entries.Count().Should().Be(6);
     }
 
     [Fact]
@@ -183,12 +185,12 @@ public sealed class StartEntryStoreTests
         var seeder = new SampleDataSeeder(database.CreateFactory());
         var exception = Record.Exception(() => seeder.Seed());
 
-        Assert.Null(exception);
+        exception.Should().BeNull();
 
         using var verificationContext = database.CreateContext();
-        Assert.Equal(1, verificationContext.Entries.Count());
-        Assert.Equal(0, verificationContext.Paragraphs.Count());
-        Assert.Equal(0, verificationContext.Choices.Count());
+        verificationContext.Entries.Count().Should().Be(1);
+        verificationContext.Paragraphs.Count().Should().Be(0);
+        verificationContext.Choices.Count().Should().Be(0);
     }
 
     [Fact]
@@ -214,12 +216,12 @@ public sealed class StartEntryStoreTests
         start.TrySetResult();
         var exception = await Record.ExceptionAsync(() => Task.WhenAll(seedAttempts));
 
-        Assert.Null(exception);
+        exception.Should().BeNull();
 
         await using var verificationContext = database.CreateContext();
-        Assert.Equal(6, await verificationContext.Entries.CountAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(10, await verificationContext.Paragraphs.CountAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(5, await verificationContext.Choices.CountAsync(TestContext.Current.CancellationToken));
+        (await verificationContext.Entries.CountAsync(TestContext.Current.CancellationToken)).Should().Be(6);
+        (await verificationContext.Paragraphs.CountAsync(TestContext.Current.CancellationToken)).Should().Be(10);
+        (await verificationContext.Choices.CountAsync(TestContext.Current.CancellationToken)).Should().Be(5);
     }
     #pragma warning restore xUnit1051
 }

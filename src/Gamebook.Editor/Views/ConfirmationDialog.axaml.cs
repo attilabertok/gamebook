@@ -1,48 +1,21 @@
 using Avalonia.Controls;
-using Avalonia.Interactivity;
-using Avalonia.Threading;
-using Gamebook.Editor;
+using Gamebook.UI.Dialogs;
 
 namespace Gamebook.Editor.Views;
 
-public partial class ConfirmationDialog : Window
+public partial class ConfirmationDialog : Gamebook.UI.Dialogs.ConfirmationDialog
 {
     public ConfirmationDialog()
     {
         InitializeComponent();
-        DataContext = this;
     }
 
-    public ConfirmationDialog(string title, string message, string confirmationText)
+    public ConfirmationDialog(string title, string message, string confirmationText, ConfirmationDefaultAction defaultAction = ConfirmationDefaultAction.Cancel)
         : this()
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(title);
-        ArgumentException.ThrowIfNullOrWhiteSpace(message);
-        ArgumentException.ThrowIfNullOrWhiteSpace(confirmationText);
-
-        Title = title;
-        Message = message;
-        ConfirmationText = confirmationText;
-        DataContext = null;
-        DataContext = this;
+        Configure(new ConfirmationRequest(title, message, confirmationText, "Cancel", defaultAction));
     }
 
-    public string Message { get; private set; } = string.Empty;
-
-    public string ConfirmationText { get; private set; } = string.Empty;
-
-    internal Task<bool> ShowDialogAsync(Window owner, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(owner);
-        ct.ThrowIfCancellationRequested();
-
-        return ModalDialogOperation.AwaitResultAsync(
-            ShowDialog<bool>(owner),
-            () => Dispatcher.UIThread.Post(() => Close(false)),
-            ct);
-    }
-
-    private void ConfirmButton_Click(object? sender, RoutedEventArgs e) => Close(true);
-
-    private void CancelButton_Click(object? sender, RoutedEventArgs e) => Close(false);
+    internal async Task<bool> ShowDialogAsync(Window owner, CancellationToken ct) =>
+        await new DialogHost().ShowConfirmationAsync(this, owner, ct) == ConfirmationResult.Confirmed;
 }

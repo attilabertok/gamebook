@@ -1,6 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Layout;
-using Avalonia.Media;
 using Gamebook.Application;
 using Gamebook.Application.Authoring;
 using Gamebook.Editor.Services;
@@ -31,6 +29,7 @@ public static class EditorComposition
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
 
         var services = new ServiceCollection();
+        services.AddSingleton(new EditorSessionContext(Path.GetFullPath(databasePath)));
         services.AddDbContextFactory<GamebookDbContext>(
             options => options.UseSqlite($"Data Source={databasePath}"),
             ServiceLifetime.Transient);
@@ -46,6 +45,9 @@ public static class EditorComposition
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<EditorNavigationService>();
         services.AddTransient<IDialogService, DialogService>();
+        services.AddSingleton<IEditorDialogFactory, EditorDialogFactory>();
+        services.AddSingleton<Gamebook.UI.Dialogs.IWindowFactory, Gamebook.UI.Dialogs.WindowFactory>();
+        services.AddSingleton<Gamebook.UI.Dialogs.IDialogHost, Gamebook.UI.Dialogs.DialogHost>();
         services.AddTransient<IEditorDraftConfirmationService, EditorDraftConfirmationService>();
         services.AddTransient<UiOperationGuard>();
         services.AddSingleton<IWindowOperationLifetime, WindowOperationLifetime>();
@@ -118,48 +120,12 @@ public static class EditorComposition
     public static Window CreateStartupFailureWindow(string message)
     {
         ArgumentNullException.ThrowIfNull(message);
-
-        var window = new Window
-        {
-            Title = "Gamebook Editor",
-            Width = 440,
-            Height = 220,
-            CanResize = false,
-            WindowStartupLocation = WindowStartupLocation.CenterScreen,
-        };
-        var closeButton = new Button
-        {
-            Content = "Close",
-            IsDefault = true,
-            MinWidth = 96,
-        };
-        closeButton.Click += (_, _) => window.Close();
-
-        window.Content = new StackPanel
-        {
-            Margin = new Avalonia.Thickness(16),
-            Spacing = 16,
-            Children =
-            {
-                new TextBlock
-                {
-                    Text = "The editor could not start.",
-                    FontWeight = FontWeight.SemiBold,
-                },
-                new TextBlock
-                {
-                    Text = message,
-                    TextWrapping = TextWrapping.Wrap,
-                },
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    Children = { closeButton },
-                },
-            },
-        };
-
+        var window = new Gamebook.UI.Dialogs.WindowFactory().Create<Gamebook.UI.Dialogs.MessageDialog>();
+        window.Configure(new Gamebook.UI.Dialogs.MessageRequest(
+            "Gamebook Editor",
+            $"The editor could not start.{Environment.NewLine}{message}",
+            "Close"));
+        window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         return window;
     }
 }

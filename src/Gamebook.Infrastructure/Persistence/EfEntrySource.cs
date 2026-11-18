@@ -2,6 +2,9 @@ using System.Collections.Immutable;
 using System.Data.Common;
 using Gamebook.Application;
 using Gamebook.Domain;
+using Gamebook.Domain.Errors;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
 using Gamebook.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -55,13 +58,12 @@ public sealed class EfEntrySource(IDbContextFactory<GamebookDbContext> dbContext
                     entry.Act,
                     entry.Chapter,
                     entry.Scene,
-                    entry.Code
+                    entry.Code,
                 })
                 .ToListAsync(ct);
 
             return Result<ImmutableArray<EntryId>, ReaderError>.Success(
-                ids.Select(entry => CreateEntryId(entry.Act, entry.Chapter, entry.Scene, entry.Code))
-                    .ToImmutableArray());
+                [.. ids.Select(entry => CreateEntryId(entry.Act, entry.Chapter, entry.Scene, entry.Code))]);
         }
         catch (DbException exception)
         {
@@ -72,20 +74,22 @@ public sealed class EfEntrySource(IDbContextFactory<GamebookDbContext> dbContext
     private static Entry MapEntry(EntryEntity entity) =>
         new(
             CreateEntryId(entity.Act, entity.Chapter, entity.Scene, entity.Code),
-            entity.Paragraphs
-                .OrderBy(paragraph => paragraph.Ordinal)
-                .Select(paragraph => new Paragraph(paragraph.Text))
-                .ToImmutableArray(),
-            entity.SourceChoices
-                .OrderBy(choice => choice.Ordinal)
-                .Select(choice => new Choice(
-                    choice.Text,
-                    CreateEntryId(
-                        choice.TargetAct,
-                        choice.TargetChapter,
-                        choice.TargetScene,
-                        choice.TargetEntryCode)))
-                .ToImmutableArray());
+            [
+                .. entity.Paragraphs
+                    .OrderBy(paragraph => paragraph.Ordinal)
+                    .Select(paragraph => new Paragraph(paragraph.Text))
+            ],
+            [
+                .. entity.SourceChoices
+                    .OrderBy(choice => choice.Ordinal)
+                    .Select(choice => new Choice(
+                        choice.Text,
+                        CreateEntryId(
+                            choice.TargetAct,
+                            choice.TargetChapter,
+                            choice.TargetScene,
+                            choice.TargetEntryCode)))
+            ]);
 
     private static EntryId CreateEntryId(string act, string chapter, string scene, string code) =>
         new(new ActId(act), new ChapterId(chapter), new SceneId(scene), new EntryCode(code));

@@ -27,6 +27,8 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
     private EntryDraftSnapshot savedDraft = EntryDraftSnapshot.Empty;
     private long loadVersion;
     private int editingLockCount;
+    private ImmutableArray<EntryId> knownLocations = [];
+    private ImmutableArray<EditorFieldError> fieldErrors = [];
 
     public EntryEditorViewModel(
         EditorAuthoringService authoringService,
@@ -44,13 +46,30 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
     public string Act
     {
         get => act;
-        set => SetEditableProperty(ref act, value ?? string.Empty);
+        set
+        {
+            var locationChanged = SetEditableProperty(ref act, value ?? string.Empty);
+            if (ShouldResetDescendants(locationChanged))
+            {
+                Chapter = string.Empty;
+                Scene = string.Empty;
+                NotifyLocationOptions();
+            }
+        }
     }
 
     public string Chapter
     {
         get => chapter;
-        set => SetEditableProperty(ref chapter, value ?? string.Empty);
+        set
+        {
+            var locationChanged = SetEditableProperty(ref chapter, value ?? string.Empty);
+            if (ShouldResetDescendants(locationChanged))
+            {
+                Scene = string.Empty;
+                NotifyLocationOptions();
+            }
+        }
     }
 
     public string Scene
@@ -111,9 +130,33 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     public bool HasUnsavedChanges => IsDirty;
 
+    public ImmutableArray<EditorFieldError> FieldErrors => fieldErrors;
+
+    public string ActError => ErrorFor(nameof(Act));
+
+    public string ChapterError => ErrorFor(nameof(Chapter));
+
+    public string SceneError => ErrorFor(nameof(Scene));
+
+    public string CodeError => ErrorFor(nameof(Code));
+
+    public string IdentityDisplay => string.Join(" / ", new[] { Act, Chapter, Scene, Code }.Where(value => !string.IsNullOrWhiteSpace(value)));
+
+    public ImmutableArray<string> AvailableActs => [.. knownLocations.Select(id => id.Act.Value).Distinct().Order(StringComparer.Ordinal)];
+
+    public ImmutableArray<string> AvailableChapters => [.. knownLocations.Where(id => id.Act.Value == Act).Select(id => id.Chapter.Value).Distinct().Order(StringComparer.Ordinal)];
+
+    public ImmutableArray<string> AvailableScenes => [.. knownLocations.Where(IsInActiveChapter).Select(id => id.Scene.Value).Distinct().Order(StringComparer.Ordinal)];
+
     public bool IsEditingEnabled => Volatile.Read(ref editingLockCount) == 0;
 
     internal EditorAuthoringService AuthoringService => authoringService;
+
+    public void SetKnownLocations(IEnumerable<EntryId> locations)
+    {
+        knownLocations = [.. locations];
+        NotifyLocationOptions();
+    }
 
     public async Task LoadAsync(EntryId id, CancellationToken ct)
     {
@@ -134,7 +177,18 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
             onFailure: error => throw new InvalidOperationException(FormatError(error)));
     }
 
-    public void NewEntry()
+    public void ApplyCharacterRename(CharacterReferenceRename rename)
+    {
+        var wasDirty = IsDirty;
+        savedDraft = savedDraft with { Prose = rename.Apply(savedDraft.Prose).Text };
+        SetProperty(ref prose, rename.Apply(Prose).Text, nameof(Prose));
+        RevalidateFields();
+        NotifyDirtyStateChange(wasDirty);
+    }
+
+    public void NewEntry() => NewEntry(EntryCreationContext.Empty);
+
+    public void NewEntry(EntryCreationContext context)
     {
         Interlocked.Increment(ref loadVersion);
         var wasDirty = IsDirty;
@@ -144,12 +198,13 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
             CurrentEntryId = null;
             IsExistingEntry = false;
             IsPlaceholder = false;
-            SetProperty(ref act, string.Empty, nameof(Act));
-            SetProperty(ref chapter, string.Empty, nameof(Chapter));
-            SetProperty(ref scene, string.Empty, nameof(Scene));
+            SetProperty(ref act, context.Act.Match(id => id.Value, () => string.Empty), nameof(Act));
+            SetProperty(ref chapter, context.Chapter.Match(id => id.Value, () => string.Empty), nameof(Chapter));
+            SetProperty(ref scene, context.Scene.Match(id => id.Value, () => string.Empty), nameof(Scene));
             SetProperty(ref code, string.Empty, nameof(Code));
             SetProperty(ref prose, string.Empty, nameof(Prose));
             ErrorMessage = string.Empty;
+            SetFieldErrors([]);
             ReplaceChoices([]);
         }
         finally
@@ -177,7 +232,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         return result.Match(
             onSuccess: entry =>
             {
-                if (loadVersion == Volatile.Read(ref this.loadVersion))
+                if (IsCurrentEntryLoad(loadVersion))
                 {
                     LoadExistingEntry(entry);
                 }
@@ -186,7 +241,12 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
             },
             onFailure: error =>
             {
-                ErrorMessage = FormatError(error);
+                if (IsCurrentEntryLoad(loadVersion))
+                {
+                    ErrorMessage = FormatError(error);
+                    SetFieldErrors(EditorFieldError.From(error));
+                }
+
                 return false;
             });
     }
@@ -239,7 +299,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
                     .Parse(paragraph)
                     .Select(line => new PreviewLine(line.Speaker, line.Text, palette.Resolve(line.Speaker)))
                     .ToImmutableArray())
-            ]);
+            ]) { Palette = palette };
     }
 
     public ChoiceDraftViewModel AddChoice()
@@ -248,6 +308,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         var choice = new ChoiceDraftViewModel();
         AddChoice(choice);
         NotifyDirtyStateChange(wasDirty);
+        RevalidateFields();
         return choice;
     }
 
@@ -262,6 +323,8 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         }
 
         choice.PropertyChanged -= OnChoicePropertyChanged;
+        RevalidateFields();
+        RefreshChoicePresentation();
         NotifyDirtyStateChange(wasDirty);
         return true;
     }
@@ -282,9 +345,14 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     public async Task<TargetPickerViewModel> CreateTargetPickerAsync(CancellationToken ct)
     {
-        var result = await gamebookStore.GetEntryIds(ct);
+        var result = await gamebookStore.LoadEntries(ct);
         return result.Match(
-            onSuccess: static entryIds => new TargetPickerViewModel(entryIds),
+            onSuccess: entries =>
+            {
+                var picker = new TargetPickerViewModel(entries.Select(entry => entry.Id), searchItems: entries.Select(EntrySearchItem.From));
+                picker.PrefillLocation(EntryCreationContext.FromDraft(Act, Chapter, Scene));
+                return picker;
+            },
             onFailure: error => throw new InvalidOperationException(FormatError(error)));
     }
 
@@ -379,6 +447,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
                 Target = choice.Target,
             }));
             ErrorMessage = string.Empty;
+            SetFieldErrors([]);
         }
         finally
         {
@@ -420,6 +489,8 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
                 or nameof(Prose))
         {
             NotifyDirtyStateChange(wasDirty);
+            RevalidateFields();
+            OnPropertyChanged(nameof(IdentityDisplay));
         }
 
         return true;
@@ -443,6 +514,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
     {
         choice.PropertyChanged += OnChoicePropertyChanged;
         choices.Add(choice);
+        RefreshChoicePresentation();
     }
 
     private bool MoveChoice(ChoiceDraftViewModel choice, int offset)
@@ -458,6 +530,8 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
         var wasDirty = IsDirty;
         choices.Move(index, destination);
+        RevalidateFields();
+        RefreshChoicePresentation();
         NotifyDirtyStateChange(wasDirty);
         return true;
     }
@@ -473,10 +547,59 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
         OnPropertyChanged(nameof(IsDirty));
         OnPropertyChanged(nameof(HasUnsavedChanges));
+        RevalidateFields();
     }
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+
+    private string ErrorFor(string key) => string.Join(Environment.NewLine, fieldErrors.Where(error => error.FieldKey == key).Select(error => error.Message));
+
+    private bool ShouldResetDescendants(bool locationChanged) => locationChanged && !IsExistingEntry;
+
+    private bool IsCurrentEntryLoad(long version) => version == Volatile.Read(ref loadVersion);
+
+    private bool IsInActiveChapter(EntryId id) => id.Act.Value == Act && id.Chapter.Value == Chapter;
+
+    private void SetFieldErrors(ImmutableArray<EditorFieldError> errors)
+    {
+        fieldErrors = errors;
+        OnPropertyChanged(nameof(FieldErrors));
+        OnPropertyChanged(nameof(ActError));
+        OnPropertyChanged(nameof(ChapterError));
+        OnPropertyChanged(nameof(SceneError));
+        OnPropertyChanged(nameof(CodeError));
+        RefreshChoicePresentation();
+    }
+
+    private void RevalidateFields()
+    {
+        if (!fieldErrors.IsEmpty)
+        {
+            var snapshot = CaptureDraft();
+            var result = EntryValidation.ValidateAndBuild(new SaveEntryCommand(snapshot.Act, snapshot.Chapter, snapshot.Scene, snapshot.Code, snapshot.Prose, snapshot.Choices));
+            SetFieldErrors(result.Match(_ => ImmutableArray<EditorFieldError>.Empty, EditorFieldError.From));
+        }
+    }
+
+    private void RefreshChoicePresentation()
+    {
+        for (var index = 0; index < choices.Count; index++)
+        {
+            var choiceIndex = index;
+            var movement = (index > 0 ? ChoiceMovement.Up : ChoiceMovement.None)
+                | (index < choices.Count - 1 ? ChoiceMovement.Down : ChoiceMovement.None);
+            choices[index].SetPresentation(movement, [.. fieldErrors.Where(error => error.ChoiceIndex.Match(value => value == choiceIndex, () => false))]);
+        }
+    }
+
+    private void NotifyLocationOptions()
+    {
+        OnPropertyChanged(nameof(AvailableActs));
+        OnPropertyChanged(nameof(AvailableChapters));
+        OnPropertyChanged(nameof(AvailableScenes));
+        OnPropertyChanged(nameof(IdentityDisplay));
+    }
 
     private EntryDraftSnapshot CaptureDraft() =>
         new(

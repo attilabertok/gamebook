@@ -110,9 +110,9 @@ public sealed class ValidationResultsViewModelTests
 
         var validateButton = window
             .GetLogicalDescendants()
-            .OfType<Button>()
-            .Single(button => button.Content is "Validate Gamebook");
-        validateButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            .OfType<MenuItem>()
+            .Single(item => item.Header is "Validate book");
+        validateButton.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
 
         await lifetime.WaitForTrackedOperationAsync(TestContext.Current.CancellationToken);
 
@@ -176,6 +176,9 @@ public sealed class ValidationResultsViewModelTests
             picker.FilteredTargets.Should().Contain(option => option.EntryId == startEntryId);
             return Task.FromResult<EntryId?>(startEntryId);
         }
+
+        public Task<SavedContentDecision> ConfirmValidationScopeAsync(Window? owner, CancellationToken ct) =>
+            Task.FromResult(SavedContentDecision.UseSavedVersion);
 
         public Task<EntryId?> ShowValidationResultsAsync(
             Window? owner,

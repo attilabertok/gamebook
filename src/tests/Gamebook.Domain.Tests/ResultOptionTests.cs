@@ -1,3 +1,6 @@
+using FluentAssertions;
+using Gamebook.Domain.Foundation;
+
 namespace Gamebook.Domain.Tests;
 
 public sealed class ResultOptionTests
@@ -13,7 +16,7 @@ public sealed class ResultOptionTests
             success => success.ToString(),
             error => error);
 
-        Assert.Equal("5", matched);
+        matched.Should().Be("5");
     }
 
     [Fact]
@@ -27,7 +30,7 @@ public sealed class ResultOptionTests
             success => success.ToString(),
             error => error);
 
-        Assert.Equal("missing", matched);
+        matched.Should().Be("missing");
     }
 
     [Fact]
@@ -41,7 +44,7 @@ public sealed class ResultOptionTests
             some => some.ToString(),
             () => "none");
 
-        Assert.Equal("5", matched);
+        matched.Should().Be("5");
     }
 
     [Fact]
@@ -55,7 +58,7 @@ public sealed class ResultOptionTests
             some => some.ToString(),
             () => "none");
 
-        Assert.Equal("none", matched);
+        matched.Should().Be("none");
     }
 
     [Fact]
@@ -63,9 +66,9 @@ public sealed class ResultOptionTests
     {
         var result = default(Result<int, string>);
 
-        Assert.Throws<InvalidOperationException>(() => result.Match(
+        FluentActions.Invoking(() => result.Match(
             success => success.ToString(),
-            error => error));
+            error => error)).Should().ThrowExactly<InvalidOperationException>();
     }
 
     [Fact]
@@ -73,6 +76,6 @@ public sealed class ResultOptionTests
     {
         var result = Result<int, string>.Success(1);
 
-        Assert.Throws<InvalidOperationException>(() => result.Bind<int>(_ => default));
+        FluentActions.Invoking(() => result.Bind<int>(_ => default)).Should().ThrowExactly<InvalidOperationException>();
     }
 }

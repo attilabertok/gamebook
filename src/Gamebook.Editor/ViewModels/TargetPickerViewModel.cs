@@ -1,7 +1,10 @@
 using System.Collections.Immutable;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Gamebook.Domain;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
 
 namespace Gamebook.Editor.ViewModels;
 
@@ -11,19 +14,23 @@ public sealed class TargetPickerViewModel : INotifyPropertyChanged
 
     public TargetPickerViewModel(
         IEnumerable<EntryId> entryIds,
-        bool allowPlaceholderCreation = true)
+        PlaceholderCreation placeholderCreation = PlaceholderCreation.Allowed,
+        IEnumerable<EntrySearchItem>? searchItems = null)
     {
         ArgumentNullException.ThrowIfNull(entryIds);
 
+        var entries = (searchItems ?? []).ToDictionary(item => item.Id);
         allTargets =
         [
             .. entryIds
                 .Distinct()
-                .OrderBy(FormatEntryId, StringComparer.Ordinal)
-                .Select(entryId => new TargetPickerOption(entryId, FormatEntryId(entryId)))
+                .OrderBy(entryId => entryId.Format(), StringComparer.Ordinal)
+                .Select(entryId => entries.TryGetValue(entryId, out var item)
+                    ? new TargetPickerOption(entryId, entryId.FormatForDisplay(), item.Excerpt, item.SearchContent)
+                    : new TargetPickerOption(entryId, entryId.FormatForDisplay()))
         ];
         FilteredTargets = allTargets;
-        AllowPlaceholderCreation = allowPlaceholderCreation;
+        AllowPlaceholderCreation = placeholderCreation == PlaceholderCreation.Allowed;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -32,6 +39,10 @@ public sealed class TargetPickerViewModel : INotifyPropertyChanged
 
     public bool AllowPlaceholderCreation { get; }
 
+    public bool NoMatchingTargets => FilteredTargets.IsEmpty;
+
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public string SearchText
     {
         get;
@@ -48,7 +59,13 @@ public sealed class TargetPickerViewModel : INotifyPropertyChanged
                 .. allTargets
                     .Where(option => Matches(option, value))
             ];
+            if (SelectedTarget is { } selected && !FilteredTargets.Contains(selected))
+            {
+                SelectedTarget = null;
+            }
+
             OnPropertyChanged(nameof(FilteredTargets));
+            OnPropertyChanged(nameof(NoMatchingTargets));
         }
     } = string.Empty;
 
@@ -69,26 +86,34 @@ public sealed class TargetPickerViewModel : INotifyPropertyChanged
 
     public EntryId? SelectedEntryId => SelectedTarget?.EntryId;
 
-    public bool CanSelect => SelectedEntryId is EntryId;
+    public bool CanSelect => SelectedEntryId is not null;
 
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public string PlaceholderAct
     {
         get;
         set => SetPlaceholderProperty(ref field, value);
     } = string.Empty;
 
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public string PlaceholderChapter
     {
         get;
         set => SetPlaceholderProperty(ref field, value);
     } = string.Empty;
 
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public string PlaceholderScene
     {
         get;
         set => SetPlaceholderProperty(ref field, value);
     } = string.Empty;
 
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public string PlaceholderCode
     {
         get;
@@ -100,6 +125,14 @@ public sealed class TargetPickerViewModel : INotifyPropertyChanged
         && !string.IsNullOrWhiteSpace(PlaceholderChapter)
         && !string.IsNullOrWhiteSpace(PlaceholderScene)
         && !string.IsNullOrWhiteSpace(PlaceholderCode);
+
+    public void PrefillLocation(EntryCreationContext context)
+    {
+        PlaceholderAct = context.Act.Match(id => id.Value, () => string.Empty);
+        PlaceholderChapter = context.Chapter.Match(id => id.Value, () => string.Empty);
+        PlaceholderScene = context.Scene.Match(id => id.Value, () => string.Empty);
+        PlaceholderCode = string.Empty;
+    }
 
     public bool TryGetPlaceholderTarget(out EntryId entryId)
     {
@@ -117,9 +150,6 @@ public sealed class TargetPickerViewModel : INotifyPropertyChanged
         return true;
     }
 
-    public static string FormatEntryId(EntryId entryId) =>
-        $"{entryId.Act.Value} / {entryId.Chapter.Value} / {entryId.Scene.Value} / {entryId.Code.Value}";
-
     private static bool Matches(TargetPickerOption option, string searchText)
     {
         if (string.IsNullOrWhiteSpace(searchText))
@@ -129,6 +159,7 @@ public sealed class TargetPickerViewModel : INotifyPropertyChanged
 
         var id = option.EntryId;
         return option.DisplayText.Contains(searchText, StringComparison.OrdinalIgnoreCase)
+            || option.SearchContent.Contains(searchText, StringComparison.OrdinalIgnoreCase)
             || id.Act.Value.Contains(searchText, StringComparison.OrdinalIgnoreCase)
             || id.Chapter.Value.Contains(searchText, StringComparison.OrdinalIgnoreCase)
             || id.Scene.Value.Contains(searchText, StringComparison.OrdinalIgnoreCase)
@@ -161,5 +192,3 @@ public sealed class TargetPickerViewModel : INotifyPropertyChanged
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 }
-
-public sealed record TargetPickerOption(EntryId EntryId, string DisplayText);

@@ -18,7 +18,7 @@ internal sealed class EntryEntityConfiguration : IEntityTypeConfiguration<EntryE
             entry.Act,
             entry.Chapter,
             entry.Scene,
-            entry.Code
+            entry.Code,
         });
 
         builder.Property(entry => entry.Act)
@@ -44,7 +44,7 @@ internal sealed class EntryEntityConfiguration : IEntityTypeConfiguration<EntryE
                 paragraph.Act,
                 paragraph.Chapter,
                 paragraph.Scene,
-                paragraph.EntryCode
+                paragraph.EntryCode,
             })
             .OnDelete(DeleteBehavior.Cascade);
 
@@ -55,7 +55,7 @@ internal sealed class EntryEntityConfiguration : IEntityTypeConfiguration<EntryE
                 choice.SourceAct,
                 choice.SourceChapter,
                 choice.SourceScene,
-                choice.SourceEntryCode
+                choice.SourceEntryCode,
             })
             .OnDelete(DeleteBehavior.Cascade);
 
@@ -66,7 +66,7 @@ internal sealed class EntryEntityConfiguration : IEntityTypeConfiguration<EntryE
                 choice.TargetAct,
                 choice.TargetChapter,
                 choice.TargetScene,
-                choice.TargetEntryCode
+                choice.TargetEntryCode,
             })
             .OnDelete(DeleteBehavior.Restrict);
 
@@ -77,7 +77,7 @@ internal sealed class EntryEntityConfiguration : IEntityTypeConfiguration<EntryE
                 configuration.StartAct,
                 configuration.StartChapter,
                 configuration.StartScene,
-                configuration.StartEntryCode
+                configuration.StartEntryCode,
             })
             .OnDelete(DeleteBehavior.ClientNoAction);
     }

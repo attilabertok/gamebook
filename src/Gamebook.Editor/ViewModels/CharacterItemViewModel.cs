@@ -1,15 +1,16 @@
 using System.ComponentModel;
-using System.Runtime.CompilerServices;
 using Avalonia.Media;
 using Gamebook.Domain;
+using Gamebook.UI;
 
 namespace Gamebook.Editor.ViewModels;
 
-public sealed class CharacterItemViewModel : INotifyPropertyChanged
+public sealed class CharacterItemViewModel : ViewModelBase<CharacterItemViewModel>
 {
     private string editName;
 
     public CharacterItemViewModel(Character character)
+        : base(null)
     {
         ArgumentNullException.ThrowIfNull(character);
 
@@ -20,9 +21,9 @@ public sealed class CharacterItemViewModel : INotifyPropertyChanged
         ColorEditor.PropertyChanged += OnEditorPropertyChanged;
     }
 
-    public event PropertyChangedEventHandler? PropertyChanged;
-
     public CharacterName Name { get; }
+
+    public string PreviewText => $"[{Name.Value}]: Example dialogue";
 
     public ColorEditorViewModel ColorEditor { get; }
 
@@ -32,20 +33,16 @@ public sealed class CharacterItemViewModel : INotifyPropertyChanged
 
     public bool IsColorPending => !Color.Equals(PersistedColor);
 
+    public bool HasPendingColour => IsColorPending || !string.IsNullOrWhiteSpace(ColorEditor.HexError);
+
+    public bool CanApplyColour => IsColorPending && string.IsNullOrWhiteSpace(ColorEditor.HexError);
+
     public IBrush SwatchBrush => new SolidColorBrush(Avalonia.Media.Color.FromRgb(Color.R, Color.G, Color.B));
 
     public string EditName
     {
         get => editName;
-        set
-        {
-            var text = value ?? string.Empty;
-            if (editName != text)
-            {
-                editName = text;
-                OnPropertyChanged();
-            }
-        }
+        set => SetProperty(ref editName, value ?? string.Empty);
     }
 
     public void Revert() => ColorEditor.SetColor(PersistedColor);
@@ -55,6 +52,8 @@ public sealed class CharacterItemViewModel : INotifyPropertyChanged
         PersistedColor = color;
         OnPropertyChanged(nameof(PersistedColor));
         OnPropertyChanged(nameof(IsColorPending));
+        OnPropertyChanged(nameof(HasPendingColour));
+        OnPropertyChanged(nameof(CanApplyColour));
     }
 
     private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -63,6 +62,9 @@ public sealed class CharacterItemViewModel : INotifyPropertyChanged
         {
             NotifyColorChanged();
         }
+
+        OnPropertyChanged(nameof(HasPendingColour));
+        OnPropertyChanged(nameof(CanApplyColour));
     }
 
     private void NotifyColorChanged()
@@ -71,7 +73,4 @@ public sealed class CharacterItemViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(SwatchBrush));
         OnPropertyChanged(nameof(IsColorPending));
     }
-
-    private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 }

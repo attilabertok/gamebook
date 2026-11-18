@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
@@ -129,7 +130,7 @@ public sealed class DeleteAndPreviewTests
         window
             .GetLogicalDescendants()
             .OfType<Button>()
-            .Single(button => button.Content is "Preview")
+            .Single(button => AutomationProperties.GetName(button) == "Preview entry")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
         viewModel.SelectedEntryId.Should().Be(target.Id);

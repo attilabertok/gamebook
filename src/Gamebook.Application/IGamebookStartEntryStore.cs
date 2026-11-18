@@ -1,3 +1,7 @@
+using Gamebook.Domain.Errors;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
+
 namespace Gamebook.Application;
 
 public interface IGamebookStartEntryStore

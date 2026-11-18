@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="using:Gamebook.UI.Icons"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="760" d:DesignHeight="480"
@@ -8,13 +9,15 @@
              x:CompileBindings="False">
     <UserControl.Resources>
         <views:ChannelConverter x:Key="ChannelConverter" />
+        <views:ColourContrastConverter x:Key="ColourContrastConverter" />
     </UserControl.Resources>
-    <Grid ColumnDefinitions="260,*" ColumnSpacing="16">
+    <Grid ColumnDefinitions="*,2*" ColumnSpacing="16">
         <DockPanel Grid.Column="0" LastChildFill="True">
             <TextBlock DockPanel.Dock="Top"
                        Text="Characters"
                        FontWeight="SemiBold"
                        Margin="0,0,0,8" />
+            <TextBox DockPanel.Dock="Top" Text="{Binding SearchText}" PlaceholderText="Find character…" AutomationProperties.Name="Search characters" Margin="0,0,0,8" />
             <TextBlock x:Name="ErrorText"
                        DockPanel.Dock="Bottom"
                        Text="{Binding ErrorMessage}"
@@ -27,6 +30,7 @@
                   ColumnSpacing="8"
                   Margin="0,8,0,0">
                 <TextBox x:Name="NewNameBox"
+                         AutomationProperties.Name="New character name"
                          Grid.Column="0"
                          PlaceholderText="New character"
                          Text="{Binding NewName}"
@@ -38,8 +42,10 @@
                         Click="AddButton_Click" />
             </Grid>
             <ListBox x:Name="CharacterList"
-                     ItemsSource="{Binding Items}"
-                     SelectedItem="{Binding Selected, Mode=TwoWay}">
+                     AutomationProperties.Name="Characters"
+                     ItemsSource="{Binding FilteredItems}"
+                     SelectedItem="{Binding Selected, Mode=OneWay}"
+                     SelectionChanged="CharacterList_SelectionChanged">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -54,13 +60,17 @@
             </ListBox>
         </DockPanel>
 
-        <Border Grid.Column="1"
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="16" Margin="0,0,12,12">
+        <TextBlock Text="Select a character or add your first character. Use [Name]: dialogue in story text." IsVisible="{Binding !HasSelectedCharacter}" TextWrapping="Wrap" />
+        <Border
                 IsEnabled="{Binding !IsBusy}"
                 IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
             <StackPanel DataContext="{Binding Selected}" Spacing="12">
                 <TextBlock Text="Name" FontWeight="SemiBold" />
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <TextBox x:Name="EditNameBox"
+                             AutomationProperties.Name="Character name"
                              Grid.Column="0"
                              Text="{Binding EditName}" />
                     <Button x:Name="RenameButton"
@@ -70,13 +80,50 @@
                 </Grid>
 
                 <TextBlock Text="Colour" FontWeight="SemiBold" />
+                <StackPanel Spacing="4">
+                    <Label Content="Named colour" Target="{Binding #NamedColourBox}" Padding="0" />
+                    <ComboBox x:Name="NamedColourBox"
+                              AutomationProperties.Name="Named character colour"
+                              ItemsSource="{Binding ColorEditor.KnownColors}"
+                              SelectedItem="{Binding ColorEditor.SelectedKnownColor, Mode=TwoWay}"
+                              PlaceholderText="Custom colour — choose a preset"
+                              HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Border Width="{Binding #ColourName.FontSize}"
+                                            Height="{Binding #ColourName.FontSize}"
+                                            VerticalAlignment="Center"
+                                            Background="{Binding SwatchBrush}"
+                                            BorderBrush="{DynamicResource ThemeForegroundBrush}"
+                                            BorderThickness="1" />
+                                    <TextBlock x:Name="ColourName" Text="{Binding Name}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+                <Border x:Name="ColourPreview" Background="{DynamicResource ThemeBackgroundBrush}" Padding="12">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Preview — check readability against the reading background" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding PreviewText}" Foreground="{Binding SwatchBrush}" TextWrapping="Wrap" />
+                        <TextBlock TextWrapping="Wrap">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource ColourContrastConverter}">
+                                    <Binding Path="Color" />
+                                    <Binding ElementName="ColourPreview" Path="Background" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Border Width="24"
                             Height="24"
                             CornerRadius="3"
                             Background="{Binding SwatchBrush}" />
                     <TextBox x:Name="HexBox"
-                             Width="120"
+                             AutomationProperties.Name="Character colour hex"
                              PlaceholderText="#RRGGBB"
                              Text="{Binding ColorEditor.Hex}"
                              KeyDown="HexBox_KeyDown" />
@@ -88,40 +135,81 @@
                 <TextBlock Text="{Binding ColorEditor.HexError}"
                            IsVisible="{Binding ColorEditor.HexError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            Foreground="IndianRed" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
+                <WrapPanel>
                     <TextBlock Text="R" VerticalAlignment="Center" />
                     <NumericUpDown x:Name="RedBox"
-                                   Minimum="0" Maximum="255" Increment="1" FormatString="0" Width="130"
+                                   AutomationProperties.Name="Character colour red channel"
+                                   Minimum="0" Maximum="255" Increment="1" FormatString="0"
                                    Value="{Binding ColorEditor.R, Converter={StaticResource ChannelConverter}}" />
                     <TextBlock Text="G" VerticalAlignment="Center" />
                     <NumericUpDown x:Name="GreenBox"
-                                   Minimum="0" Maximum="255" Increment="1" FormatString="0" Width="130"
+                                   AutomationProperties.Name="Character colour green channel"
+                                   Minimum="0" Maximum="255" Increment="1" FormatString="0"
                                    Value="{Binding ColorEditor.G, Converter={StaticResource ChannelConverter}}" />
                     <TextBlock Text="B" VerticalAlignment="Center" />
                     <NumericUpDown x:Name="BlueBox"
-                                   Minimum="0" Maximum="255" Increment="1" FormatString="0" Width="130"
+                                   AutomationProperties.Name="Character colour blue channel"
+                                   Minimum="0" Maximum="255" Increment="1" FormatString="0"
                                    Value="{Binding ColorEditor.B, Converter={StaticResource ChannelConverter}}" />
-                </StackPanel>
+                </WrapPanel>
                 <ColorPicker x:Name="Picker"
                              HorizontalAlignment="Left"
                              Color="{Binding ColorEditor.PickerColor}" />
 
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button x:Name="ApplyButton"
-                            Content="Apply"
-                            IsEnabled="{Binding IsColorPending}"
+                            Content="Apply colour"
+                            IsEnabled="{Binding CanApplyColour}"
                             Click="ApplyButton_Click" />
                     <Button x:Name="RevertButton"
-                            Content="Revert"
-                            IsEnabled="{Binding IsColorPending}"
+                            Content="Revert colour"
+                            IsEnabled="{Binding HasPendingColour}"
                             Click="RevertButton_Click" />
                 </StackPanel>
 
-                <Button x:Name="DeleteButton"
-                        Content="Delete character"
-                        HorizontalAlignment="Left"
-                        Click="DeleteButton_Click" />
+                <Border x:Name="CharacterActionsSection" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ThemeBorderLowBrush}" Padding="0,12,0,0">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Character actions" FontWeight="SemiBold" />
+                        <Button x:Name="DeleteButton"
+                                Content="Delete character"
+                                HorizontalAlignment="Left"
+                                Click="DeleteButton_Click" />
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </Border>
+        <StackPanel Spacing="8" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="Referenced in" FontWeight="SemiBold" />
+            <TextBlock Text="Saved content — unsaved entry changes are not included" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding ReferenceSummary}" />
+            <TextBlock Text="{Binding ReferenceStatus}" TextWrapping="Wrap" />
+            <ComboBox ItemsSource="{Binding ReferenceFilters}" SelectedItem="{Binding SelectedReferenceFilter}" AutomationProperties.Name="Character reference type" />
+            <Button AutomationProperties.Name="Refresh references" ToolTip.Tip="Refresh character references" Click="RefreshReferencesButton_Click" IsEnabled="{Binding !IsBusy}" HorizontalAlignment="Left">
+                <icons:IconLabel Symbol="Refresh" Label="Refresh references" />
+            </Button>
+            <TextBlock Text="No character references found" IsVisible="{Binding HasNoReferences}" />
+            <ItemsControl ItemsSource="{Binding ReferenceScenes}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Expander Header="{Binding Path}" IsExpanded="True" HorizontalAlignment="Stretch">
+                            <ItemsControl ItemsSource="{Binding Entries}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Spacing="4" Margin="8">
+                                            <TextBlock Text="{Binding Code}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Kinds}" />
+                                            <TextBlock Text="{Binding Excerpt}" TextWrapping="Wrap" />
+                                            <Button Content="Open entry" Tag="{Binding}" Click="OpenReferenceButton_Click" HorizontalAlignment="Left" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Expander>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+        </StackPanel>
+        </ScrollViewer>
     </Grid>
 </UserControl>

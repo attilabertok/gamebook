@@ -1,0 +1,209 @@
+{
+  "Scope": "Concurrent shared-base variant",
+  "TestResults": "C:\\Users\\Asus\\AppData\\Local\\Temp\\gamebook-tests-3cc0ba21a5284dd0b78409d39eda44df\\Asus_DESKTOP-SMFULAE_2026-11-18_04_18_13_net10.0.trx",
+  "TestsPassed": 3,
+  "TestSourceSha256": "8E6194BCD3083D43A83F88B86B929F70D5CB6CFF6B19226044F4F17CF76E4096",
+  "Observations": [
+    {
+      "Scenario": "corrected-colour",
+      "PropertyChanged": [
+        "HasPendingColour",
+        "CanApplyColour",
+        "HasPendingColour",
+        "CanApplyColour",
+        "HasPendingColour",
+        "CanApplyColour",
+        "HasPendingColour",
+        "CanApplyColour",
+        "HasPendingColour",
+        "CanApplyColour",
+        "HasPendingColour",
+        "CanApplyColour",
+        "Color",
+        "SwatchBrush",
+        "IsColorPending",
+        "HasPendingColour",
+        "CanApplyColour"
+      ],
+      "EditName": "Brooks Rosenbaum",
+      "Color": "#C6BF9A",
+      "PersistedColor": "#39BF9A",
+      "Hex": "#C6BF9A",
+      "HexError": "",
+      "IsColorPending": true,
+      "HasPendingColour": true,
+      "CanApplyColour": true
+    },
+    {
+      "Scenario": "edited-colour",
+      "PropertyChanged": [
+        "HasPendingColour",
+        "CanApplyColour",
+        "HasPendingColour",
+        "CanApplyColour",
+        "HasPendingColour",
+        "CanApplyColour",
+        "HasPendingColour",
+        "CanApplyColour",
+        "HasPendingColour",
+        "CanApplyColour",
+        "Color",
+        "SwatchBrush",
+        "IsColorPending",
+        "HasPendingColour",
+        "CanApplyColour"
+      ],
+      "EditName": "Brooks Rosenbaum",
+      "Color": "#C6BF9A",
+      "PersistedColor": "#39BF9A",
+      "Hex": "#C6BF9A",
+      "HexError": "",
+      "IsColorPending": true,
+      "HasPendingColour": true,
+      "CanApplyColour": true
+    },
+    {
+      "Scenario": "invalid-colour",
+      "PropertyChanged": [
+        "HasPendingColour",
+        "CanApplyColour",
+        "HasPendingColour",
+        "CanApplyColour"
+      ],
+      "EditName": "Brooks Rosenbaum",
+      "Color": "#39BF9A",
+      "PersistedColor": "#39BF9A",
+      "Hex": "#gcvnksez",
+      "HexError": "Enter a colour such as #FFB300.",
+      "IsColorPending": false,
+      "HasPendingColour": true,
+      "CanApplyColour": false
+    },
+    {
+      "Scenario": "normalized-name",
+      "PropertyChanged": [
+        "EditName"
+      ],
+      "EditName": "",
+      "Color": "#39BF9A",
+      "PersistedColor": "#39BF9A",
+      "Hex": "#39BF9A",
+      "HexError": "",
+      "IsColorPending": false,
+      "HasPendingColour": false,
+      "CanApplyColour": false
+    },
+    {
+      "Scenario": "persisted-colour",
+      "PropertyChanged": [
+        "PersistedColor",
+        "IsColorPending",
+        "HasPendingColour",
+        "CanApplyColour"
+      ],
+      "EditName": "Brooks Rosenbaum",
+      "Color": "#C6BF9A",
+      "PersistedColor": "#C6BF9A",
+      "Hex": "#C6BF9A",
+      "HexError": "",
+      "IsColorPending": false,
+      "HasPendingColour": false,
+      "CanApplyColour": false
+    },
+    {
+      "Scenario": "persisted-equal-colour",
+      "PropertyChanged": [
+        "PersistedColor",
+        "IsColorPending",
+        "HasPendingColour",
+        "CanApplyColour"
+      ],
+      "EditName": "Brooks Rosenbaum",
+      "Color": "#C6BF9A",
+      "PersistedColor": "#C6BF9A",
+      "Hex": "#C6BF9A",
+      "HexError": "",
+      "IsColorPending": false,
+      "HasPendingColour": false,
+      "CanApplyColour": false
+    },
+    {
+      "Scenario": "reverted-colour",
+      "PropertyChanged": [
+        "HasPendingColour",
+        "CanApplyColour",
+        "HasPendingColour",
+        "CanApplyColour",
+        "HasPendingColour",
+        "CanApplyColour",
+        "HasPendingColour",
+        "CanApplyColour",
+        "HasPendingColour",
+        "CanApplyColour",
+        "Color",
+        "SwatchBrush",
+        "IsColorPending",
+        "HasPendingColour",
+        "CanApplyColour"
+      ],
+      "EditName": "Brooks Rosenbaum",
+      "Color": "#39BF9A",
+      "PersistedColor": "#39BF9A",
+      "Hex": "#39BF9A",
+      "HexError": "",
+      "IsColorPending": false,
+      "HasPendingColour": false,
+      "CanApplyColour": false
+    }
+  ],
+  "Api": {
+    "BaseType": "Gamebook.UI.ViewModelBase`1[[Gamebook.Editor.ViewModels.CharacterItemViewModel, Gamebook.Editor, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]",
+    "OriginalName": "Brooks Rosenbaum",
+    "Interfaces": [
+      "System.ComponentModel.INotifyPropertyChanged",
+      "System.ComponentModel.INotifyPropertyChanging"
+    ],
+    "PublicMembers": [
+      "Avalonia.Media.IBrush get_SwatchBrush()",
+      "Avalonia.Media.IBrush SwatchBrush",
+      "Boolean CanApplyColour",
+      "Boolean Equals(System.Object)",
+      "Boolean get_CanApplyColour()",
+      "Boolean get_HasPendingColour()",
+      "Boolean get_IsColorPending()",
+      "Boolean HasPendingColour",
+      "Boolean IsColorPending",
+      "Gamebook.Domain.CharacterName get_Name()",
+      "Gamebook.Domain.CharacterName Name",
+      "Gamebook.Domain.NameColor Color",
+      "Gamebook.Domain.NameColor get_Color()",
+      "Gamebook.Domain.NameColor get_PersistedColor()",
+      "Gamebook.Domain.NameColor PersistedColor",
+      "Gamebook.Editor.ViewModels.ColorEditorViewModel ColorEditor",
+      "Gamebook.Editor.ViewModels.ColorEditorViewModel get_ColorEditor()",
+      "Int32 GetHashCode()",
+      "System.ComponentModel.PropertyChangedEventHandler PropertyChanged",
+      "System.ComponentModel.PropertyChangingEventHandler PropertyChanging",
+      "System.String EditName",
+      "System.String get_EditName()",
+      "System.String get_PreviewText()",
+      "System.String PreviewText",
+      "System.String ToString()",
+      "System.Type GetType()",
+      "Void .ctor(Gamebook.Domain.Character)",
+      "Void add_PropertyChanged(System.ComponentModel.PropertyChangedEventHandler)",
+      "Void add_PropertyChanging(System.ComponentModel.PropertyChangingEventHandler)",
+      "Void MarkPersisted(Gamebook.Domain.NameColor)",
+      "Void remove_PropertyChanged(System.ComponentModel.PropertyChangedEventHandler)",
+      "Void remove_PropertyChanging(System.ComponentModel.PropertyChangingEventHandler)",
+      "Void Revert()",
+      "Void set_EditName(System.String)"
+    ],
+    "PropertyChanging": [
+      "EditName"
+    ],
+    "NamesBeforeChange": [
+      "Brooks Rosenbaum"
+    ]
+  }
+}

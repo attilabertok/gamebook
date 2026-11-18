@@ -1,6 +1,9 @@
-using System.Collections.Immutable;
+using FluentAssertions;
 using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
 using Xunit.Sdk;
 
 namespace Gamebook.Application.Tests.Authoring;
@@ -26,15 +29,13 @@ public sealed class EntryValidationTests
 
         var entry = AssertSuccess(EntryValidation.ValidateAndBuild(command));
 
-        Assert.Equal("1", entry.Id.Act.Value);
-        Assert.Equal("2", entry.Id.Chapter.Value);
-        Assert.Equal("3", entry.Id.Scene.Value);
-        Assert.Equal("4A", entry.Id.Code.Value);
-        Assert.Equal(
-            ["Atlas looked up from the papers.", "\"Tee Cee sent you, didn't he?\""],
-            entry.Paragraphs.Select(paragraph => paragraph.Text).ToArray());
-        Assert.Equal(["Ask about the papers"], entry.Choices.Select(choice => choice.Text).ToArray());
-        Assert.Equal(["4B"], entry.Choices.Select(choice => choice.Target.Code.Value).ToArray());
+        entry.Id.Act.Value.Should().Be("1");
+        entry.Id.Chapter.Value.Should().Be("2");
+        entry.Id.Scene.Value.Should().Be("3");
+        entry.Id.Code.Value.Should().Be("4A");
+        entry.Paragraphs.Select(paragraph => paragraph.Text).ToArray().Should().Equal(["Atlas looked up from the papers.", "\"Tee Cee sent you, didn't he?\""]);
+        entry.Choices.Select(choice => choice.Text).ToArray().Should().Equal(["Ask about the papers"]);
+        entry.Choices.Select(choice => choice.Target.Code.Value).ToArray().Should().Equal(["4B"]);
     }
 
     [Theory]
@@ -43,9 +44,9 @@ public sealed class EntryValidationTests
     {
         var error = AssertFailure(EntryValidation.ValidateAndBuild(command));
 
-        var issue = Assert.Single(error.Issues);
-        var metadataIssue = Assert.IsType<BlankEntryMetadata>(issue);
-        Assert.Equal(fieldName, metadataIssue.FieldName);
+        var issue = error.Issues.Should().ContainSingle().Which;
+        var metadataIssue = issue.Should().BeOfType<BlankEntryMetadata>().Which;
+        metadataIssue.FieldName.Should().Be(fieldName);
     }
 
     [Fact]
@@ -56,9 +57,9 @@ public sealed class EntryValidationTests
 
         var error = AssertFailure(EntryValidation.ValidateAndBuild(command));
 
-        var issue = Assert.Single(error.Issues);
-        var choiceTextIssue = Assert.IsType<BlankChoiceText>(issue);
-        Assert.Equal(0, choiceTextIssue.ChoiceIndex);
+        var issue = error.Issues.Should().ContainSingle().Which;
+        var choiceTextIssue = issue.Should().BeOfType<BlankChoiceText>().Which;
+        choiceTextIssue.ChoiceIndex.Should().Be(0);
     }
 
     [Fact]
@@ -69,9 +70,9 @@ public sealed class EntryValidationTests
 
         var error = AssertFailure(EntryValidation.ValidateAndBuild(command));
 
-        var issue = Assert.Single(error.Issues);
-        var targetIssue = Assert.IsType<MissingChoiceTarget>(issue);
-        Assert.Equal(0, targetIssue.ChoiceIndex);
+        var issue = error.Issues.Should().ContainSingle().Which;
+        var targetIssue = issue.Should().BeOfType<MissingChoiceTarget>().Which;
+        targetIssue.ChoiceIndex.Should().Be(0);
     }
 
     [Fact]
@@ -82,9 +83,9 @@ public sealed class EntryValidationTests
 
         var error = AssertFailure(EntryValidation.ValidateAndBuild(command));
 
-        var issue = Assert.Single(error.Issues);
-        var targetIssue = Assert.IsType<MissingChoiceTarget>(issue);
-        Assert.Equal(0, targetIssue.ChoiceIndex);
+        var issue = error.Issues.Should().ContainSingle().Which;
+        var targetIssue = issue.Should().BeOfType<MissingChoiceTarget>().Which;
+        targetIssue.ChoiceIndex.Should().Be(0);
     }
 
     [Fact]
@@ -92,16 +93,16 @@ public sealed class EntryValidationTests
     {
         var entry = AssertSuccess(EntryValidation.ValidateAndBuild(CreateValidCommand()));
 
-        Assert.Empty(entry.Choices);
+        entry.Choices.Should().BeEmpty();
     }
 
     [Fact]
     public void ValidateAndBuild_AllowsZeroParagraphsForPlaceholders()
     {
-        var entry = AssertSuccess(EntryValidation.ValidateAndBuild(CreateValidCommand(text: "")));
+        var entry = AssertSuccess(EntryValidation.ValidateAndBuild(CreateValidCommand(text: string.Empty)));
 
-        Assert.Empty(entry.Paragraphs);
-        Assert.Empty(entry.Choices);
+        entry.Paragraphs.Should().BeEmpty();
+        entry.Choices.Should().BeEmpty();
     }
 
     [Fact]
@@ -113,7 +114,7 @@ public sealed class EntryValidationTests
 
         var entry = AssertSuccess(EntryValidation.ValidateAndBuild(command));
 
-        Assert.Equal(entry.Id, entry.Choices[0].Target);
+        entry.Choices[0].Target.Should().Be(entry.Id);
     }
 
     [Fact]
@@ -129,8 +130,8 @@ public sealed class EntryValidationTests
 
         var entry = AssertSuccess(EntryValidation.ValidateAndBuild(command));
 
-        Assert.Equal(["First", "Second", "Third"], entry.Choices.Select(choice => choice.Text).ToArray());
-        Assert.Equal(["4B", "4C", "4D"], entry.Choices.Select(choice => choice.Target.Code.Value).ToArray());
+        entry.Choices.Select(choice => choice.Text).ToArray().Should().Equal(["First", "Second", "Third"]);
+        entry.Choices.Select(choice => choice.Target.Code.Value).ToArray().Should().Equal(["4B", "4C", "4D"]);
     }
 
     private static SaveEntryCommand CreateValidCommand(
@@ -159,5 +160,5 @@ public sealed class EntryValidationTests
     private static InvalidEntryDraft AssertFailure(Result<Entry, EditorError> result) =>
         result.Match(
             onSuccess: static _ => throw new XunitException("Expected validation failure."),
-            onFailure: error => Assert.IsType<InvalidEntryDraft>(error));
+            onFailure: error => error.Should().BeOfType<InvalidEntryDraft>().Which);
 }

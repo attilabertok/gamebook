@@ -1,10 +1,12 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
-using System.Runtime.Versioning;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Gamebook.Domain.Foundation;
 
 namespace Gamebook.Infrastructure.Persistence;
 
@@ -16,7 +18,7 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
 
     private readonly IDatabaseSelectionPreferenceStorePath path;
@@ -73,73 +75,6 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
             () => SaveCore(databasePath));
     }
 
-    private string? LoadCore()
-    {
-        var preferencePath = path.PreferencePath;
-
-        try
-        {
-            var preference = JsonSerializer.Deserialize<DatabaseSelectionPreference>(
-                fileSystem.ReadAllText(preferencePath),
-                SerializerOptions);
-
-            if (preference is
-                {
-                    Version: 1,
-                    DatabasePath: { Length: > 0 } databasePath
-                } && IsSupportedDatabasePath(databasePath))
-            {
-                return databasePath;
-            }
-        }
-        catch (Exception exception) when (IsMissingPreference(exception))
-        {
-            return null;
-        }
-        catch (Exception exception) when (IsInvalidPreference(exception))
-        {
-        }
-
-        DeletePreferenceSilently(preferencePath);
-        return null;
-    }
-
-    private void SaveCore(string databasePath)
-    {
-        var preferencePath = path.PreferencePath;
-        var directoryPath = Path.GetDirectoryName(preferencePath)
-            ?? throw new InvalidOperationException("The preference path must have a parent directory.");
-        var temporaryPath = Path.Combine(
-            directoryPath,
-            $".{PreferenceFileName}.{Guid.NewGuid():N}.tmp");
-
-        fileSystem.CreateDirectory(directoryPath);
-
-        try
-        {
-            var preference = new DatabaseSelectionPreference(1, databasePath);
-            fileSystem.WriteAllText(
-                temporaryPath,
-                JsonSerializer.Serialize(preference, SerializerOptions));
-            fileSystem.ReplaceAtomically(temporaryPath, preferencePath);
-        }
-        finally
-        {
-            DeletePreferenceSilently(temporaryPath);
-        }
-    }
-
-    private void DeletePreferenceSilently(string preferencePath)
-    {
-        try
-        {
-            fileSystem.DeleteFile(preferencePath);
-        }
-        catch (Exception exception) when (IsInvalidPreference(exception))
-        {
-        }
-    }
-
     private static bool IsMissingPreference(Exception exception) =>
         exception is FileNotFoundException or DirectoryNotFoundException;
 
@@ -183,16 +118,75 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
             or ArgumentException
             or NotSupportedException;
 
-    private sealed record DatabaseSelectionPreference(int Version, string DatabasePath);
-
-    private sealed class LocalAppDataPreferencePath : IDatabaseSelectionPreferenceStorePath
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    private string? LoadCore()
     {
-        public string PreferencePath =>
-            Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Gamebook",
-                PreferenceFileName);
+        var preferencePath = path.PreferencePath;
+
+        try
+        {
+            var preference = JsonSerializer.Deserialize<DatabaseSelectionPreference>(
+                fileSystem.ReadAllText(preferencePath),
+                SerializerOptions);
+
+            if (preference is
+                {
+                    Version: 1,
+                    DatabasePath: { Length: > 0 } databasePath
+                } && IsSupportedDatabasePath(databasePath))
+            {
+                return databasePath;
+            }
+        }
+        catch (Exception exception) when (IsMissingPreference(exception))
+        {
+            return null;
+        }
+        catch (Exception exception) when (IsInvalidPreference(exception))
+        {
+        }
+
+        DeletePreferenceSilently(preferencePath);
+        return null;
     }
+
+    private void SaveCore(string databasePath)
+    {
+        var preferencePath = path.PreferencePath;
+        var directoryPath = Path.GetDirectoryName(preferencePath)
+                            ?? throw new InvalidOperationException("The preference path must have a parent directory.");
+        var temporaryPath = Path.Combine(
+            directoryPath,
+            $".{PreferenceFileName}.{Guid.NewGuid():N}.tmp");
+
+        fileSystem.CreateDirectory(directoryPath);
+
+        try
+        {
+            var preference = new DatabaseSelectionPreference(1, databasePath);
+            fileSystem.WriteAllText(
+                temporaryPath,
+                JsonSerializer.Serialize(preference, SerializerOptions));
+            fileSystem.ReplaceAtomically(temporaryPath, preferencePath);
+        }
+        finally
+        {
+            DeletePreferenceSilently(temporaryPath);
+        }
+    }
+
+    private void DeletePreferenceSilently(string preferencePath)
+    {
+        try
+        {
+            fileSystem.DeleteFile(preferencePath);
+        }
+        catch (Exception exception) when (IsInvalidPreference(exception))
+        {
+        }
+    }
+
+    private sealed record DatabaseSelectionPreference(int Version, string DatabasePath);
 
     internal sealed class PerUserNamedMutex : IDatabaseSelectionPreferenceStoreExclusiveAccess
     {
@@ -208,6 +202,15 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
 
             using var mutex = new Mutex(false, GetNonWindowsMutexName());
             ExecuteWithMutex(mutex, action);
+        }
+
+        internal static string GetMutexName(string userSid)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(userSid);
+            var userHash = Convert.ToHexString(
+                SHA256.HashData(Encoding.UTF8.GetBytes(userSid)));
+
+            return $@"Global\Gamebook.DatabaseSelectionPreferenceStore.v1.{userHash}";
         }
 
         [SupportedOSPlatform("windows")]
@@ -262,15 +265,6 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
             }
         }
 
-        internal static string GetMutexName(string userSid)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(userSid);
-            var userHash = Convert.ToHexString(
-                SHA256.HashData(Encoding.UTF8.GetBytes(userSid)));
-
-            return $@"Global\Gamebook.DatabaseSelectionPreferenceStore.v1.{userHash}";
-        }
-
         private static string GetNonWindowsMutexName()
         {
             var userHash = Convert.ToHexString(
@@ -279,49 +273,13 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
             return $"Gamebook.DatabaseSelectionPreferenceStore.v1.{userHash}";
         }
     }
-}
 
-internal interface IDatabaseSelectionPreferenceStorePath
-{
-    string PreferencePath { get; }
-}
-
-internal interface IDatabaseSelectionPreferenceStoreExclusiveAccess
-{
-    void Execute(Action action);
-}
-
-internal interface IDatabaseSelectionPreferenceStoreFileSystem
-{
-    string ReadAllText(string path);
-
-    void CreateDirectory(string path);
-
-    void WriteAllText(string path, string contents);
-
-    void ReplaceAtomically(string temporaryPath, string destinationPath);
-
-    void DeleteFile(string path);
-}
-
-internal sealed class PhysicalPreferenceFileSystem : IDatabaseSelectionPreferenceStoreFileSystem
-{
-    public string ReadAllText(string path) => File.ReadAllText(path);
-
-    public void CreateDirectory(string path) => Directory.CreateDirectory(path);
-
-    public void WriteAllText(string path, string contents) => File.WriteAllText(path, contents);
-
-    public void ReplaceAtomically(string temporaryPath, string destinationPath)
+    private sealed class LocalAppDataPreferencePath : IDatabaseSelectionPreferenceStorePath
     {
-        if (File.Exists(destinationPath))
-        {
-            File.Replace(temporaryPath, destinationPath, destinationBackupFileName: null);
-            return;
-        }
-
-        File.Move(temporaryPath, destinationPath);
+        public string PreferencePath =>
+            Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Gamebook",
+                PreferenceFileName);
     }
-
-    public void DeleteFile(string path) => File.Delete(path);
 }

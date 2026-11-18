@@ -1,0 +1,28 @@
+{
+  "branch": "feat/button-placement",
+  "sourceState": "Uncommitted; pre-existing staged and unstaged changes preserved",
+  "sdk": "11.0.100-rc.3.26522.148",
+  "targetFramework": "net10.0",
+  "buildCommand": "dotnet build Gamebook.slnx --no-restore --verbosity quiet --disable-build-servers",
+  "buildExitCode": 0,
+  "existingBuildWarnings": [
+    "DatabaseFilePickerTests.cs CS8604 at lines 82 and 96"
+  ],
+  "testCommand": "pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1",
+  "testExitCode": 0,
+  "resultsDirectory": "C:/Users/Asus/AppData/Local/Temp/gamebook-tests-73167e67f4504270aa050bcd4b55aa91",
+  "passed": 575,
+  "failed": 0,
+  "skipped": 0,
+  "projects": {
+    "Application": 60,
+    "Desktop": 350,
+    "Domain": 74,
+    "Infrastructure": 91
+  },
+  "privateMemoryLimitMB": 512,
+  "timeoutSeconds": 180,
+  "nativeEvidence": "evidence.json",
+  "nativePeakPrivateMemoryMB": 211,
+  "review": "Fresh read-only review: material findings addressed; no remaining material findings"
+}

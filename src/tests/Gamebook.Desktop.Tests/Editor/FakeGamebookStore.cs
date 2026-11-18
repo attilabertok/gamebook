@@ -212,7 +212,7 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
             var paragraphs = entry.Paragraphs
                 .Select(paragraph =>
                 {
-                    var (text, renamed) = SpeakerTagParser.Rename(paragraph.Text, from.Value, to.Value);
+                    var (text, renamed) = new CharacterReferenceRename(from, to).Apply(paragraph.Text);
                     count += renamed;
                     return new Paragraph(text);
                 })

@@ -1,33 +1,5 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d"
-        d:DesignWidth="420"
-        d:DesignHeight="180"
-        x:Class="Gamebook.Editor.Views.ConfirmationDialog"
-        x:CompileBindings="False"
-        Width="420"
-        Height="180"
-        CanResize="False"
-        WindowStartupLocation="CenterOwner">
-    <Grid Margin="16"
-          RowDefinitions="*,Auto"
-          RowSpacing="16">
-        <TextBlock Text="{Binding Message}"
-                   TextWrapping="Wrap" />
-        <StackPanel Grid.Row="1"
-                    Orientation="Horizontal"
-                    HorizontalAlignment="Right"
-                    Spacing="8">
-            <Button Content="Cancel"
-                    IsCancel="True"
-                    MinWidth="96"
-                    Click="CancelButton_Click" />
-            <Button Content="{Binding ConfirmationText}"
-                    IsDefault="True"
-                    MinWidth="96"
-                    Click="ConfirmButton_Click" />
-        </StackPanel>
-    </Grid>
-</Window>
+<dialogs:ConfirmationDialog xmlns="https://github.com/avaloniaui"
+                            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                            xmlns:dialogs="clr-namespace:Gamebook.UI.Dialogs;assembly=Gamebook.UI"
+                            x:Class="Gamebook.Editor.Views.ConfirmationDialog"
+                            SizeToContent="WidthAndHeight" />

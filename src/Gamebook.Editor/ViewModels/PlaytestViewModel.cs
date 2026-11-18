@@ -1,0 +1,73 @@
+using System.Collections.Immutable;
+using System.ComponentModel;
+using Gamebook.Application;
+using Gamebook.Domain;
+using Gamebook.Domain.Ids;
+using Gamebook.Domain.Messages;
+using Gamebook.Editor.Services;
+using Gamebook.UI;
+
+namespace Gamebook.Editor.ViewModels;
+
+public sealed class PlaytestViewModel : INotifyPropertyChanged
+{
+    private readonly SavedStoryEntrySource source;
+    private readonly ReaderController controller;
+    private readonly CharacterPalette palette;
+
+    public PlaytestViewModel(IEnumerable<Entry> entries, CharacterPalette? palette = null)
+    {
+        source = new SavedStoryEntrySource(entries);
+        controller = new ReaderController(source);
+        this.palette = palette ?? CharacterPalette.Empty;
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public CharacterPalette Palette => palette;
+
+    public EntryId? CurrentEntryId => controller.State.Current.Trail.IsEmpty ? null : controller.State.Current.Trail[^1].Id;
+
+    public string CurrentLocation => CurrentEntryId?.FormatForDisplay() ?? "No entry loaded";
+
+    public bool CanGoBack => !controller.State.Back.IsEmpty;
+
+    public bool CanGoForward => !controller.State.Forward.IsEmpty;
+
+    public string ErrorMessage { get; private set; } = string.Empty;
+
+    public ImmutableArray<PreviewChoice> Choices => [.. controller.State.Current.CurrentChoices.Select(choice => new PreviewChoice(choice.Text, choice.Target))];
+
+    public ImmutableArray<ImmutableArray<PreviewLine>> Story =>
+        [.. controller.State.Current.Story.Select(item => item.Lines.Select(line => new PreviewLine(line.Speaker, line.Text, palette.Resolve(line.Speaker))).ToImmutableArray())];
+
+    public Task<bool> StartAsync(EntryId id, CancellationToken ct) => LoadAsync(id, new StartReading(id), ct);
+
+    public Task<bool> FollowAsync(EntryId id, CancellationToken ct) => LoadAsync(id, new FollowEntry(id), ct);
+
+    public Task<bool> GoBackAsync(CancellationToken ct) => DispatchAsync(new GoBack(), ct);
+
+    public Task<bool> GoForwardAsync(CancellationToken ct) => DispatchAsync(new GoForward(), ct);
+
+    public Task<bool> RestartAsync(CancellationToken ct) => DispatchAsync(new Restart(), ct);
+
+    private Task<bool> LoadAsync(EntryId id, ReaderMessage message, CancellationToken ct)
+    {
+        if (!source.Contains(id))
+        {
+            ErrorMessage = $"Entry {id.FormatForDisplay()} is missing from this saved snapshot.";
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ErrorMessage)));
+            return Task.FromResult(false);
+        }
+
+        return DispatchAsync(message, ct);
+    }
+
+    private async Task<bool> DispatchAsync(ReaderMessage message, CancellationToken ct)
+    {
+        await controller.DispatchAsync(message, ct);
+        ErrorMessage = string.Empty;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+        return true;
+    }
+}

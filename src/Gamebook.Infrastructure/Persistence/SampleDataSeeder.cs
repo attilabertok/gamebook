@@ -143,7 +143,7 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
             Act = act,
             Chapter = chapter,
             Scene = scene,
-            Code = code
+            Code = code,
         };
 
     private static ParagraphEntity CreateParagraph(string code, int ordinal, string text) =>
@@ -154,7 +154,7 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
             Scene = "Scene 1",
             EntryCode = code,
             Ordinal = ordinal,
-            Text = text
+            Text = text,
         };
 
     private static ChoiceEntity CreateChoice(string sourceCode, int ordinal, string text, string targetCode) =>
@@ -169,6 +169,6 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
             TargetAct = "Act 1",
             TargetChapter = "Chapter 1",
             TargetScene = "Scene 1",
-            TargetEntryCode = targetCode
+            TargetEntryCode = targetCode,
         };
 }

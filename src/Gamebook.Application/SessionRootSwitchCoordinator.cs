@@ -58,7 +58,11 @@ public sealed class SessionRootSwitchCoordinator<TRoot>(TRoot activeRoot)
         }
         catch
         {
-            if (!candidateCreated) throw;
+            if (!candidateCreated)
+            {
+                throw;
+            }
+
             try
             {
                 await disposeCandidateAsync(candidate!);
@@ -75,5 +79,4 @@ public sealed class SessionRootSwitchCoordinator<TRoot>(TRoot activeRoot)
             switchGate.Release();
         }
     }
-
 }

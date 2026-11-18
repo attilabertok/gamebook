@@ -1,6 +1,7 @@
+using FluentAssertions;
 using Gamebook.UI;
 
-namespace Gamebook.UI.Tests;
+namespace Gamebook.Desktop.Tests;
 
 public sealed class WindowOperationLifetimeTests
 {
@@ -19,8 +20,8 @@ public sealed class WindowOperationLifetimeTests
         await operationStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
         await lifetime.ShutdownAsync();
 
-        Assert.True(lifetime.OperationCancellationToken.IsCancellationRequested);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation);
+        lifetime.OperationCancellationToken.IsCancellationRequested.Should().BeTrue();
+        await FluentActions.Awaiting(() => operation).Should().ThrowAsync<OperationCanceledException>();
     }
 
     [Fact]
@@ -52,11 +53,11 @@ public sealed class WindowOperationLifetimeTests
         var shutdown = lifetime.ShutdownAsync();
         await cleanupStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
 
-        Assert.False(shutdown.IsCompleted);
+        shutdown.IsCompleted.Should().BeFalse();
 
         releaseCleanup.TrySetResult();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation);
+        await FluentActions.Awaiting(() => operation).Should().ThrowAsync<OperationCanceledException>();
         await shutdown;
     }
 
@@ -75,8 +76,8 @@ public sealed class WindowOperationLifetimeTests
                 return Task.CompletedTask;
             });
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation);
-        Assert.False(operationRan);
+        await FluentActions.Awaiting(() => operation).Should().ThrowAsync<OperationCanceledException>();
+        operationRan.Should().BeFalse();
     }
 
     [Fact]
@@ -88,7 +89,7 @@ public sealed class WindowOperationLifetimeTests
 
         await Task.WhenAll(host.DisposeAsync().AsTask(), host.DisposeAsync().AsTask());
 
-        Assert.Equal(1, provider.AsyncDisposeCount);
+        provider.AsyncDisposeCount.Should().Be(1);
     }
 
     [Fact]
@@ -100,7 +101,7 @@ public sealed class WindowOperationLifetimeTests
 
         await host.DisposeAsync();
 
-        Assert.Equal(1, provider.DisposeCount);
+        provider.DisposeCount.Should().Be(1);
     }
 
     [Fact]
@@ -112,8 +113,8 @@ public sealed class WindowOperationLifetimeTests
 
         await host.DisposeAsync();
 
-        Assert.Equal(0, provider.DisposeCount);
-        Assert.Equal(1, provider.AsyncDisposeCount);
+        provider.DisposeCount.Should().Be(0);
+        provider.AsyncDisposeCount.Should().Be(1);
     }
 
     [Fact]
@@ -125,7 +126,7 @@ public sealed class WindowOperationLifetimeTests
 
         await host.DisposeAsync();
 
-        Assert.Equal(1, provider.AsyncDisposeCount);
+        provider.AsyncDisposeCount.Should().Be(1);
     }
 
     [Fact]
@@ -141,8 +142,8 @@ public sealed class WindowOperationLifetimeTests
 
         provider.ReleaseDisposal.TrySetResult();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => firstDispose);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => secondDispose);
+        await FluentActions.Awaiting(() => firstDispose).Should().ThrowExactlyAsync<InvalidOperationException>();
+        await FluentActions.Awaiting(() => secondDispose).Should().ThrowExactlyAsync<InvalidOperationException>();
     }
 
     private sealed class SynchronousDisposableProvider : IDisposable

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using FluentAssertions;
 using Gamebook.Application.Authoring;
 using Gamebook.Domain;
 
@@ -9,9 +10,9 @@ public sealed class EntryDraftParserTests
     [Fact]
     public void ParseParagraphs_EmptyInput_ReturnsNoParagraphs()
     {
-        var paragraphs = EntryDraftParser.ParseParagraphs("");
+        var paragraphs = EntryDraftParser.ParseParagraphs(string.Empty);
 
-        Assert.Empty(paragraphs);
+        paragraphs.Should().BeEmpty();
     }
 
     [Fact]
@@ -19,7 +20,7 @@ public sealed class EntryDraftParserTests
     {
         var paragraphs = EntryDraftParser.ParseParagraphs("You wake in a library.");
 
-        Assert.Equal(["You wake in a library."], ParagraphTexts(paragraphs));
+        ParagraphTexts(paragraphs).Should().Equal(["You wake in a library."]);
     }
 
     [Fact]
@@ -27,7 +28,7 @@ public sealed class EntryDraftParserTests
     {
         var paragraphs = EntryDraftParser.ParseParagraphs("First paragraph.\n\n \n\t\nSecond paragraph.");
 
-        Assert.Equal(["First paragraph.", "Second paragraph."], ParagraphTexts(paragraphs));
+        ParagraphTexts(paragraphs).Should().Equal(["First paragraph.", "Second paragraph."]);
     }
 
     [Fact]
@@ -35,9 +36,7 @@ public sealed class EntryDraftParserTests
     {
         var paragraphs = EntryDraftParser.ParseParagraphs("First line\nstill first paragraph\n\nSecond paragraph");
 
-        Assert.Equal(
-            ["First line\nstill first paragraph", "Second paragraph"],
-            ParagraphTexts(paragraphs));
+        ParagraphTexts(paragraphs).Should().Equal(["First line\nstill first paragraph", "Second paragraph"]);
     }
 
     [Fact]
@@ -45,9 +44,7 @@ public sealed class EntryDraftParserTests
     {
         var paragraphs = EntryDraftParser.ParseParagraphs("First line\r\nstill first paragraph\r\n\r\nSecond paragraph");
 
-        Assert.Equal(
-            ["First line\nstill first paragraph", "Second paragraph"],
-            ParagraphTexts(paragraphs));
+        ParagraphTexts(paragraphs).Should().Equal(["First line\nstill first paragraph", "Second paragraph"]);
     }
 
     [Fact]
@@ -55,7 +52,7 @@ public sealed class EntryDraftParserTests
     {
         var paragraphs = EntryDraftParser.ParseParagraphs("Árvíztűrő tükörfúrógép.\n\n魔法の本を開く。");
 
-        Assert.Equal(["Árvíztűrő tükörfúrógép.", "魔法の本を開く。"], ParagraphTexts(paragraphs));
+        ParagraphTexts(paragraphs).Should().Equal(["Árvíztűrő tükörfúrógép.", "魔法の本を開く。"]);
     }
 
     [Fact]
@@ -63,7 +60,7 @@ public sealed class EntryDraftParserTests
     {
         var paragraphs = EntryDraftParser.ParseParagraphs("\n \nFirst paragraph.\n\nSecond paragraph.\n\t\n");
 
-        Assert.Equal(["First paragraph.", "Second paragraph."], ParagraphTexts(paragraphs));
+        ParagraphTexts(paragraphs).Should().Equal(["First paragraph.", "Second paragraph."]);
     }
 
     [Fact]
@@ -74,8 +71,8 @@ public sealed class EntryDraftParserTests
         var formatted = EntryDraftParser.FormatParagraphs(parsed);
         var reparsed = EntryDraftParser.ParseParagraphs(formatted);
 
-        Assert.Equal("First line\nstill first paragraph\n\nSecond paragraph", formatted);
-        Assert.Equal(ParagraphTexts(parsed), ParagraphTexts(reparsed));
+        formatted.Should().Be("First line\nstill first paragraph\n\nSecond paragraph");
+        ParagraphTexts(reparsed).Should().Equal(ParagraphTexts(parsed));
     }
 
     private static string[] ParagraphTexts(ImmutableArray<Paragraph> paragraphs) =>

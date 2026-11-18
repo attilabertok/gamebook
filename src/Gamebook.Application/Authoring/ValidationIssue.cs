@@ -1,11 +1,8 @@
-namespace Gamebook.Application.Authoring;
+using System.Diagnostics.CodeAnalysis;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
 
-public enum ValidationSeverity
-{
-    Info,
-    Warning,
-    Error
-}
+namespace Gamebook.Application.Authoring;
 
 public sealed record ValidationIssue
 {
@@ -23,6 +20,8 @@ public sealed record ValidationIssue
 
     public ValidationSeverity Severity { get; init; }
 
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public string Code
     {
         get;
@@ -37,6 +36,8 @@ public sealed record ValidationIssue
         }
     } = null!;
 
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public string Message
     {
         get;
@@ -62,21 +63,6 @@ public sealed record ValidationIssue
             }
 
             field = value;
-        }
-    }
-}
-
-file static class ValidationIssueGuards
-{
-    public static void ValidateEntryId(EntryId entryId, string paramName)
-    {
-        try
-        {
-            _ = entryId.Act;
-        }
-        catch (InvalidOperationException exception)
-        {
-            throw new ArgumentException("EntryId must not be default.", paramName, exception);
         }
     }
 }

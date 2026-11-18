@@ -1,0 +1,43 @@
+﻿using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using GameBook.Common.Logging;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Gamebook.UI;
+
+public abstract partial class ViewModelBase<T> : INotifyPropertyChanged
+{
+    private ILogger<T> logger;
+
+    protected ViewModelBase(ILogger<T>? logger)
+    {
+        this.logger = logger ?? NullLogger<T>.Instance;
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    protected ILogger<T> Logger => logger;
+
+    protected void OnPropertyChanged([CallerMemberName] string? propertyName = null)
+    {
+        LogPropertyChangedPropertyName(propertyName);
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+    }
+
+    [LoggerMessage(LogLevel.Debug, "Property changed: {PropertyName}")]
+    protected partial void LogPropertyChangedPropertyName(string propertyName);
+
+    protected void LogValueChanged<TValue>(
+        string propertyName,
+        TValue? oldValue,
+        TValue? newValue,
+        Func<TValue?, string>? formatter = null)
+    {
+        formatter ??= (value) => value?.ToString() ?? LogValues.NullValue;
+        LogValueChanged(propertyName, formatter(oldValue), formatter(newValue));
+    }
+
+    [LoggerMessage(LogLevel.Debug, "Value changed: {PropertyName} from {OldValue} to {NewValue}")]
+    private partial void LogValueChanged(string propertyName, string? oldValue, string? newValue);
+}

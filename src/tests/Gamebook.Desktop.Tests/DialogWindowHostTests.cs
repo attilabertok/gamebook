@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
-using Gamebook.Desktop;
+using FluentAssertions;
 using Gamebook.UI;
 
 namespace Gamebook.Desktop.Tests;
@@ -21,7 +21,7 @@ public sealed class DialogWindowHostTests
 
         dialogCompletion.SetResult(true);
 
-        Assert.True(await confirmation);
+        (await confirmation).Should().BeTrue();
     }
 
     [Fact]
@@ -36,8 +36,8 @@ public sealed class DialogWindowHostTests
 
         dialogCompletion.SetException(new InvalidOperationException("Dialog failed."));
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => confirmation);
-        Assert.Equal("Dialog failed.", exception.Message);
+        var exception = (await FluentActions.Awaiting(() => confirmation).Should().ThrowExactlyAsync<InvalidOperationException>()).Which;
+        exception.Message.Should().Be("Dialog failed.");
     }
 
     [Fact]
@@ -53,8 +53,8 @@ public sealed class DialogWindowHostTests
 
         dialogCompletion.SetResult(false);
 
-        Assert.False(await confirmation);
-        Assert.Equal(0, closeRequests);
+        (await confirmation).Should().BeFalse();
+        closeRequests.Should().Be(0);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class DialogWindowHostTests
         dialogCompletion.SetResult(false);
         shutdown.Cancel();
 
-        Assert.False(await confirmation);
+        (await confirmation).Should().BeFalse();
     }
 
     [Fact]
@@ -90,8 +90,8 @@ public sealed class DialogWindowHostTests
         shutdown.Cancel();
         dialogCompletion.SetResult(false);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => confirmation);
-        Assert.Equal(1, closeRequests);
+        await FluentActions.Awaiting(() => confirmation).Should().ThrowAsync<OperationCanceledException>();
+        closeRequests.Should().Be(1);
     }
 
     [Fact]
@@ -112,8 +112,8 @@ public sealed class DialogWindowHostTests
 
         shutdown.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => confirmation);
-        Assert.Equal(1, closeRequests);
+        await FluentActions.Awaiting(() => confirmation).Should().ThrowAsync<OperationCanceledException>();
+        closeRequests.Should().Be(1);
     }
 
     [AvaloniaFact]
@@ -121,7 +121,7 @@ public sealed class DialogWindowHostTests
     {
         var uiThreadId = Environment.CurrentManagedThreadId;
         var owner = new Window();
-        var dialog = new Window();
+        var dialog = new Gamebook.UI.Dialogs.ConfirmationDialog();
         int? closedThreadId = null;
         dialog.Closed += (_, _) => closedThreadId = Environment.CurrentManagedThreadId;
         using var shutdown = new CancellationTokenSource();
@@ -129,19 +129,15 @@ public sealed class DialogWindowHostTests
         try
         {
             owner.Show();
-            var confirmation = DialogWindowHost.ShowConfirmationAsync(dialog, owner, static () => false, shutdown.Token);
+            var confirmation = new Gamebook.UI.Dialogs.DialogHost().ShowConfirmationAsync(dialog, owner, shutdown.Token);
             Dispatcher.UIThread.RunJobs();
 
-            Assert.True(dialog.IsVisible);
+            dialog.IsVisible.Should().BeTrue();
 
             await Task.Run(shutdown.Cancel);
 
-            Assert.True(dialog.IsVisible);
-
-            Dispatcher.UIThread.RunJobs();
-
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => confirmation);
-            Assert.Equal(uiThreadId, closedThreadId);
+            await FluentActions.Awaiting(() => confirmation).Should().ThrowAsync<OperationCanceledException>();
+            closedThreadId.Should().Be(uiThreadId);
         }
         finally
         {
@@ -179,17 +175,17 @@ public sealed class DialogWindowHostTests
 
         var shutdown = lifetime.ShutdownAsync();
 
-        Assert.NotNull(dialogOperation);
-        Assert.True(closeQueued.Task.IsCompleted);
-        Assert.False(closeExecuted.Task.IsCompleted);
-        Assert.False(dialogOperation.IsCompleted);
-        Assert.False(shutdown.IsCompleted);
+        dialogOperation.Should().NotBeNull();
+        closeQueued.Task.IsCompleted.Should().BeTrue();
+        closeExecuted.Task.IsCompleted.Should().BeFalse();
+        dialogOperation.IsCompleted.Should().BeFalse();
+        shutdown.IsCompleted.Should().BeFalse();
 
         Dispatcher.UIThread.RunJobs();
 
         await closeExecuted.Task.WaitAsync(TestContext.Current.CancellationToken);
         await shutdown.WaitAsync(TestContext.Current.CancellationToken);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => trackedOperation);
+        await FluentActions.Awaiting(() => trackedOperation).Should().ThrowAsync<OperationCanceledException>();
     }
 
     private static Task<bool> InvokeConfirmationAwaiter(

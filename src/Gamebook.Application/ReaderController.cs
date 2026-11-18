@@ -1,3 +1,7 @@
+using Gamebook.Domain.Effects;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Messages;
+
 namespace Gamebook.Application;
 
 public sealed class ReaderController(ReaderEffectRunner effectRunner)
@@ -63,7 +67,7 @@ public sealed class ReaderController(ReaderEffectRunner effectRunner)
 
     private async Task<bool> WaitForDispatchAsync(CancellationToken ct)
     {
-        if (dispatchLock.Wait(0))
+        if (dispatchLock.Wait(0, CancellationToken.None))
         {
             return false;
         }

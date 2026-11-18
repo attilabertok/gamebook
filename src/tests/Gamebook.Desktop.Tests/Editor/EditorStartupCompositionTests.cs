@@ -1,3 +1,4 @@
+using FluentAssertions;
 using Gamebook.Application;
 using Gamebook.Application.Authoring;
 using Gamebook.Editor;
@@ -22,31 +23,21 @@ public sealed class EditorStartupCompositionTests
         {
             using var serviceProvider = EditorComposition.CreateServiceProvider(baseDirectory);
 
-            Assert.True(Directory.Exists(Path.Combine(baseDirectory, "data")));
-            Assert.NotSame(
-                serviceProvider.GetRequiredService<IDbContextFactory<GamebookDbContext>>(),
-                serviceProvider.GetRequiredService<IDbContextFactory<GamebookDbContext>>());
-            Assert.NotSame(
-                serviceProvider.GetRequiredService<IGamebookStore>(),
-                serviceProvider.GetRequiredService<IGamebookStore>());
-            Assert.NotSame(
-                serviceProvider.GetRequiredService<IGamebookStartEntryStore>(),
-                serviceProvider.GetRequiredService<IGamebookStartEntryStore>());
-            Assert.NotSame(
-                serviceProvider.GetRequiredService<EditorAuthoringService>(),
-                serviceProvider.GetRequiredService<EditorAuthoringService>());
-            Assert.NotNull(serviceProvider.GetRequiredService<EntryEditorViewModel>());
-            Assert.NotNull(serviceProvider.GetRequiredService<MainWindowViewModel>());
-            Assert.NotNull(serviceProvider.GetRequiredService<EditorNavigationService>());
-            Assert.NotNull(serviceProvider.GetRequiredService<IDialogService>());
+            Directory.Exists(Path.Combine(baseDirectory, "data")).Should().BeTrue();
+            serviceProvider.GetRequiredService<IDbContextFactory<GamebookDbContext>>().Should().NotBeSameAs(serviceProvider.GetRequiredService<IDbContextFactory<GamebookDbContext>>());
+            serviceProvider.GetRequiredService<IGamebookStore>().Should().NotBeSameAs(serviceProvider.GetRequiredService<IGamebookStore>());
+            serviceProvider.GetRequiredService<IGamebookStartEntryStore>().Should().NotBeSameAs(serviceProvider.GetRequiredService<IGamebookStartEntryStore>());
+            serviceProvider.GetRequiredService<EditorAuthoringService>().Should().NotBeSameAs(serviceProvider.GetRequiredService<EditorAuthoringService>());
+            serviceProvider.GetRequiredService<EntryEditorViewModel>().Should().NotBeNull();
+            serviceProvider.GetRequiredService<MainWindowViewModel>().Should().NotBeNull();
+            serviceProvider.GetRequiredService<EditorNavigationService>().Should().NotBeNull();
+            serviceProvider.GetRequiredService<IDialogService>().Should().NotBeNull();
 
             using var context = serviceProvider
                 .GetRequiredService<IDbContextFactory<GamebookDbContext>>()
                 .CreateDbContext();
 
-            Assert.Equal(
-                Path.Combine(baseDirectory, "data", "gamebook.db"),
-                Path.GetFullPath(context.Database.GetDbConnection().DataSource));
+            Path.GetFullPath(context.Database.GetDbConnection().DataSource).Should().Be(Path.Combine(baseDirectory, "data", "gamebook.db"));
         }
         finally
         {
@@ -75,8 +66,8 @@ public sealed class EditorStartupCompositionTests
                 onSuccess: static result => result,
                 onFailure: error => throw new XunitException(error.ToString()));
 
-            Assert.NotEmpty(context.Database.GetAppliedMigrations());
-            Assert.Equal(6, loadedEntries.Length);
+            context.Database.GetAppliedMigrations().Should().NotBeEmpty();
+            loadedEntries.Length.Should().Be(6);
         }
         finally
         {
@@ -101,10 +92,10 @@ public sealed class EditorStartupCompositionTests
             },
             resolveMainWindow: static _ => "unused");
 
-        Assert.Null(startup.ServiceProvider);
-        Assert.Null(startup.ServiceProviderHost);
-        Assert.Equal("migration failed", startup.FailureMessage);
-        Assert.True(disposable!.IsDisposed);
+        startup.ServiceProvider.Should().BeNull();
+        startup.ServiceProviderHost.Should().BeNull();
+        startup.FailureMessage.Should().Be("migration failed");
+        disposable!.IsDisposed.Should().BeTrue();
     }
 
     [Fact]
@@ -124,10 +115,10 @@ public sealed class EditorStartupCompositionTests
             },
             resolveMainWindow: static _ => "unused");
 
-        Assert.Null(startup.ServiceProvider);
-        Assert.Null(startup.ServiceProviderHost);
-        Assert.Equal("migration failed", startup.FailureMessage);
-        Assert.True(disposable!.IsAsyncDisposed);
+        startup.ServiceProvider.Should().BeNull();
+        startup.ServiceProviderHost.Should().BeNull();
+        startup.FailureMessage.Should().Be("migration failed");
+        disposable!.IsAsyncDisposed.Should().BeTrue();
     }
 
     private static string CreateBaseDirectory() =>

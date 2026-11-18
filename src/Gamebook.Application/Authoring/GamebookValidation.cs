@@ -109,6 +109,18 @@ public static class GamebookValidation
     {
         var reported = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        foreach (var name in entry.Paragraphs.SelectMany(paragraph => CharacterMentionParser.Find(paragraph.Text)).Select(mention => mention.Name).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!knownSpeakers.Contains(name))
+            {
+                issues.Add(new ValidationIssue(
+                    ValidationSeverity.Warning,
+                    "unknown-character-mention",
+                    $"Entry {FormatEntryId(entry.Id)} mentions '{name}', which is not a defined character.",
+                    entry.Id));
+            }
+        }
+
         foreach (var speaker in entry.Paragraphs.SelectMany(paragraph => SpeakerTagParser.SpeakerNames(paragraph.Text)))
         {
             if (!knownSpeakers.Contains(speaker) && reported.Add(speaker))

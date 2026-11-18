@@ -1,0 +1,22 @@
+using Gamebook.Application.Authoring.Errors.Guards;
+using Gamebook.Domain.Ids;
+
+namespace Gamebook.Application.Authoring.Errors;
+
+public sealed record EntryDoesNotExist : EditorError
+{
+    public EntryDoesNotExist(EntryId id)
+    {
+        Id = id;
+    }
+
+    public EntryId Id
+    {
+        get;
+        init
+        {
+            EditorErrorGuards.ValidateEntryId(value, nameof(value));
+            field = value;
+        }
+    }
+}

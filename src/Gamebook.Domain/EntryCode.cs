@@ -1,6 +1,9 @@
+using System.Diagnostics.CodeAnalysis;
+using Gamebook.Domain.Foundation;
+
 namespace Gamebook.Domain;
 
-public readonly record struct EntryCode
+public readonly partial record struct EntryCode
 {
     public EntryCode(string value)
     {
@@ -9,12 +12,14 @@ public readonly record struct EntryCode
         IsInitialized = true;
     }
 
-    internal bool IsInitialized { get; }
-
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
+    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
     public string Value
     {
         get => IsInitialized
             ? field
-            : throw new InvalidOperationException("EntryCode must be constructed before use.");
+            : throw new InvalidOperationException(ErrorMessage.EntryCodeMustBeConstructedBeforeUse);
     } = null!;
+
+    internal bool IsInitialized { get; }
 }

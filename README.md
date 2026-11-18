@@ -20,6 +20,15 @@ dotnet build Gamebook.slnx
 dotnet test Gamebook.slnx
 ```
 
+For bounded local verification (PowerShell 7, 512 MB per owned process, 180 seconds):
+
+```powershell
+pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1
+pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1 -Target src/tests/Gamebook.Desktop.Tests -Filter FullyQualifiedName~ReaderViewport
+```
+
+The runner rejects filters that execute no tests. Shared UI responsibilities and reader UX evidence are described in [shared UI architecture](docs/shared-ui-architecture.md) and [reader validation](docs/reader-ux-validation.md).
+
 To validate that stale legacy project-local `bin` or `obj` sources cannot re-enter compilation:
 
 ```powershell
@@ -59,6 +68,26 @@ match case-insensitively). A speaker with no matching character is shown in the
 default text colour, and validation reports an unknown-speaker warning for it. The
 reader reloads the characters whenever reading starts or restarts, so editor changes
 appear after Home/restart.
+
+## Editor authoring workflow
+
+- Select an act, chapter, or scene in the entry tree to choose the location for new entries. The destination is shown above the tree; selecting a branch leaves the current draft open.
+- **New entry** reuses that location. **New chapter…** keeps the act; **New scene…** keeps the act and chapter. Choose existing names from the location suggestions or type new ones. New groups appear after their first entry is saved.
+- **Save and new entry** saves the draft and prepares another entry in the same location. Entry codes remain explicit; prose and choices are not copied.
+- Toolbar groups keep navigation, creation, saving and inspection together. Use **Entry actions → Delete entry** for deletion; very small windows let the command area scroll. Destructive prompts start on **Cancel**, while save prompts keep **Save** as the default.
+- The window title and footer identify the active database. The footer distinguishes unsaved changes, saving, and a successful save. Use `Ctrl+S` to save, `Ctrl+N` for a new entry, `Ctrl+O` to open a book, and `Alt+Left`/`Alt+Right` for entry history. Entry shortcuts apply in the Entries workspace.
+- Search entries by location, code, or prose. Filter for placeholders or entries in the latest validation report. A stale report is labelled and can be refreshed through **Validate book**.
+- **Preview entry** renders the current draft, including unsaved changes. Its **Edit target** actions explicitly leave preview and navigate through the draft guard. **Playtest from here** uses a saved snapshot and keeps story navigation inside the playtest window; **Edit this entry** returns to authoring. Playtesting does not change the configured start entry.
+- In a target picker, use **Select target** for a saved entry or **Create and use placeholder** below the new target fields. Both require explicit activation; pressing Enter while editing placeholder fields does not select an existing entry.
+- Validation checks saved content. A dirty draft offers **Save and validate**, **Validate saved version**, and **Cancel**. Empty reports explicitly say **No issues found**.
+
+### Inline character references and scene index
+
+In prose, type `@` and select a character with the keyboard or chooser. The stored reference is `@[Character Name]`, so names can contain spaces. `Enter`/`Tab` inserts a selected suggestion; `Escape` dismisses it. Use **Insert character reference (@)** to discover the feature. A plain `@` and ordinary email addresses remain text; `@@[Name]` displays a literal `@[Name]`.
+
+The reader and previews show the readable character name. Speaker tags (`[Name]:`) and inline references are indexed separately. In **Characters**, select a character to browse **Referenced in**, grouped by the full act/chapter/scene location, then choose **Open entry**. The index describes saved content and excludes unsaved entry edits. Use Refresh when it is marked stale.
+
+Renaming a character rewrites explicit speaker tags and inline references in one transaction; ordinary narration is unchanged. Deleting a character retains story text, with validation warnings for unresolved references. Choose a character colour from the **Named colour** dropdown (names and swatches), or enter a custom colour with hex, RGB, or the picker. Character colours have an explicit **Apply colour** / **Revert colour** workflow; leaving pending colour edits offers apply, discard, or cancel.
 
 ## Selecting a database for the current session
 

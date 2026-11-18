@@ -1,8 +1,10 @@
 using System.Collections.Immutable;
+using Gamebook.Domain.Guards;
+using Gamebook.Domain.Ids;
 
 namespace Gamebook.Domain;
 
-public sealed record Entry
+public sealed partial record Entry
 {
     public Entry(EntryId id, ImmutableArray<Paragraph> paragraphs, ImmutableArray<Choice> choices)
     {
@@ -52,7 +54,7 @@ public sealed record Entry
 
     public override int GetHashCode()
     {
-        var hash = new HashCode();
+        HashCode hash = default;
         hash.Add(Id);
 
         foreach (var paragraph in Paragraphs)
@@ -73,12 +75,12 @@ public sealed record Entry
     {
         if (items.IsDefault)
         {
-            throw new ArgumentException("Collection must not be default.", paramName);
+            throw new ArgumentException(ErrorMessage.CollectionMustNotBeDefault, paramName);
         }
 
         if (items.Any(item => item is null))
         {
-            throw new ArgumentException("Collection must not contain null items.", paramName);
+            throw new ArgumentException(ErrorMessage.CollectionMustNotContainNullItems, paramName);
         }
     }
 }

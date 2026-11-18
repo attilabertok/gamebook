@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using FluentAssertions;
 using Gamebook.Infrastructure.Persistence;
 
 namespace Gamebook.Infrastructure.Tests.Persistence;
@@ -25,7 +26,7 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
 
         var selection = store.Load();
 
-        Assert.Null(selection);
+        selection.Should().BeNull();
     }
 
     [Fact]
@@ -36,11 +37,11 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
 
         store.Save(expected);
 
-        Assert.Equal(expected, store.Load());
+        store.Load().Should().Be(expected);
         using var document = JsonDocument.Parse(File.ReadAllText(preferencePath));
-        Assert.Equal(1, document.RootElement.GetProperty("version").GetInt32());
-        Assert.Equal(expected, document.RootElement.GetProperty("databasePath").GetString());
-        Assert.Equal(2, document.RootElement.EnumerateObject().Count());
+        document.RootElement.GetProperty("version").GetInt32().Should().Be(1);
+        document.RootElement.GetProperty("databasePath").GetString().Should().Be(expected);
+        document.RootElement.EnumerateObject().Count().Should().Be(2);
     }
 
     [Fact]
@@ -48,7 +49,7 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
     {
         var store = CreateStore();
 
-        Assert.Throws<ArgumentException>(() => store.Save("story.db"));
+        FluentActions.Invoking(() => store.Save("story.db")).Should().ThrowExactly<ArgumentException>();
     }
 
     [Fact]
@@ -58,8 +59,8 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
         var store = CreateStore(files);
         var malformedPath = Path.Combine(preferenceDirectory, "story\0.db");
 
-        Assert.Throws<ArgumentException>(() => store.Save(malformedPath));
-        Assert.Empty(files.StoredPaths);
+        FluentActions.Invoking(() => store.Save(malformedPath)).Should().ThrowExactly<ArgumentException>();
+        files.StoredPaths.Should().BeEmpty();
     }
 
     [Theory]
@@ -72,7 +73,7 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
         var store = CreateStore();
         var invalidPath = Path.Combine(preferenceDirectory, fileName);
 
-        Assert.Throws<ArgumentException>(() => store.Save(invalidPath));
+        FluentActions.Invoking(() => store.Save(invalidPath)).Should().ThrowExactly<ArgumentException>();
     }
 
     [Fact]
@@ -83,7 +84,7 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
 
         store.Save(expected);
 
-        Assert.Equal(expected, store.Load());
+        store.Load().Should().Be(expected);
     }
 
     [Fact]
@@ -96,8 +97,8 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
         store.Save(first);
         store.Save(second);
 
-        Assert.Equal(second, store.Load());
-        Assert.Empty(Directory.GetFiles(preferenceDirectory, "*.tmp"));
+        store.Load().Should().Be(second);
+        Directory.GetFiles(preferenceDirectory, "*.tmp").Should().BeEmpty();
     }
 
     [Fact]
@@ -109,8 +110,8 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
 
         var selection = store.Load();
 
-        Assert.Null(selection);
-        Assert.False(File.Exists(preferencePath));
+        selection.Should().BeNull();
+        File.Exists(preferencePath).Should().BeFalse();
     }
 
     [Theory]
@@ -129,8 +130,8 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
 
         var selection = store.Load();
 
-        Assert.Null(selection);
-        Assert.False(File.Exists(preferencePath));
+        selection.Should().BeNull();
+        File.Exists(preferencePath).Should().BeFalse();
     }
 
     [Fact]
@@ -141,8 +142,8 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
 
         var selection = store.Load();
 
-        Assert.Null(selection);
-        Assert.Equal(1, files.DeleteAttempts);
+        selection.Should().BeNull();
+        files.DeleteAttempts.Should().Be(1);
     }
 
     [Fact]
@@ -150,7 +151,7 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
     {
         var store = CreateStore(access: new TimingOutExclusiveAccess());
 
-        Assert.Null(store.Load());
+        store.Load().Should().BeNull();
     }
 
     [Fact]
@@ -164,13 +165,9 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
         store.Save(first);
         store.Save(second);
 
-        Assert.Equal(2, files.AtomicReplacementCount);
-        Assert.All(
-            files.TemporaryPaths,
-            temporaryPath => Assert.Equal(
-                preferenceDirectory,
-                Path.GetDirectoryName(temporaryPath)));
-        Assert.Equal(second, store.Load());
+        files.AtomicReplacementCount.Should().Be(2);
+        files.TemporaryPaths.Should().AllSatisfy(temporaryPath => Path.GetDirectoryName(temporaryPath).Should().Be(preferenceDirectory));
+        store.Load().Should().Be(second);
     }
 
     [Fact]
@@ -183,10 +180,10 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
         store.Save(existing);
         files.FailNextAtomicReplacement = true;
 
-        Assert.Throws<IOException>(() => store.Save(replacement));
+        FluentActions.Invoking(() => store.Save(replacement)).Should().ThrowExactly<IOException>();
 
-        Assert.Equal(existing, store.Load());
-        Assert.Empty(files.StagingPaths);
+        store.Load().Should().Be(existing);
+        files.StagingPaths.Should().BeEmpty();
     }
 
     [Fact]
@@ -212,8 +209,8 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
         start.Set();
         await Task.WhenAll(writes);
 
-        Assert.Equal(1, access.MaximumConcurrentExecutions);
-        Assert.Contains(store.Load(), paths);
+        access.MaximumConcurrentExecutions.Should().Be(1);
+        paths.Should().Contain(store.Load());
     }
 
     [Fact]
@@ -226,10 +223,10 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
         var otherUserName = DatabaseSelectionPreferenceStore.PerUserNamedMutex.GetMutexName(
             "S-1-5-21-500-600-700-800");
 
-        Assert.StartsWith(@"Global\Gamebook.DatabaseSelectionPreferenceStore.v1.", firstUserName);
-        Assert.Equal(firstUserName, sameUserName);
-        Assert.NotEqual(firstUserName, otherUserName);
-        Assert.DoesNotContain("S-1-5-21-100-200-300-400", firstUserName, StringComparison.Ordinal);
+        firstUserName.Should().StartWith(@"Global\Gamebook.DatabaseSelectionPreferenceStore.v1.");
+        sameUserName.Should().Be(firstUserName);
+        otherUserName.Should().NotBe(firstUserName);
+        firstUserName.Should().NotContain("S-1-5-21-100-200-300-400");
     }
 
     [Fact]
@@ -237,13 +234,12 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
     {
         var exclusiveAccess = CreateProductionMutex();
 
-        Assert.Throws<InvalidOperationException>(
-            () => exclusiveAccess.Execute(() => throw new InvalidOperationException("expected")));
+        FluentActions.Invoking(() => exclusiveAccess.Execute(() => throw new InvalidOperationException("expected"))).Should().ThrowExactly<InvalidOperationException>();
 
         var executed = false;
         exclusiveAccess.Execute(() => executed = true);
 
-        Assert.True(executed);
+        executed.Should().BeTrue();
     }
 
     [Fact]
@@ -256,7 +252,7 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
         firstMutex.Execute(
             () => secondMutex.Execute(() => secondActionExecuted = true));
 
-        Assert.True(secondActionExecuted);
+        secondActionExecuted.Should().BeTrue();
     }
 
     [Fact]
@@ -280,10 +276,9 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
                 }),
             TestContext.Current.CancellationToken);
 
-        Assert.True(
-            firstActionStarted.Wait(
+        firstActionStarted.Wait(
                 TimeSpan.FromSeconds(5),
-                TestContext.Current.CancellationToken));
+                TestContext.Current.CancellationToken).Should().BeTrue();
 
         try
         {
@@ -295,16 +290,16 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
             var completedTask = await Task.WhenAny(
                 timedExecution,
                 Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
-            Assert.Same(timedExecution, completedTask);
-            Assert.IsType<TimeoutException>(await timedExecution);
-            Assert.False(secondActionExecuted);
+            completedTask.Should().BeSameAs(timedExecution);
+            (await timedExecution).Should().BeOfType<TimeoutException>();
+            secondActionExecuted.Should().BeFalse();
 
             releaseFirstAction.Set();
             await firstExecution;
 
             secondMutex.Execute(() => secondActionExecuted = true);
 
-            Assert.True(secondActionExecuted);
+            secondActionExecuted.Should().BeTrue();
         }
         finally
         {
@@ -328,11 +323,11 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
 
         using (File.Open(preferencePath, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            Assert.Throws<IOException>(() => store.Save(replacement));
+            FluentActions.Invoking(() => store.Save(replacement)).Should().ThrowExactly<IOException>();
         }
 
-        Assert.Equal(existing, store.Load());
-        Assert.Empty(Directory.GetFiles(preferenceDirectory, "*.tmp"));
+        store.Load().Should().Be(existing);
+        Directory.GetFiles(preferenceDirectory, "*.tmp").Should().BeEmpty();
     }
 
     public void Dispose()
@@ -343,6 +338,9 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
         }
     }
 
+    private static IDatabaseSelectionPreferenceStoreExclusiveAccess CreateProductionMutex()
+        => new DatabaseSelectionPreferenceStore.PerUserNamedMutex();
+
     private DatabaseSelectionPreferenceStore CreateStore(
         IDatabaseSelectionPreferenceStoreFileSystem? files = null,
         IDatabaseSelectionPreferenceStoreExclusiveAccess? access = null) =>
@@ -350,9 +348,6 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
             new FixedPreferencePath(preferencePath),
             access ?? new TrackingExclusiveAccess(),
             files ?? new PhysicalPreferenceFileSystem());
-
-    private static IDatabaseSelectionPreferenceStoreExclusiveAccess CreateProductionMutex()
-        => new DatabaseSelectionPreferenceStore.PerUserNamedMutex();
 
     private sealed class FixedPreferencePath(string preferencePath) : IDatabaseSelectionPreferenceStorePath
     {
@@ -407,7 +402,7 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
 
         public void DeleteFile(string path)
         {
-            Assert.Equal(preferencePath, path);
+            path.Should().Be(preferencePath);
             DeleteAttempts++;
         }
     }

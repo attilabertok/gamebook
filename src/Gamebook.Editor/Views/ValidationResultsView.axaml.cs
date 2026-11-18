@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using Gamebook.Domain;
+using Gamebook.Domain.Ids;
 using Gamebook.Editor.ViewModels;
 
 namespace Gamebook.Editor.Views;

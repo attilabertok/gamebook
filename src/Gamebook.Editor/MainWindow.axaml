@@ -4,37 +4,96 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="using:Gamebook.Editor.ViewModels"
         xmlns:views="using:Gamebook.Editor.Views"
+        xmlns:icons="using:Gamebook.UI.Icons"
         mc:Ignorable="d" d:DesignWidth="960" d:DesignHeight="720"
         x:Class="Gamebook.Editor.MainWindow"
         x:CompileBindings="False"
-        Title="Gamebook Editor">
+        SizeToContent="WidthAndHeight"
+        Title="{Binding WindowTitle}">
+    <Window.Resources>
+        <views:CommandAreaHeightConverter x:Key="CommandAreaHeight" />
+    </Window.Resources>
     <DockPanel Margin="16"
                IsEnabled="{Binding EntryEditor.IsEditingEnabled}">
-        <StackPanel DockPanel.Dock="Top"
-                    Orientation="Horizontal"
-                    Spacing="8"
-                    Margin="0,0,0,16">
-            <Button Content="Back" Click="BackButton_Click" />
-            <Button Content="Forward" Click="ForwardButton_Click" />
-            <Button Content="New" Click="NewButton_Click" />
-            <Button Content="Save" Click="SaveButton_Click" />
-            <Button Content="Delete"
-                    IsEnabled="{Binding EntryEditor.IsExistingEntry}"
-                    Click="DeleteButton_Click" />
-            <Button Content="Preview" Click="PreviewButton_Click" />
-            <Button Content="Validate Gamebook" Click="ValidateGamebookButton_Click" />
-            <Button Content="Open…" Click="OpenDatabaseButton_Click" />
-            <Button Content="New Database…" Click="NewDatabaseButton_Click" />
-        </StackPanel>
+        <Menu DockPanel.Dock="Top">
+            <MenuItem Header="_File">
+                <MenuItem Header="Open book…" InputGesture="Ctrl+O" Click="OpenDatabaseButton_Click" />
+                <MenuItem Header="New book…" Click="NewDatabaseButton_Click" />
+            </MenuItem>
+            <MenuItem Header="Validate book" Click="ValidateGamebookButton_Click" />
+        </Menu>
 
-        <TabControl>
+        <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0">
+            <SelectableTextBlock Text="{Binding DatabasePath}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DatabasePath}" />
+            <TextBlock Text="{Binding SaveStatusText}" />
+        </StackPanel>
+        <TabControl x:Name="WorkspaceTabs" SelectedIndex="0" SelectionChanged="WorkspaceTabs_SelectionChanged">
             <TabItem Header="Entries">
-                <Grid ColumnDefinitions="260,*" ColumnSpacing="16" Margin="0,12,0,0">
-                    <StackPanel Grid.Column="0" Spacing="8">
+                <Grid x:Name="EntriesWorkspace" RowDefinitions="Auto,*" ColumnDefinitions="*,Auto,3*" ColumnSpacing="8" Margin="0,12,0,0">
+                    <ScrollViewer x:Name="EntryCommandViewport" Grid.ColumnSpan="3" Margin="0,0,0,12"
+                                  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                  MaxHeight="{Binding #EntriesWorkspace.Bounds.Height, Converter={StaticResource CommandAreaHeight}}">
+                    <WrapPanel x:Name="EntryToolbar" ItemSpacing="16" LineSpacing="8">
+                        <WrapPanel x:Name="EntryHistoryCommands" ItemSpacing="8" LineSpacing="8">
+                            <Button AutomationProperties.Name="Back" IsEnabled="{Binding Navigation.CanGoBack}" Click="BackButton_Click" ToolTip.Tip="Back (Alt+Left)">
+                                <icons:SymbolIcon Symbol="Back" />
+                            </Button>
+                            <Button AutomationProperties.Name="Forward" IsEnabled="{Binding Navigation.CanGoForward}" Click="ForwardButton_Click" ToolTip.Tip="Forward (Alt+Right)">
+                                <icons:SymbolIcon Symbol="Forward" />
+                            </Button>
+                            </WrapPanel>
+                        <WrapPanel x:Name="EntryCreationCommands" ItemSpacing="8" LineSpacing="8">
+                            <Button AutomationProperties.Name="New entry" Click="NewButton_Click" ToolTip.Tip="New entry (Ctrl+N)">
+                                <icons:IconLabel Symbol="NewEntry" Label="New entry" />
+                            </Button>
+                            <Button Content="New chapter…" Click="NewChapterButton_Click" />
+                            <Button Content="New scene…" Click="NewSceneButton_Click" />
+                            </WrapPanel>
+                        <WrapPanel x:Name="EntrySaveCommands" ItemSpacing="8" LineSpacing="8">
+                            <Button x:Name="SaveEntryButton" AutomationProperties.Name="Save entry" IsEnabled="{Binding CanSave}" Click="SaveButton_Click" ToolTip.Tip="Save entry (Ctrl+S)">
+                                <icons:IconLabel Symbol="Save" Label="Save entry" />
+                            </Button>
+                            <Button x:Name="SaveAndNewEntryButton" Content="Save and new entry" IsEnabled="{Binding CanSave}" Click="SaveAndNewButton_Click" />
+                            </WrapPanel>
+                        <WrapPanel x:Name="EntryInspectionCommands" ItemSpacing="8" LineSpacing="8">
+                            <Button AutomationProperties.Name="Preview entry" Click="PreviewButton_Click" ToolTip.Tip="Preview entry">
+                                <icons:IconLabel Symbol="Preview" Label="Preview entry" />
+                            </Button>
+                            <Button AutomationProperties.Name="Playtest from here" Click="PlaytestButton_Click" ToolTip.Tip="Playtest from here">
+                                <icons:IconLabel Symbol="Play" Label="Playtest from here" />
+                            </Button>
+                            </WrapPanel>
+                        <Button x:Name="EntryActionsButton" Content="Entry actions" AutomationProperties.Name="Entry actions" ToolTip.Tip="More actions for the current entry">
+                            <Button.Flyout>
+                                <MenuFlyout>
+                                    <MenuItem x:Name="DeleteEntryMenuItem" Header="Delete entry" AutomationProperties.Name="Delete entry" IsEnabled="{Binding EntryEditor.IsExistingEntry}" Click="DeleteButton_Click" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                    </WrapPanel>
+                    </ScrollViewer>
+                    <DockPanel Grid.Row="1" Grid.Column="0">
+                        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
                         <TextBlock Text="Entries" FontWeight="SemiBold" />
+                        <TextBox Text="{Binding SearchText}" PlaceholderText="Search entries or prose…" AutomationProperties.Name="Search entries or prose" />
+                        <ComboBox ItemsSource="{Binding EntryFilters}" SelectedItem="{Binding SelectedEntryFilter}" HorizontalAlignment="Stretch" AutomationProperties.Name="Entry filter">
+                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Text="{Binding ValidationStatus}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding CreationDestination}" TextWrapping="Wrap" />
+                        </StackPanel>
                         <TreeView x:Name="EntryTree"
+                                  AutomationProperties.Name="Story entries"
+                                  IsVisible="{Binding !IsSearching}"
                                   ItemsSource="{Binding Acts}"
                                   SelectionChanged="EntryTree_SelectionChanged">
+                            <TreeView.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="New entry here" Click="NewButton_Click" />
+                                    <MenuItem Header="New scene…" Click="NewSceneButton_Click" />
+                                    <MenuItem Header="New chapter…" Click="NewChapterButton_Click" />
+                                </ContextMenu>
+                            </TreeView.ContextMenu>
                             <TreeView.DataTemplates>
                                 <TreeDataTemplate DataType="vm:EntryTreeNodeViewModel"
                                                   ItemsSource="{Binding Children}">
@@ -45,10 +104,22 @@
                                 </TreeDataTemplate>
                             </TreeView.DataTemplates>
                         </TreeView>
-                    </StackPanel>
+                        <ListBox x:Name="SearchResultsList" AutomationProperties.Name="Matching entries" ItemsSource="{Binding SearchResults}" IsVisible="{Binding IsSearching}" SelectionChanged="SearchResults_SelectionChanged">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Spacing="4" Margin="0,4">
+                                        <TextBlock Text="{Binding Identity}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Excerpt}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                    <GridSplitter Grid.Row="1" Grid.Column="1" Width="6" ResizeDirection="Columns" />
 
                     <views:EntryEditorView x:Name="EntryEditor"
-                                           Grid.Column="1"
+                                           Grid.Row="1"
+                                           Grid.Column="2"
                                            DataContext="{Binding EntryEditor}" />
                 </Grid>
             </TabItem>

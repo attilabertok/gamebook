@@ -1,23 +1,28 @@
+using System.ComponentModel;
 using Avalonia.Controls;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
 using Gamebook.Editor.ViewModels;
-using Gamebook.Domain;
 
 namespace Gamebook.Editor.Services;
 
 public sealed class EditorNavigationService(
     EntryEditorViewModel entryEditor,
-    IEditorDraftConfirmationService draftConfirmationService)
+    IEditorDraftConfirmationService draftConfirmationService) : INotifyPropertyChanged
 {
     private readonly EntryEditorViewModel entryEditor =
         entryEditor ?? throw new ArgumentNullException(nameof(entryEditor));
+
     private readonly IEditorDraftConfirmationService draftConfirmationService =
         draftConfirmationService ?? throw new ArgumentNullException(nameof(draftConfirmationService));
-    private readonly List<EntryId> history = [];
-    private int historyIndex = -1;
 
-    public bool CanGoBack => historyIndex > 0;
+    private EditorHistory history = EditorHistory.Empty;
 
-    public bool CanGoForward => historyIndex >= 0 && historyIndex < history.Count - 1;
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public bool CanGoBack => history.CanGoBack;
+
+    public bool CanGoForward => history.CanGoForward;
 
     public async Task<bool> NavigateToAsync(
         EntryId id,
@@ -33,15 +38,22 @@ public sealed class EditorNavigationService(
             return true;
         }
 
+        var source = Option<EntryId>.None();
+        Task<bool> LoadTargetAsync()
+        {
+            source = entryEditor.CurrentEntryId is { } current ? Option<EntryId>.Some(current) : Option<EntryId>.None();
+            return loadEntryAsync(id, ct);
+        }
+
         var navigated = await ExecuteAfterDirtyDecisionAsync(
-            () => loadEntryAsync(id, ct),
+            LoadTargetAsync,
             saveAsync,
             owner,
             ct);
 
         if (navigated)
         {
-            RecordNavigation(id);
+            RecordNavigation(source, id);
         }
 
         return navigated;
@@ -92,14 +104,14 @@ public sealed class EditorNavigationService(
         Func<CancellationToken, Task<bool>> saveAsync,
         Window? owner,
         CancellationToken ct) =>
-        NavigateHistoryAsync(historyIndex - 1, loadEntryAsync, saveAsync, owner, ct);
+        NavigateHistoryAsync(history.Position - 1, loadEntryAsync, saveAsync, owner, ct);
 
     public Task<bool> GoForwardAsync(
         Func<EntryId, CancellationToken, Task<bool>> loadEntryAsync,
         Func<CancellationToken, Task<bool>> saveAsync,
         Window? owner,
         CancellationToken ct) =>
-        NavigateHistoryAsync(historyIndex + 1, loadEntryAsync, saveAsync, owner, ct);
+        NavigateHistoryAsync(history.Position + 1, loadEntryAsync, saveAsync, owner, ct);
 
     private async Task<bool> NavigateHistoryAsync(
         int targetIndex,
@@ -110,20 +122,20 @@ public sealed class EditorNavigationService(
     {
         ArgumentNullException.ThrowIfNull(loadEntryAsync);
 
-        if (targetIndex < 0 || targetIndex >= history.Count)
+        if (targetIndex < 0 || targetIndex >= history.Entries.Length)
         {
             return false;
         }
 
         var navigated = await ExecuteAfterDirtyDecisionAsync(
-            () => loadEntryAsync(history[targetIndex], ct),
+            () => loadEntryAsync(history.Entries[targetIndex], ct),
             saveAsync,
             owner,
             ct);
 
         if (navigated)
         {
-            historyIndex = targetIndex;
+            SetHistory(history.At(targetIndex));
         }
 
         return navigated;
@@ -146,23 +158,25 @@ public sealed class EditorNavigationService(
             return await actionAsync();
         }
 
-        var decision = await draftConfirmationService.ConfirmUnsavedChangesAsync(owner, ct);
+        var description = entryEditor.CurrentEntryId is { } id ? id.Format() : "New entry";
+        var decision = await draftConfirmationService.ConfirmUnsavedChangesAsync(owner, description, ct);
         return decision switch
         {
             UnsavedChangesDecision.Save when await saveAsync(ct) => await actionAsync(),
             UnsavedChangesDecision.Discard => await actionAsync(),
-            _ => false
+            _ => false,
         };
     }
 
-    private void RecordNavigation(EntryId id)
+    private void RecordNavigation(Option<EntryId> source, EntryId target)
     {
-        if (CanGoForward)
-        {
-            history.RemoveRange(historyIndex + 1, history.Count - historyIndex - 1);
-        }
+        SetHistory(history.RecordTransition(source, target));
+    }
 
-        history.Add(id);
-        historyIndex = history.Count - 1;
+    private void SetHistory(EditorHistory value)
+    {
+        history = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanGoBack)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanGoForward)));
     }
 }
