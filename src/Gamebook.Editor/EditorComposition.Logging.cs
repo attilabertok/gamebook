@@ -1,0 +1,25 @@
+using Gamebook.Infrastructure.Logging;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace Gamebook.Editor;
+
+public static partial class EditorComposition
+{
+    private static void ConfigureLogging(IServiceCollection services, string databasePath) => ApplicationLogHost.RegisterBookLogging(services, databasePath);
+
+    private static void LogStartupCompleted() => StartupCompleted(ApplicationLogHost.CreateLogger("Gamebook.Editor.EditorComposition"));
+
+    private static void LogStartupFailure(Exception exception) => StartupFailed(ApplicationLogHost.CreateLogger("Gamebook.Editor.EditorComposition"), exception);
+
+    private static void LogStartupCleanupFailure(Exception exception) => StartupCleanupFailed(ApplicationLogHost.CreateLogger("Gamebook.Editor.EditorComposition"), exception);
+
+    [LoggerMessage(EventId = 1010, Level = LogLevel.Debug, Message = "Application services initialized")]
+    private static partial void StartupCompleted(ILogger logger);
+
+    [LoggerMessage(EventId = 1011, Level = LogLevel.Error, Message = "Application services could not initialize")]
+    private static partial void StartupFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 1012, Level = LogLevel.Warning, Message = "Application startup cleanup failed")]
+    private static partial void StartupCleanupFailed(ILogger logger, Exception exception);
+}

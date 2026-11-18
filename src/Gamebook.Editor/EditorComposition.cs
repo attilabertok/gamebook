@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Gamebook.Editor;
 
-public static class EditorComposition
+public static partial class EditorComposition
 {
     public static ServiceProvider CreateServiceProvider(string baseDirectory)
     {
@@ -29,6 +29,7 @@ public static class EditorComposition
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
 
         var services = new ServiceCollection();
+        ConfigureLogging(services, databasePath);
         services.AddSingleton(new EditorSessionContext(Path.GetFullPath(databasePath)));
         services.AddDbContextFactory<GamebookDbContext>(
             options => options.UseSqlite($"Data Source={databasePath}"),
@@ -97,6 +98,7 @@ public static class EditorComposition
             initializeDatabase(serviceProvider);
             var window = resolveMainWindow(serviceProvider);
             var windowLifetime = serviceProvider.GetRequiredService<IWindowOperationLifetime>();
+            LogStartupCompleted();
             return EditorStartupResult<TWindow>.Success(
                 serviceProvider,
                 new ServiceProviderHost(serviceProvider, windowLifetime),
@@ -104,12 +106,15 @@ public static class EditorComposition
         }
         catch (Exception exception)
         {
+            LogStartupFailure(exception);
             try
             {
                 serviceProvider?.DisposeAsync().AsTask().GetAwaiter().GetResult();
             }
-            catch
+            catch (Exception cleanupException)
             {
+                LogStartupCleanupFailure(cleanupException);
+
                 // Preserve the startup exception when cleanup also fails.
             }
 

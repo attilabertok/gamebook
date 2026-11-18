@@ -11,7 +11,6 @@ using Gamebook.UI;
 using Gamebook.UI.Dialogs;
 using Gamebook.UI.Operations;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamebook.Desktop;
 
@@ -24,7 +23,6 @@ public partial class MainWindow : Window
     private readonly UiOperationGuard uiOperationGuard;
     private readonly IWindowOperationLifetime windowOperationLifetime;
     private readonly GamebookDatabaseValidator databaseValidator;
-    private readonly ILoggerFactory loggerFactory;
     private readonly IWindowFactory windowFactory;
     private readonly IDialogHost dialogHost;
     private readonly ReaderActions actions;
@@ -71,7 +69,8 @@ public partial class MainWindow : Window
             new ReaderBookActions(
                 ct => ReaderBookActions.SelectAsync(new AvaloniaDatabaseFilePicker(StorageProvider), databaseValidator, ct),
                 ReplaceBookAsync,
-                windowOperationLifetime));
+                windowOperationLifetime),
+            CreateReaderActionsLogger());
         Commands = new ReaderCommands(actions);
 
         InitializeComponent();
@@ -91,7 +90,7 @@ public partial class MainWindow : Window
             dependencies.UiOperationGuard,
             dependencies.WindowOperationLifetime,
             dependencies.DatabaseValidator,
-            NullLoggerFactory.Instance)
+            CreateDesignTimeLoggerFactory())
     {
     }
 
@@ -152,8 +151,8 @@ public partial class MainWindow : Window
                 new DesignTimeEntrySource(),
                 new DesignTimeCharacterSource(),
                 new DesignTimeStartEntryStore(),
-                NullLoggerFactory.Instance,
-                new BusyStateCapabilityFactory(NullLoggerFactory.Instance),
+                CreateDesignTimeLoggerFactory(),
+                new BusyStateCapabilityFactory(CreateDesignTimeLoggerFactory()),
                 windowOperationLifetime),
             new RestartConfirmationService(),
             new UiOperationGuard(new ErrorDialogService()),

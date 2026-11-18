@@ -6,10 +6,11 @@ using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Gamebook.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Infrastructure.Persistence;
 
-public sealed class EfGamebookStartEntryStore(IDbContextFactory<GamebookDbContext> dbContextFactory) : IGamebookStartEntryStore
+public sealed partial class EfGamebookStartEntryStore(IDbContextFactory<GamebookDbContext> dbContextFactory, ILogger<EfGamebookStartEntryStore>? logger = null) : IGamebookStartEntryStore
 {
     private readonly IDbContextFactory<GamebookDbContext> dbContextFactory = dbContextFactory;
 
@@ -106,6 +107,6 @@ public sealed class EfGamebookStartEntryStore(IDbContextFactory<GamebookDbContex
                 new EntryCode(configuration.StartEntryCode)));
     }
 
-    private static Result<T, ReaderError> DatabaseFailure<T>(DbException exception) =>
+    private static Result<T, ReaderError> CreateDatabaseFailure<T>(DbException exception) =>
         Result<T, ReaderError>.Failure(new DatabaseFailure(exception.GetBaseException().Message));
 }

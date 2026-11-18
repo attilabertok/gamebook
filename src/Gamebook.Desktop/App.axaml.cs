@@ -2,7 +2,6 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Gamebook.UI;
-using Serilog;
 
 namespace Gamebook.Desktop;
 
@@ -24,21 +23,17 @@ public partial class App : Avalonia.Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var startup = DesktopComposition.CreateStartupResult(AppContext.BaseDirectory);
-            Dispatcher.UnhandledException += OnUnhandledUiException;
 
             if (startup.ServiceProviderHost is not null
                 && startup.Window is { } window)
             {
-                Log.Logger.Information("Gamebook reader started successfully.");
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 rootSwitcher = new SessionRootSwitchCoordinator<WindowRoot>(
                     ActivateWindow(window, startup.ServiceProviderHost, desktop));
+                LogWindowReady();
             }
             else
             {
-                Log.Logger.Fatal(
-                    "Gamebook reader failed to start: {FailureMessage}",
-                    startup.FailureMessage ?? ErrorMessage.TheReaderCouldNotStart);
                 desktop.MainWindow = DesktopComposition.CreateStartupFailureWindow(
                     startup.FailureMessage ?? ErrorMessage.TheReaderCouldNotStart);
             }
@@ -47,20 +42,13 @@ public partial class App : Avalonia.Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static void OnUnhandledUiException(object sender, DispatcherUnhandledExceptionEventArgs e)
-    {
-        Log.Logger.Fatal(
-            e.Exception,
-            "Unhandled exception on Avalonia UI thread");
-    }
-
     private static WindowRoot CreateCandidateRoot(string databasePath)
     {
         var startup = DesktopComposition.CreateOpenedDatabaseStartupResult(databasePath);
         if (startup.ServiceProviderHost is null || startup.Window is null)
         {
-            throw new InvalidOperationException(
-                startup.FailureMessage ?? ErrorMessage.TheSelectedDatabaseCouldNotBeOpened);
+            throw DescribeStartupFailure(new InvalidOperationException(
+                startup.FailureMessage ?? ErrorMessage.TheSelectedDatabaseCouldNotBeOpened));
         }
 
         return new WindowRoot(startup.Window, startup.ServiceProviderHost);
@@ -106,6 +94,7 @@ public partial class App : Avalonia.Application
             {
                 ActivateWindow(candidate.Window, candidate.ServiceProviderHost, desktop);
                 candidate.Window.Show();
+                LogBookActivated(databasePath);
                 return Task.CompletedTask;
             },
             DisposeCandidateRootAsync,
@@ -179,8 +168,9 @@ public partial class App : Avalonia.Application
                 await serviceProviderHost.DisposeAsync();
             }
         }
-        catch
+        catch (Exception exception)
         {
+            LogShutdownFailure(exception);
             exitCode = 1;
         }
         finally

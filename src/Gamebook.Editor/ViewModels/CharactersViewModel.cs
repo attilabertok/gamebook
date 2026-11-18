@@ -8,10 +8,11 @@ using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Editor.Services;
+using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Editor.ViewModels;
 
-public sealed class CharactersViewModel : INotifyPropertyChanged
+public sealed partial class CharactersViewModel : INotifyPropertyChanged
 {
     private readonly EditorAuthoringService authoringService;
     private readonly IDialogService dialogService;
@@ -27,10 +28,11 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
     private CharacterReferenceFilter selectedReferenceFilter;
     private ReferenceLoadState referenceLoadState;
 
-    public CharactersViewModel(EditorAuthoringService authoringService, IDialogService dialogService)
+    public CharactersViewModel(EditorAuthoringService authoringService, IDialogService dialogService, ILogger<CharactersViewModel>? logger = null)
     {
         this.authoringService = authoringService ?? throw new ArgumentNullException(nameof(authoringService));
         this.dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
+        this.logger = ResolveLogger(logger);
         Items = new ReadOnlyObservableCollection<CharacterItemViewModel>(items);
     }
 
@@ -236,7 +238,7 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
                     ContentChanged?.Invoke();
                     return await ReloadAsync(null, ct);
                 },
-                error => ReportFailureAsync(FormatError(error)));
+                error => ReportFailureAsync(error));
         });
     }
 
@@ -305,7 +307,7 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
                 ContentChanged?.Invoke();
                 return await ReloadAsync(target, ct);
             },
-            error => ReportFailureAsync(FormatError(error)));
+            error => ReportFailureAsync(error));
     }
 
     private Task<bool> ReportFailureAsync(string message)
@@ -333,6 +335,7 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
         }
         catch (Exception exception)
         {
+            LogCharacterOperationFailed(exception);
             ErrorMessage = exception.GetBaseException().Message;
             return false;
         }
@@ -349,6 +352,7 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
             onSuccess: static count => (int?)count,
             onFailure: error =>
             {
+                LogCharacterRejection(error);
                 ErrorMessage = FormatError(error);
                 return null;
             });
@@ -448,6 +452,7 @@ public sealed class CharactersViewModel : INotifyPropertyChanged
             onSuccess: static _ => true,
             onFailure: error =>
             {
+                LogCharacterRejection(error);
                 ErrorMessage = FormatError(error);
                 return false;
             });

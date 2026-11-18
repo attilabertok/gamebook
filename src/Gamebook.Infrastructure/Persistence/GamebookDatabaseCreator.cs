@@ -1,26 +1,29 @@
 using Gamebook.Infrastructure.Persistence.Entities;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Infrastructure.Persistence;
 
-public sealed class GamebookDatabaseCreator
+public sealed partial class GamebookDatabaseCreator
 {
     private readonly Func<GamebookDbContext, CancellationToken, Task> initializeDatabaseAsync;
     private readonly Action<string> cleanupPrivateDatabaseArtifacts;
 
-    public GamebookDatabaseCreator()
-        : this(InitializeDatabaseAsync, DeletePrivateDatabaseArtifacts)
+    public GamebookDatabaseCreator(ILogger<GamebookDatabaseCreator>? logger = null)
+        : this(InitializeDatabaseAsync, DeletePrivateDatabaseArtifacts, logger)
     {
     }
 
     internal GamebookDatabaseCreator(
         Func<GamebookDbContext, CancellationToken, Task> initializeDatabaseAsync,
-        Action<string>? cleanupPrivateDatabaseArtifacts = null)
+        Action<string>? cleanupPrivateDatabaseArtifacts = null,
+        ILogger<GamebookDatabaseCreator>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(initializeDatabaseAsync);
 
         this.initializeDatabaseAsync = initializeDatabaseAsync;
+        this.logger = ResolveLogger(logger);
         this.cleanupPrivateDatabaseArtifacts =
             cleanupPrivateDatabaseArtifacts ?? DeletePrivateDatabaseArtifacts;
     }
@@ -63,14 +66,16 @@ public sealed class GamebookDatabaseCreator
             }
 
             published = true;
+            LogDatabaseCreated(databasePath);
             return new GamebookDatabaseCreationResult.Created(databasePath);
         }
         catch (OperationCanceledException)
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            LogDatabaseCreationFailed(exception);
             return new GamebookDatabaseCreationResult.Failed(
                 new GamebookDatabaseCreationFailed(databasePath));
         }

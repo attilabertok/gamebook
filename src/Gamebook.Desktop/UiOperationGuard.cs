@@ -1,21 +1,24 @@
 using Gamebook.UI.Operations;
+using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Desktop;
 
-public sealed class UiOperationGuard(IErrorDialogService errorDialogService)
+public sealed partial class UiOperationGuard(IErrorDialogService errorDialogService, ILogger<UiOperationRunner>? logger = null)
 {
     private readonly UiOperationRunner runner =
-        new((errorDialogService ?? throw new ArgumentNullException(nameof(errorDialogService))).ShowErrorAsync);
+        new((errorDialogService ?? throw new ArgumentNullException(nameof(errorDialogService))).ShowErrorAsync, logger);
 
-    public Task<UiOperationOutcome> RunWithOutcomeAsync(
+    public partial Task<UiOperationOutcome> RunWithOutcomeAsync(
         Func<CancellationToken, Task> operation,
-        Func<CancellationToken, Task>? onFailure = null,
-        CancellationToken cancellationToken = default) =>
-        runner.RunAsync(operation, onFailure, cancellationToken);
+        Func<CancellationToken, Task>? onFailure,
+        CancellationToken cancellationToken,
+        string operationName) =>
+        runner.RunAsync(operation, onFailure, cancellationToken, operationName);
 
-    public async Task<bool> RunAsync(
+    public async partial Task<bool> RunAsync(
         Func<CancellationToken, Task> operation,
-        Func<CancellationToken, Task>? onFailure = null,
-        CancellationToken cancellationToken = default) =>
-        await runner.RunAsync(operation, onFailure, cancellationToken) == UiOperationOutcome.Completed;
+        Func<CancellationToken, Task>? onFailure,
+        CancellationToken cancellationToken,
+        string operationName) =>
+        await runner.RunAsync(operation, onFailure, cancellationToken, operationName) == UiOperationOutcome.Completed;
 }

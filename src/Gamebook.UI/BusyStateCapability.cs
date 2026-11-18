@@ -1,16 +1,13 @@
 ﻿using System.ComponentModel;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamebook.UI;
 
-public sealed class BusyStateCapability(
+public sealed partial class BusyStateCapability(
     string parentViewModelName,
     Action? onBusyChanged = null,
     ILogger<BusyStateCapability>? logger = null) : INotifyPropertyChanged
 {
-    private readonly ILogger<BusyStateCapability> logger = logger ?? NullLogger<BusyStateCapability>.Instance;
-
     private int busyCount;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -19,20 +16,20 @@ public sealed class BusyStateCapability(
 
     public async Task RunAsync(Func<Task> action)
     {
-        using var _ = Enter();
+        using var busyScope = Enter();
         await action();
     }
 
     public async Task<T> RunAsync<T>(Func<Task<T>> action)
     {
-        using var _ = Enter();
+        using var busyScope = Enter();
         return await action();
     }
 
     private IDisposable Enter()
     {
         busyCount++;
-        logger.LogDebug("{ParentViewModelName} entering busy state. Busy count: {BusyCount}", parentViewModelName, busyCount);
+        LogBusyEntered(parentViewModelName, busyCount);
 
         if (busyCount == 1)
         {
@@ -54,7 +51,7 @@ public sealed class BusyStateCapability(
     private void Exit()
     {
         busyCount--;
-        logger.LogDebug("{ParentViewModelName} exiting busy state. Busy count: {BusyCount}", parentViewModelName, busyCount);
+        LogBusyExited(parentViewModelName, busyCount);
 
         if (busyCount == 0)
         {

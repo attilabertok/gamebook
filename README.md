@@ -143,6 +143,17 @@ When the reader opens, it loads all available entry IDs and shows an entry picke
 
 When the user confirms startup, the selected entry is saved as the configured start before the reader loads it. If that initial load fails, the previous configured start is restored. Later, `Restart` uses the currently persisted start entry; if no persisted start exists, it falls back to the entry that originally started the current session.
 
+## Application logging
+
+Reader and editor send structured diagnostics to local Seq at `http://localhost:5341`.
+The default level is Information; set `$env:GAMEBOOK_LOG_LEVEL = 'Debug'` before
+launch for operation diagnostics, or `'Verbose'` for Trace events. Logging omits
+authored content, raw database paths and exception messages.
+
+Keep event definitions, logger state and context preparation in `X.Logging.cs`
+beside the class's business code. See [the logging review and event catalog](docs/semantic-logging-review.md)
+for privacy rules, event ownership and verification commands.
+
 ## Creating and applying EF Core migrations
 
 Run migration commands from the repository root and target the Infrastructure project while using the Desktop project as the startup project. These commands assume the `dotnet ef` tool is available:

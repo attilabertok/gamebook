@@ -3,11 +3,10 @@ using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Serilog;
 
 namespace Gamebook.Desktop;
 
-internal static class DesktopComposition
+internal static partial class DesktopComposition
 {
     public static ServiceProvider CreateServiceProvider(string baseDirectory)
     {
@@ -32,7 +31,6 @@ internal static class DesktopComposition
 
     public static DesktopStartupResult<Window> CreateStartupResult(string baseDirectory)
     {
-        Log.Logger.Information("Service provider created successfully for base directory: {BaseDirectory}", baseDirectory);
         return CreateStartupResult(
             () => CreateServiceProvider(baseDirectory),
             InitializeDatabase,
@@ -74,6 +72,7 @@ internal static class DesktopComposition
             initializeDatabase(serviceProvider);
             var window = resolveMainWindow(serviceProvider);
             var windowLifetime = serviceProvider.GetRequiredService<IWindowOperationLifetime>();
+            LogStartupCompleted();
             return DesktopStartupResult<TWindow>.Success(
                 serviceProvider,
                 new ServiceProviderHost(serviceProvider, windowLifetime),
@@ -81,6 +80,7 @@ internal static class DesktopComposition
         }
         catch (Exception exception)
         {
+            LogStartupFailure(exception);
             serviceProvider?.Dispose();
             return DesktopStartupResult<TWindow>.Failure(exception.GetBaseException().Message);
         }
@@ -92,8 +92,7 @@ internal static class DesktopComposition
 
         var services = new ServiceCollection();
         services.AddSingleton(new ReaderSessionContext(databasePath));
-        services.AddLogging();
-        services.AddSerilog(Log.Logger, dispose: false);
+        ConfigureLogging(services, databasePath);
         services.AddSingleton<IBusyStateCapabilityFactory, BusyStateCapabilityFactory>();
         services.AddDbContextFactory<GamebookDbContext>(
             options => options.UseSqlite($"Data Source={databasePath}"),

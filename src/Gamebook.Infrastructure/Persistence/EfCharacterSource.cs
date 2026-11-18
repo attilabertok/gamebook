@@ -5,10 +5,11 @@ using Gamebook.Domain;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Infrastructure.Persistence;
 
-public sealed class EfCharacterSource(IDbContextFactory<GamebookDbContext> dbContextFactory) : ICharacterSource
+public sealed partial class EfCharacterSource(IDbContextFactory<GamebookDbContext> dbContextFactory, ILogger<EfCharacterSource>? logger = null) : ICharacterSource
 {
     private readonly IDbContextFactory<GamebookDbContext> dbContextFactory = dbContextFactory;
 
@@ -28,6 +29,7 @@ public sealed class EfCharacterSource(IDbContextFactory<GamebookDbContext> dbCon
         }
         catch (DbException exception)
         {
+            LogCharacterLoadFailure(exception);
             return Result<ImmutableArray<Character>, ReaderError>.Failure(
                 new DatabaseFailure(exception.GetBaseException().Message));
         }

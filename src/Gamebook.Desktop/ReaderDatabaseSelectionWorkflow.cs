@@ -42,7 +42,7 @@ public sealed partial class ReaderDatabaseSelectionWorkflow
         var validation = await validateDatabaseAsync(databasePath, ct);
         if (validation is GamebookDatabaseValidationResult.Invalid invalid)
         {
-            throw new InvalidOperationException(invalid.Error.Message);
+            throw DescribeSelectionFailure(new InvalidOperationException(invalid.Error.Message));
         }
 
         await activateDatabaseAsync(databasePath, ct);
@@ -60,8 +60,8 @@ public sealed partial class ReaderDatabaseSelectionWorkflow
         {
             DatabaseFilePickerResult.Selected selected => selected.Path,
             DatabaseFilePickerResult.Cancelled => null,
-            DatabaseFilePickerResult.Unavailable => throw new InvalidOperationException(ErrorMessage.OpeningUnavailableMessage),
-            DatabaseFilePickerResult.NonLocal => throw new InvalidOperationException(ErrorMessage.NonLocalSelectionMessage),
+            DatabaseFilePickerResult.Unavailable => throw DescribeSelectionFailure(new InvalidOperationException(ErrorMessage.OpeningUnavailableMessage)),
+            DatabaseFilePickerResult.NonLocal => throw DescribeSelectionFailure(new InvalidOperationException(ErrorMessage.NonLocalSelectionMessage)),
             _ => throw new InvalidOperationException(ErrorMessage.TheDatabaseSelectionResultIsNotRecognized),
         };
 }

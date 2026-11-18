@@ -6,10 +6,11 @@ using Gamebook.Domain.Ids;
 using Gamebook.UI;
 using Gamebook.UI.Dialogs;
 using Gamebook.UI.Operations;
+using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Desktop.Services;
 
-public sealed class ReaderActions : ViewModelBase<ReaderActions>, IDisposable
+public sealed partial class ReaderActions : ViewModelBase<ReaderActions>, IDisposable
 {
     private readonly MainWindowViewModel model;
     private readonly UiOperationGuard guard;
@@ -24,8 +25,9 @@ public sealed class ReaderActions : ViewModelBase<ReaderActions>, IDisposable
         UiOperationGuard guard,
         IWindowOperationLifetime lifetime,
         Func<CancellationToken, Task<ConfirmationResult>> confirmRestartAsync,
-        ReaderBookActions books)
-        : base(null)
+        ReaderBookActions books,
+        ILogger<ReaderActions>? logger = null)
+        : base(logger)
     {
         this.model = model ?? throw new ArgumentNullException(nameof(model));
         this.guard = guard ?? throw new ArgumentNullException(nameof(guard));
@@ -115,6 +117,7 @@ public sealed class ReaderActions : ViewModelBase<ReaderActions>, IDisposable
 
     private async Task<UiOperationOutcome> ExecuteAsync(ReaderActionKind kind, Func<CancellationToken, Task<UiOperationOutcome>> operation, CancellationToken ct)
     {
+        using var logging = BeginActionLogging(kind);
         var before = model.CurrentReadingFrame;
         var outcome = UiOperationOutcome.Failed;
         Feedback = ReaderFeedback.Begin(kind);
@@ -129,6 +132,7 @@ public sealed class ReaderActions : ViewModelBase<ReaderActions>, IDisposable
         }
         finally
         {
+            LogActionFinished(kind, outcome);
             var finished = new ReaderNavigationFinished(kind, outcome, before, model.CurrentReadingFrame);
             Feedback = CanPublishFeedback() ? ReaderFeedback.Complete(finished) : ReaderFeedback.Idle;
             NavigationFinished?.Invoke(finished);

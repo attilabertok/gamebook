@@ -31,6 +31,7 @@ public partial class App : Avalonia.Application
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 rootSwitcher = new SessionRootSwitchCoordinator<WindowRoot>(
                     ActivateWindow(window, startup.ServiceProviderHost, desktop));
+                LogWindowReady();
             }
             else
             {
@@ -47,8 +48,8 @@ public partial class App : Avalonia.Application
         var startup = EditorComposition.CreateOpenedDatabaseStartupResult(databasePath);
         if (startup.ServiceProviderHost is null || startup.Window is null)
         {
-            throw new InvalidOperationException(
-                startup.FailureMessage ?? "The selected database could not be opened.");
+            throw DescribeStartupFailure(new InvalidOperationException(
+                startup.FailureMessage ?? "The selected database could not be opened."));
         }
 
         return new WindowRoot(startup.Window, startup.ServiceProviderHost);
@@ -89,6 +90,7 @@ public partial class App : Avalonia.Application
             {
                 ActivateWindow(candidate.Window, candidate.ServiceProviderHost, desktop);
                 candidate.Window.Show();
+                LogBookActivated(databasePath);
                 return Task.CompletedTask;
             },
             DisposeCandidateRootAsync,
@@ -162,8 +164,9 @@ public partial class App : Avalonia.Application
                 await serviceProviderHost.DisposeAsync();
             }
         }
-        catch
+        catch (Exception exception)
         {
+            LogShutdownFailure(exception);
             exitCode = 1;
         }
         finally

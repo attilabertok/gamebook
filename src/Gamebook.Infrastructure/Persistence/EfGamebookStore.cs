@@ -9,10 +9,11 @@ using Gamebook.Infrastructure.Persistence.Entities;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Infrastructure.Persistence;
 
-public sealed class EfGamebookStore(IDbContextFactory<GamebookDbContext> dbContextFactory) : IGamebookStore
+public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext> dbContextFactory, ILogger<EfGamebookStore>? logger = null) : IGamebookStore
 {
     private readonly IDbContextFactory<GamebookDbContext> dbContextFactory =
         dbContextFactory ?? throw new ArgumentNullException(nameof(dbContextFactory));
@@ -639,6 +640,6 @@ public sealed class EfGamebookStore(IDbContextFactory<GamebookDbContext> dbConte
         exception.SqliteErrorCode == 19
         && exception.SqliteExtendedErrorCode is 1555 or 2067;
 
-    private static Result<T, EditorError> DatabaseFailure<T>(DbException exception) =>
+    private static Result<T, EditorError> CreateDatabaseFailure<T>(DbException exception) =>
         Result<T, EditorError>.Failure(new EditorDatabaseFailure(exception.GetBaseException().Message));
 }

@@ -7,10 +7,11 @@ using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Gamebook.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Infrastructure.Persistence;
 
-public sealed class EfEntrySource(IDbContextFactory<GamebookDbContext> dbContextFactory) : IEntrySource
+public sealed partial class EfEntrySource(IDbContextFactory<GamebookDbContext> dbContextFactory, ILogger<EfEntrySource>? logger = null) : IEntrySource
 {
     private readonly IDbContextFactory<GamebookDbContext> dbContextFactory = dbContextFactory;
 
@@ -94,6 +95,6 @@ public sealed class EfEntrySource(IDbContextFactory<GamebookDbContext> dbContext
     private static EntryId CreateEntryId(string act, string chapter, string scene, string code) =>
         new(new ActId(act), new ChapterId(chapter), new SceneId(scene), new EntryCode(code));
 
-    private static Result<T, ReaderError> DatabaseFailure<T>(DbException exception) =>
+    private static Result<T, ReaderError> CreateDatabaseFailure<T>(DbException exception) =>
         Result<T, ReaderError>.Failure(new DatabaseFailure(exception.GetBaseException().Message));
 }

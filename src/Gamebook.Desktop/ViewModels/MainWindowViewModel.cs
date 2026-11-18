@@ -18,7 +18,6 @@ public sealed partial class MainWindowViewModel :
     private readonly IEntrySource entrySource;
     private readonly ICharacterSource characterSource;
     private readonly IGamebookStartEntryStore startEntryStore;
-    private readonly ILoggerFactory loggerFactory;
     private CharacterPalette palette = CharacterPalette.Empty;
     private CancellationTokenRegistration operationCancellationRegistration;
     private bool isOperationCancellationRequested;
@@ -34,7 +33,6 @@ public sealed partial class MainWindowViewModel :
         ILogger<MainWindowViewModel>? logger = null)
         : base(logger)
     {
-        Logger.LogDebug("Creating main window view model");
         this.controller = controller ?? throw new ArgumentNullException(nameof(controller));
         this.entrySource = entrySource ?? throw new ArgumentNullException(nameof(entrySource));
         this.characterSource = characterSource ?? throw new ArgumentNullException(nameof(characterSource));
@@ -78,12 +76,11 @@ public sealed partial class MainWindowViewModel :
         var entryIds = ExpectSuccess(await entrySource.GetEntryIds(ct), ErrorMessage.CouldNotLoadEntryIds);
         var persistedStart = ExpectSuccess(await startEntryStore.LoadStartEntry(ct), ErrorMessage.CouldNotLoadTheConfiguredStartEntry);
 
-        return EntryPickerViewModel.Create(entryIds, persistedStart, loggerFactory.CreateLogger<EntryPickerViewModel>());
+        return EntryPickerViewModel.Create(entryIds, persistedStart, CreatePickerLogger());
     }
 
     public async Task InitializeAsync(EntryId selectedStartEntryId, CancellationToken ct)
     {
-        Logger.LogDebug("Initializing main window view model");
         if (Busy.IsBusy)
         {
             return;
@@ -123,12 +120,11 @@ public sealed partial class MainWindowViewModel :
                 initializationFailure.Throw();
             });
 
-        Logger.LogDebug("Main window view model initialized successfully");
+        LogReadingStarted(selectedStartEntryId);
     }
 
     public async Task InitializeConfiguredStartAsync(CancellationToken ct)
     {
-        Logger.LogDebug("Initializing main window view model with configured start");
         var configuredStart = ExpectSuccess(
             await startEntryStore.LoadStartEntry(ct), ErrorMessage.CouldNotLoadTheConfiguredStartEntry);
         var selectedStartEntryId = configuredStart.Match(
@@ -136,13 +132,12 @@ public sealed partial class MainWindowViewModel :
             onNone: static () => throw new InvalidOperationException(ErrorMessage.TheSelectedDatabaseDoesNotHaveAConfiguredStartEntry));
 
         await InitializeAsync(selectedStartEntryId, ct);
-        Logger.LogDebug("Main window view model initialized successfully with configured start");
     }
 
     public Task FollowChoiceAsync(Choice choice, CancellationToken ct)
     {
-        Logger.LogDebug("Following choice {Choice}", choice);
         ArgumentNullException.ThrowIfNull(choice);
+        LogChoiceRequested(choice.Target);
         if (Busy.IsBusy)
         {
             return Task.CompletedTask;
@@ -160,19 +155,16 @@ public sealed partial class MainWindowViewModel :
 
     public Task GoBackAsync(CancellationToken ct)
     {
-        Logger.LogDebug("Going back");
         return Busy.IsBusy ? Task.CompletedTask : DispatchAsync(new GoBack(), ct);
     }
 
     public Task GoForwardAsync(CancellationToken ct)
     {
-        Logger.LogDebug("Going forward");
         return Busy.IsBusy ? Task.CompletedTask : DispatchAsync(new GoForward(), ct);
     }
 
     public async Task RestartAsync(CancellationToken ct)
     {
-        Logger.LogDebug("Restarting");
         if (!HasStarted || Busy.IsBusy)
         {
             return;
@@ -196,6 +188,7 @@ public sealed partial class MainWindowViewModel :
                     ErrorMessage.CreateStartEntryReloadFailureMessage(currentStart),
                     ct);
             });
+            LogReadingRestarted(restartTarget);
             return;
         }
 
@@ -209,7 +202,7 @@ public sealed partial class MainWindowViewModel :
                 ct);
         });
 
-        Logger.LogDebug("Restarted successfully to entry {RestartTarget}", restartTarget);
+        LogReadingRestarted(restartTarget);
     }
 
     internal void SetOperationCancellationToken(CancellationToken ct)
@@ -225,7 +218,7 @@ public sealed partial class MainWindowViewModel :
     private static T ExpectSuccess<T>(Result<T, ReaderError> result, string message) =>
         result.Match(
             onSuccess: static value => value,
-            onFailure: error => throw new InvalidOperationException($"{message} {FormatError(error)}"));
+            onFailure: error => throw DescribeExpectedFailure(new InvalidOperationException($"{message} {FormatError(error)}"), error));
 
     private static string FormatError(ReaderError error) =>
         error switch
@@ -257,13 +250,13 @@ public sealed partial class MainWindowViewModel :
                 onSuccess: static characters => new CharacterPalette(characters),
                 onFailure: error =>
                 {
-                    Logger.LogWarning("Could not load characters; speaker colours are disabled. {Error}", FormatError(error));
+                    LogPaletteUnavailable(error);
                     return CharacterPalette.Empty;
                 });
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            Logger.LogWarning(exception, "Could not load characters; speaker colours are disabled.");
+            LogPaletteLoadFailure(exception);
             palette = CharacterPalette.Empty;
         }
     }
@@ -287,7 +280,7 @@ public sealed partial class MainWindowViewModel :
 
         if (!success(controller.State))
         {
-            throw new InvalidOperationException(failureMessage);
+            throw DescribeStateRejection(new InvalidOperationException(failureMessage));
         }
     }
 
@@ -304,6 +297,7 @@ public sealed partial class MainWindowViewModel :
         }
         catch (Exception rollbackFailure)
         {
+            LogRollbackFailure(rollbackFailure);
             initializationFailure.Data[ErrorMessage.StartEntryRollbackFailure] = rollbackFailure;
         }
     }

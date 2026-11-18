@@ -11,7 +11,7 @@ using Gamebook.Editor.Services;
 
 namespace Gamebook.Editor.ViewModels;
 
-public sealed class MainWindowViewModel : INotifyPropertyChanged
+public sealed partial class MainWindowViewModel : INotifyPropertyChanged
 {
     private readonly IGamebookStore gamebookStore;
     private readonly EditorAuthoringService authoringService;
@@ -137,7 +137,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         var result = await gamebookStore.LoadEntries(ct);
         var entries = result.Match(
             onSuccess: static value => value,
-            onFailure: error => throw new InvalidOperationException(FormatError(error)));
+            onFailure: error => throw DescribeExpectedFailure(new InvalidOperationException(FormatError(error)), error));
 
         var acts = EntryTreeProjection.Build(entries);
 
@@ -186,7 +186,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         var result = await gamebookStore.LoadEntries(ct);
         var entries = result.Match(
             onSuccess: static value => value,
-            onFailure: error => throw new InvalidOperationException(FormatError(error)));
+            onFailure: error => throw DescribeExpectedFailure(new InvalidOperationException(FormatError(error)), error));
 
         if (IsCurrentRefresh(refreshGeneration))
         {
@@ -285,7 +285,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         {
             return initialResult.Match(
                 onSuccess: SaveValidationReport,
-                onFailure: error => throw new InvalidOperationException(FormatError(error)));
+                onFailure: error => throw DescribeExpectedFailure(new InvalidOperationException(FormatError(error)), error));
         }
 
         var picker = await CreateValidationStartPickerAsync(ct);
@@ -300,7 +300,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             ct);
         return validationResult.Match(
             onSuccess: SaveValidationReport,
-            onFailure: error => throw new InvalidOperationException(FormatError(error)));
+            onFailure: error => throw DescribeExpectedFailure(new InvalidOperationException(FormatError(error)), error));
     }
 
     private static string FormatError(EditorError error) =>
@@ -315,7 +315,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             onSuccess: static entryIds => new TargetPickerViewModel(
                 entryIds,
                 placeholderCreation: PlaceholderCreation.Disabled),
-            onFailure: error => throw new InvalidOperationException(FormatError(error)));
+            onFailure: error => throw DescribeExpectedFailure(new InvalidOperationException(FormatError(error)), error));
     }
 
     private bool IsCurrentRefresh(long refreshGeneration) =>

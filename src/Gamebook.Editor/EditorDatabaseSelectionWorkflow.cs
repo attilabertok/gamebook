@@ -3,7 +3,7 @@ using Gamebook.UI;
 
 namespace Gamebook.Editor;
 
-public sealed class EditorDatabaseSelectionWorkflow
+public sealed partial class EditorDatabaseSelectionWorkflow
 {
     private const string OpenDatabaseTitle = "Open Gamebook database";
     private const string CreateDatabaseTitle = "Create Gamebook database";
@@ -58,7 +58,7 @@ public sealed class EditorDatabaseSelectionWorkflow
         var validation = await validateDatabaseAsync(databasePath, ct);
         if (validation is GamebookDatabaseValidationResult.Invalid invalid)
         {
-            throw new InvalidOperationException(invalid.Error.Message);
+            throw DescribeSelectionFailure(new InvalidOperationException(invalid.Error.Message));
         }
 
         if (hasUnsavedChanges && !await confirmDiscardChangesAsync(ct))
@@ -88,8 +88,8 @@ public sealed class EditorDatabaseSelectionWorkflow
 
         if (File.Exists(databasePath))
         {
-            throw new InvalidOperationException(
-                "A database already exists at the selected path. Choose another name.");
+            throw DescribeSelectionFailure(new InvalidOperationException(
+                "A database already exists at the selected path. Choose another name."));
         }
 
         if (hasUnsavedChanges && !await confirmDiscardChangesAsync(ct))
@@ -100,7 +100,7 @@ public sealed class EditorDatabaseSelectionWorkflow
         var creation = await createDatabaseAsync(databasePath, ct);
         if (creation is GamebookDatabaseCreationResult.Failed failed)
         {
-            throw new InvalidOperationException(failed.Error.Message);
+            throw DescribeCreationFailure(new InvalidOperationException(failed.Error.Message));
         }
 
         await activateDatabaseAsync(databasePath, ct);
@@ -127,8 +127,8 @@ public sealed class EditorDatabaseSelectionWorkflow
         {
             DatabaseFilePickerResult.Selected selected => selected.Path,
             DatabaseFilePickerResult.Cancelled => null,
-            DatabaseFilePickerResult.Unavailable => throw new InvalidOperationException(unavailableMessage),
-            DatabaseFilePickerResult.NonLocal => throw new InvalidOperationException(NonLocalSelectionMessage),
+            DatabaseFilePickerResult.Unavailable => throw DescribeSelectionFailure(new InvalidOperationException(unavailableMessage)),
+            DatabaseFilePickerResult.NonLocal => throw DescribeSelectionFailure(new InvalidOperationException(NonLocalSelectionMessage)),
             _ => throw new InvalidOperationException("The database selection result is not recognized."),
         };
 }

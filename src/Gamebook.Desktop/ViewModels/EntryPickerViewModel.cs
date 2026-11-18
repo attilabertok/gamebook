@@ -67,7 +67,6 @@ public sealed partial class EntryPickerViewModel : ViewModelBase<EntryPickerView
                 return;
             }
 
-            LogValueChanged(nameof(SelectedOption), selectedOption?.EntryId, visibleOption?.EntryId, EntryIdFormatter.Format);
             selectedOption = visibleOption;
             OnPropertyChanged();
             OnPropertyChanged(nameof(SelectedEntryId));
@@ -84,8 +83,6 @@ public sealed partial class EntryPickerViewModel : ViewModelBase<EntryPickerView
         Option<EntryId> persistedStart,
         ILogger<EntryPickerViewModel> logger)
     {
-        logger.LogDebug("Creating entry picker view model");
-
         var options = entryIds
             .Select(entryId => new EntryPickerOption(entryId, entryId.Format()))
             .ToImmutableArray();
@@ -97,7 +94,6 @@ public sealed partial class EntryPickerViewModel : ViewModelBase<EntryPickerView
         selectedOption ??= options.FirstOrDefault();
 
         var result = new EntryPickerViewModel(options, selectedOption, logger);
-        logger.LogDebug("Created entry picker view model");
 
         return result;
     }

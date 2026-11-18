@@ -2,6 +2,7 @@ using AutoFixture;
 using Bogus;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;
+using GameBook.Testing.Common.Logging;
 
 namespace GameBook.Testing.Common;
 
@@ -11,6 +12,7 @@ public class GamebookFixture : Fixture
 
     public GamebookFixture()
     {
+        Customizations.Add(new NullLoggerSpecimenBuilder());
         var fixture = (IFixture)this;
         fixture.Register(() => Data.Lorem.Word());
         fixture.Register(() => new ActId(Data.Commerce.Department()));

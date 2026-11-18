@@ -9,10 +9,11 @@ using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Gamebook.UI;
+using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Editor.ViewModels;
 
-public sealed class EntryEditorViewModel : INotifyPropertyChanged
+public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
 {
     private readonly EditorAuthoringService authoringService;
     private readonly IGamebookStore gamebookStore;
@@ -32,10 +33,12 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
 
     public EntryEditorViewModel(
         EditorAuthoringService authoringService,
-        IGamebookStore gamebookStore)
+        IGamebookStore gamebookStore,
+        ILogger<EntryEditorViewModel>? logger = null)
     {
         this.authoringService = authoringService ?? throw new ArgumentNullException(nameof(authoringService));
         this.gamebookStore = gamebookStore ?? throw new ArgumentNullException(nameof(gamebookStore));
+        this.logger = ResolveLogger(logger);
         Choices = new ReadOnlyObservableCollection<ChoiceDraftViewModel>(choices);
     }
 
@@ -174,7 +177,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
                 LoadExistingEntry(entry);
                 return Unit.Value;
             },
-            onFailure: error => throw new InvalidOperationException(FormatError(error)));
+            onFailure: error => throw DescribeExpectedFailure(new InvalidOperationException(FormatError(error)), error));
     }
 
     public void ApplyCharacterRename(CharacterReferenceRename rename)
@@ -232,6 +235,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         return result.Match(
             onSuccess: entry =>
             {
+                LogEntrySaved(entry);
                 if (IsCurrentEntryLoad(loadVersion))
                 {
                     LoadExistingEntry(entry);
@@ -241,6 +245,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
             },
             onFailure: error =>
             {
+                LogEntryRejected(error);
                 if (IsCurrentEntryLoad(loadVersion))
                 {
                     ErrorMessage = FormatError(error);
@@ -262,6 +267,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         _ = result.Match(
             onSuccess: _ =>
             {
+                LogEntryDeleted(id);
                 ErrorMessage = string.Empty;
                 return Unit.Value;
             },
@@ -279,7 +285,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
         var result = await authoringService.LoadCharactersAsync(ct);
         var characters = result.Match(
             onSuccess: static value => value,
-            onFailure: error => throw new InvalidOperationException(FormatError(error)));
+            onFailure: error => throw DescribeExpectedFailure(new InvalidOperationException(FormatError(error)), error));
         return CreatePreview(new CharacterPalette(characters));
     }
 
@@ -353,7 +359,7 @@ public sealed class EntryEditorViewModel : INotifyPropertyChanged
                 picker.PrefillLocation(EntryCreationContext.FromDraft(Act, Chapter, Scene));
                 return picker;
             },
-            onFailure: error => throw new InvalidOperationException(FormatError(error)));
+            onFailure: error => throw DescribeExpectedFailure(new InvalidOperationException(FormatError(error)), error));
     }
 
     public async Task<bool> CreateMissingTargetAsync(
