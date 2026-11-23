@@ -6,12 +6,6 @@ namespace Gamebook.Infrastructure.Persistence;
 
 public sealed partial class GamebookDatabaseValidator
 {
-    private enum GamebookDatabaseConsumer
-    {
-        Reader,
-        Editor,
-    }
-
     public static Task<GamebookDatabaseValidationResult> ValidateForReader(
         string databasePath,
         CancellationToken ct = default) =>
@@ -22,114 +16,75 @@ public sealed partial class GamebookDatabaseValidator
         CancellationToken ct = default) =>
         Validate(databasePath, GamebookDatabaseConsumer.Editor, ct);
 
-    private static async Task<GamebookDatabaseValidationResult> Validate(
+    private static Task<GamebookDatabaseValidationResult> Validate(
+        string databasePath,
+        GamebookDatabaseConsumer consumer,
+        CancellationToken ct) =>
+        ReadExistingAsync<GamebookDatabaseValidationResult>(
+            databasePath,
+            connection => ValidateCurrentAsync(connection, databasePath, consumer, ct),
+            error => new GamebookDatabaseValidationResult.Invalid(error),
+            ct);
+
+    private static async Task<GamebookDatabaseValidationResult> ValidateCurrentAsync(
+        SqliteConnection connection,
         string databasePath,
         GamebookDatabaseConsumer consumer,
         CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
+        await using var context = CreateContext(connection);
 
-        if (!File.Exists(databasePath))
+        var availableMigrations = context.Database.GetMigrations().ToArray();
+        var appliedMigrations = await GetAppliedMigrationsAsync(connection, ct);
+        if (appliedMigrations is null)
+        {
+            return new GamebookDatabaseValidationResult.Invalid(new GamebookDatabaseInvalidSchema(databasePath));
+        }
+
+        var unsupportedMigrations = appliedMigrations
+            .Except(availableMigrations, StringComparer.Ordinal)
+            .OrderBy(migration => migration, StringComparer.Ordinal)
+            .ToArray();
+
+        if (unsupportedMigrations.Length > 0)
         {
             return new GamebookDatabaseValidationResult.Invalid(
-                new GamebookDatabaseNotFound(databasePath));
+                new GamebookDatabaseSchemaTooNew(unsupportedMigrations));
         }
 
-        try
-        {
-            await using var context = CreateContext(databasePath);
-            var connection = GetSqliteConnection(context);
-            await connection.OpenAsync(ct);
+        var pendingMigrations = availableMigrations
+            .Except(appliedMigrations, StringComparer.Ordinal)
+            .ToArray();
 
-            await EnsureSqliteAsync(connection, ct);
-
-            var availableMigrations = context.Database.GetMigrations().ToArray();
-            var appliedMigrations = await GetAppliedMigrationsAsync(connection, ct);
-            var unsupportedMigrations = appliedMigrations
-                .Except(availableMigrations, StringComparer.Ordinal)
-                .OrderBy(migration => migration, StringComparer.Ordinal)
-                .ToArray();
-
-            if (unsupportedMigrations.Length > 0)
-            {
-                return new GamebookDatabaseValidationResult.Invalid(
-                    new GamebookDatabaseSchemaTooNew(unsupportedMigrations));
-            }
-
-            var pendingMigrations = availableMigrations
-                .Except(appliedMigrations, StringComparer.Ordinal)
-                .ToArray();
-
-            if (pendingMigrations.Length > 0)
-            {
-                return new GamebookDatabaseValidationResult.Invalid(
-                    new GamebookDatabaseMigrationsPending(pendingMigrations));
-            }
-
-            if (!await HasExpectedSchemaAsync(connection, ct))
-            {
-                return new GamebookDatabaseValidationResult.Invalid(
-                    new GamebookDatabaseInvalidSchema(databasePath));
-            }
-
-            if (consumer is GamebookDatabaseConsumer.Reader)
-            {
-                var readerValidation = await ValidateReaderDataAsync(context, ct);
-
-                if (readerValidation is not null)
-                {
-                    return new GamebookDatabaseValidationResult.Invalid(readerValidation);
-                }
-            }
-
-            return new GamebookDatabaseValidationResult.Valid(databasePath);
-        }
-        catch (SqliteException exception) when (IsNotSqlite(exception))
+        if (pendingMigrations.Length > 0)
         {
             return new GamebookDatabaseValidationResult.Invalid(
-                new GamebookDatabaseNotSqlite(databasePath));
+                new GamebookDatabaseMigrationsPending(pendingMigrations));
         }
-        catch (Exception exception) when (IsAccessFailure(exception))
-        {
-            return new GamebookDatabaseValidationResult.Invalid(
-                new GamebookDatabaseNotAccessible(databasePath));
-        }
-        catch (SqliteException)
+
+        if (!await HasExpectedSchemaAsync(connection, ct))
         {
             return new GamebookDatabaseValidationResult.Invalid(
                 new GamebookDatabaseInvalidSchema(databasePath));
         }
-    }
 
-    private static GamebookDbContext CreateContext(string databasePath)
-    {
-        var connectionString = new SqliteConnectionStringBuilder
+        if (consumer is GamebookDatabaseConsumer.Reader)
         {
-            DataSource = databasePath,
-            Mode = SqliteOpenMode.ReadWrite,
-            ForeignKeys = true,
-            Pooling = false,
-            DefaultTimeout = 0,
-        }.ToString();
-        var options = new DbContextOptionsBuilder<GamebookDbContext>()
-            .UseSqlite(connectionString)
-            .Options;
+            var readerValidation = await ValidateReaderDataAsync(context, ct);
 
-        return new GamebookDbContext(options);
+            if (readerValidation is not null)
+            {
+                return new GamebookDatabaseValidationResult.Invalid(readerValidation);
+            }
+        }
+
+        return new GamebookDatabaseValidationResult.Valid(databasePath);
     }
 
-    private static SqliteConnection GetSqliteConnection(GamebookDbContext context) =>
-        context.Database.GetDbConnection() as SqliteConnection
-        ?? throw new InvalidOperationException("Gamebook database validation requires SQLite.");
+    private static GamebookDbContext CreateContext(SqliteConnection connection) =>
+        new(new DbContextOptionsBuilder<GamebookDbContext>().UseSqlite(connection).Options);
 
-    private static async Task EnsureSqliteAsync(SqliteConnection connection, CancellationToken ct)
-    {
-        await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT sqlite_version();";
-        _ = await command.ExecuteScalarAsync(ct);
-    }
-
-    private static async Task<IReadOnlyList<string>> GetAppliedMigrationsAsync(
+    private static async Task<IReadOnlyList<string>?> GetAppliedMigrationsAsync(
         SqliteConnection connection,
         CancellationToken ct)
     {
@@ -158,12 +113,17 @@ public sealed partial class GamebookDatabaseValidator
             """
             SELECT "MigrationId"
             FROM "__EFMigrationsHistory"
-            ORDER BY "MigrationId";
+            ORDER BY rowid;
             """;
         await using var reader = await command.ExecuteReaderAsync(ct);
 
         while (await reader.ReadAsync(ct))
         {
+            if (reader.IsDBNull(0) || reader.GetFieldType(0) != typeof(string))
+            {
+                return null;
+            }
+
             migrations.Add(reader.GetString(0));
         }
 

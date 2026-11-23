@@ -50,10 +50,10 @@ Expected: selected existing tests pass. Record baseline failures and do not attr
 **Modify:** `src\Gamebook.Infrastructure\Persistence\GamebookDatabaseValidator.cs` and its result/error types as appropriate.
 **Test:** `src\tests\Gamebook.Infrastructure.Tests\Persistence\GamebookDatabaseValidatorTests.cs`.
 
-- [ ] Add failing tests using actual EF migrations targeted to each supported older migration. Include a current valid book, every supported older prefix, unknown/newer migration ID, missing history, history with a gap, unrelated SQLite database, non-SQLite file, missing path and tampered historical schema. Snapshot source bytes or query schema/history before and after each rejected case; do not use the current schema fingerprint to validate an older schema.
-- [ ] Run the validator test filter above and confirm the new supported-older classification fails for the expected reason.
-- [ ] Implement a read-only classification that returns current, eligible older with applied/pending migration IDs, or the existing explicit invalid result. Compare applied IDs against the ordered local migration sequence as an exact prefix. Verify the schema appropriate to that prefix before reporting eligible; ensure the current validator and reader-specific data validation remain available after migration. Keep classification separate from mutation so unsafe inputs cannot trigger EF's database creation.
-- [ ] Rerun the filter; all cases must pass, with no writes to rejected or current databases.
+- [x] Add failing tests using actual EF migrations targeted to each supported older migration. Include a current valid book, every supported older prefix, unknown/newer migration ID, missing history, history with a gap, unrelated SQLite database, non-SQLite file, missing path and tampered historical schema. Snapshot source bytes or query schema/history before and after each rejected case; do not use the current schema fingerprint to validate an older schema.
+- [x] Run the validator test filter above and confirm the new supported-older classification fails for the expected reason.
+- [x] Implement a read-only classification that returns current, eligible older with applied/pending migration IDs, or the existing explicit invalid result. Compare applied IDs against the ordered local migration sequence as an exact prefix. Verify the schema appropriate to that prefix before reporting eligible; ensure the current validator and reader-specific data validation remain available after migration. Keep classification separate from mutation so unsafe inputs cannot trigger EF's database creation.
+- [x] Rerun the filter; all cases must pass, with no writes to rejected or current databases.
 
 ### Task 3: Back up and upgrade a recognized old book
 
