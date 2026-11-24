@@ -27,7 +27,7 @@ public sealed class CharacterTextRendererTests
 
         CharacterTextRenderer.Append(inlines, prefix + $"@[{name}]" + suffix, requestedName => requested = requestedName);
 
-        var link = inlines.OfType<InlineUIContainer>().Should().ContainSingle().Which.Child.Should().BeOfType<Button>().Which;
+        var link = inlines.OfType<InlineUIContainer>().Should().ContainSingle().Which.Child.Should().BeAssignableTo<Button>().Which;
         link.Content.Should().Be(name);
         link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         requested.Should().Be(name);

@@ -1,5 +1,3 @@
-using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
 using Gamebook.Domain;
@@ -33,20 +31,12 @@ public static class CharacterTextRenderer
             }
             else
             {
-                var link = new Button
-                {
-                    Content = mention.Name,
-                    Padding = new Thickness(0),
-                    Background = Brushes.Transparent,
-                    BorderThickness = new Thickness(0),
-                };
+                var link = new CharacterMentionButton(mention.Name, openCharacter);
                 if (palette.Resolve(mention.Name) is { } color)
                 {
                     link.Foreground = CharacterBrush.Create(color);
                 }
 
-                ToolTip.SetTip(link, $"Open character: {mention.Name}");
-                link.Click += (_, _) => openCharacter(mention.Name);
                 inlines.Add(new InlineUIContainer { Child = link });
             }
 

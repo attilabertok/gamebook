@@ -83,7 +83,7 @@ public sealed class SharedStoryRendererTests
         var block = new TextBlock();
         var calls = new List<string>();
         CharacterTextRenderer.Append(block.Inlines!, $"@[{character.Name.Value.ToUpperInvariant()}]", palette, calls.Add);
-        var link = block.Inlines!.OfType<InlineUIContainer>().Single().Child.Should().BeOfType<Button>().Which;
+        var link = block.Inlines!.OfType<InlineUIContainer>().Single().Child.Should().BeAssignableTo<Button>().Which;
         link.Foreground.Should().BeOfType<SolidColorBrush>().Which.Color.Should()
             .Be(Color.FromRgb(character.Color.R, character.Color.G, character.Color.B));
         link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
