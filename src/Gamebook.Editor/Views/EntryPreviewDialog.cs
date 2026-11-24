@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
+using Gamebook.UI;
 
 namespace Gamebook.Editor.Views;
 
@@ -42,9 +43,10 @@ public sealed class EntryPreviewDialog : Window
 
         foreach (var choice in preview.Choices)
         {
-            var button = new Button
+            var button = new ChoiceButton
             {
-                Content = $"Edit target: {choice.Text}",
+                ChoiceText = $"Edit target: {choice.Text}",
+                Palette = preview.Palette,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 IsEnabled = choice.Target is not null,
             };

@@ -3,6 +3,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:Gamebook.Desktop"
+        xmlns:ui="using:Gamebook.UI"
         xmlns:icons="using:Gamebook.UI.Icons"
         mc:Ignorable="d"
         d:DesignWidth="960"
@@ -97,13 +98,13 @@
                               IsEnabled="{Binding Actions.CanChoose, ElementName=RootWindow}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Button Tag="{Binding}"
-                                    HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Left"
-                                    Margin="0,0,0,8"
-                                    Click="ChoiceButton_Click">
-                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
-                            </Button>
+                            <ui:ChoiceButton Tag="{Binding}"
+                                             ChoiceText="{Binding Text}"
+                                             Palette="{Binding $parent[Window].DataContext.Palette}"
+                                             HorizontalAlignment="Stretch"
+                                             HorizontalContentAlignment="Left"
+                                             Margin="0,0,0,8"
+                                             Click="ChoiceButton_Click" />
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>

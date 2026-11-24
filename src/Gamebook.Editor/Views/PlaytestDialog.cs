@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
+using Gamebook.UI;
 using Gamebook.UI.Icons;
 
 namespace Gamebook.Editor.Views;
@@ -131,7 +132,12 @@ public sealed class PlaytestDialog : Window
         choices.Children.Clear();
         foreach (var choice in model.Choices)
         {
-            var button = new Button { Content = choice.Text, HorizontalAlignment = HorizontalAlignment.Left };
+            var button = new ChoiceButton
+            {
+                ChoiceText = choice.Text,
+                Palette = model.Palette,
+                HorizontalAlignment = HorizontalAlignment.Left,
+            };
             button.Click += async (_, _) =>
             {
                 if (choice.Target is { } target)

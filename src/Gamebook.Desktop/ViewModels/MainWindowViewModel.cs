@@ -18,7 +18,6 @@ public sealed partial class MainWindowViewModel :
     private readonly IEntrySource entrySource;
     private readonly ICharacterSource characterSource;
     private readonly IGamebookStartEntryStore startEntryStore;
-    private CharacterPalette palette = CharacterPalette.Empty;
     private CancellationTokenRegistration operationCancellationRegistration;
     private bool isOperationCancellationRequested;
 
@@ -53,7 +52,9 @@ public sealed partial class MainWindowViewModel :
     public ImmutableArray<ReadingFrame> ReachableReadingFrames =>
         [controller.State.Current, .. controller.State.Back, .. controller.State.Forward];
 
-    public ReaderStoryPresentation StoryPresentation => ReaderStoryProjection.Build(controller.State.Current, palette);
+    public CharacterPalette Palette { get; private set; } = CharacterPalette.Empty;
+
+    public ReaderStoryPresentation StoryPresentation => ReaderStoryProjection.Build(controller.State.Current, Palette);
 
     public ImmutableArray<StoryItemViewModel> Story => StoryPresentation.Items;
 
@@ -246,7 +247,7 @@ public sealed partial class MainWindowViewModel :
     {
         try
         {
-            palette = (await characterSource.LoadCharacters(ct)).Match(
+            Palette = (await characterSource.LoadCharacters(ct)).Match(
                 onSuccess: static characters => new CharacterPalette(characters),
                 onFailure: error =>
                 {
@@ -257,8 +258,10 @@ public sealed partial class MainWindowViewModel :
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             LogPaletteLoadFailure(exception);
-            palette = CharacterPalette.Empty;
+            Palette = CharacterPalette.Empty;
         }
+
+        OnPropertyChanged(nameof(Palette));
     }
 
     private async Task DispatchAsync(ReaderMessage message, CancellationToken ct)
