@@ -20,7 +20,7 @@ powershell -ExecutionPolicy Bypass -File .\src\tests\Verify-LegacyProjectArtifac
   ```powershell
   dotnet ef migrations add <Name> --project .\src\Gamebook.Infrastructure\Gamebook.Infrastructure.csproj --startup-project .\src\Gamebook.Desktop\Gamebook.Desktop.csproj --output-dir Persistence\Migrations
   ```
-  The reader applies pending migrations and runs `SampleDataSeeder` on startup (runtime DB `data\gamebook.db`; design-time DB is separate, see README).
+  Both apps call `GamebookDatabaseUpgradeService` when opening existing books. It validates the schema and backs up recognized older books beside the original before migration. Create and seed missing defaults through the startup path. Only defaults receive sample data. Runtime databases default to `data\gamebook.db` beside each executable. EF tooling uses a separate design-time database (see README).
 
 ## Architecture
 

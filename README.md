@@ -43,7 +43,7 @@ powershell -ExecutionPolicy Bypass -File .\src\tests\Verify-LegacyProjectArtifac
 dotnet run --project .\src\Gamebook.Desktop\Gamebook.Desktop.csproj
 ```
 
-The reader applies pending EF Core migrations on startup and then runs sample-data seeding.
+The reader opens its default book and asks which entry to start from.
 
 ### Editor
 
@@ -91,15 +91,36 @@ Renaming a character rewrites explicit speaker tags and inline references in one
 
 ## Selecting a database for the current session
 
-Both applications provide **Open…** to select a local `*.db` file with the
-native file picker. The selection applies only to the current session; a fresh
-launch always starts with its default `data\gamebook.db` database.
+Use **Open…** in either app to select a local `*.db` file for this session.
+The reader requires a valid configured start entry. The editor can open an
+empty book. **New Database…** in the editor creates an empty book at an unused
+path. Sample stories are added only to default startup databases.
 
-Reader accepts an opened database only when its schema is current and it has a
-configured start entry. Editor accepts a current empty schema too, then reloads
-its entry tree. Editor also provides **New Database…**, which creates a new
-`*.db` path with migrations and required configuration but no sample story
-entries. It will not overwrite an existing file.
+Both apps automatically upgrade books whose migration history and schema match
+a supported older version. Selecting the active book again keeps the current
+session. When switching books, the editor asks about unsaved work before the
+destination can change. If opening fails, the current book stays open.
+
+### Upgrades and recovery
+
+For an older book, the app takes exclusive access, saves a verified SQLite
+backup beside the original, then upgrades the original in place. For
+`story.db`, the first backup is `story.db.pre-upgrade.bak`. Later backups use
+`story.db.pre-upgrade.1.bak`, `story.db.pre-upgrade.2.bak`, and so on.
+The app retains these copies, including after a successful upgrade.
+Current books open without a backup. Newer, foreign, and unrecognized
+schemas are rejected.
+
+If another process has the book open, close it and retry. If backup creation
+fails, check the folder permissions and free space. If migration or validation
+fails after the backup, the error identifies the book and its recovery copy.
+A migration may have changed part of the original.
+
+To recover, close **both** the reader and editor. Copy the reported backup
+to a **new** `.db` filename in a writable folder, keeping the original, its
+SQLite sidecar files, and the backup together for investigation. Open the new
+copy with a version that supports its schema. Opening it in the current app
+will attempt the upgrade again.
 
 ## Database location and startup behavior
 
@@ -111,13 +132,11 @@ Path.Combine(AppContext.BaseDirectory, "data", "gamebook.db")
 
 That means the reader uses `data\gamebook.db` beside its built or published executable directory. The current deployment assumption is that desktop executables that need the shared gamebook data are distributed from the same base directory layout so they point at the same `data\gamebook.db`. During local development, separate `dotnet run` commands use each project's own output directory, so sharing only happens when the executables are deployed together.
 
-On reader startup:
-
-1. `DatabaseInitializer` calls `context.Database.Migrate()`.
-2. `SampleDataSeeder` checks whether any entries already exist.
-3. If the database is empty, the seeder inserts the sample gamebook inside an immediate SQLite transaction and re-checks before writing.
-
-Because of that re-check, repeated startups do not duplicate sample data, and competing first-run seed attempts are designed to remain safe.
+At startup, both apps create the default database if it is missing. An
+existing default book goes through the same schema checks and backup procedure
+as a selected book. After successful preparation, `SampleDataSeeder` adds the
+sample story only when the default has no entries. The reader’s startup picker
+can set a starting entry for a default book that lacks one.
 
 ## How gamebook data maps to the database
 
