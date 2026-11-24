@@ -135,22 +135,8 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
 
     public Task<bool> RefreshReferencesAsync(CancellationToken ct) => RunExclusiveAsync(() => LoadReferencesAsync(ct));
 
-    public async Task<bool> EnsurePendingColourAsync(Window? owner, CancellationToken ct)
-    {
-        if (Selected is not { HasPendingColour: true } item)
-        {
-            return true;
-        }
-
-        var decision = await dialogService.ConfirmPendingColourAsync(owner, item.Name, ct);
-        ct.ThrowIfCancellationRequested();
-        return decision switch
-        {
-            UnsavedChangesDecision.Save => await ApplyColorAsync(item, ct),
-            UnsavedChangesDecision.Discard => DiscardColour(item),
-            _ => false,
-        };
-    }
+    public Task<bool> EnsurePendingColourAsync(Window? owner, CancellationToken ct) =>
+        ResolvePendingColourAsync(owner, DiscardColour, ct);
 
     public async Task<bool> TrySelectByNameAsync(string name, Window? owner, CancellationToken ct)
     {
@@ -265,6 +251,9 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
         });
     }
 
+    internal Task<bool> ConfirmPendingColourForDatabaseReplacementAsync(Window? owner, CancellationToken ct) =>
+        ResolvePendingColourAsync(owner, static _ => true, ct);
+
     private static string FormatError(EditorError error) =>
         error switch
         {
@@ -279,6 +268,26 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
     {
         item.Revert();
         return true;
+    }
+
+    private async Task<bool> ResolvePendingColourAsync(
+        Window? owner,
+        Func<CharacterItemViewModel, bool> onDiscard,
+        CancellationToken ct)
+    {
+        if (Selected is not { HasPendingColour: true } item)
+        {
+            return true;
+        }
+
+        var decision = await dialogService.ConfirmPendingColourAsync(owner, item.Name, ct);
+        ct.ThrowIfCancellationRequested();
+        return decision switch
+        {
+            UnsavedChangesDecision.Save => await ApplyColorAsync(item, ct),
+            UnsavedChangesDecision.Discard => onDiscard(item),
+            _ => false,
+        };
     }
 
     private async Task<bool> RenameValidatedAsync(CharacterItemViewModel item, CharacterName target, CancellationToken ct)

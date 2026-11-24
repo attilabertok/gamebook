@@ -22,7 +22,6 @@ public partial class MainWindow : Window
     private readonly IRestartConfirmationService restartConfirmationService;
     private readonly UiOperationGuard uiOperationGuard;
     private readonly IWindowOperationLifetime windowOperationLifetime;
-    private readonly GamebookDatabaseValidator databaseValidator;
     private readonly IWindowFactory windowFactory;
     private readonly IDialogHost dialogHost;
     private readonly ReaderActions actions;
@@ -43,7 +42,7 @@ public partial class MainWindow : Window
         IRestartConfirmationService restartConfirmationService,
         UiOperationGuard uiOperationGuard,
         IWindowOperationLifetime windowOperationLifetime,
-        GamebookDatabaseValidator databaseValidator,
+        GamebookDatabaseUpgradeService databaseUpgradeService,
         ILoggerFactory loggerFactory,
         IWindowFactory? windowFactory = null,
         IDialogHost? dialogHost = null,
@@ -53,7 +52,7 @@ public partial class MainWindow : Window
         this.restartConfirmationService = restartConfirmationService ?? throw new ArgumentNullException(nameof(restartConfirmationService));
         this.uiOperationGuard = uiOperationGuard ?? throw new ArgumentNullException(nameof(uiOperationGuard));
         this.windowOperationLifetime = windowOperationLifetime ?? throw new ArgumentNullException(nameof(windowOperationLifetime));
-        this.databaseValidator = databaseValidator ?? throw new ArgumentNullException(nameof(databaseValidator));
+        ArgumentNullException.ThrowIfNull(databaseUpgradeService);
         this.loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
         this.windowFactory = windowFactory ?? new WindowFactory();
         this.dialogHost = dialogHost ?? new DialogHost();
@@ -67,7 +66,11 @@ public partial class MainWindow : Window
             windowOperationLifetime,
             ConfirmRestartAsync,
             new ReaderBookActions(
-                ct => ReaderBookActions.SelectAsync(new AvaloniaDatabaseFilePicker(StorageProvider), databaseValidator, ct),
+                ct => ReaderBookActions.SelectAsync(
+                    new AvaloniaDatabaseFilePicker(StorageProvider),
+                    databaseUpgradeService,
+                    Session.DatabasePath,
+                    ct),
                 ReplaceBookAsync,
                 windowOperationLifetime),
             CreateReaderActionsLogger());
@@ -89,7 +92,7 @@ public partial class MainWindow : Window
             dependencies.RestartConfirmationService,
             dependencies.UiOperationGuard,
             dependencies.WindowOperationLifetime,
-            dependencies.DatabaseValidator,
+            dependencies.DatabaseUpgradeService,
             CreateDesignTimeLoggerFactory())
     {
     }
@@ -157,7 +160,7 @@ public partial class MainWindow : Window
             new RestartConfirmationService(),
             new UiOperationGuard(new ErrorDialogService()),
             windowOperationLifetime,
-            new GamebookDatabaseValidator());
+            new GamebookDatabaseUpgradeService());
     }
 
     private async void OnOpened(object? sender, EventArgs e)
@@ -288,5 +291,5 @@ public partial class MainWindow : Window
         IRestartConfirmationService RestartConfirmationService,
         UiOperationGuard UiOperationGuard,
         IWindowOperationLifetime WindowOperationLifetime,
-        GamebookDatabaseValidator DatabaseValidator);
+        GamebookDatabaseUpgradeService DatabaseUpgradeService);
 }

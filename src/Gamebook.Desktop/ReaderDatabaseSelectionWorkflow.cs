@@ -8,27 +8,36 @@ public sealed partial class ReaderDatabaseSelectionWorkflow
     private const string OpenDatabaseTitle = "Open Gamebook database";
 
     private readonly IDatabaseFilePicker filePicker;
-    private readonly Func<string, CancellationToken, Task<GamebookDatabaseValidationResult>> validateDatabaseAsync;
+    private readonly Func<string, string?, CancellationToken, Task<GamebookDatabaseValidationResult>> prepareDatabaseAsync;
 
     public ReaderDatabaseSelectionWorkflow(
         IDatabaseFilePicker filePicker,
-        GamebookDatabaseValidator databaseValidator)
-        : this(filePicker, GetValidator(databaseValidator))
+        GamebookDatabaseUpgradeService databaseUpgradeService)
+        : this(filePicker, GetPreparation(databaseUpgradeService))
     {
     }
 
     internal ReaderDatabaseSelectionWorkflow(
         IDatabaseFilePicker filePicker,
-        Func<string, CancellationToken, Task<GamebookDatabaseValidationResult>> validateDatabaseAsync)
+        Func<string, CancellationToken, Task<GamebookDatabaseValidationResult>> prepareDatabaseAsync)
+        : this(filePicker, (path, _, ct) => prepareDatabaseAsync(path, ct))
+    {
+        ArgumentNullException.ThrowIfNull(prepareDatabaseAsync);
+    }
+
+    private ReaderDatabaseSelectionWorkflow(
+        IDatabaseFilePicker filePicker,
+        Func<string, string?, CancellationToken, Task<GamebookDatabaseValidationResult>> prepareDatabaseAsync)
     {
         this.filePicker = filePicker ?? throw new ArgumentNullException(nameof(filePicker));
-        this.validateDatabaseAsync = validateDatabaseAsync
-                                     ?? throw new ArgumentNullException(nameof(validateDatabaseAsync));
+        this.prepareDatabaseAsync = prepareDatabaseAsync
+                                     ?? throw new ArgumentNullException(nameof(prepareDatabaseAsync));
     }
 
     public async Task OpenAsync(
         Func<string, CancellationToken, Task> activateDatabaseAsync,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? activeDatabasePath = null)
     {
         ArgumentNullException.ThrowIfNull(activateDatabaseAsync);
 
@@ -39,20 +48,37 @@ public sealed partial class ReaderDatabaseSelectionWorkflow
             return;
         }
 
-        var validation = await validateDatabaseAsync(databasePath, ct);
-        if (validation is GamebookDatabaseValidationResult.Invalid invalid)
+        ct.ThrowIfCancellationRequested();
+        if (IsAlreadyOpenOrThrow(GamebookDatabaseFileIdentity.FindSelectionConflict(databasePath, activeDatabasePath)))
+        {
+            return;
+        }
+
+        var preparation = await prepareDatabaseAsync(databasePath, activeDatabasePath, ct);
+        preparation.ThrowIfCancellationRequested(ct);
+        if (IsAlreadyOpenOrThrow(preparation))
+        {
+            return;
+        }
+
+        await activateDatabaseAsync(((GamebookDatabaseValidationResult.Valid)preparation).DatabasePath, ct);
+    }
+
+    private static Func<string, string?, CancellationToken, Task<GamebookDatabaseValidationResult>> GetPreparation(
+        GamebookDatabaseUpgradeService databaseUpgradeService)
+    {
+        ArgumentNullException.ThrowIfNull(databaseUpgradeService);
+        return databaseUpgradeService.PrepareForReaderAsync;
+    }
+
+    private static bool IsAlreadyOpenOrThrow(GamebookDatabaseValidationResult? result)
+    {
+        if (result is GamebookDatabaseValidationResult.Invalid invalid)
         {
             throw DescribeSelectionFailure(new InvalidOperationException(invalid.Error.Message));
         }
 
-        await activateDatabaseAsync(databasePath, ct);
-    }
-
-    private static Func<string, CancellationToken, Task<GamebookDatabaseValidationResult>> GetValidator(
-        GamebookDatabaseValidator databaseValidator)
-    {
-        ArgumentNullException.ThrowIfNull(databaseValidator);
-        return GamebookDatabaseValidator.ValidateForReader;
+        return result is GamebookDatabaseValidationResult.AlreadyOpen;
     }
 
     private static string? GetSelectedPath(DatabaseFilePickerResult selection) =>

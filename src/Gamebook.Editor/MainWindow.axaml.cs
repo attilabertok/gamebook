@@ -20,7 +20,7 @@ public partial class MainWindow : Window
     private readonly IDialogService dialogService;
     private readonly UiOperationGuard uiOperationGuard;
     private readonly IWindowOperationLifetime windowOperationLifetime;
-    private readonly GamebookDatabaseValidator databaseValidator;
+    private readonly GamebookDatabaseUpgradeService databaseUpgradeService;
     private readonly GamebookDatabaseCreator databaseCreator;
     private readonly IEditorDraftConfirmationService draftConfirmationService;
     private readonly EditorNavigationService editorNavigationService;
@@ -42,7 +42,7 @@ public partial class MainWindow : Window
         dialogService = null!;
         uiOperationGuard = null!;
         windowOperationLifetime = new WindowOperationLifetime();
-        databaseValidator = null!;
+        databaseUpgradeService = null!;
         databaseCreator = null!;
         draftConfirmationService = null!;
         editorNavigationService = null!;
@@ -60,7 +60,7 @@ public partial class MainWindow : Window
             dialogService,
             new UiOperationGuard(dialogService),
             new WindowOperationLifetime(),
-            new GamebookDatabaseValidator(),
+            new GamebookDatabaseUpgradeService(),
             new GamebookDatabaseCreator(),
             new EditorDraftConfirmationService())
     {
@@ -71,7 +71,7 @@ public partial class MainWindow : Window
         IDialogService dialogService,
         UiOperationGuard uiOperationGuard,
         IWindowOperationLifetime windowOperationLifetime,
-        GamebookDatabaseValidator databaseValidator,
+        GamebookDatabaseUpgradeService databaseUpgradeService,
         GamebookDatabaseCreator databaseCreator,
         IEditorDraftConfirmationService draftConfirmationService)
         : this(
@@ -79,7 +79,7 @@ public partial class MainWindow : Window
             dialogService,
             uiOperationGuard,
             windowOperationLifetime,
-            databaseValidator,
+            databaseUpgradeService,
             databaseCreator,
             draftConfirmationService,
             new EditorNavigationService(
@@ -93,7 +93,7 @@ public partial class MainWindow : Window
         IDialogService dialogService,
         UiOperationGuard uiOperationGuard,
         IWindowOperationLifetime windowOperationLifetime,
-        GamebookDatabaseValidator databaseValidator,
+        GamebookDatabaseUpgradeService databaseUpgradeService,
         GamebookDatabaseCreator databaseCreator,
         IEditorDraftConfirmationService draftConfirmationService,
         EditorNavigationService editorNavigationService)
@@ -104,7 +104,7 @@ public partial class MainWindow : Window
         this.uiOperationGuard = uiOperationGuard ?? throw new ArgumentNullException(nameof(uiOperationGuard));
         this.windowOperationLifetime = windowOperationLifetime ??
                                        throw new ArgumentNullException(nameof(windowOperationLifetime));
-        this.databaseValidator = databaseValidator ?? throw new ArgumentNullException(nameof(databaseValidator));
+        this.databaseUpgradeService = databaseUpgradeService ?? throw new ArgumentNullException(nameof(databaseUpgradeService));
         this.databaseCreator = databaseCreator ?? throw new ArgumentNullException(nameof(databaseCreator));
         this.draftConfirmationService = draftConfirmationService
                                         ?? throw new ArgumentNullException(nameof(draftConfirmationService));
@@ -477,20 +477,21 @@ public partial class MainWindow : Window
         CancellationToken ct) =>
         new EditorDatabaseSelectionWorkflow(
             new AvaloniaDatabaseFilePicker(StorageProvider),
-            databaseValidator,
+            databaseUpgradeService,
             databaseCreator)
         .OpenAsync(
             HasPendingAuthoringChanges(),
             AuthorizeDatabaseReplacementAsync,
             (databasePath, _) => selectDatabaseAsync(databasePath),
-            ct);
+            ct,
+            viewModel.DatabasePath);
 
     private Task SelectNewDatabaseAsync(
         Func<string, Task> selectDatabaseAsync,
         CancellationToken ct) =>
         new EditorDatabaseSelectionWorkflow(
             new AvaloniaDatabaseFilePicker(StorageProvider),
-            databaseValidator,
+            databaseUpgradeService,
             databaseCreator)
         .NewAsync(
             HasPendingAuthoringChanges(),
@@ -832,7 +833,7 @@ public partial class MainWindow : Window
 
     private async Task<bool> AuthorizeDatabaseReplacementAsync(CancellationToken ct)
     {
-        if (!await viewModel.Characters.EnsurePendingColourAsync(this, ct))
+        if (!await viewModel.Characters.ConfirmPendingColourForDatabaseReplacementAsync(this, ct))
         {
             return false;
         }

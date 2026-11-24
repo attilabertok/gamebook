@@ -101,7 +101,7 @@ public sealed class ValidationResultsViewModelTests
             dialogs,
             new Gamebook.Editor.UiOperationGuard(dialogs),
             lifetime,
-            new GamebookDatabaseValidator(),
+            new GamebookDatabaseUpgradeService(),
             new GamebookDatabaseCreator(),
             confirmation,
             navigation);

@@ -1,6 +1,7 @@
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -25,8 +26,8 @@ internal static partial class DesktopComposition
     {
         ArgumentNullException.ThrowIfNull(serviceProvider);
 
-        serviceProvider.GetRequiredService<DatabaseInitializer>().Initialize();
-        serviceProvider.GetRequiredService<SampleDataSeeder>().Seed();
+        var databasePath = serviceProvider.GetRequiredService<ReaderSessionContext>().DatabasePath;
+        serviceProvider.GetRequiredService<GamebookStartupDatabase>().Initialize(databasePath);
     }
 
     public static DesktopStartupResult<Window> CreateStartupResult(string baseDirectory)
@@ -90,20 +91,22 @@ internal static partial class DesktopComposition
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
 
+        var connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ConnectionString;
         var services = new ServiceCollection();
         services.AddSingleton(new ReaderSessionContext(databasePath));
         ConfigureLogging(services, databasePath);
         services.AddSingleton<IBusyStateCapabilityFactory, BusyStateCapabilityFactory>();
         services.AddDbContextFactory<GamebookDbContext>(
-            options => options.UseSqlite($"Data Source={databasePath}"),
+            options => options.UseSqlite(connectionString),
             ServiceLifetime.Transient);
         services.AddTransient<IEntrySource, EfEntrySource>();
         services.AddTransient<ICharacterSource, EfCharacterSource>();
         services.AddTransient<IGamebookStartEntryStore, EfGamebookStartEntryStore>();
         services.AddTransient<ReaderController>();
-        services.AddTransient<DatabaseInitializer>();
         services.AddTransient<SampleDataSeeder>();
-        services.AddTransient<GamebookDatabaseValidator>();
+        services.AddTransient<GamebookDatabaseUpgradeService>();
+        services.AddTransient<GamebookDatabaseCreator>();
+        services.AddTransient<GamebookStartupDatabase>();
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<IRestartConfirmationService, RestartConfirmationService>();
         services.AddSingleton<Gamebook.UI.Dialogs.IWindowFactory, Gamebook.UI.Dialogs.WindowFactory>();

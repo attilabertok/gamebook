@@ -135,7 +135,7 @@ public sealed class EditorDeleteWorkflowTests
             dialog,
             new Gamebook.Editor.UiOperationGuard(dialog),
             lifetime,
-            new GamebookDatabaseValidator(),
+            new GamebookDatabaseUpgradeService(),
             new GamebookDatabaseCreator(),
             draftConfirmation,
             navigation);

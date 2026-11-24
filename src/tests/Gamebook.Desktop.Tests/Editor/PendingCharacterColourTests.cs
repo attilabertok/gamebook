@@ -28,6 +28,25 @@ public sealed class PendingCharacterColourTests
         model.Selected.IsColorPending.Should().Be(expectedPending);
     }
 
+    [Fact]
+    public async Task Authorizing_a_book_replacement_keeps_a_discarded_colour_pending_until_the_book_is_replaced()
+    {
+        var fixture = new EditorFixture(dialogs: new Decisions(UnsavedChangesDecision.Discard));
+        fixture.Store.Characters.Add(fixture.Create<Character>());
+        var model = fixture.Create<CharactersViewModel>();
+        await model.RefreshAsync(TestContext.Current.CancellationToken);
+        var character = model.Items.Single();
+        model.Selected = character;
+        var colour = fixture.Create<NameColor>();
+        character.ColorEditor.Hex = colour.Hex;
+
+        var canReplace = await model.ConfirmPendingColourForDatabaseReplacementAsync(null, TestContext.Current.CancellationToken);
+
+        canReplace.Should().BeTrue();
+        character.HasPendingColour.Should().BeTrue();
+        character.Color.Should().Be(colour);
+    }
+
     private sealed class Decisions(UnsavedChangesDecision decision) : IDialogService
     {
         public Task ShowErrorAsync(string message, CancellationToken ct) => Task.CompletedTask;

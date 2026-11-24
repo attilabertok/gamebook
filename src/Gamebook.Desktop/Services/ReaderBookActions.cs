@@ -10,16 +10,21 @@ public sealed class ReaderBookActions(
     Func<string, CancellationToken, Task> replaceBookAsync,
     IWindowOperationLifetime lifetime)
 {
-    public static async Task<Option<string>> SelectAsync(IDatabaseFilePicker picker, GamebookDatabaseValidator validator, CancellationToken ct)
+    public static async Task<Option<string>> SelectAsync(
+        IDatabaseFilePicker picker,
+        GamebookDatabaseUpgradeService databaseUpgradeService,
+        string activeDatabasePath,
+        CancellationToken ct)
     {
         var selected = Option<string>.None();
-        await new ReaderDatabaseSelectionWorkflow(picker, validator).OpenAsync(
+        await new ReaderDatabaseSelectionWorkflow(picker, databaseUpgradeService).OpenAsync(
             (path, _) =>
             {
                 selected = Option<string>.Some(path);
                 return Task.CompletedTask;
             },
-            ct);
+            ct,
+            activeDatabasePath);
         return selected;
     }
 

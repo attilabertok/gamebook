@@ -120,7 +120,7 @@ public sealed class DeleteAndPreviewTests
             dialogs,
             new Gamebook.Editor.UiOperationGuard(dialogs),
             new ImmediateWindowOperationLifetime(),
-            new GamebookDatabaseValidator(),
+            new GamebookDatabaseUpgradeService(),
             new GamebookDatabaseCreator(),
             confirmation,
             navigation);

@@ -5,6 +5,7 @@ using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -28,19 +29,20 @@ public static partial class EditorComposition
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
 
+        var connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ConnectionString;
         var services = new ServiceCollection();
         ConfigureLogging(services, databasePath);
         services.AddSingleton(new EditorSessionContext(Path.GetFullPath(databasePath)));
         services.AddDbContextFactory<GamebookDbContext>(
-            options => options.UseSqlite($"Data Source={databasePath}"),
+            options => options.UseSqlite(connectionString),
             ServiceLifetime.Transient);
         services.AddTransient<IGamebookStore, EfGamebookStore>();
         services.AddTransient<IGamebookStartEntryStore, EfGamebookStartEntryStore>();
         services.AddTransient<EditorAuthoringService>();
-        services.AddTransient<DatabaseInitializer>();
         services.AddTransient<SampleDataSeeder>();
-        services.AddTransient<GamebookDatabaseValidator>();
+        services.AddTransient<GamebookDatabaseUpgradeService>();
         services.AddTransient<GamebookDatabaseCreator>();
+        services.AddTransient<GamebookStartupDatabase>();
         services.AddSingleton<EntryEditorViewModel>();
         services.AddSingleton<CharactersViewModel>();
         services.AddTransient<MainWindowViewModel>();
@@ -65,8 +67,8 @@ public static partial class EditorComposition
     {
         ArgumentNullException.ThrowIfNull(serviceProvider);
 
-        serviceProvider.GetRequiredService<DatabaseInitializer>().Initialize();
-        serviceProvider.GetRequiredService<SampleDataSeeder>().Seed();
+        var databasePath = serviceProvider.GetRequiredService<EditorSessionContext>().DatabasePath;
+        serviceProvider.GetRequiredService<GamebookStartupDatabase>().Initialize(databasePath);
     }
 
     public static EditorStartupResult<Window> CreateStartupResult(string baseDirectory) =>

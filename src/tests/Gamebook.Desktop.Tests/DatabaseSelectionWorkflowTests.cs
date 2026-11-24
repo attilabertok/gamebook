@@ -1,4 +1,6 @@
+using AutoFixture;
 using FluentAssertions;
+using Gamebook.Domain;
 using Gamebook.Editor;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
@@ -7,7 +9,7 @@ using Gamebook.UI;
 
 namespace Gamebook.Desktop.Tests;
 
-public sealed class DatabaseSelectionWorkflowTests
+public sealed partial class DatabaseSelectionWorkflowTests
 {
     [Fact]
     public async Task Reader_open_activates_a_valid_database()
@@ -234,30 +236,29 @@ public sealed class DatabaseSelectionWorkflowTests
         activeDatabase.Should().Be(@"C:\stories\new.db");
     }
 
-    [Fact]
-    public async Task Database_replacement_authorization_uses_one_discard_decision_and_can_be_revoked()
+    [Theory]
+    [InlineData(UnsavedChangesDecision.Save, 1)]
+    [InlineData(UnsavedChangesDecision.Discard, 0)]
+    public async Task Database_replacement_authorization_honors_the_draft_decision(UnsavedChangesDecision decision, int expectedWrites)
     {
-        var store = new Editor.FakeGamebookStore();
-        var editor = new EntryEditorViewModel(
-            new Application.Authoring.EditorAuthoringService(
-                store,
-                new Editor.FakeStartEntryStore()),
-            store);
-        var viewModel = new MainWindowViewModel(store, editor, Editor.EditorTestSupport.CreateCharacters(editor));
-        var confirmation = new ReplacementConfirmation(UnsavedChangesDecision.Discard);
-        var navigation = new EditorNavigationService(editor, confirmation);
+        var fixture = new Editor.EditorFixture();
+        var viewModel = fixture.Create<MainWindowViewModel>();
+        var draft = fixture.Create<Entry>();
+        var confirmation = new ReplacementConfirmation(decision);
+        var navigation = new EditorNavigationService(viewModel.EntryEditor, confirmation);
         var authorization = new EditorDatabaseReplacementCloseAuthorization(
             navigation,
             viewModel.SaveAsync);
-        editor.NewEntry();
-        editor.Prose = "Unsaved.";
+        viewModel.NewEntry(EntryCreationContext.From(draft.Id));
+        viewModel.EntryEditor.Code = draft.Id.Code.Value;
+        viewModel.EntryEditor.Prose = draft.Paragraphs.Single().Text;
 
         (await authorization.AuthorizeAsync(
             owner: null,
             TestContext.Current.CancellationToken)).Should().BeTrue();
         authorization.IsAuthorized.Should().BeTrue();
         confirmation.Calls.Should().Be(1);
-        store.SavedEntries.Should().BeEmpty();
+        fixture.Store.SavedEntries.Should().HaveCount(expectedWrites);
 
         authorization.Revoke();
 

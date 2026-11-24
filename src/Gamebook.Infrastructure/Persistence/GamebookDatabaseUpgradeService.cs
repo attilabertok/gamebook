@@ -25,18 +25,25 @@ public sealed partial class GamebookDatabaseUpgradeService
     }
 
     public Task<GamebookDatabaseValidationResult> PrepareForReaderAsync(string path, CancellationToken ct = default)
-        => PrepareAsync(path, GamebookDatabaseConsumer.Reader, ct);
+        => PrepareForReaderAsync(path, activePath: null, ct);
+
+    public Task<GamebookDatabaseValidationResult> PrepareForReaderAsync(string path, string? activePath, CancellationToken ct)
+        => PrepareAsync(path, GamebookDatabaseConsumer.Reader, activePath, ct);
 
     public Task<GamebookDatabaseValidationResult> PrepareForEditorAsync(string path, CancellationToken ct = default)
-        => PrepareAsync(path, GamebookDatabaseConsumer.Editor, ct);
+        => PrepareForEditorAsync(path, activePath: null, ct);
+
+    public Task<GamebookDatabaseValidationResult> PrepareForEditorAsync(string path, string? activePath, CancellationToken ct)
+        => PrepareAsync(path, GamebookDatabaseConsumer.Editor, activePath, ct);
 
     public Task<GamebookDatabaseValidationResult> PrepareForStartupAsync(string path, CancellationToken ct = default)
-        => PrepareAsync(path, GamebookDatabaseConsumer.Editor, ct);
+        => PrepareAsync(path, GamebookDatabaseConsumer.Editor, activePath: null, ct);
 
     internal async Task<GamebookDatabaseValidationResult> UpgradeAsync(
         GamebookDatabaseClassification.Upgradeable candidate,
         GamebookDatabaseConsumer consumer,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? activePath = null)
     {
         var path = candidate.DatabasePath;
         var stage = GamebookDatabaseUpgradeStage.Ownership;
@@ -47,6 +54,11 @@ public sealed partial class GamebookDatabaseUpgradeService
             await using var owner = ExistingConnection(path, SqliteOpenMode.ReadWrite);
             await owner.OpenAsync(ct);
             AcquireOwnership(owner);
+            if (GamebookDatabaseFileIdentity.FindOwnedSelectionConflict(owner, path, activePath) is { } conflict)
+            {
+                return conflict;
+            }
+
             var classification = await GamebookDatabaseValidator.ClassifyForUpgradeAsync(owner, path, ct);
             if (classification is GamebookDatabaseClassification.Invalid invalid)
             {
@@ -135,18 +147,31 @@ public sealed partial class GamebookDatabaseUpgradeService
         await context.Database.MigrateAsync(ct);
     }
 
-    private Task<GamebookDatabaseValidationResult> PrepareAsync(string path, GamebookDatabaseConsumer consumer, CancellationToken ct)
+    private Task<GamebookDatabaseValidationResult> PrepareAsync(
+        string path,
+        GamebookDatabaseConsumer consumer,
+        string? activePath,
+        CancellationToken ct)
     {
         // SQLite executes its ADO.NET async methods synchronously. Keep all file access off the UI thread.
-        return Task.Run(() => PrepareExistingAsync(path, consumer, ct), ct);
+        return Task.Run(() => PrepareExistingAsync(path, consumer, activePath, ct), ct);
     }
 
-    private async Task<GamebookDatabaseValidationResult> PrepareExistingAsync(string path, GamebookDatabaseConsumer consumer, CancellationToken ct)
+    private async Task<GamebookDatabaseValidationResult> PrepareExistingAsync(
+        string path,
+        GamebookDatabaseConsumer consumer,
+        string? activePath,
+        CancellationToken ct)
     {
+        if (GamebookDatabaseFileIdentity.FindSelectionConflict(path, activePath) is { } conflict)
+        {
+            return conflict;
+        }
+
         var classification = await GamebookDatabaseValidator.ClassifyForUpgradeAsync(path, ct);
         return classification switch
         {
-            GamebookDatabaseClassification.Upgradeable old => await UpgradeAsync(old, consumer, ct),
+            GamebookDatabaseClassification.Upgradeable old => await UpgradeAsync(old, consumer, ct, activePath),
             GamebookDatabaseClassification.Invalid invalid => new GamebookDatabaseValidationResult.Invalid(invalid.Error),
             GamebookDatabaseClassification.Current => await GamebookDatabaseValidator.ValidateAsync(path, consumer, ct),
             _ => throw new InvalidOperationException("Unknown Gamebook schema classification."),

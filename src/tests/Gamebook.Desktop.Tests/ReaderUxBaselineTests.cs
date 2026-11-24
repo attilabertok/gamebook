@@ -65,7 +65,7 @@ public sealed class ReaderUxBaselineTests
             new FakeRestartConfirmationService(false, []),
             new UiOperationGuard(new FakeErrorDialogService([])),
             lifetime,
-            new GamebookDatabaseValidator(),
+            new GamebookDatabaseUpgradeService(),
             NullLoggerFactory.Instance);
         try
         {

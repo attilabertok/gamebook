@@ -117,7 +117,7 @@ public sealed class CharactersViewTests
             dialogs,
             new Gamebook.Editor.UiOperationGuard(dialogs),
             new ImmediateWindowOperationLifetime(),
-            new GamebookDatabaseValidator(),
+            new GamebookDatabaseUpgradeService(),
             new GamebookDatabaseCreator(),
             confirmation,
             new EditorNavigationService(editor, confirmation));

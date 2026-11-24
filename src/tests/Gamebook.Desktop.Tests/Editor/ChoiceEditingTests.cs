@@ -173,7 +173,7 @@ public sealed class ChoiceEditingTests
             dialogs,
             new Gamebook.Editor.UiOperationGuard(dialogs),
             lifetime,
-            new GamebookDatabaseValidator(),
+            new GamebookDatabaseUpgradeService(),
             new GamebookDatabaseCreator(),
             confirmation,
             navigation);
