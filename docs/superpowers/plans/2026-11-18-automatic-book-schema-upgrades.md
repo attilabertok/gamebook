@@ -74,20 +74,20 @@ Expected: selected existing tests pass. Record baseline failures and do not attr
 **Modify:** `src\Gamebook.Desktop\ReaderDatabaseSelectionWorkflow.cs`, `src\Gamebook.Editor\EditorDatabaseSelectionWorkflow.cs`, their composition/consumer call sites and DI registration.
 **Test:** `src\tests\Gamebook.Desktop.Tests\DatabaseSelectionWorkflowTests.cs` and existing session-switch/editor workflow tests.
 
-- [ ] Write failing tests for both apps: selecting a valid old book performs backup and upgrade before activating it; the reader checks readable data after migration; failure, cancellation, a newer schema and backup failure do not promote the candidate or destroy the active session. In the editor, rejected unsaved-changes confirmation performs no destination writes, and successful acceptance preserves existing save/discard behavior. Cover selecting the already-open path and error presentation with backup path.
-- [ ] Run `dotnet test src\tests\Gamebook.Desktop.Tests --filter "FullyQualifiedName~DatabaseSelectionWorkflowTests" --nologo`; verify expected failures.
-- [ ] Replace the existing validate-only step with shared prepare-and-validate at the correct point in each workflow. Preserve file picker cancellation, error mapping, cancellation and window/session lifetimes. Do not route a selected database through the sample seeder or database creator.
-- [ ] Rerun the workflow tests and relevant existing editor unsaved-changes/session-switch tests. Include a real SQLite integration test through each application workflow, not only injected mocks.
+- [x] Write failing tests for both apps: selecting a valid old book performs backup and upgrade before activating it; the reader checks readable data after migration; failure, cancellation, a newer schema and backup failure do not promote the candidate or destroy the active session. In the editor, rejected unsaved-changes confirmation performs no destination writes, and successful acceptance preserves existing save/discard behavior. Cover selecting the already-open path and error presentation with backup path.
+- [x] Run `dotnet test src\tests\Gamebook.Desktop.Tests --filter "FullyQualifiedName~DatabaseSelectionWorkflowTests" --nologo`; verify expected failures.
+- [x] Replace the existing validate-only step with shared prepare-and-validate at the correct point in each workflow. Preserve file picker cancellation, error mapping, cancellation and window/session lifetimes. Do not route a selected database through the sample seeder or database creator.
+- [x] Rerun the workflow tests and relevant existing editor unsaved-changes/session-switch tests. Include a real SQLite integration test through each application workflow, not only injected mocks.
 
 ### Task 5: Cover default startup without changing creation or seeding
 
 **Modify:** `src\Gamebook.Desktop\DesktopComposition.cs`, `src\Gamebook.Editor\EditorComposition.cs`, and startup coordinators as required.
 **Test:** existing `src\tests\Gamebook.Desktop.Tests\DesktopStartupCompositionTests.cs`, editor startup tests and infrastructure tests.
 
-- [ ] Write failing tests showing an **existing older** default database uses the same backup/upgrade path, and a failure displays a startup error without seeding or silently replacing the database.
-- [ ] Add/retain cases for a **missing** default database: reader creation and sample seed behavior and editor creation behavior remain unchanged; an existing current database does not produce a backup. Verify no seeder is run for a selected/opened user book.
-- [ ] Replace direct migration of existing defaults with the shared preparation operation; only the explicitly new-database path may initialize an absent database. Preserve startup failure and cleanup behavior.
-- [ ] Run startup, selection and infrastructure upgrade tests together and verify the pre-existing startup and switch tests remain green.
+- [x] Write failing tests showing an **existing older** default database uses the same backup/upgrade path, and a failure displays a startup error without seeding or silently replacing the database.
+- [x] Add/retain cases for a **missing** default database: reader creation and sample seed behavior and editor creation behavior remain unchanged; an existing current database does not produce a backup. Verify no seeder is run for a selected/opened user book.
+- [x] Replace direct migration of existing defaults with the shared preparation operation; only the explicitly new-database path may initialize an absent database. Preserve startup failure and cleanup behavior.
+- [x] Run startup, selection and infrastructure upgrade tests together and verify the pre-existing startup and switch tests remain green.
 
 ## Chunk 4: Documentation and final verification
 
@@ -95,8 +95,8 @@ Expected: selected existing tests pass. Record baseline failures and do not attr
 
 **Modify:** `README.md`; update `.github\copilot-instructions.md` only if its database-opening guidance would otherwise be misleading.
 
-- [ ] Document automatic upgrades in both apps, the backup location/naming and retention, what happens when an upgrade fails, and that newer/unrecognized/foreign databases are rejected. Give recovery instructions that require closing both apps before manually restoring a backup; do not promise downgrade compatibility or transparent restoration.
-- [ ] Run:
+- [x] Document automatic upgrades in both apps, the backup location/naming and retention, what happens when an upgrade fails, and that newer/unrecognized/foreign databases are rejected. Give recovery instructions that require closing both apps before manually restoring a backup; do not promise downgrade compatibility or transparent restoration.
+- [x] Run:
 
 ```powershell
 dotnet build Gamebook.slnx --nologo
@@ -104,5 +104,15 @@ dotnet test Gamebook.slnx --nologo
 ```
 
 Expected: build succeeds and all tests pass. Record SDK version and existing warnings separately. If only a preview SDK is available, state that .NET 10 SDK validation remains outstanding.
-- [ ] Manually exercise an old book in both apps, confirming backup content, successful open, preserved data and error presentation for an unwritable backup destination. Open a current book and a newer-schema book. Record actual results; do not claim manual coverage if the GUI cannot be exercised.
-- [ ] Review the final diff for unrelated work. Do not commit existing user changes; create commits only if explicitly requested.
+- [x] Manually exercise an old book in both apps, confirming backup content, successful open, preserved data and error presentation for an unwritable backup destination. Open a current book and a newer-schema book. Record actual results; do not claim manual coverage if the GUI cannot be exercised.
+- [x] Review the final diff for unrelated work. Do not commit existing user changes; create commits only if explicitly requested.
+
+## Verification record
+
+- Generated each of the three historical schemas with its actual EF migration target. The classifier suite passed 47 cases, including rejected histories and altered schemas.
+- Tested exclusive ownership in rollback-journal and WAL modes. A competing writer could write again after the owning connection closed. The backup contained a committed entry present only in the WAL.
+- All 27 upgrade-service tests passed after the backup publication fixes. Tests covered existing backup names and sidecars, a Windows rename blocked by an open handle, cancellation, and failure after a committed migration write. Compiled-code inspection confirmed a write-through move without replacement. Physical power loss was outside the test coverage.
+- Both apps passed their native Windows Open checks on disposable books. The historical book opened with its prose and choice intact. The current book opened without a backup. A newer book and a historical book in a folder denying backup creation each showed an error and left the current window and passage open. Independent SQLite checks confirmed that each recovery copy retained the historical schema and story, and that both rejected files matched their original bytes. All 20 UI checkpoints passed. Peak process memory was 194 MB for the reader and 199 MB for the editor.
+- The native runs preceded one final file-identity change for Windows directories that allow case-sensitive names. A focused test verified that alternate spellings go through physical file identification. The full suite included this change.
+- On 2026-11-24, `dotnet build Gamebook.slnx --no-restore` succeeded. The analyzer build reported 16 existing warnings and zero errors. The installed SDK was `11.0.100-rc.3.26522.148`. The apps and tests targeted .NET 10 and ran on the .NET 10 runtime. Validation using the .NET 10 SDK remains outstanding.
+- `pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1 -Target Gamebook.slnx` passed all 690 tests with zero skips under the 180-second and 512 MB per-process limits. The totals were 74 domain, 60 application, 147 infrastructure and 409 desktop tests.
