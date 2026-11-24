@@ -36,4 +36,8 @@ Recent commits use `feat(reader): ...`, `fix(editor): ...`, and `docs: ...`. Fol
 
 ## Database Configuration
 
-Runtime databases default to `data/gamebook.db` beside each executable; separate local app outputs use separate databases. EF tooling uses a separate design-time database. Consult `README.md` before creating migrations or changing startup seeding.
+Both apps use `data/gamebook.db` beside their executable. Startup creates a missing default database and seeds an empty default after successful preparation. User-selected books never receive sample data. EF tooling uses a separate design-time database.
+
+Route existing default and selected books through `GamebookDatabaseUpgradeService`. It checks migration history and schema, opens current books without a backup, and rejects newer or unrecognized schemas. For a supported older book, it takes exclusive access and retains a verified sibling backup (for example, `story.db.pre-upgrade.bak`) before migrating in place.
+
+Selecting the active file again keeps the current session. Before switching books, the editor resolves unsaved-work prompts. Activate the replacement only after preparation and validation succeed so a failure preserves the active book and pending drafts. See the [upgrade and recovery instructions](README.md#upgrades-and-recovery).
