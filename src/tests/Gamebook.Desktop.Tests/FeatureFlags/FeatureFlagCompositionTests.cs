@@ -1,0 +1,174 @@
+using AutoFixture;
+using Avalonia.Headless.XUnit;
+using FluentAssertions;
+using Gamebook.Application;
+using Gamebook.Application.Authoring;
+using Gamebook.Domain;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
+using Gamebook.Editor;
+using Gamebook.Infrastructure.Logging;
+using Gamebook.Infrastructure.Persistence;
+using GameBook.Testing.Common;
+using Gamebook.UI;
+using Gamebook.UI.FeatureFlags;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit.Sdk;
+
+namespace Gamebook.Desktop.Tests.FeatureFlags;
+
+[Collection(nameof(AvaloniaTestCollection))]
+public sealed class FeatureFlagCompositionTests
+{
+    [AvaloniaFact]
+    public async Task Reader_keeps_its_startup_snapshot_when_opening_another_book()
+    {
+        var setting = "true";
+        var composition = new DesktopComposition(() => Capture(setting));
+        using var directory = new BookDirectory();
+        var startup = composition.StartDefaultBook(directory.Path);
+        await using var initialHost = startup.ServiceProviderHost;
+        startup.FailureMessage.Should().BeNull();
+        var initial = startup.ServiceProvider!.GetRequiredService<FeatureFlagSnapshot>();
+        initial.IsEnabled("EXAMPLE").Should().BeTrue();
+
+        setting = "false";
+        var selectedEntry = await directory.CreateSelectedBookAsync(TestContext.Current.CancellationToken);
+        var replacement = composition.OpenBook(directory.SelectedBookPath);
+        await using var replacementHost = replacement.ServiceProviderHost;
+
+        replacement.FailureMessage.Should().BeNull();
+        var window = replacement.Window!;
+        await window.PrepareForDatabaseReplacementAsync(TestContext.Current.CancellationToken);
+        var reader = window.DataContext.Should().BeOfType<ViewModels.MainWindowViewModel>().Which;
+        reader.CurrentReadingFrame.Trail.Should().ContainSingle().Which.Id.Should().Be(selectedEntry.Id);
+        reader.Transcript.Should().Equal(selectedEntry.Paragraphs);
+        replacement.ServiceProvider.Should().NotBeSameAs(startup.ServiceProvider);
+        replacement.ServiceProvider!.GetRequiredService<FeatureFlagSnapshot>().Should().BeSameAs(initial);
+        initial.IsEnabled("EXAMPLE").Should().BeTrue();
+    }
+
+    [AvaloniaFact]
+    public async Task Editor_keeps_its_startup_snapshot_when_opening_another_book()
+    {
+        var setting = "true";
+        var composition = new EditorComposition(() => Capture(setting));
+        using var directory = new BookDirectory();
+        var startup = composition.StartDefaultBook(directory.Path);
+        await using var initialHost = startup.ServiceProviderHost;
+        startup.FailureMessage.Should().BeNull();
+        var initial = startup.ServiceProvider!.GetRequiredService<FeatureFlagSnapshot>();
+        initial.IsEnabled("EXAMPLE").Should().BeTrue();
+
+        setting = "false";
+        var selectedEntry = await directory.CreateSelectedBookAsync(TestContext.Current.CancellationToken);
+        var replacement = composition.OpenBook(directory.SelectedBookPath);
+        await using var replacementHost = replacement.ServiceProviderHost;
+
+        replacement.FailureMessage.Should().BeNull();
+        var window = replacement.Window!;
+        await window.PrepareForDatabaseReplacementAsync(TestContext.Current.CancellationToken);
+        var editor = window.DataContext.Should().BeOfType<Gamebook.Editor.ViewModels.MainWindowViewModel>().Which;
+        var loadedEntry = editor.SearchResults.Should().ContainSingle().Which;
+        loadedEntry.Id.Should().Be(selectedEntry.Id);
+        loadedEntry.SearchContent.Should().Be(selectedEntry.Paragraphs.Single().Text);
+        replacement.ServiceProvider.Should().NotBeSameAs(startup.ServiceProvider);
+        replacement.ServiceProvider!.GetRequiredService<FeatureFlagSnapshot>().Should().BeSameAs(initial);
+        initial.IsEnabled("EXAMPLE").Should().BeTrue();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ApplicationKind.Reader)]
+    [InlineData(ApplicationKind.Editor)]
+    public async Task Failed_candidate_keeps_the_active_provider_and_its_snapshot(ApplicationKind application)
+    {
+        using var directory = new BookDirectory();
+        ServiceProvider? active;
+        ServiceProviderHost? host;
+        Func<string, ServiceProvider?> open;
+        if (application == ApplicationKind.Editor)
+        {
+            var composition = new EditorComposition(() => Capture("true"));
+            var startup = composition.StartDefaultBook(directory.Path);
+            active = startup.ServiceProvider;
+            host = startup.ServiceProviderHost;
+            open = path => composition.OpenBook(path).ServiceProvider;
+        }
+        else
+        {
+            var composition = new DesktopComposition(() => Capture("true"));
+            var startup = composition.StartDefaultBook(directory.Path);
+            active = startup.ServiceProvider;
+            host = startup.ServiceProviderHost;
+            open = path => composition.OpenBook(path).ServiceProvider;
+        }
+
+        await using var activeHost = host;
+        var switcher = new SessionRootSwitchCoordinator<ServiceProvider>(active!);
+        var snapshot = active!.GetRequiredService<FeatureFlagSnapshot>();
+        var switching = () => switcher.SwitchAsync(
+            _ => Task.FromResult(open(string.Empty) ?? throw new InvalidOperationException("Failed to open candidate")),
+            (_, _) => Task.CompletedTask,
+            provider => provider.DisposeAsync().AsTask(),
+            _ => Task.CompletedTask,
+            provider => provider.DisposeAsync(),
+            TestContext.Current.CancellationToken);
+
+        await switching.Should().ThrowAsync<InvalidOperationException>().WithMessage("Failed to open candidate");
+        switcher.ActiveRoot.Should().BeSameAs(active);
+        switcher.ActiveRoot.GetRequiredService<FeatureFlagSnapshot>().Should().BeSameAs(snapshot);
+        snapshot.IsEnabled("EXAMPLE").Should().BeTrue();
+    }
+
+    [Fact]
+    public void Production_providers_leave_unregistered_features_disabled()
+    {
+        using var directory = new BookDirectory();
+        using var reader = DesktopComposition.CreateServiceProvider(directory.Path);
+        using var editor = EditorComposition.CreateServiceProvider(directory.Path);
+
+        FeatureFlagRegistry.Definitions.Should().BeEmpty();
+        reader.GetRequiredService<FeatureFlagSnapshot>().IsEnabled("EXAMPLE").Should().BeFalse();
+        editor.GetRequiredService<FeatureFlagSnapshot>().IsEnabled("EXAMPLE").Should().BeFalse();
+    }
+
+    private static FeatureFlagSnapshot Capture(string setting) => FeatureFlagSnapshot.Create(
+        [new FeatureFlagDefinition("EXAMPLE")],
+        key => key == "GAMEBOOK_FEATURE_EXAMPLE" ? setting : null);
+
+    private sealed class BookDirectory : IDisposable
+    {
+        private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("FeatureFlagComposition-");
+
+        public string Path => directory.FullName;
+
+        public string SelectedBookPath => System.IO.Path.Combine(Path, "selected.db");
+
+        public async Task<Entry> CreateSelectedBookAsync(CancellationToken ct)
+        {
+            await using var services = EditorComposition.CreateServiceProviderForDatabase(SelectedBookPath);
+            var created = await services.GetRequiredService<GamebookDatabaseCreator>().Create(SelectedBookPath, ct);
+            created.Should().BeOfType<GamebookDatabaseCreationResult.Created>();
+
+            var entry = new GamebookFixture().Create<Entry>();
+            var saved = await services.GetRequiredService<IGamebookStore>().SaveEntry(entry, ct);
+            saved.Match(value => value, error => throw new XunitException(error.ToString()));
+            var start = await services.GetRequiredService<IGamebookStartEntryStore>().SaveStartEntry(Option<EntryId>.Some(entry.Id), ct);
+            start.Match(value => value, error => throw new XunitException(error.ToString()));
+            return entry;
+        }
+
+        public void Dispose()
+        {
+            foreach (var bookPath in new[] { System.IO.Path.Combine(Path, "data", "gamebook.db"), SelectedBookPath })
+            {
+                var settings = new SqliteConnectionStringBuilder { DataSource = bookPath };
+                using var connection = new SqliteConnection(settings.ConnectionString);
+                SqliteConnection.ClearPool(connection);
+            }
+
+            directory.Delete(recursive: true);
+        }
+    }
+}

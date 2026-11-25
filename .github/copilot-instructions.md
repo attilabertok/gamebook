@@ -41,3 +41,4 @@ Domain types validate in property setters (`ArgumentNullException`, `DomainGuard
 - Prefer `Match` on `Result`/`Option` over null checks; `ReadingFrame` implements value equality manually, so update `Equals` and `GetHashCode` together when adding members.
 - Tests: xUnit v3 + FluentAssertions 7; reducer tests build states through `StartWith`/`FollowTo` helpers in `ReaderReducerTests`. Desktop UI tests use Avalonia.Headless.
 - Docs and design specs are in `docs\` (`gamebook-copilot-spec.md`, `gamebook-editor-copilot-spec.md`, `docs\superpowers\`).
+- For unfinished UI features, use the process snapshot for visibility and guard the action that handles shortcuts and direct navigation. Follow the [feature flag lifecycle](../README.md#feature-flags).

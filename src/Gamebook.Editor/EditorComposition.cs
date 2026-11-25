@@ -5,63 +5,27 @@ using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
+using Gamebook.UI.FeatureFlags;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Gamebook.Editor;
 
-public static partial class EditorComposition
+public sealed partial class EditorComposition
 {
-    public static ServiceProvider CreateServiceProvider(string baseDirectory)
+    private readonly Lazy<FeatureFlagSnapshot> featureFlags;
+
+    internal EditorComposition(Func<FeatureFlagSnapshot> captureFeatureFlags)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(baseDirectory);
-
-        var databasePath = Path.Combine(baseDirectory, "data", "gamebook.db");
-        var dataDirectory = Path.GetDirectoryName(databasePath)
-            ?? throw new InvalidOperationException("Could not determine the editor data directory.");
-        Directory.CreateDirectory(dataDirectory);
-
-        return CreateServiceProviderForDatabase(databasePath);
+        featureFlags = new(captureFeatureFlags);
     }
 
-    public static ServiceProvider CreateServiceProviderForDatabase(string databasePath)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
+    internal static EditorComposition ForProcess { get; } = new(CaptureProcessFeatureFlags);
 
-        var connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ConnectionString;
-        var services = new ServiceCollection();
-        ConfigureLogging(services, databasePath);
-        services.AddSingleton(new EditorSessionContext(Path.GetFullPath(databasePath)));
-        services.AddDbContextFactory<GamebookDbContext>(
-            options => options.UseSqlite(connectionString),
-            ServiceLifetime.Transient);
-        services.AddTransient<IGamebookStore, EfGamebookStore>();
-        services.AddTransient<IGamebookStartEntryStore, EfGamebookStartEntryStore>();
-        services.AddTransient<EditorAuthoringService>();
-        services.AddTransient<SampleDataSeeder>();
-        services.AddTransient<GamebookDatabaseUpgradeService>();
-        services.AddTransient<GamebookDatabaseCreator>();
-        services.AddTransient<GamebookStartupDatabase>();
-        services.AddSingleton<EntryEditorViewModel>();
-        services.AddSingleton<CharactersViewModel>();
-        services.AddTransient<MainWindowViewModel>();
-        services.AddTransient<EditorNavigationService>();
-        services.AddTransient<IDialogService, DialogService>();
-        services.AddSingleton<IEditorDialogFactory, EditorDialogFactory>();
-        services.AddSingleton<Gamebook.UI.Dialogs.IWindowFactory, Gamebook.UI.Dialogs.WindowFactory>();
-        services.AddSingleton<Gamebook.UI.Dialogs.IDialogHost, Gamebook.UI.Dialogs.DialogHost>();
-        services.AddTransient<IEditorDraftConfirmationService, EditorDraftConfirmationService>();
-        services.AddTransient<UiOperationGuard>();
-        services.AddSingleton<IWindowOperationLifetime, WindowOperationLifetime>();
-        services.AddTransient<MainWindow>();
+    public static ServiceProvider CreateServiceProvider(string baseDirectory) => ForProcess.BuildDefaultProvider(baseDirectory);
 
-        return services.BuildServiceProvider(new ServiceProviderOptions
-        {
-            ValidateOnBuild = true,
-            ValidateScopes = true,
-        });
-    }
+    public static ServiceProvider CreateServiceProviderForDatabase(string databasePath) => ForProcess.BuildBookProvider(databasePath);
 
     public static void InitializeDatabase(IServiceProvider serviceProvider)
     {
@@ -72,16 +36,10 @@ public static partial class EditorComposition
     }
 
     public static EditorStartupResult<Window> CreateStartupResult(string baseDirectory) =>
-        CreateStartupResult(
-            () => CreateServiceProvider(baseDirectory),
-            InitializeDatabase,
-            static serviceProvider => (Window)serviceProvider.GetRequiredService<MainWindow>());
+        ForProcess.StartDefaultBook(baseDirectory);
 
     public static EditorStartupResult<MainWindow> CreateOpenedDatabaseStartupResult(string databasePath) =>
-        CreateStartupResult(
-            () => CreateServiceProviderForDatabase(databasePath),
-            static _ => { },
-            static serviceProvider => serviceProvider.GetRequiredService<MainWindow>());
+        ForProcess.OpenBook(databasePath);
 
     public static EditorStartupResult<TWindow> CreateStartupResult<TWindow>(
         Func<ServiceProvider> createServiceProvider,
@@ -134,5 +92,68 @@ public static partial class EditorComposition
             "Close"));
         window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         return window;
+    }
+
+    internal EditorStartupResult<Window> StartDefaultBook(string baseDirectory) =>
+        CreateStartupResult(
+            () => BuildDefaultProvider(baseDirectory),
+            InitializeDatabase,
+            static serviceProvider => (Window)serviceProvider.GetRequiredService<MainWindow>());
+
+    internal EditorStartupResult<MainWindow> OpenBook(string databasePath) =>
+        CreateStartupResult(
+            () => BuildBookProvider(databasePath),
+            static _ => { },
+            static serviceProvider => serviceProvider.GetRequiredService<MainWindow>());
+
+    private ServiceProvider BuildDefaultProvider(string baseDirectory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(baseDirectory);
+
+        var databasePath = Path.Combine(baseDirectory, "data", "gamebook.db");
+        var dataDirectory = Path.GetDirectoryName(databasePath)
+            ?? throw new InvalidOperationException("Could not determine the editor data directory.");
+        Directory.CreateDirectory(dataDirectory);
+
+        return BuildBookProvider(databasePath);
+    }
+
+    private ServiceProvider BuildBookProvider(string databasePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
+
+        var connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ConnectionString;
+        var services = new ServiceCollection();
+        services.AddSingleton(featureFlags.Value);
+        ConfigureLogging(services, databasePath);
+        services.AddSingleton(new EditorSessionContext(Path.GetFullPath(databasePath)));
+        services.AddDbContextFactory<GamebookDbContext>(
+            options => options.UseSqlite(connectionString),
+            ServiceLifetime.Transient);
+        services.AddTransient<IGamebookStore, EfGamebookStore>();
+        services.AddTransient<IGamebookStartEntryStore, EfGamebookStartEntryStore>();
+        services.AddTransient<EditorAuthoringService>();
+        services.AddTransient<SampleDataSeeder>();
+        services.AddTransient<GamebookDatabaseUpgradeService>();
+        services.AddTransient<GamebookDatabaseCreator>();
+        services.AddTransient<GamebookStartupDatabase>();
+        services.AddSingleton<EntryEditorViewModel>();
+        services.AddSingleton<CharactersViewModel>();
+        services.AddTransient<MainWindowViewModel>();
+        services.AddTransient<EditorNavigationService>();
+        services.AddTransient<IDialogService, DialogService>();
+        services.AddSingleton<IEditorDialogFactory, EditorDialogFactory>();
+        services.AddSingleton<Gamebook.UI.Dialogs.IWindowFactory, Gamebook.UI.Dialogs.WindowFactory>();
+        services.AddSingleton<Gamebook.UI.Dialogs.IDialogHost, Gamebook.UI.Dialogs.DialogHost>();
+        services.AddTransient<IEditorDraftConfirmationService, EditorDraftConfirmationService>();
+        services.AddTransient<UiOperationGuard>();
+        services.AddSingleton<IWindowOperationLifetime, WindowOperationLifetime>();
+        services.AddTransient<MainWindow>();
+
+        return services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true,
+            ValidateScopes = true,
+        });
     }
 }

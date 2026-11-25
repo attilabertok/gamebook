@@ -1,11 +1,15 @@
 using Gamebook.Infrastructure.Logging;
+using Gamebook.UI.FeatureFlags;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Desktop;
 
-internal static partial class DesktopComposition
+internal sealed partial class DesktopComposition
 {
+    private static FeatureFlagSnapshot CaptureProcessFeatureFlags() =>
+        FeatureFlagSnapshot.FromEnvironment(ApplicationLogHost.CreateLogger("Gamebook.Desktop.DesktopComposition"));
+
     private static void ConfigureLogging(IServiceCollection services, string databasePath) => ApplicationLogHost.RegisterBookLogging(services, databasePath);
 
     private static void LogStartupCompleted() => StartupCompleted(ApplicationLogHost.CreateLogger("Gamebook.Desktop.DesktopComposition"));

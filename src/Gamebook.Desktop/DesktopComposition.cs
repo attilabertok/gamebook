@@ -1,26 +1,20 @@
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
+using Gamebook.UI.FeatureFlags;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Gamebook.Desktop;
 
-internal static partial class DesktopComposition
+internal sealed partial class DesktopComposition(Func<FeatureFlagSnapshot> captureFeatureFlags)
 {
-    public static ServiceProvider CreateServiceProvider(string baseDirectory)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(baseDirectory);
+    private readonly Lazy<FeatureFlagSnapshot> featureFlags = new(captureFeatureFlags);
 
-        var databasePath = Path.Combine(baseDirectory, "data", "gamebook.db");
-        var dataDirectory = Path.GetDirectoryName(databasePath)
-            ?? throw new InvalidOperationException("Could not determine the desktop data directory.");
+    internal static DesktopComposition ForProcess { get; } = new(CaptureProcessFeatureFlags);
 
-        Directory.CreateDirectory(dataDirectory);
-
-        return CreateServiceProviderForDatabase(databasePath);
-    }
+    public static ServiceProvider CreateServiceProvider(string baseDirectory) => ForProcess.BuildDefaultProvider(baseDirectory);
 
     public static void InitializeDatabase(IServiceProvider serviceProvider)
     {
@@ -30,19 +24,10 @@ internal static partial class DesktopComposition
         serviceProvider.GetRequiredService<GamebookStartupDatabase>().Initialize(databasePath);
     }
 
-    public static DesktopStartupResult<Window> CreateStartupResult(string baseDirectory)
-    {
-        return CreateStartupResult(
-            () => CreateServiceProvider(baseDirectory),
-            InitializeDatabase,
-            static Window (serviceProvider) => serviceProvider.GetRequiredService<MainWindow>());
-    }
+    public static DesktopStartupResult<Window> CreateStartupResult(string baseDirectory) => ForProcess.StartDefaultBook(baseDirectory);
 
     public static DesktopStartupResult<MainWindow> CreateOpenedDatabaseStartupResult(string databasePath) =>
-        CreateStartupResult(
-            () => CreateServiceProviderForDatabase(databasePath),
-            static _ => { },
-            static serviceProvider => serviceProvider.GetRequiredService<MainWindow>());
+        ForProcess.OpenBook(databasePath);
 
     public static Window CreateStartupFailureWindow(string message)
     {
@@ -87,12 +72,38 @@ internal static partial class DesktopComposition
         }
     }
 
-    private static ServiceProvider CreateServiceProviderForDatabase(string databasePath)
+    internal DesktopStartupResult<Window> StartDefaultBook(string baseDirectory) =>
+        CreateStartupResult(
+            () => BuildDefaultProvider(baseDirectory),
+            InitializeDatabase,
+            static Window (serviceProvider) => serviceProvider.GetRequiredService<MainWindow>());
+
+    internal DesktopStartupResult<MainWindow> OpenBook(string databasePath) =>
+        CreateStartupResult(
+            () => BuildBookProvider(databasePath),
+            static _ => { },
+            static serviceProvider => serviceProvider.GetRequiredService<MainWindow>());
+
+    private ServiceProvider BuildDefaultProvider(string baseDirectory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(baseDirectory);
+
+        var databasePath = Path.Combine(baseDirectory, "data", "gamebook.db");
+        var dataDirectory = Path.GetDirectoryName(databasePath)
+            ?? throw new InvalidOperationException("Could not determine the desktop data directory.");
+
+        Directory.CreateDirectory(dataDirectory);
+
+        return BuildBookProvider(databasePath);
+    }
+
+    private ServiceProvider BuildBookProvider(string databasePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
 
         var connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ConnectionString;
         var services = new ServiceCollection();
+        services.AddSingleton(featureFlags.Value);
         services.AddSingleton(new ReaderSessionContext(databasePath));
         ConfigureLogging(services, databasePath);
         services.AddSingleton<IBusyStateCapabilityFactory, BusyStateCapabilityFactory>();

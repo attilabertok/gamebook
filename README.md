@@ -69,6 +69,26 @@ default text colour, and validation reports an unknown-speaker warning for it. T
 reader reloads the characters whenever reading starts or restarts, so editor changes
 appear after Home/restart.
 
+## Feature flags
+
+The reader and editor each read registered `GAMEBOOK_FEATURE_<NAME>` variables once at startup. Flags default to off in Debug and Release. Both apps accept `true` or `false` in any letter case, ignoring surrounding whitespace. A malformed setting disables that flag and logs its name. Unregistered variables have no effect. A running app keeps its settings when you switch books. Restart it from the configured shell to pick up changes.
+
+The registry is currently empty. The following PowerShell example will enable `BOOK_METADATA` **once the metadata feature registers it**. Use the same shell to launch either app.
+
+```powershell
+$env:GAMEBOOK_FEATURE_BOOK_METADATA = 'true'
+dotnet run --project .\src\Gamebook.Editor
+# To restore the default for later launches
+Remove-Item Env:\GAMEBOOK_FEATURE_BOOK_METADATA
+```
+
+Follow these steps when adding a temporary feature. The [worked example](src/tests/Gamebook.Desktop.Tests/FeatureFlags/FeatureFlagGatingTests.cs) shows the same flag controlling a button, keyboard shortcut, and navigation action.
+
+1. Add an uppercase snake-case name to `FeatureFlagRegistry.Definitions`. Record its owner, purpose, and removal condition beside the registration. [Feature registry](src/Gamebook.UI/FeatureFlags/FeatureFlagRegistry.cs)
+2. Inject the session’s `FeatureFlagSnapshot`. Use the same flag for control visibility, command availability, and the action that shortcuts, navigation, and direct callers invoke. Check it before side effects or dialogs. When enabled, use the usual operation guard and draft handling.
+3. Test both states through visible controls, shortcuts and direct calls. Check saved-book compatibility in both states. Keep required schema validation, backups and migrations active in both apps. Flags control UI availability and provide no authorization boundary.
+4. Once the feature is ready for everyone, remove the registration, conditional branches, and opt-in instructions together. Keep tests for the permanent behavior.
+
 ## Editor authoring workflow
 
 - Select an act, chapter, or scene in the entry tree to choose the location for new entries. The destination is shown above the tree; selecting a branch leaves the current draft open.

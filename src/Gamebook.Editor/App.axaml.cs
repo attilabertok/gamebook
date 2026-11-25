@@ -8,6 +8,7 @@ namespace Gamebook.Editor;
 
 public partial class App : Avalonia.Application
 {
+    private readonly EditorComposition composition = EditorComposition.ForProcess;
     private readonly Dictionary<Window, ServiceProviderHost> serviceProviderHosts = [];
     private readonly Dictionary<Window, TaskCompletionSource> windowClosedCompletions = [];
     private readonly HashSet<Window> replacementWindows = [];
@@ -23,7 +24,7 @@ public partial class App : Avalonia.Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var startup = EditorComposition.CreateStartupResult(AppContext.BaseDirectory);
+            var startup = composition.StartDefaultBook(AppContext.BaseDirectory);
 
             if (startup.ServiceProviderHost is not null
                 && startup.Window is MainWindow window)
@@ -43,9 +44,9 @@ public partial class App : Avalonia.Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static WindowRoot CreateCandidateRoot(string databasePath)
+    private WindowRoot CreateCandidateRoot(string databasePath)
     {
-        var startup = EditorComposition.CreateOpenedDatabaseStartupResult(databasePath);
+        var startup = composition.OpenBook(databasePath);
         if (startup.ServiceProviderHost is null || startup.Window is null)
         {
             throw DescribeStartupFailure(new InvalidOperationException(

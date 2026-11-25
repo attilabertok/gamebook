@@ -1,13 +1,13 @@
 # Feature ledger
 
-Last reviewed: 2026-11-24. This is a manually maintained overview, not an
+Last reviewed: 2026-11-25. This is a manually maintained overview, not an
 automatic reflection of implementation or feature-flag state.
 
 | Feature | Status | Plan or specification | Notes |
 | --- | --- | --- | --- |
 | Automatic book schema upgrades | Complete | [Implementation and verification](superpowers/plans/2026-11-18-automatic-book-schema-upgrades.md#verification-record) | Both apps back up and upgrade recognized older books. All 690 solution tests and 20 native Windows checks passed. The verification record identifies the SDK used. |
-| Book metadata and preview | Planned | [Implementation plan](superpowers/plans/2026-11-18-gamebook-metadata-and-preview.md) | Coordinates with schema upgrades; preview is planned after file selection. |
-| Feature flags | Planned | [Implementation plan](superpowers/plans/2026-11-19-feature-flags.md) | Default-off flags for incomplete features. |
+| Book metadata and preview | Planned | [Implementation plan](superpowers/plans/2026-11-18-gamebook-metadata-and-preview.md) | Register `BOOK_METADATA` with the first metadata UI. Gate editing and preview after file selection. Keep validation, backup and schema upgrades active in both states. [Flag guidance](../README.md#feature-flags) |
+| Feature flags | Complete | [Implementation and verification](superpowers/plans/2026-11-19-feature-flags.md#verification-record) | Both apps keep their startup snapshot when switching books. The registry starts empty. Verified with 728 Debug tests and 87 focused Release tests. |
 | Recently opened books | Planned | [Implementation plan](superpowers/plans/2026-11-19-recently-opened-books.md) | Independent five-book histories and suggested Open folders for reader and editor. |
 | Typed game state variables | Status unverified | [Specification](gamebook-state-variables-copilot-spec.md) | Confirm implementation status before scheduling. |
 | Conditional routing and content | Status unverified | [Specification](gamebook-conditional-routing-copilot-spec.md) | Depends on typed game state; confirm implementation status before scheduling. |
