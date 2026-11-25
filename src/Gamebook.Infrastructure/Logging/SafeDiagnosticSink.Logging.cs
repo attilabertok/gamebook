@@ -14,7 +14,7 @@ public sealed class SafeDiagnosticSink(ILogger target) : ILogEventSink, IDisposa
         "Application", "ApplicationVersion", "SessionId", "BookId", "TargetBookId",
         "OperationId", "OperationName", "ReaderAction", "Outcome", "EntryKey", "ParagraphCount",
         "ChoiceCount", "FailureKind", "DatabaseOperation", "DatabaseErrorCode", "ElapsedMilliseconds",
-        "ParentViewModelName", "BusyCount", "PropertyName", "SourceContext", "IsTerminating",
+        "ParentViewModelName", "BusyCount", "PropertyName", "FlagName", "SourceContext", "IsTerminating",
     };
 
     private static readonly HashSet<string> HostTemplates = new(StringComparer.Ordinal)

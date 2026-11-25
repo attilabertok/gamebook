@@ -45,6 +45,7 @@ internal static class DiagnosticEventCatalog
         (6002, "Property value changed: {PropertyName}"),
         (6010, "{ParentViewModelName} entering busy state. Busy count: {BusyCount}"),
         (6011, "{ParentViewModelName} exiting busy state. Busy count: {BusyCount}"),
+        (6020, "Ignoring invalid setting for feature flag {FlagName}. The feature is disabled."),
     }.ToFrozenSet();
 
     public static bool Contains(int eventId, string template) => Events.Contains((Id: eventId, Template: template));

@@ -3,6 +3,7 @@ using AutoFixture;
 using FluentAssertions;
 using Gamebook.Infrastructure.Logging;
 using GameBook.Testing.Common;
+using Gamebook.UI.FeatureFlags;
 using Gamebook.UI.Operations;
 using Microsoft.Extensions.Logging;
 using Serilog;
@@ -171,6 +172,25 @@ public sealed class LoggingPolicyTests
         }
 
         sink.Events.Select(entry => entry.MessageTemplate.Text).Should().Equal(events.Select(applicationEvent => applicationEvent.Definition.Message));
+    }
+
+    [Fact]
+    public void Malformed_feature_setting_reaches_the_sink_with_its_registered_name_and_no_raw_value()
+    {
+        const string name = "EXAMPLE";
+        var privateValue = new GamebookFixture().Data.Random.Hash();
+        var sink = new RecordingSink();
+        var target = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
+        using var logger = new LoggerConfiguration().WriteTo.Sink(new SafeDiagnosticSink(target)).CreateLogger();
+        using var factory = LoggerFactory.Create(builder => builder.AddSerilog(logger, dispose: false));
+
+        FeatureFlagSnapshot.Create([new(name)], _ => privateValue, factory.CreateLogger<FeatureFlagSnapshot>());
+
+        var entry = sink.Events.Should().ContainSingle().Which;
+        entry.Level.Should().Be(LogEventLevel.Warning);
+        entry.RenderMessage().Should().Contain(name).And.NotContain(privateValue);
+        entry.Properties["FlagName"].Should().Be(new ScalarValue(name));
+        entry.Properties.Values.Select(value => value.ToString()).Should().NotContain(value => value.Contains(privateValue, StringComparison.Ordinal));
     }
 
     private static Exception CaptureFailure(string message)
