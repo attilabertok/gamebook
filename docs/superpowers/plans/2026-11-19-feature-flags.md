@@ -4,9 +4,9 @@
 
 **Goal:** Keep incomplete features hidden and inaccessible by default, while allowing developers to enable specific features for evaluation.
 
-**Architecture:** Add a small shared, immutable feature-flag snapshot in `Gamebook.UI`, populated from an explicit registry and process environment once at startup. Pass the same snapshot to the reader and editor composition/session-switch paths; gate each future feature at both its visible entry points and action boundaries. Existing features and persistence behavior remain unchanged.
+**Architecture:** Register Microsoft.FeatureManagement in each database-specific provider. Supply its manager with one process-wide environment definition provider. Gate each feature at both its visible entry points and action boundaries. Existing features and persistence behavior remain unchanged.
 
-**Tech Stack:** .NET 10, Avalonia 12, Microsoft.Extensions.DependencyInjection, xUnit v3, FluentAssertions, Avalonia.Headless.
+**Tech Stack:** .NET 10, Avalonia 12, Microsoft.FeatureManagement, Microsoft.Extensions.DependencyInjection, xUnit v3, FluentAssertions, Avalonia.Headless.
 
 ---
 
@@ -14,7 +14,7 @@
 
 **Scope and alternatives**
 
-- **Recommended:** local environment variables, one immutable snapshot per application process, no additional package. It works offline and lets developers try a feature in the same build shipped to users.
+- **Recommended:** local environment variables captured at startup and evaluated through Microsoft.FeatureManagement. It works offline and lets developers try a feature in the same build shipped to users.
 - **Alternative:** compile-time flags are simpler but require a new build to test and can make release/debug behavior diverge.
 - **Alternative:** a JSON settings file or remote flag service provides richer rollout controls but adds configuration/deployment or network complexity not justified for these desktop apps.
 
@@ -22,21 +22,21 @@
 
 - Register each temporary feature explicitly with a stable uppercase snake-case name, e.g. `BOOK_METADATA`. Its environment variable is `GAMEBOOK_FEATURE_BOOK_METADATA`. No actual `BOOK_METADATA` flag is registered in this infrastructure-only slice: the metadata feature should introduce its own flag when implemented. Do not hide or alter an already completed feature just to demonstrate the mechanism.
 - Every registered flag defaults to **off** in Debug and Release. `true` and `false`, case-insensitive and with surrounding whitespace ignored, are the only recognized values. Missing or malformed values mean off; log a warning naming a malformed flag without logging the value. Unregistered names are always off, regardless of environment variables, and cannot accidentally enable a feature.
-- Flags are process-wide, not stored in a book database. Both applications use the same names and rules; each process captures its own snapshot at startup. Opening another database must retain the originating process snapshot, rather than re-reading environment variables or reverting to defaults. Environment changes take effect after restart, not mid-session. No UI settings screen, dynamic refresh, remote rollout, per-user targeting or new dependency is required.
+- Flags are process-wide, not stored in a book database. Both applications use the same names and rules; each process captures its own snapshot at startup. Opening another database must retain the originating process snapshot, rather than re-reading environment variables or reverting to defaults. Environment changes take effect after restart, not mid-session. No UI settings screen, dynamic refresh, remote rollout, or per-user targeting is required.
 - A disabled feature is not visible or reachable by menus, buttons, keyboard shortcuts, commands, navigation or programmatic UI action handlers. Guard the action/entry boundary as well as `IsVisible`; an invisible control or `CanExecute` alone is not enforcement. An enabled flag must expose the same behavior and error/unsaved-work handling the feature would have without a flag.
 - Flags are **not security or authorization controls**. Hiding UI does not undo migrations, encrypt data or guarantee compatibility. An unfinished feature must not corrupt existing books, expose inaccessible state to existing readers, or assume a hidden UI prevents data changes. Any flagged persistence/schema change still requires compatible migrations and explicit tests for both states.
 - Each temporary flag gets an owner, purpose and removal condition in the registry/comment or documentation. Once complete, remove both branches and the flag in the same cleanup; test the permanent behavior. Avoid long-lived speculative flags.
 
-**Repository context:** Both `src\Gamebook.Desktop\DesktopComposition.cs` and `src\Gamebook.Editor\EditorComposition.cs` build Microsoft DI containers per database, including new ones when a book is switched. The UI project is already shared; `Gamebook.Domain` and `Gamebook.Application` should not depend on a UI-specific environment reader. Reader commands/actions are in `src\Gamebook.Desktop\Services\ReaderCommands.cs` and `ReaderActions.cs`; editor commands and navigation are under `src\Gamebook.Editor\Services\`. Existing structured logging reads an environment variable in `src\Gamebook.Infrastructure\Logging\ApplicationLogHost.Logging.cs`; no general feature management package is currently referenced.
+**Repository context:** Both `src\Gamebook.Desktop\DesktopComposition.cs` and `src\Gamebook.Editor\EditorComposition.cs` build Microsoft DI containers per database, including new ones when a book is switched. The UI project is already shared; `Gamebook.Domain` and `Gamebook.Application` should not depend on a UI-specific environment reader. Reader commands/actions are in `src\Gamebook.Desktop\Services\ReaderCommands.cs` and `ReaderActions.cs`; editor commands and navigation are under `src\Gamebook.Editor\Services\`. The shared UI project references Microsoft.FeatureManagement. The domain and application projects remain independent of the package.
 
-**Working tree:** Inspect current files and existing staged/unstaged changes before editing. Preserve them; do not stash/reset or commit unrelated work. Do not create commits unless explicitly requested.
+**Working tree:** Inspect current files and existing staged/unstaged changes before editing. Commit verified changes in focused units and preserve unrelated work.
 
 ## Chunk 1: Snapshot and configuration
 
 ### Task 1: Baseline and flag registry
 
 **Read:** `src\Gamebook.Desktop\DesktopComposition.cs`, `App.axaml.cs`; `src\Gamebook.Editor\EditorComposition.cs`, `App.axaml.cs`; `src\Gamebook.UI\Gamebook.UI.csproj`; existing composition and session-switch tests.
-**Create:** `src\Gamebook.UI\FeatureFlags\FeatureFlagDefinition.cs`, `FeatureFlagSnapshot.cs`; `src\tests\Gamebook.Desktop.Tests\FeatureFlags\FeatureFlagSnapshotTests.cs`.
+**Create:** `src\Gamebook.UI\FeatureFlags\FeatureFlagDefinition.cs`, `EnvironmentFeatureDefinitionProvider.cs`; `src\tests\Gamebook.Desktop.Tests\FeatureFlags\EnvironmentFeatureDefinitionProviderTests.cs`.
 
 - [x] Run baseline tests before changes:
 
@@ -48,25 +48,9 @@ Record failures and SDK version. Confirm the filters actually select tests; insp
 
 - [x] Write failing tests against the intended API using a synthetic registered `EXAMPLE` definition, not a production feature. Check missing, `true`, `TRUE`, whitespace, `false`, malformed input, unknown names, two flags with different values, and that changing the injected environment lookup after snapshot creation does not change results. Confirm malformed values generate a warning naming the flag but not the value.
 
-Example test shape (use existing xUnit and FluentAssertions conventions):
-
-```csharp
-var values = new Dictionary<string, string?>
-{
-    ["GAMEBOOK_FEATURE_EXAMPLE"] = " true ",
-};
-var snapshot = FeatureFlagSnapshot.Create(
-    [new FeatureFlagDefinition("EXAMPLE")],
-    key => values.GetValueOrDefault(key));
-snapshot.IsEnabled("EXAMPLE").Should().BeTrue();
-values["GAMEBOOK_FEATURE_EXAMPLE"] = "false";
-snapshot.IsEnabled("EXAMPLE").Should().BeTrue();
-snapshot.IsEnabled("UNKNOWN").Should().BeFalse();
-```
-
-- [x] Run `dotnet test src\tests\Gamebook.Desktop.Tests --filter "FullyQualifiedName~FeatureFlagSnapshotTests" --nologo`. Expected: failure because the feature-flag types are not yet present.
-- [x] Implement the minimal immutable snapshot. Validate registry names at construction (`[A-Z][A-Z0-9_]*`) and reject duplicates so configuration errors fail at startup rather than silently aliasing flags. Use an ordinal dictionary; `IsEnabled` must return false for an unknown name. Inject `Func<string, string?>` for deterministic tests; production supplies `Environment.GetEnvironmentVariable`. Parse with `bool.TryParse(value?.Trim(), out var enabled)` and default to false. Add a warning callback or logger for malformed values; do not log the supplied value. Copy definitions and resolved values into immutable/private state so later mutation of input collections cannot change the snapshot.
-- [x] Run the focused tests again. Add a test proving a caller cannot mutate the supplied registry or values after construction to alter the snapshot.
+- [x] Verify both applications resolve Microsoft's `IVariantFeatureManager`. Without the DI registration, the composition test fails when it requests the manager.
+- [x] Supply `IFeatureDefinitionProvider` with registered uppercase names, rejecting duplicate or malformed registrations. Read each environment variable once and issue a structured warning for malformed values. The provider supplies the library's built-in `AlwaysOn` filter for enabled definitions. Microsoft handles evaluation and unknown features.
+- [x] Exercise the native manager with separate startup definitions. Check that changing the registry or environment source cannot alter an already running process.
 
 ### Task 2: Wire a single snapshot through each app and book switch
 
@@ -121,13 +105,15 @@ dotnet test Gamebook.slnx --nologo
 ```
 
 Confirm all tests pass, builds have no new warnings, and startup/provider replacement works in both apps. Report the installed SDK; if .NET 10 SDK is unavailable, do not claim a .NET 10 SDK run.
-- [x] Inspect the final diff and verify only this feature's files were changed, with all prior user changes preserved. Document actual validation results and any GUI checks not performed. No commit unless requested.
+- [x] Inspect the final diff and verify only this feature's files were changed, with all prior user changes preserved. Document actual validation results and any GUI checks not performed. Commit the verified changes.
 
 ## Verification record
 
+- The migration test first failed because the reader could not resolve `IVariantFeatureManager`. Both applications now register the library with `AddFeatureManagement()`. Their built dependency manifests both contain `Microsoft.FeatureManagement/4.8.0`. The central `Microsoft.Extensions.Logging.Abstractions` pin moved from 10.0.8 to 10.0.11 to satisfy the package dependency.
+- The tests load a second SQLite book in both apps, evaluate flags through the replacement provider, and exercise keyboard, pointer, programmatic and direct navigation paths.
 - The 48 existing startup composition and database-selection tests passed before implementation. The new snapshot tests failed to compile until the shared API was added.
 - Exact, case-insensitive comparisons after trimming enforce the two allowed values. A regression showed that `bool.TryParse` also accepted a NUL-padded `true` from an injected settings source. The final test also follows a malformed value through the production diagnostic sink and verifies that only the registered name survives.
 - The production registry is empty. The metadata implementation handoff is recorded in the [feature ledger](../../feature-ledger.md) and the [author instructions](../../../README.md#feature-flags).
 - Both apps loaded a generated entry from a second SQLite book and retained the exact snapshot from startup, even after the injected setting changed. Failed candidate construction kept each original provider active. [Composition tests](../../../src/tests/Gamebook.Desktop.Tests/FeatureFlags/FeatureFlagCompositionTests.cs)
 - Avalonia.Headless exercised pointer activation, keyboard shortcuts, command execution and direct navigation with a test-only feature. Cancellation and error reporting used the existing operation guard. Removing the action check reproduced a disabled feature executing through direct navigation. No native GUI session was run for this infrastructure change.
-- On 2026-11-25 the Debug and Release solution builds succeeded with no new warnings. The bounded full Debug suite passed all 728 tests (74 domain, 60 application, 147 infrastructure and 447 desktop). The bounded focused Release run passed all 87 tests covering flags, safe logging, startup, book selection and commands. Both runs had zero skips. The projects targeted .NET 10 using the installed SDK `11.0.100-rc.3.26522.148`. Verification using the .NET 10 SDK remains outstanding.
+- On 2026-11-25 the migrated solution built in Debug and Release with no new warnings. The first full Debug run reached its three-minute cutoff during infrastructure tests. The standalone rerun with a five-minute ceiling and the same 512 MB per-process limit passed all 728 tests (74 domain, 60 application, 147 infrastructure and 447 desktop). All 87 focused Release tests passed. Both successful runs had zero skips. The projects targeted .NET 10 using SDK `11.0.100-rc.3.26522.148`. Verification using the .NET 10 SDK remains outstanding.

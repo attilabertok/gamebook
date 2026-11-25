@@ -5,18 +5,18 @@ using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
-using Gamebook.UI.FeatureFlags;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.FeatureManagement;
 
 namespace Gamebook.Editor;
 
 public sealed partial class EditorComposition
 {
-    private readonly Lazy<FeatureFlagSnapshot> featureFlags;
+    private readonly Lazy<IFeatureDefinitionProvider> featureFlags;
 
-    internal EditorComposition(Func<FeatureFlagSnapshot> captureFeatureFlags)
+    internal EditorComposition(Func<IFeatureDefinitionProvider> captureFeatureFlags)
     {
         featureFlags = new(captureFeatureFlags);
     }
@@ -125,6 +125,7 @@ public sealed partial class EditorComposition
         var connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ConnectionString;
         var services = new ServiceCollection();
         services.AddSingleton(featureFlags.Value);
+        services.AddFeatureManagement();
         ConfigureLogging(services, databasePath);
         services.AddSingleton(new EditorSessionContext(Path.GetFullPath(databasePath)));
         services.AddDbContextFactory<GamebookDbContext>(

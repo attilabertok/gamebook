@@ -34,6 +34,8 @@ Use xUnit v3 and FluentAssertions; desktop tests use Avalonia.Headless. Name tes
 
 Recent commits use `feat(reader): ...`, `fix(editor): ...`, and `docs: ...`. Follow that concise, imperative style. In pull requests, describe the behavior change, link relevant issues, and report validation commands/results. Include screenshots for visible reader/editor changes and explain database migration implications.
 
+Evaluate maintained libraries before building shared infrastructure. Use a suitable package when it meets the requirements. Commit verified changes in focused units and preserve unrelated work in the checkout.
+
 ## Database Configuration
 
 Both apps use `data/gamebook.db` beside their executable. Startup creates a missing default database and seeds an empty default after successful preparation. User-selected books never receive sample data. EF tooling uses a separate design-time database.

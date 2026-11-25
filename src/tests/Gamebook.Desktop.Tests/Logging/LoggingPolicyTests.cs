@@ -184,7 +184,7 @@ public sealed class LoggingPolicyTests
         using var logger = new LoggerConfiguration().WriteTo.Sink(new SafeDiagnosticSink(target)).CreateLogger();
         using var factory = LoggerFactory.Create(builder => builder.AddSerilog(logger, dispose: false));
 
-        FeatureFlagSnapshot.Create([new(name)], _ => privateValue, factory.CreateLogger<FeatureFlagSnapshot>());
+        _ = new EnvironmentFeatureDefinitionProvider([new(name)], _ => privateValue, factory.CreateLogger<EnvironmentFeatureDefinitionProvider>());
 
         var entry = sink.Events.Should().ContainSingle().Which;
         entry.Level.Should().Be(LogEventLevel.Warning);

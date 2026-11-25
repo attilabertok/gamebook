@@ -1,16 +1,16 @@
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
-using Gamebook.UI.FeatureFlags;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.FeatureManagement;
 
 namespace Gamebook.Desktop;
 
-internal sealed partial class DesktopComposition(Func<FeatureFlagSnapshot> captureFeatureFlags)
+internal sealed partial class DesktopComposition(Func<IFeatureDefinitionProvider> captureFeatureFlags)
 {
-    private readonly Lazy<FeatureFlagSnapshot> featureFlags = new(captureFeatureFlags);
+    private readonly Lazy<IFeatureDefinitionProvider> featureFlags = new(captureFeatureFlags);
 
     internal static DesktopComposition ForProcess { get; } = new(CaptureProcessFeatureFlags);
 
@@ -104,6 +104,7 @@ internal sealed partial class DesktopComposition(Func<FeatureFlagSnapshot> captu
         var connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ConnectionString;
         var services = new ServiceCollection();
         services.AddSingleton(featureFlags.Value);
+        services.AddFeatureManagement();
         services.AddSingleton(new ReaderSessionContext(databasePath));
         ConfigureLogging(services, databasePath);
         services.AddSingleton<IBusyStateCapabilityFactory, BusyStateCapabilityFactory>();

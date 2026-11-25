@@ -14,6 +14,7 @@ using Gamebook.UI;
 using Gamebook.UI.FeatureFlags;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.FeatureManagement;
 using Xunit.Sdk;
 
 namespace Gamebook.Desktop.Tests.FeatureFlags;
@@ -30,8 +31,8 @@ public sealed class FeatureFlagCompositionTests
         var startup = composition.StartDefaultBook(directory.Path);
         await using var initialHost = startup.ServiceProviderHost;
         startup.FailureMessage.Should().BeNull();
-        var initial = startup.ServiceProvider!.GetRequiredService<FeatureFlagSnapshot>();
-        initial.IsEnabled("EXAMPLE").Should().BeTrue();
+        var initial = startup.ServiceProvider!.GetRequiredService<IFeatureDefinitionProvider>();
+        (await IsExampleEnabledAsync(startup.ServiceProvider!)).Should().BeTrue();
 
         setting = "false";
         var selectedEntry = await directory.CreateSelectedBookAsync(TestContext.Current.CancellationToken);
@@ -45,8 +46,8 @@ public sealed class FeatureFlagCompositionTests
         reader.CurrentReadingFrame.Trail.Should().ContainSingle().Which.Id.Should().Be(selectedEntry.Id);
         reader.Transcript.Should().Equal(selectedEntry.Paragraphs);
         replacement.ServiceProvider.Should().NotBeSameAs(startup.ServiceProvider);
-        replacement.ServiceProvider!.GetRequiredService<FeatureFlagSnapshot>().Should().BeSameAs(initial);
-        initial.IsEnabled("EXAMPLE").Should().BeTrue();
+        replacement.ServiceProvider!.GetRequiredService<IFeatureDefinitionProvider>().Should().BeSameAs(initial);
+        (await IsExampleEnabledAsync(replacement.ServiceProvider!)).Should().BeTrue();
     }
 
     [AvaloniaFact]
@@ -58,8 +59,8 @@ public sealed class FeatureFlagCompositionTests
         var startup = composition.StartDefaultBook(directory.Path);
         await using var initialHost = startup.ServiceProviderHost;
         startup.FailureMessage.Should().BeNull();
-        var initial = startup.ServiceProvider!.GetRequiredService<FeatureFlagSnapshot>();
-        initial.IsEnabled("EXAMPLE").Should().BeTrue();
+        var initial = startup.ServiceProvider!.GetRequiredService<IFeatureDefinitionProvider>();
+        (await IsExampleEnabledAsync(startup.ServiceProvider!)).Should().BeTrue();
 
         setting = "false";
         var selectedEntry = await directory.CreateSelectedBookAsync(TestContext.Current.CancellationToken);
@@ -74,8 +75,8 @@ public sealed class FeatureFlagCompositionTests
         loadedEntry.Id.Should().Be(selectedEntry.Id);
         loadedEntry.SearchContent.Should().Be(selectedEntry.Paragraphs.Single().Text);
         replacement.ServiceProvider.Should().NotBeSameAs(startup.ServiceProvider);
-        replacement.ServiceProvider!.GetRequiredService<FeatureFlagSnapshot>().Should().BeSameAs(initial);
-        initial.IsEnabled("EXAMPLE").Should().BeTrue();
+        replacement.ServiceProvider!.GetRequiredService<IFeatureDefinitionProvider>().Should().BeSameAs(initial);
+        (await IsExampleEnabledAsync(replacement.ServiceProvider!)).Should().BeTrue();
     }
 
     [AvaloniaTheory]
@@ -106,7 +107,7 @@ public sealed class FeatureFlagCompositionTests
 
         await using var activeHost = host;
         var switcher = new SessionRootSwitchCoordinator<ServiceProvider>(active!);
-        var snapshot = active!.GetRequiredService<FeatureFlagSnapshot>();
+        var snapshot = active!.GetRequiredService<IFeatureDefinitionProvider>();
         var switching = () => switcher.SwitchAsync(
             _ => Task.FromResult(open(string.Empty) ?? throw new InvalidOperationException("Failed to open candidate")),
             (_, _) => Task.CompletedTask,
@@ -117,23 +118,26 @@ public sealed class FeatureFlagCompositionTests
 
         await switching.Should().ThrowAsync<InvalidOperationException>().WithMessage("Failed to open candidate");
         switcher.ActiveRoot.Should().BeSameAs(active);
-        switcher.ActiveRoot.GetRequiredService<FeatureFlagSnapshot>().Should().BeSameAs(snapshot);
-        snapshot.IsEnabled("EXAMPLE").Should().BeTrue();
+        switcher.ActiveRoot.GetRequiredService<IFeatureDefinitionProvider>().Should().BeSameAs(snapshot);
+        (await IsExampleEnabledAsync(switcher.ActiveRoot)).Should().BeTrue();
     }
 
     [Fact]
-    public void Production_providers_leave_unregistered_features_disabled()
+    public async Task Production_providers_leave_unregistered_features_disabled()
     {
         using var directory = new BookDirectory();
         using var reader = DesktopComposition.CreateServiceProvider(directory.Path);
         using var editor = EditorComposition.CreateServiceProvider(directory.Path);
 
         FeatureFlagRegistry.Definitions.Should().BeEmpty();
-        reader.GetRequiredService<FeatureFlagSnapshot>().IsEnabled("EXAMPLE").Should().BeFalse();
-        editor.GetRequiredService<FeatureFlagSnapshot>().IsEnabled("EXAMPLE").Should().BeFalse();
+        (await IsExampleEnabledAsync(reader)).Should().BeFalse();
+        (await IsExampleEnabledAsync(editor)).Should().BeFalse();
     }
 
-    private static FeatureFlagSnapshot Capture(string setting) => FeatureFlagSnapshot.Create(
+    private static ValueTask<bool> IsExampleEnabledAsync(IServiceProvider services) =>
+        services.GetRequiredService<IVariantFeatureManager>().IsEnabledAsync("EXAMPLE", TestContext.Current.CancellationToken);
+
+    private static EnvironmentFeatureDefinitionProvider Capture(string setting) => new(
         [new FeatureFlagDefinition("EXAMPLE")],
         key => key == "GAMEBOOK_FEATURE_EXAMPLE" ? setting : null);
 

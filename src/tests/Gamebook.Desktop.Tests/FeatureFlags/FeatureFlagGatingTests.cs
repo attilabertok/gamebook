@@ -12,6 +12,7 @@ using GameBook.Testing.Common;
 using Gamebook.UI;
 using Gamebook.UI.FeatureFlags;
 using Gamebook.UI.Operations;
+using Microsoft.FeatureManagement;
 
 namespace Gamebook.Desktop.Tests.FeatureFlags;
 
@@ -21,13 +22,13 @@ public sealed class FeatureFlagGatingTests
     [AvaloniaTheory]
     [InlineData(null, false, 0)]
     [InlineData("true", true, 1)]
-    public void Button_shortcut_and_programmatic_command_respect_the_flag(
+    public async Task Button_shortcut_and_programmatic_command_respect_the_flag(
         string? setting,
         bool visible,
         int callsPerRoute)
     {
         var calls = 0;
-        var feature = new ExampleFeature(setting, _ =>
+        var feature = await ExampleFeature.CreateAsync(setting, _ =>
         {
             calls++;
             return Task.CompletedTask;
@@ -84,7 +85,7 @@ public sealed class FeatureFlagGatingTests
         int expectedCalls)
     {
         var calls = 0;
-        var feature = new ExampleFeature(setting, _ =>
+        var feature = await ExampleFeature.CreateAsync(setting, _ =>
         {
             calls++;
             return Task.CompletedTask;
@@ -100,7 +101,7 @@ public sealed class FeatureFlagGatingTests
     public async Task Enabled_navigation_preserves_cancellation_without_presenting_an_error()
     {
         using var source = new CancellationTokenSource();
-        var feature = new ExampleFeature("true", token =>
+        var feature = await ExampleFeature.CreateAsync("true", token =>
         {
             source.Cancel();
             token.ThrowIfCancellationRequested();
@@ -117,7 +118,7 @@ public sealed class FeatureFlagGatingTests
     public async Task Enabled_navigation_reports_an_operation_failure()
     {
         var message = new GamebookFixture().Data.Lorem.Sentence();
-        var feature = new ExampleFeature("true", _ => throw new InvalidOperationException(message));
+        var feature = await ExampleFeature.CreateAsync("true", _ => throw new InvalidOperationException(message));
 
         var outcome = await feature.OpenAsync(TestContext.Current.CancellationToken);
 
@@ -132,22 +133,25 @@ public sealed class FeatureFlagGatingTests
         private readonly UiOperationGuard guard;
         private readonly Func<CancellationToken, Task> navigate;
 
-        public ExampleFeature(string? setting, Func<CancellationToken, Task> navigate)
+        private ExampleFeature(Func<CancellationToken, Task> navigate)
         {
-            var flags = FeatureFlagSnapshot.Create(
-                [new FeatureFlagDefinition(Name)],
-                key => key == $"GAMEBOOK_FEATURE_{Name}" ? setting : null);
-            IsVisible = flags.IsEnabled(Name);
             this.navigate = navigate;
             guard = new UiOperationGuard(new FakeErrorDialogService(Errors));
             OpenCommand = new DelegateCommand(() => OpenAsync(TestContext.Current.CancellationToken), () => IsVisible);
         }
 
-        public bool IsVisible { get; }
+        public bool IsVisible { get; private init; }
 
         public DelegateCommand OpenCommand { get; }
 
         public List<string> Errors { get; } = [];
+
+        public static async Task<ExampleFeature> CreateAsync(string? setting, Func<CancellationToken, Task> navigate)
+        {
+            var definitions = new EnvironmentFeatureDefinitionProvider([new(Name)], _ => setting);
+            IVariantFeatureManager flags = new FeatureManager(definitions, new FeatureManagementOptions());
+            return new ExampleFeature(navigate) { IsVisible = await flags.IsEnabledAsync(Name, TestContext.Current.CancellationToken) };
+        }
 
         public Task<UiOperationOutcome> OpenAsync(CancellationToken ct) =>
             IsVisible

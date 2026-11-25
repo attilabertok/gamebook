@@ -85,7 +85,7 @@ Remove-Item Env:\GAMEBOOK_FEATURE_BOOK_METADATA
 Follow these steps when adding a temporary feature. The [worked example](src/tests/Gamebook.Desktop.Tests/FeatureFlags/FeatureFlagGatingTests.cs) shows the same flag controlling a button, keyboard shortcut, and navigation action.
 
 1. Add an uppercase snake-case name to `FeatureFlagRegistry.Definitions`. Record its owner, purpose, and removal condition beside the registration. [Feature registry](src/Gamebook.UI/FeatureFlags/FeatureFlagRegistry.cs)
-2. Inject the session’s `FeatureFlagSnapshot`. Use the same flag for control visibility, command availability, and the action that shortcuts, navigation, and direct callers invoke. Check it before side effects or dialogs. When enabled, use the usual operation guard and draft handling.
+2. Inject `Microsoft.FeatureManagement.IVariantFeatureManager` and await `IsEnabledAsync(name, cancellationToken)` when initializing the feature. Use the result for visibility, command availability, and the action invoked by shortcuts and direct navigation. Check it before side effects or dialogs. Both apps register the Microsoft manager against the same startup definitions throughout a session. [Microsoft feature management reference](https://learn.microsoft.com/en-us/azure/azure-app-configuration/feature-management-dotnet-reference)
 3. Test both states through visible controls, shortcuts and direct calls. Check saved-book compatibility in both states. Keep required schema validation, backups and migrations active in both apps. Flags control UI availability and provide no authorization boundary.
 4. Once the feature is ready for everyone, remove the registration, conditional branches, and opt-in instructions together. Keep tests for the permanent behavior.
 
