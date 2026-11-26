@@ -1,6 +1,6 @@
 # Feature ledger
 
-Last reviewed: 2026-11-25. This is a manually maintained overview, not an
+Last reviewed: 2026-11-26. This is a manually maintained overview, not an
 automatic reflection of implementation or feature-flag state.
 
 | Feature | Status | Plan or specification | Notes |
@@ -8,10 +8,24 @@ automatic reflection of implementation or feature-flag state.
 | Automatic book schema upgrades | Complete | [Implementation and verification](superpowers/plans/2026-11-18-automatic-book-schema-upgrades.md#verification-record) | Both apps back up and upgrade recognized older books. All 690 solution tests and 20 native Windows checks passed. The verification record identifies the SDK used. |
 | Book metadata and preview | Planned | [Implementation plan](superpowers/plans/2026-11-18-gamebook-metadata-and-preview.md) | Register `BOOK_METADATA` with the first metadata UI. Gate editing and preview after file selection. Keep validation, backup and schema upgrades active in both states. [Flag guidance](../README.md#feature-flags) |
 | Feature flags | Complete | [Implementation and verification](superpowers/plans/2026-11-19-feature-flags.md#verification-record) | Both apps use Microsoft.FeatureManagement 4.8.0 and retain startup settings when switching books. The registry is empty. All 728 Debug tests and 87 focused Release tests passed. |
-| Recently opened books | Planned | [Implementation plan](superpowers/plans/2026-11-19-recently-opened-books.md) | Independent five-book histories and suggested Open folders for reader and editor. |
+| Recently opened books | In progress | [Implementation and verification](superpowers/plans/2026-11-19-recently-opened-books.md#verification-record) | Both apps have independent histories. The plan records automated and native checks, but still has open acceptance and documentation steps. |
 | Typed game state variables | Status unverified | [Specification](gamebook-state-variables-copilot-spec.md) | Confirm implementation status before scheduling. |
 | Conditional routing and content | Status unverified | [Specification](gamebook-conditional-routing-copilot-spec.md) | Depends on typed game state; confirm implementation status before scheduling. |
 | JSON persistence provider | Deferred | [Backlog](backlog.md#persistence) | Tracked in the existing review follow-up backlog. |
+
+## Bugs and tasks
+
+| Item | Status | Record or evidence | Notes |
+| --- | --- | --- | --- |
+| GBB-001: Character mention alignment | Complete | [Bug and resolution](bugs/GBB-001.md#resolution) | Editor preview and playtest layout and navigation regressions are documented. |
+| GBB-002: Character mentions in choices | Complete | [Bug and resolution](bugs/GBB-002.md#resolution) | Reader, preview and playtest choice rendering regressions are documented. |
+| GBB-003: UI order and window issues | Open | [Bug report](bugs/GBB-003.md) | Multiple editor and reader issues; not all have been assessed. The editor File menu still lists Open before New and Validate outside an Actions menu. |
+| GBT-001: Parameter review | Open | [Task](tasks/GBT-001.md) | No completion evidence recorded; assess proposed conventions and exceptions before applying them. |
+| GBT-002: Logging review | Open | [Task](tasks/GBT-002.md) · [Logging review](semantic-logging-review.md) | Structured logging work is documented, but the task's complete set of requested conventions has not been verified. |
+| GBT-003: Test conventions | Open | [Task](tasks/GBT-003.md) | No completion evidence recorded; requested test layout differs from the current `src/tests/` structure. |
+| GBT-004: Character mention aliases | Planned | [Task](tasks/GBT-004.md) · [Design](superpowers/specs/2026-11-26-character-mention-aliases-design.md) | Design approved; implementation plan follows spec and user review. |
+| GBT-005: OpenTelemetry | Open | [Task](tasks/GBT-005.md) | Introduce metrics and tracing and evaluate integration with existing logging. |
+| GBT-006: Aspire host | Open | [Task](tasks/GBT-006.md) | Wrap the reader and editor in an Aspire host; coordinate with OpenTelemetry work. |
 
 ## Statuses
 
@@ -20,10 +34,13 @@ automatic reflection of implementation or feature-flag state.
 - **Blocked:** work cannot continue until the noted blocker is resolved.
 - **Complete:** implementation and its acceptance checks have been verified.
 - **Deferred:** intentionally postponed.
+- **Open:** a reported bug or requested task has not been verified complete;
+  it may still need triage or a plan.
 - **Status unverified:** a document exists, but its implementation state has not
   been established.
 
 Update the status and review date when work starts, blocks or completes; link
 to the relevant plan, issue or evidence. Keep detailed checklists in the plan
 or issue rather than duplicating them here. The ledger covers current planned
-features, not every historical plan.
+features and the records in `docs/bugs/` and `docs/tasks/`, not every historical
+plan.
