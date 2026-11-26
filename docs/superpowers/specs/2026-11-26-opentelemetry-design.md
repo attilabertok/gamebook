@@ -67,6 +67,15 @@ The applications remain independently runnable. The shared contract gives
 both processes the same semantic names; app-specific startup and cleanup
 spans stay in their respective composition roots.
 
+### Package ownership
+
+Centralize all OpenTelemetry package versions in
+`Directory.Packages.props`. Reference the hosting/configuration and OTLP
+exporter packages only from `Gamebook.Desktop` and `Gamebook.Editor`.
+`Gamebook.Domain`, `Gamebook.Application`, and `Gamebook.Infrastructure` must
+remain free of exporter dependencies; the shared contract uses the platform
+diagnostics APIs already available to the application layer.
+
 ## Configuration and exporter
 
 Use the documented environment setting:
@@ -80,10 +89,16 @@ blank setting disables export and makes no network attempt. Invalid endpoint
 configuration is written to existing Serilog diagnostics and disables export
 without preventing startup.
 
-Exporter failures are isolated from reader/editor workflows. They must not
-throw into Domain or Application operations. Batch/export timeouts are bounded
-for desktop and offline use; shutdown flush is best-effort and must not delay
-application exit indefinitely.
+Accept only absolute `http` and `https` URIs. Reject other schemes, missing
+hosts, and malformed values. Normalize the configured endpoint once during
+composition; do not attach user paths or credentials to telemetry.
+
+Use a 5-second batch delay, a maximum export batch of 128, a 512-item queue,
+a 2-second export timeout, and a 3-second shutdown flush timeout. Do not add
+application-level retries; a failed bounded export attempt is logged and
+dropped so offline use cannot stall workflows. Exporter failures are isolated
+from reader/editor operations and must not throw into Domain or Application
+code.
 
 ## Privacy and tags
 
@@ -122,7 +137,11 @@ individual rendered text item.
 ## Logging integration
 
 Keep Serilog/Seq as the existing structured diagnostic record. Enrich
-structured log scopes/events with the current Activity trace and span IDs.
+existing events in `ApplicationLogPolicy` with `TraceId` and `SpanId` from
+`Activity.Current` through a Serilog `ILogEventEnricher` (or equivalent
+existing policy hook). The enricher is a no-op when no Activity is current.
+Do not register an OpenTelemetry log exporter or duplicate every log event as
+an OTEL span.
 Do not duplicate every log event as an OTEL span. Telemetry helpers may record
 operation outcomes and timing, while existing logging retains detailed
 diagnostic context subject to its current privacy policy.
@@ -148,13 +167,21 @@ forbidden content/path values.
 
 ### Composition tests
 
-Verify both Desktop and Editor:
+Use `Gamebook.Application.Tests` for shared contracts and instrumentation
+helpers. Use `Gamebook.Desktop.Tests` for reader composition and add the
+smallest editor composition test project/fixture needed to exercise
+`Gamebook.Editor` startup without a collector. Verify both Desktop and Editor:
 
 - start without an endpoint and without a collector;
 - configure OTLP/HTTP only for a valid endpoint;
 - report invalid endpoint configuration without failing startup;
 - survive exporter failure;
 - shut down within bounded time.
+
+Use an in-memory listener for no-endpoint, privacy, metric, span, and
+correlation assertions. Use a disposable local HTTP collector stub in the
+application/desktop test harness to verify a successful OTLP request and a
+failing/unavailable endpoint without requiring an external service.
 
 ### Instrumentation tests
 
@@ -165,10 +192,12 @@ book switching without asserting user content into telemetry.
 
 ### Documentation
 
-Document configuration, privacy guarantees, collector setup, offline behavior,
-inspection, troubleshooting, and the fact that telemetry is endpoint-driven.
-The documentation must make clear that logs remain in Serilog/Seq and OTEL is
-for metrics/traces.
+Create `docs/opentelemetry.md` and link it from `README.md`. Document the
+`GAMEBOOK_OTEL_ENDPOINT` setting, accepted URI schemes, the OTLP/HTTP collector
+configuration, how to inspect traces and metrics, the no-endpoint/offline
+behavior, bounded timeout/failure handling, troubleshooting invalid endpoints
+and unavailable collectors, the allow-listed metadata, and the fact that logs
+remain in Serilog/Seq while OTEL is for metrics/traces.
 
 Acceptance requires independent reader/editor startup without a collector,
 successful export to a configured test collector, bounded shutdown, stable
