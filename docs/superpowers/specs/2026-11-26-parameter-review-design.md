@@ -61,8 +61,12 @@ backlog. It does not refactor production code during the inventory pass.
   ```
 
   The constructor falls back to `NullLogger<T>.Instance`.
-- Boolean control parameters are not allowed. Replace them with a named enum,
-  command, or options/value object whose call sites communicate intent.
+- Boolean control parameters on methods and constructors are not allowed.
+  Replace them with a named enum, command, or options/value object whose call
+  sites communicate intent. Boolean parameters on delegates or framework
+  callbacks are recorded for review but require an explicit compatibility
+  decision; boolean data properties and fields are outside this task unless
+  they are being passed as control flags.
 - Boolean data properties and fields are outside this task unless they are
   being passed as control flags.
 - Public and interface signatures are included. Signature changes must list
@@ -72,7 +76,10 @@ backlog. It does not refactor production code during the inventory pass.
 
 ### Candidate discovery
 
-Run a repeatable source inventory over production and test C# files. The first
+Run a repeatable source inventory over production and test C# files. First
+enumerate the complete source set with `rg --files src -g '*.cs'`, excluding
+the repository's generated `bin` and `obj` directories. Then run the
+candidate searches and record their output in the review workspace. The first
 pass identifies:
 
 - methods, constructors, delegates, and interface members with four or more
@@ -85,6 +92,13 @@ pass identifies:
 
 Discovery is a candidate generator, not the final classification. It must not
 alter source files.
+
+Reconcile coverage before classification: the review records the enumerated
+source-file count, candidate-file count, and a reviewed-file manifest. Every
+source file is marked `reviewed`, `candidate`, `generated/excluded`, or
+`blocked`, with the reason recorded for exclusions and blockers. A second
+inventory run must produce the same file set unless source changes are
+explicitly noted.
 
 ### Finding classification
 
@@ -112,7 +126,22 @@ Every finding records:
 - affected tests, mocks, and adapters;
 - effort/risk estimate;
 - recommended implementation slice and verification commands;
+- priority (`P0`, `P1`, or `P2`) and the evidence supporting it;
 - exception rationale when the rule is not applied.
+
+Priority is assigned using these criteria:
+
+- `P0` — public or interface contract with broad caller impact, a likely
+  behavior/regression risk, or a blocking convention that prevents safe future
+  work;
+- `P1` — repeated or cross-layer smell with meaningful maintenance cost, but
+  bounded callers and a practical migration path;
+- `P2` — isolated internal cleanup, low-frequency pattern, or a finding whose
+  abstraction benefit is currently uncertain.
+
+When criteria conflict, contract impact and regression risk take precedence
+over ease of implementation. Priority is a recommendation for sequencing, not
+an assertion that the refactor must be implemented immediately.
 
 ## Bounded implementation slices
 
