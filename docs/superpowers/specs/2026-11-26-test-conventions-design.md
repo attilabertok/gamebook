@@ -1,0 +1,174 @@
+# Test conventions design
+
+## Status
+
+Approved conversational design; implementation plan follows spec review and
+user review.
+
+## Context
+
+The repository currently keeps tests under `src/tests` with separate
+Domain, Application, Infrastructure, Desktop, and shared-testing projects.
+Tests already use xUnit v3, FluentAssertions, AutoFixture, Bogus, Avalonia
+headless infrastructure, and shared custom assertions, but naming, file
+organization, data generation, and test-type boundaries are not uniform.
+
+The task's example for method-specific partial classes was conceptually
+correct but used invalid nested-type syntax. The adopted convention must be
+valid C# and should improve organization without forcing empty projects or
+mass churn.
+
+## Goals
+
+- Preserve the `src/tests` root and existing shared test infrastructure.
+- Classify tests by behavior as unit, component, or acceptance.
+- Create or split projects only when a real boundary and useful tests exist.
+- Use valid partial test classes split by method where classes are large enough
+  to benefit.
+- Rename existing and new test methods to the agreed behavior-oriented form.
+- Use FluentAssertions, custom assertions, Bogus, and AutoFixture consistently.
+- Use attribute-driven AutoFixture data with `[AutoData]` and
+  `[InlineAutoData]` through a compatible xUnit v3 integration package.
+- Evaluate `AutoFixture.Conventions` in a focused pilot before making it a
+  repository-wide requirement.
+- Preserve test strength, deterministic behavior, headless setup, and
+  persistence isolation.
+
+## Non-goals
+
+- Moving the test root from `src/tests` to `tests`.
+- Creating empty Unit/Component/Acceptance projects for every production
+  project.
+- Introducing nested partial test classes or any non-compiling syntax.
+- Rewriting assertions merely for style when the existing assertion is clear.
+- Weakening behavior coverage or replacing integration/UI tests with units.
+- Changing production behavior as part of the convention design.
+
+## Test taxonomy
+
+Classify tests by the boundary they exercise:
+
+- **Unit:** pure Domain/Application logic isolated from persistence, UI, and
+  filesystem/environment boundaries.
+- **Component:** persistence, dependency-injection composition, Avalonia
+  headless controls, filesystem, database, or multi-class boundary tests.
+- **Acceptance:** feature-oriented flows spanning user-visible behavior and
+  multiple application boundaries.
+
+Keep the existing project when its current boundary is coherent. Create or
+split a project only when the inventory identifies a real boundary and a
+useful set of tests. Avoid empty project shells and preserve existing runtime
+configuration.
+
+## File and class organization
+
+Use valid C# partial classes:
+
+```csharp
+// ReaderControllerTests.cs
+public partial class ReaderControllerTests
+{
+    // Shared setup and common properties.
+}
+
+// ReaderControllerTests.Dispatch.cs
+public partial class ReaderControllerTests
+{
+    // Tests for dispatch behavior.
+}
+```
+
+The main file contains shared setup only. Method-focused files use the same
+partial test class and a stable subject/method suffix. Do not introduce nested
+test classes. Split only when a class has enough setup or methods that the
+separation improves navigation; small classes can remain single-file.
+
+## Naming and assertions
+
+New and migrated test methods use:
+
+```text
+Should_ExpectedAction[_When_InitialCondition]
+```
+
+`ExpectedAction` and `InitialCondition` use PascalCase without additional
+underscores. Existing test methods are renamed during their migration, not
+left as permanent exceptions. Preserve the test's behavior and improve the
+name to describe the observable outcome and meaningful condition.
+
+Use FluentAssertions and existing custom assertions rather than assertion
+trainwrecks. Add a custom assertion only when it expresses a domain/test
+concept reused by multiple tests.
+
+## Data generation and fixtures
+
+- Use Bogus for arbitrary realistic data.
+- Use AutoFixture for SUT and dependency construction.
+- Use `[AutoData]` and `[InlineAutoData]` through the compatible xUnit v3
+  integration package, with repository customizations for `GamebookFixture`,
+  domain value objects, loggers, and common test dependencies.
+- Keep explicit hand-authored values where they communicate a boundary,
+  protocol, error case, UI state, or persistence scenario better than random
+  data.
+- Evaluate `AutoFixture.Conventions` in a pilot. Adopt it more broadly only
+  if it reduces boilerplate without hiding important setup or making failures
+  obscure.
+- Record package/version decisions centrally in `Directory.Packages.props`.
+
+## Migration method
+
+Create an audit report listing every test project/file, taxonomy
+classification, target project, naming changes, partial-file split, fixture
+conversion, package decision, and exceptions. Migrate one bounded project or
+feature slice at a time:
+
+1. classify tests and record the target boundary;
+2. create/update only the required test project;
+3. rename methods;
+4. split large classes into valid partial files;
+5. introduce AutoData attributes and customizations where useful;
+6. run focused tests and verify test discovery;
+7. run the broader suite after the slice.
+
+Shared builders and custom assertions remain in `GameBook.Testing.Common`.
+Production code is not changed by the design or audit.
+
+## Verification and acceptance
+
+Every migration slice must verify:
+
+- affected project tests pass;
+- renamed tests are discovered;
+- project references and test runtime setup remain correct;
+- generated data is deterministic where required;
+- headless UI and persistence isolation remain intact;
+- assertions still verify the original behavior.
+
+The complete task is accepted when:
+
+- every existing test project and file is classified;
+- the report contains an ordered migration backlog;
+- all migrated tests follow the naming convention;
+- partial classes compile and are method-focused where used;
+- AutoData package/customization decisions are recorded;
+- AutoFixture.Conventions has a pilot result;
+- FluentAssertions, Bogus, and shared assertions are used consistently;
+- focused and full test suites pass for completed slices.
+
+## Alternatives considered
+
+### Full structural migration
+
+Moving everything immediately would produce high churn, obscure behavioral
+changes, and create empty or artificial project boundaries.
+
+### Convention-only cleanup
+
+Naming and fixture cleanup without taxonomy would leave the current mixed
+boundary problem unresolved.
+
+### Chosen: audit and bounded migrations
+
+This preserves the current `src/tests` structure, makes conventions
+enforceable, and lets each project or feature migration remain reviewable and
+testable.
