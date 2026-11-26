@@ -24,7 +24,7 @@ automatic reflection of implementation or feature-flag state.
 | GBT-002: Logging review | Open | [Task](tasks/GBT-002.md) · [Logging review](semantic-logging-review.md) | Structured logging work is documented, but the task's complete set of requested conventions has not been verified. |
 | GBT-003: Test conventions | Open | [Task](tasks/GBT-003.md) | No completion evidence recorded; requested test layout differs from the current `src/tests/` structure. |
 | GBT-004: Character mention aliases | Planned | [Task](tasks/GBT-004.md) · [Design](superpowers/specs/2026-11-26-character-mention-aliases-design.md) | Design approved; implementation plan follows spec and user review. |
-| GBT-005: OpenTelemetry | Open | [Task](tasks/GBT-005.md) | Introduce metrics and tracing and evaluate integration with existing logging. |
+| GBT-005: OpenTelemetry | Planned | [Task](tasks/GBT-005.md) · [Design](superpowers/specs/2026-11-26-opentelemetry-design.md) | Design approved; implementation plan follows spec and user review. |
 | GBT-006: Aspire host | Open | [Task](tasks/GBT-006.md) | Wrap the reader and editor in an Aspire host; coordinate with OpenTelemetry work. |
 
 ## Statuses
