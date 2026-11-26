@@ -1,5 +1,6 @@
 using System.Reflection;
 using Avalonia.Platform.Storage;
+using FluentAssertions;
 using GameBook.Testing.Common;
 using Gamebook.UI;
 
@@ -7,12 +8,18 @@ namespace Gamebook.Desktop.Tests;
 
 public sealed class DatabaseFilePickerTests
 {
+    public enum FolderLookup
+    {
+        Missing,
+        Inaccessible,
+    }
+
     [Fact]
     public async Task Opening_a_database_returns_the_selected_local_path_and_configures_the_database_file_type()
     {
         var storageProvider = TestStorageProvider.Create(
             canOpen: true,
-            openFiles: [TestStorageFile.Create(new Uri("file:///C:/stories/open.db"))]);
+            openFiles: [TestStorageItem.Create<IStorageFile>(new Uri("file:///C:/stories/open.db"))]);
         var picker = new AvaloniaDatabaseFilePicker(storageProvider.Provider);
         IEnumerable<string> expectedPatterns = ["*.db"];
 
@@ -20,8 +27,80 @@ public sealed class DatabaseFilePickerTests
             "Open Gamebook database",
             TestContext.Current.CancellationToken);
 
-        var selected = result.Should().BeSelectedWithPath(@"C:\stories\open.db");
+        result.Should().BeSelectedWithPath(@"C:\stories\open.db");
         storageProvider.OpenOptions!.Should().HavePatternsEquivalentTo(expectedPatterns);
+        storageProvider.OpenOptions!.SuggestedStartLocation.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Opening_a_database_suggests_the_directory_resolved_by_the_provider()
+    {
+        var directory = Path.GetFullPath("Stories #1");
+        var folder = TestStorageItem.Create<IStorageFolder>(new Uri(directory));
+        var storageProvider = TestStorageProvider.Create(canOpen: true);
+        storageProvider.ResolveFolder = uri => Task.FromResult<IStorageFolder?>(
+            Path.TrimEndingDirectorySeparator(uri.LocalPath) == directory ? folder : null);
+        var picker = new AvaloniaDatabaseFilePicker(storageProvider.Provider);
+
+        await picker.PickExistingDatabaseAsync("Open", TestContext.Current.CancellationToken, directory);
+
+        storageProvider.OpenOptions!.SuggestedStartLocation.Should().BeSameAs(folder);
+    }
+
+    [Theory]
+    [InlineData(FolderLookup.Missing)]
+    [InlineData(FolderLookup.Inaccessible)]
+    public async Task Opening_a_database_uses_the_default_when_the_folder_is_missing_or_inaccessible(FolderLookup lookup)
+    {
+        var storageProvider = TestStorageProvider.Create(canOpen: true);
+        storageProvider.ResolveFolder = _ => lookup == FolderLookup.Inaccessible
+            ? Task.FromException<IStorageFolder?>(new UnauthorizedAccessException())
+            : Task.FromResult<IStorageFolder?>(null);
+        var picker = new AvaloniaDatabaseFilePicker(storageProvider.Provider);
+
+        var result = await picker.PickExistingDatabaseAsync(
+            "Open",
+            TestContext.Current.CancellationToken,
+            Path.GetFullPath("Moved Books"));
+
+        result.Should().BeOfType<DatabaseFilePickerResult.Cancelled>();
+        storageProvider.OpenOptions!.SuggestedStartLocation.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Provider_cancelling_its_folder_lookup_still_opens_the_dialog()
+    {
+        var data = new GamebookFixture();
+        var storageProvider = TestStorageProvider.Create(canOpen: true);
+        storageProvider.ResolveFolder = _ => Task.FromCanceled<IStorageFolder?>(new CancellationToken(canceled: true));
+        var picker = new AvaloniaDatabaseFilePicker(storageProvider.Provider);
+
+        var result = await picker.PickExistingDatabaseAsync(
+            data.Data.Lorem.Word(),
+            TestContext.Current.CancellationToken,
+            Path.Combine(Path.GetTempPath(), data.Data.Random.Guid().ToString()));
+
+        result.Should().BeOfType<DatabaseFilePickerResult.Cancelled>();
+        Assert.NotNull(storageProvider.OpenOptions);
+        storageProvider.OpenOptions!.SuggestedStartLocation.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Cancellation_while_resolving_the_folder_prevents_the_dialog_from_opening()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var storageProvider = TestStorageProvider.Create(canOpen: true);
+        storageProvider.ResolveFolder = _ =>
+        {
+            cancellation.Cancel();
+            return Task.FromResult<IStorageFolder?>(null);
+        };
+        var picker = new AvaloniaDatabaseFilePicker(storageProvider.Provider);
+
+        Func<Task> open = () => picker.PickExistingDatabaseAsync("Open", cancellation.Token, Path.GetFullPath("Books"));
+
+        await open.Should().ThrowAsync<OperationCanceledException>();
+        Assert.Null(storageProvider.OpenOptions);
     }
 
     [Fact]
@@ -29,7 +108,7 @@ public sealed class DatabaseFilePickerTests
     {
         var storageProvider = TestStorageProvider.Create(
             canSave: true,
-            saveFile: TestStorageFile.Create(new Uri("file:///C:/stories/new.db")));
+            saveFile: TestStorageItem.Create<IStorageFile>(new Uri("file:///C:/stories/new.db")));
         var picker = new AvaloniaDatabaseFilePicker(storageProvider.Provider);
         IEnumerable<string> expectedPatterns = ["*.db"];
 
@@ -40,6 +119,7 @@ public sealed class DatabaseFilePickerTests
         result.Should().BeSelectedWithPath(@"C:\stories\new.db");
         storageProvider.SaveOptions!.Should().HaveDefaultExtension("db")
             .And.HavePatternsEquivalentTo(expectedPatterns);
+        storageProvider.SaveOptions!.SuggestedStartLocation.Should().BeNull();
     }
 
     [Fact]
@@ -79,7 +159,7 @@ public sealed class DatabaseFilePickerTests
             TestContext.Current.CancellationToken);
 
         result.Should().BeOfType<DatabaseFilePickerResult.Unavailable>();
-        storageProvider.OpenOptions.Should().BeNull();
+        Assert.Null(storageProvider.OpenOptions);
     }
 
     [Fact]
@@ -93,7 +173,7 @@ public sealed class DatabaseFilePickerTests
             TestContext.Current.CancellationToken);
 
         result.Should().BeOfType<DatabaseFilePickerResult.Unavailable>();
-        storageProvider.SaveOptions.Should().BeNull();
+        Assert.Null(storageProvider.SaveOptions);
     }
 
     [Fact]
@@ -102,7 +182,7 @@ public sealed class DatabaseFilePickerTests
         var picker = new AvaloniaDatabaseFilePicker(
             TestStorageProvider.Create(
                 canOpen: true,
-                openFiles: [TestStorageFile.Create(new Uri("https://example.test/open.db"))]).Provider);
+                openFiles: [TestStorageItem.Create<IStorageFile>(new Uri("https://example.test/open.db"))]).Provider);
 
         var result = await picker.PickExistingDatabaseAsync(
             "Open Gamebook database",
@@ -117,7 +197,7 @@ public sealed class DatabaseFilePickerTests
         var picker = new AvaloniaDatabaseFilePicker(
             TestStorageProvider.Create(
                 canSave: true,
-                saveFile: TestStorageFile.Create(new Uri("https://example.test/new.db"))).Provider);
+                saveFile: TestStorageItem.Create<IStorageFile>(new Uri("https://example.test/new.db"))).Provider);
 
         var result = await picker.PickNewDatabaseAsync(
             "Create Gamebook database",
@@ -142,6 +222,9 @@ public sealed class DatabaseFilePickerTests
 
         public IStorageProvider Provider { get; private set; } = null!;
 
+        public Func<Uri, Task<IStorageFolder?>> ResolveFolder { get; set; } =
+            _ => throw new Xunit.Sdk.XunitException("The picker requested an unexpected folder.");
+
         public static TestStorageProvider Create(
             bool canOpen = false,
             bool canSave = false,
@@ -165,6 +248,7 @@ public sealed class DatabaseFilePickerTests
                 "get_CanOpen" => CanOpen,
                 "get_CanSave" => CanSave,
                 "get_CanPickFolder" => false,
+                nameof(IStorageProvider.TryGetFolderFromPathAsync) => ResolveFolder((Uri)args![0]!),
                 nameof(IStorageProvider.OpenFilePickerAsync) => OpenDialog(args!),
                 nameof(IStorageProvider.SaveFilePickerAsync) => SaveDialog(args!),
                 _ => throw new NotSupportedException(targetMethod.Name),
@@ -184,15 +268,16 @@ public sealed class DatabaseFilePickerTests
         }
     }
 
-    private class TestStorageFile : DispatchProxy
+    private class TestStorageItem : DispatchProxy
     {
         private Uri Path { get; set; } = null!;
 
-        public static IStorageFile Create(Uri path)
+        public static T Create<T>(Uri path)
+            where T : class, IStorageItem
         {
-            var storageFile = DispatchProxy.Create<IStorageFile, TestStorageFile>();
-            ((TestStorageFile)(object)storageFile).Path = path;
-            return storageFile;
+            var item = DispatchProxy.Create<T, TestStorageItem>();
+            ((TestStorageItem)(object)item).Path = path;
+            return item;
         }
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>

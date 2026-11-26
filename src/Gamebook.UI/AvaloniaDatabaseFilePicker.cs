@@ -12,7 +12,10 @@ public sealed class AvaloniaDatabaseFilePicker(IStorageProvider storageProvider)
     private readonly IStorageProvider storageProvider =
         storageProvider ?? throw new ArgumentNullException(nameof(storageProvider));
 
-    public async Task<DatabaseFilePickerResult> PickExistingDatabaseAsync(string title, CancellationToken ct)
+    public async Task<DatabaseFilePickerResult> PickExistingDatabaseAsync(
+        string title,
+        CancellationToken ct,
+        string? suggestedDirectory = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
 
@@ -21,12 +24,17 @@ public sealed class AvaloniaDatabaseFilePicker(IStorageProvider storageProvider)
             return new DatabaseFilePickerResult.Unavailable();
         }
 
+        ct.ThrowIfCancellationRequested();
+        using var folder = await ResolveSuggestedFolderAsync(suggestedDirectory);
+        ct.ThrowIfCancellationRequested();
+
         var files = await storageProvider.OpenFilePickerAsync(
             new FilePickerOpenOptions
             {
                 Title = title,
                 AllowMultiple = false,
                 FileTypeFilter = [DatabaseFileType,],
+                SuggestedStartLocation = folder,
             });
         ct.ThrowIfCancellationRequested();
 
@@ -62,4 +70,22 @@ public sealed class AvaloniaDatabaseFilePicker(IStorageProvider storageProvider)
         file.TryGetLocalPath() is { } path
             ? new DatabaseFilePickerResult.Selected(path)
             : new DatabaseFilePickerResult.NonLocal();
+
+    private async Task<IStorageFolder?> ResolveSuggestedFolderAsync(string? directory)
+    {
+        if (string.IsNullOrWhiteSpace(directory) || !Path.IsPathFullyQualified(directory))
+        {
+            return null;
+        }
+
+        try
+        {
+            return await storageProvider.TryGetFolderFromPathAsync(directory);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // The native dialog can still open in its default location if the provider cannot resolve the folder.
+            return null;
+        }
+    }
 }

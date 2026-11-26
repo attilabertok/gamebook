@@ -267,7 +267,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
 
     private sealed class ReaderPicker(string? databasePath) : IDatabaseFilePicker
     {
-        public Task<DatabaseFilePickerResult> PickExistingDatabaseAsync(string title, CancellationToken ct) =>
+        public Task<DatabaseFilePickerResult> PickExistingDatabaseAsync(string title, CancellationToken ct, string? suggestedDirectory = null) =>
             Task.FromResult<DatabaseFilePickerResult>(
                 databasePath is null
                     ? new DatabaseFilePickerResult.Cancelled()
@@ -281,7 +281,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         string? existingDatabasePath = null,
         string? newDatabasePath = null) : IDatabaseFilePicker
     {
-        public Task<DatabaseFilePickerResult> PickExistingDatabaseAsync(string title, CancellationToken ct) =>
+        public Task<DatabaseFilePickerResult> PickExistingDatabaseAsync(string title, CancellationToken ct, string? suggestedDirectory = null) =>
             Task.FromResult<DatabaseFilePickerResult>(
                 existingDatabasePath is null
                     ? new DatabaseFilePickerResult.Cancelled()
