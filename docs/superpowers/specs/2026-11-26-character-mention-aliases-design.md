@@ -19,6 +19,8 @@ reference. The new syntax is:
 
 The bracketed text is always the character reference. The parenthesized text is
 the rendered alias and may be arbitrary simple, non-empty, single-line text.
+The scanner validates only the syntax; existing authoring validation determines
+whether the referenced character exists.
 The existing syntax must remain unchanged.
 
 ## Goals
@@ -66,7 +68,8 @@ The scanner recognizes:
 The bracketed reference must be non-empty and use the existing bracket
 constraints. An alias must be non-empty, single-line, and terminate at the next
 `)`. Empty aliases, unmatched parentheses, and malformed suffixes remain
-ordinary text rather than producing a partial mention.
+ordinary text rather than producing a partial mention. Whether the reference
+names a character is decided by the existing validation layer.
 
 `Find`, `RenderText`, and `Rename` all consume the same scanner. This prevents
 validation, display, indexing, and rename behavior from drifting apart.
