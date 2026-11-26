@@ -13,27 +13,28 @@
         x:CompileBindings="False"
         Title="{Binding Session.WindowTitle, ElementName=RootWindow}">
     <DockPanel Margin="16" LastChildFill="True">
+        <Menu DockPanel.Dock="Top" Margin="0,0,0,8">
+            <MenuItem Header="_File">
+                <MenuItem Header="Open book…" AutomationProperties.Name="Open book…" InputGesture="Ctrl+O"
+                          Command="{Binding Commands.OpenBook, ElementName=RootWindow}" />
+                <ui:RecentBooksMenuItem x:Name="RecentBooksMenu" Header="Recent books"
+                                        IsEnabled="{Binding Actions.CanOpenBook, ElementName=RootWindow}" />
+            </MenuItem>
+        </Menu>
         <WrapPanel x:Name="ReaderToolbar" DockPanel.Dock="Top"
                    ItemSpacing="16"
                    LineSpacing="8"
                    Margin="0,0,0,16">
             <WrapPanel x:Name="ReaderNavigationCommands" ItemSpacing="8" LineSpacing="8">
-                <WrapPanel ItemSpacing="8">
-                    <Button AutomationProperties.Name="Back"
-                            ToolTip.Tip="Back (Alt+Left)"
-                            Command="{Binding Commands.Back, ElementName=RootWindow}">
-                        <icons:SymbolIcon Symbol="Back" />
-                    </Button>
-                    <Button AutomationProperties.Name="Forward"
-                            ToolTip.Tip="Forward (Alt+Right)"
-                            Command="{Binding Commands.Forward, ElementName=RootWindow}">
-                        <icons:SymbolIcon Symbol="Forward" />
-                    </Button>
-                </WrapPanel>
-                <Button AutomationProperties.Name="Open book…"
-                        ToolTip.Tip="Open book (Ctrl+O)"
-                        Command="{Binding Commands.OpenBook, ElementName=RootWindow}">
-                    <icons:IconLabel Symbol="OpenBook" Label="Open book…" />
+                <Button AutomationProperties.Name="Back"
+                        ToolTip.Tip="Back (Alt+Left)"
+                        Command="{Binding Commands.Back, ElementName=RootWindow}">
+                    <icons:SymbolIcon Symbol="Back" />
+                </Button>
+                <Button AutomationProperties.Name="Forward"
+                        ToolTip.Tip="Forward (Alt+Right)"
+                        Command="{Binding Commands.Forward, ElementName=RootWindow}">
+                    <icons:SymbolIcon Symbol="Forward" />
                 </Button>
             </WrapPanel>
             <Button x:Name="RestartStoryButton" AutomationProperties.Name="Restart story"

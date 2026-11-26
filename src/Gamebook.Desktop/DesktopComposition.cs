@@ -14,6 +14,8 @@ internal sealed partial class DesktopComposition(Func<IFeatureDefinitionProvider
 
     internal static DesktopComposition ForProcess { get; } = new(CaptureProcessFeatureFlags);
 
+    internal RecentBookHistory RecentBooks { get; } = new(RecentBookApplication.Reader);
+
     public static ServiceProvider CreateServiceProvider(string baseDirectory) => ForProcess.BuildDefaultProvider(baseDirectory);
 
     public static void InitializeDatabase(IServiceProvider serviceProvider)
@@ -103,6 +105,7 @@ internal sealed partial class DesktopComposition(Func<IFeatureDefinitionProvider
 
         var connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ConnectionString;
         var services = new ServiceCollection();
+        services.AddSingleton(RecentBooks);
         services.AddSingleton(featureFlags.Value);
         services.AddFeatureManagement();
         services.AddSingleton(new ReaderSessionContext(databasePath));

@@ -67,7 +67,7 @@ public sealed class ReaderFeedbackTests
         var opening = data.Create<Entry>();
         using var fixture = new ReaderFixture(opening);
         var failureDetails = data.Create<string>();
-        fixture.Inject<Func<CancellationToken, Task<Option<string>>>>(_ => Task.FromResult(Option<string>.Some(data.Data.System.FilePath())));
+        fixture.Inject<Func<string?, CancellationToken, Task<Option<string>>>>((_, _) => Task.FromResult(Option<string>.Some(data.Data.System.FilePath())));
         fixture.Inject<Func<string, CancellationToken, Task>>((_, _) => throw new InvalidOperationException(failureDetails));
         var model = fixture.Freeze<MainWindowViewModel>();
         await model.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);

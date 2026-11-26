@@ -1,3 +1,4 @@
+using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
 
@@ -12,18 +13,21 @@ public sealed partial class EditorDatabaseSelectionWorkflow
     private const string NonLocalSelectionMessage = "The selected database must be a local file.";
 
     private readonly IDatabaseFilePicker filePicker;
+    private readonly RecentBookHistory? recentBooks;
     private readonly Func<string, string?, CancellationToken, Task<GamebookDatabaseValidationResult>> prepareDatabaseAsync;
     private readonly Func<string, CancellationToken, Task<GamebookDatabaseCreationResult>> createDatabaseAsync;
 
     public EditorDatabaseSelectionWorkflow(
         IDatabaseFilePicker filePicker,
         GamebookDatabaseUpgradeService databaseUpgradeService,
-        GamebookDatabaseCreator databaseCreator)
+        GamebookDatabaseCreator databaseCreator,
+        RecentBookHistory? recentBooks = null)
         : this(
             filePicker,
             GetPreparation(databaseUpgradeService),
             GetCreator(databaseCreator))
     {
+        this.recentBooks = recentBooks;
     }
 
     internal EditorDatabaseSelectionWorkflow(
@@ -47,6 +51,8 @@ public sealed partial class EditorDatabaseSelectionWorkflow
                                    ?? throw new ArgumentNullException(nameof(createDatabaseAsync));
     }
 
+    public IReadOnlyList<string> RecentBooks => recentBooks?.Load() ?? [];
+
     public async Task OpenAsync(
         bool hasUnsavedChanges,
         Func<CancellationToken, Task<bool>> confirmDiscardChangesAsync,
@@ -58,28 +64,49 @@ public sealed partial class EditorDatabaseSelectionWorkflow
         ArgumentNullException.ThrowIfNull(activateDatabaseAsync);
 
         var databasePath = GetSelectedPath(
-            await filePicker.PickExistingDatabaseAsync(OpenDatabaseTitle, ct),
+            await filePicker.PickExistingDatabaseAsync(OpenDatabaseTitle, ct, recentBooks?.SuggestedDirectory),
             OpeningUnavailableMessage);
-        if (databasePath is null)
+        if (databasePath is not null)
         {
-            return;
+            await OpenPathAsync(
+                databasePath,
+                hasUnsavedChanges ? DraftState.Unsaved : DraftState.Clean,
+                confirmDiscardChangesAsync,
+                activateDatabaseAsync,
+                ct,
+                activeDatabasePath);
         }
+    }
 
+    public async Task OpenPathAsync(
+        string databasePath,
+        DraftState draftState,
+        Func<CancellationToken, Task<bool>> confirmDiscardChangesAsync,
+        Func<string, CancellationToken, Task> activateDatabaseAsync,
+        CancellationToken ct,
+        string? activeDatabasePath = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
+        ArgumentNullException.ThrowIfNull(confirmDiscardChangesAsync);
+        ArgumentNullException.ThrowIfNull(activateDatabaseAsync);
         ct.ThrowIfCancellationRequested();
         if (IsAlreadyOpenOrThrow(GamebookDatabaseFileIdentity.FindSelectionConflict(databasePath, activeDatabasePath)))
         {
             return;
         }
 
-        if (hasUnsavedChanges && !await confirmDiscardChangesAsync(ct))
+        if (draftState == DraftState.Unsaved)
         {
-            return;
-        }
+            if (!await confirmDiscardChangesAsync(ct))
+            {
+                return;
+            }
 
-        ct.ThrowIfCancellationRequested();
-        if (hasUnsavedChanges && IsAlreadyOpenOrThrow(GamebookDatabaseFileIdentity.FindSelectionConflict(databasePath, activeDatabasePath)))
-        {
-            return;
+            ct.ThrowIfCancellationRequested();
+            if (IsAlreadyOpenOrThrow(GamebookDatabaseFileIdentity.FindSelectionConflict(databasePath, activeDatabasePath)))
+            {
+                return;
+            }
         }
 
         var preparation = await prepareDatabaseAsync(databasePath, activeDatabasePath, ct);

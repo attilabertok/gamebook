@@ -50,6 +50,8 @@ public sealed partial class ReaderActions : ViewModelBase<ReaderActions>, IDispo
 
     public bool CanChoose => CanExecute(ReaderActionKind.FollowChoice);
 
+    public bool CanOpenBook => CanExecute(ReaderActionKind.OpenBook);
+
     public bool CanExecute(ReaderActionKind kind) =>
         IsAvailable() && kind switch
         {
@@ -77,9 +79,9 @@ public sealed partial class ReaderActions : ViewModelBase<ReaderActions>, IDispo
     public Task<UiOperationOutcome> RestartAsync() =>
         RunTrackedAsync(ReaderActionKind.Restart, RestartConfirmedAsync);
 
-    public Task<UiOperationOutcome> OpenBookAsync() =>
-        CanExecute(ReaderActionKind.OpenBook)
-            ? ExecuteAsync(ReaderActionKind.OpenBook, books.OpenAsync, lifetime.OperationCancellationToken)
+    public Task<UiOperationOutcome> OpenBookAsync(string? recentPath = null) =>
+        CanOpenBook
+            ? ExecuteAsync(ReaderActionKind.OpenBook, ct => books.OpenAsync(ct, recentPath), lifetime.OperationCancellationToken)
             : Task.FromResult(UiOperationOutcome.Cancelled);
 
     public void Dispose()
@@ -148,6 +150,7 @@ public sealed partial class ReaderActions : ViewModelBase<ReaderActions>, IDispo
     {
         OnPropertyChanged(nameof(Feedback));
         OnPropertyChanged(nameof(CanChoose));
+        OnPropertyChanged(nameof(CanOpenBook));
         AvailabilityChanged?.Invoke();
     }
 }

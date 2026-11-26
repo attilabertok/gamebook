@@ -41,6 +41,8 @@ internal static class DiagnosticEventCatalog
         (5031, "Book database upgrade failed during {DatabaseOperation}: {BookId}"),
         (5032, "Book database upgrade canceled during {DatabaseOperation}: {BookId}"),
         (5033, "Book database upgrade rejected during {DatabaseOperation}: {BookId}"),
+        (5060, "Recent books could not be read"),
+        (5061, "Recent books could not be saved after opening a book"),
         (6001, "Property changed: {PropertyName}"),
         (6002, "Property value changed: {PropertyName}"),
         (6010, "{ParentViewModelName} entering busy state. Busy count: {BusyCount}"),

@@ -65,7 +65,7 @@ public partial class App : Avalonia.Application
             throw new InvalidOperationException(ErrorMessage.TheActiveReaderWindowIsInvalid);
         }
 
-        mainWindow.SetDatabaseSwitcher(SwitchToDatabaseAsync);
+        mainWindow.SetDatabaseSwitcher((path, ct) => composition.RecentBooks.ActivateAsync(path, SwitchToDatabaseAsync, ct));
         serviceProviderHosts.Add(window, serviceProviderHost);
         activeWindow = window;
         desktop.MainWindow = window;

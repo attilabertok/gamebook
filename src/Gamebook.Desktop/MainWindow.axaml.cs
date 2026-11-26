@@ -46,7 +46,8 @@ public partial class MainWindow : Window
         ILoggerFactory loggerFactory,
         IWindowFactory? windowFactory = null,
         IDialogHost? dialogHost = null,
-        ReaderSessionContext? session = null)
+        ReaderSessionContext? session = null,
+        RecentBookHistory? recentBooks = null)
     {
         this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         this.restartConfirmationService = restartConfirmationService ?? throw new ArgumentNullException(nameof(restartConfirmationService));
@@ -60,23 +61,25 @@ public partial class MainWindow : Window
         this.viewModel.SetOperationCancellationToken(this.windowOperationLifetime.OperationCancellationToken);
         desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
         desktopLifetime?.Exit += OnDesktopExit;
+        var bookSelection = new ReaderDatabaseSelectionWorkflow(
+            new AvaloniaDatabaseFilePicker(StorageProvider),
+            databaseUpgradeService,
+            recentBooks);
         actions = new ReaderActions(
             viewModel,
             uiOperationGuard,
             windowOperationLifetime,
             ConfirmRestartAsync,
             new ReaderBookActions(
-                ct => ReaderBookActions.SelectAsync(
-                    new AvaloniaDatabaseFilePicker(StorageProvider),
-                    databaseUpgradeService,
-                    Session.DatabasePath,
-                    ct),
+                (recentPath, ct) => ReaderBookActions.SelectAsync(bookSelection, recentPath, Session.DatabasePath, ct),
                 ReplaceBookAsync,
                 windowOperationLifetime),
             CreateReaderActionsLogger());
         Commands = new ReaderCommands(actions);
 
         InitializeComponent();
+        RecentBooksMenu.LoadBooks = () => bookSelection.RecentBooks;
+        RecentBooksMenu.OpenBookAsync = path => actions.OpenBookAsync(path);
         ReaderWindowLayout.Configure(this);
         DataContext = this.viewModel;
         viewport = new ReaderViewportCoordinator(this, viewModel, actions, windowOperationLifetime);
@@ -134,6 +137,8 @@ public partial class MainWindow : Window
         Closing -= OnClosing;
         Opened -= OnOpened;
         viewport.Dispose();
+        RecentBooksMenu.LoadBooks = null;
+        RecentBooksMenu.OpenBookAsync = null;
         RemoveHandler(KeyDownEvent, OnReaderKeyDown);
         Commands.Dispose();
         actions.Dispose();

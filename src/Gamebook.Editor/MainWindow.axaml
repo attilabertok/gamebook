@@ -5,6 +5,7 @@
         xmlns:vm="using:Gamebook.Editor.ViewModels"
         xmlns:views="using:Gamebook.Editor.Views"
         xmlns:icons="using:Gamebook.UI.Icons"
+        xmlns:ui="using:Gamebook.UI"
         mc:Ignorable="d" d:DesignWidth="960" d:DesignHeight="720"
         x:Class="Gamebook.Editor.MainWindow"
         x:CompileBindings="False"
@@ -19,6 +20,8 @@
             <MenuItem Header="_File">
                 <MenuItem Header="Open book…" InputGesture="Ctrl+O" Click="OpenDatabaseButton_Click" />
                 <MenuItem Header="New book…" Click="NewDatabaseButton_Click" />
+                <ui:RecentBooksMenuItem x:Name="RecentBooksMenu" Header="Recent books"
+                                        IsEnabled="{Binding EntryEditor.IsEditingEnabled}" />
             </MenuItem>
             <MenuItem Header="Validate book" Click="ValidateGamebookButton_Click" />
         </Menu>

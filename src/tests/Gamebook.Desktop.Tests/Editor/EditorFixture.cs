@@ -3,6 +3,7 @@ using Gamebook.Application;
 using Gamebook.Application.Authoring;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
+using Gamebook.Infrastructure.Persistence;
 using GameBook.Testing.Common;
 
 namespace Gamebook.Desktop.Tests.Editor;
@@ -13,6 +14,7 @@ internal sealed class EditorFixture : GamebookFixture
     {
         Store = store ?? new FakeGamebookStore();
         var fixture = (IFixture)this;
+        fixture.Inject<RecentBookHistory>(null!);
         fixture.Inject(Store);
         fixture.Inject<IGamebookStore>(Store);
         fixture.Inject<IGamebookStartEntryStore>(new FakeStartEntryStore());

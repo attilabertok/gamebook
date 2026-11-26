@@ -8,13 +8,16 @@ public sealed partial class ReaderDatabaseSelectionWorkflow
     private const string OpenDatabaseTitle = "Open Gamebook database";
 
     private readonly IDatabaseFilePicker filePicker;
+    private readonly RecentBookHistory? recentBooks;
     private readonly Func<string, string?, CancellationToken, Task<GamebookDatabaseValidationResult>> prepareDatabaseAsync;
 
     public ReaderDatabaseSelectionWorkflow(
         IDatabaseFilePicker filePicker,
-        GamebookDatabaseUpgradeService databaseUpgradeService)
+        GamebookDatabaseUpgradeService databaseUpgradeService,
+        RecentBookHistory? recentBooks = null)
         : this(filePicker, GetPreparation(databaseUpgradeService))
     {
+        this.recentBooks = recentBooks;
     }
 
     internal ReaderDatabaseSelectionWorkflow(
@@ -34,6 +37,8 @@ public sealed partial class ReaderDatabaseSelectionWorkflow
                                      ?? throw new ArgumentNullException(nameof(prepareDatabaseAsync));
     }
 
+    public IReadOnlyList<string> RecentBooks => recentBooks?.Load() ?? [];
+
     public async Task OpenAsync(
         Func<string, CancellationToken, Task> activateDatabaseAsync,
         CancellationToken ct,
@@ -42,12 +47,21 @@ public sealed partial class ReaderDatabaseSelectionWorkflow
         ArgumentNullException.ThrowIfNull(activateDatabaseAsync);
 
         var databasePath = GetSelectedPath(
-            await filePicker.PickExistingDatabaseAsync(OpenDatabaseTitle, ct));
-        if (databasePath is null)
+            await filePicker.PickExistingDatabaseAsync(OpenDatabaseTitle, ct, recentBooks?.SuggestedDirectory));
+        if (databasePath is not null)
         {
-            return;
+            await OpenPathAsync(databasePath, activateDatabaseAsync, ct, activeDatabasePath);
         }
+    }
 
+    public async Task OpenPathAsync(
+        string databasePath,
+        Func<string, CancellationToken, Task> activateDatabaseAsync,
+        CancellationToken ct,
+        string? activeDatabasePath = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
+        ArgumentNullException.ThrowIfNull(activateDatabaseAsync);
         ct.ThrowIfCancellationRequested();
         if (IsAlreadyOpenOrThrow(GamebookDatabaseFileIdentity.FindSelectionConflict(databasePath, activeDatabasePath)))
         {

@@ -27,7 +27,7 @@ public sealed class ButtonPlacementTests
     [InlineData(320, 240)]
     [InlineData(640, 480)]
     [InlineData(960, 640)]
-    public async Task Reader_keeps_history_and_open_together_and_separates_restart(int width, int height)
+    public async Task Reader_toolbar_groups_history_and_keeps_restart_reachable(int width, int height)
     {
         var entry = new GamebookFixture().Create<Entry>();
         using var fixture = new ReaderFixture(entry);
@@ -43,7 +43,7 @@ public sealed class ButtonPlacementTests
             var navigation = window.FindControl<WrapPanel>("ReaderNavigationCommands");
             navigation.Should().NotBeNull();
             navigation!.GetLogicalDescendants().OfType<Button>().Select(AutomationProperties.GetName)
-                .Should().Equal("Back", "Forward", "Open book…");
+                .Should().Equal("Back", "Forward");
             var restart = window.FindControl<Button>("RestartStoryButton")!;
             navigation.GetLogicalDescendants().Should().NotContain(restart);
             foreach (var action in window.FindControl<WrapPanel>("ReaderToolbar")!.GetLogicalDescendants().OfType<Button>())

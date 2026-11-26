@@ -88,7 +88,7 @@ public sealed class ReaderCommandTests
     {
         using var fixture = new ReaderFixture();
         var path = fixture.Data.System.FilePath();
-        fixture.Inject<Func<CancellationToken, Task<Option<string>>>>(_ => Task.FromResult(Option<string>.Some(path)));
+        fixture.Inject<Func<string?, CancellationToken, Task<Option<string>>>>((_, _) => Task.FromResult(Option<string>.Some(path)));
         fixture.Inject<Func<string, CancellationToken, Task>>((_, _) => fixture.Lifetime.ShutdownAsync());
         var books = fixture.Create<ReaderBookActions>();
         var result = await books.OpenAsync(TestContext.Current.CancellationToken)

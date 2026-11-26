@@ -23,6 +23,8 @@ public sealed partial class EditorComposition
 
     internal static EditorComposition ForProcess { get; } = new(CaptureProcessFeatureFlags);
 
+    internal RecentBookHistory RecentBooks { get; } = new(RecentBookApplication.Editor);
+
     public static ServiceProvider CreateServiceProvider(string baseDirectory) => ForProcess.BuildDefaultProvider(baseDirectory);
 
     public static ServiceProvider CreateServiceProviderForDatabase(string databasePath) => ForProcess.BuildBookProvider(databasePath);
@@ -124,6 +126,7 @@ public sealed partial class EditorComposition
 
         var connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ConnectionString;
         var services = new ServiceCollection();
+        services.AddSingleton(RecentBooks);
         services.AddSingleton(featureFlags.Value);
         services.AddFeatureManagement();
         ConfigureLogging(services, databasePath);

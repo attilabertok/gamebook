@@ -6,6 +6,7 @@ using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
+using Gamebook.Infrastructure.Persistence;
 using GameBook.Testing.Common;
 using Gamebook.UI;
 using Gamebook.UI.Dialogs;
@@ -33,7 +34,8 @@ internal sealed class ReaderFixture : GamebookFixture, IDisposable
         fixture.Inject<IWindowFactory>(new WindowFactory());
         fixture.Inject<IDialogHost>(new DialogHost());
         fixture.Inject<Func<CancellationToken, Task<ConfirmationResult>>>(_ => Task.FromResult(ConfirmationResult.Cancelled));
-        fixture.Inject<Func<CancellationToken, Task<Option<string>>>>(_ => Task.FromResult(Option<string>.None()));
+        fixture.Inject<RecentBookHistory>(null!);
+        fixture.Inject<Func<string?, CancellationToken, Task<Option<string>>>>((_, _) => Task.FromResult(Option<string>.None()));
         fixture.Inject<Func<string, CancellationToken, Task>>((_, _) => Task.CompletedTask);
         fixture.Customize<MainWindowViewModel>(composer => composer.OmitAutoProperties());
     }

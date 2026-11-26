@@ -61,7 +61,7 @@ public partial class App : Avalonia.Application
         ServiceProviderHost serviceProviderHost,
         IClassicDesktopStyleApplicationLifetime desktop)
     {
-        window.SetDatabaseSwitcher(SwitchToDatabaseAsync);
+        window.SetDatabaseSwitcher((path, ct) => composition.RecentBooks.ActivateAsync(path, SwitchToDatabaseAsync, ct));
         serviceProviderHosts.Add(window, serviceProviderHost);
         activeWindow = window;
         desktop.MainWindow = window;

@@ -20,8 +20,7 @@ public partial class MainWindow : Window
     private readonly IDialogService dialogService;
     private readonly UiOperationGuard uiOperationGuard;
     private readonly IWindowOperationLifetime windowOperationLifetime;
-    private readonly GamebookDatabaseUpgradeService databaseUpgradeService;
-    private readonly GamebookDatabaseCreator databaseCreator;
+    private readonly EditorDatabaseSelectionWorkflow bookSelection;
     private readonly IEditorDraftConfirmationService draftConfirmationService;
     private readonly EditorNavigationService editorNavigationService;
     private readonly EditorDatabaseReplacementCloseAuthorization databaseReplacementCloseAuthorization;
@@ -42,8 +41,7 @@ public partial class MainWindow : Window
         dialogService = null!;
         uiOperationGuard = null!;
         windowOperationLifetime = new WindowOperationLifetime();
-        databaseUpgradeService = null!;
-        databaseCreator = null!;
+        bookSelection = null!;
         draftConfirmationService = null!;
         editorNavigationService = null!;
         databaseReplacementCloseAuthorization = null!;
@@ -96,7 +94,8 @@ public partial class MainWindow : Window
         GamebookDatabaseUpgradeService databaseUpgradeService,
         GamebookDatabaseCreator databaseCreator,
         IEditorDraftConfirmationService draftConfirmationService,
-        EditorNavigationService editorNavigationService)
+        EditorNavigationService editorNavigationService,
+        RecentBookHistory? recentBooks = null)
     {
         this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         this.dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
@@ -104,8 +103,11 @@ public partial class MainWindow : Window
         this.uiOperationGuard = uiOperationGuard ?? throw new ArgumentNullException(nameof(uiOperationGuard));
         this.windowOperationLifetime = windowOperationLifetime ??
                                        throw new ArgumentNullException(nameof(windowOperationLifetime));
-        this.databaseUpgradeService = databaseUpgradeService ?? throw new ArgumentNullException(nameof(databaseUpgradeService));
-        this.databaseCreator = databaseCreator ?? throw new ArgumentNullException(nameof(databaseCreator));
+        bookSelection = new EditorDatabaseSelectionWorkflow(
+            new AvaloniaDatabaseFilePicker(StorageProvider),
+            databaseUpgradeService,
+            databaseCreator,
+            recentBooks);
         this.draftConfirmationService = draftConfirmationService
                                         ?? throw new ArgumentNullException(nameof(draftConfirmationService));
         this.editorNavigationService = editorNavigationService
@@ -116,6 +118,8 @@ public partial class MainWindow : Window
         desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
         desktopLifetime?.Exit += OnDesktopExit;
         InitializeComponent();
+        RecentBooksMenu.LoadBooks = () => bookSelection.RecentBooks;
+        RecentBooksMenu.OpenBookAsync = OpenBookAsync;
         treeSelection = new EntryTreeSelection(EntryTree);
         CharactersPage.OperationRunner = RunCharacterOperationAsync;
         WindowSizing.FitToAvailableScreen(this);
@@ -156,6 +160,8 @@ public partial class MainWindow : Window
     {
         Closing -= OnClosing;
         Opened -= OnOpened;
+        RecentBooksMenu.LoadBooks = null;
+        RecentBooksMenu.OpenBookAsync = null;
         EntryEditor.TargetPickerRequested -= EntryEditor_TargetPickerRequested;
         viewModel.EntryEditor.TargetOpenRequested -= EntryEditor_TargetOpenRequested;
         if (desktopLifetime is not null)
@@ -404,7 +410,24 @@ public partial class MainWindow : Window
     private async void ValidateGamebookButton_Click(object? sender, RoutedEventArgs e) =>
         await RunAuthoringActionAsync(ct => authoringActions.ValidateAsync(this, ct));
 
-    private async void OpenDatabaseButton_Click(object? sender, RoutedEventArgs e)
+    private async void OpenDatabaseButton_Click(object? sender, RoutedEventArgs e) =>
+        await OpenBookAsync();
+
+    private Task OpenBookAsync(string? recentPath = null) =>
+        ChangeBookAsync((select, ct) => recentPath is null
+            ? bookSelection.OpenAsync(HasPendingAuthoringChanges(), AuthorizeDatabaseReplacementAsync, select, ct, viewModel.DatabasePath)
+            : bookSelection.OpenPathAsync(
+                recentPath,
+                HasPendingAuthoringChanges() ? DraftState.Unsaved : DraftState.Clean,
+                AuthorizeDatabaseReplacementAsync,
+                select,
+                ct,
+                viewModel.DatabasePath));
+
+    private async void NewDatabaseButton_Click(object? sender, RoutedEventArgs e) =>
+        await ChangeBookAsync((select, ct) => bookSelection.NewAsync(HasPendingAuthoringChanges(), AuthorizeDatabaseReplacementAsync, select, ct));
+
+    private async Task ChangeBookAsync(Func<Func<string, CancellationToken, Task>, CancellationToken, Task> selectBookAsync)
     {
         if (!CanEditEntry())
         {
@@ -418,8 +441,8 @@ public partial class MainWindow : Window
         {
             await windowOperationLifetime.TrackAsync(
                 ct => uiOperationGuard.RunAsync(
-                    innerCt => SelectExistingDatabaseAsync(
-                        databasePath =>
+                    innerCt => selectBookAsync(
+                        (databasePath, _) =>
                         {
                             selectedDatabasePath = databasePath;
                             return Task.CompletedTask;
@@ -437,67 +460,6 @@ public partial class MainWindow : Window
             databaseReplacementCloseAuthorization.Revoke();
         }
     }
-
-    private async void NewDatabaseButton_Click(object? sender, RoutedEventArgs e)
-    {
-        if (!CanEditEntry())
-        {
-            return;
-        }
-
-        using var editingLock = viewModel.EntryEditor.DisableEditing();
-        string? selectedDatabasePath = null;
-
-        try
-        {
-            await windowOperationLifetime.TrackAsync(
-                ct => uiOperationGuard.RunAsync(
-                    innerCt => SelectNewDatabaseAsync(
-                        databasePath =>
-                        {
-                            selectedDatabasePath = databasePath;
-                            return Task.CompletedTask;
-                        },
-                        innerCt),
-                    ct));
-
-            await SwitchSelectedDatabaseAsync(selectedDatabasePath);
-        }
-        catch (OperationCanceledException) when (IsShuttingDown())
-        {
-        }
-        finally
-        {
-            databaseReplacementCloseAuthorization.Revoke();
-        }
-    }
-
-    private Task SelectExistingDatabaseAsync(
-        Func<string, Task> selectDatabaseAsync,
-        CancellationToken ct) =>
-        new EditorDatabaseSelectionWorkflow(
-            new AvaloniaDatabaseFilePicker(StorageProvider),
-            databaseUpgradeService,
-            databaseCreator)
-        .OpenAsync(
-            HasPendingAuthoringChanges(),
-            AuthorizeDatabaseReplacementAsync,
-            (databasePath, _) => selectDatabaseAsync(databasePath),
-            ct,
-            viewModel.DatabasePath);
-
-    private Task SelectNewDatabaseAsync(
-        Func<string, Task> selectDatabaseAsync,
-        CancellationToken ct) =>
-        new EditorDatabaseSelectionWorkflow(
-            new AvaloniaDatabaseFilePicker(StorageProvider),
-            databaseUpgradeService,
-            databaseCreator)
-        .NewAsync(
-            HasPendingAuthoringChanges(),
-            AuthorizeDatabaseReplacementAsync,
-            (databasePath, _) => selectDatabaseAsync(databasePath),
-            ct);
 
     private async Task SwitchSelectedDatabaseAsync(string? databasePath)
     {
