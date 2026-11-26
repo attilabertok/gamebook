@@ -78,45 +78,9 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
     private static bool IsMissingPreference(Exception exception) =>
         exception is FileNotFoundException or DirectoryNotFoundException;
 
-    private static bool IsSupportedDatabasePath(string databasePath)
-    {
-        try
-        {
-            var fullPath = Path.GetFullPath(databasePath);
-
-            return Path.IsPathFullyQualified(databasePath)
-                && HasValidPathSegments(fullPath)
-                && string.Equals(
-                    Path.GetExtension(databasePath),
-                    ".db",
-                    StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception exception) when (
-            exception is ArgumentException
-                or NotSupportedException)
-        {
-            return false;
-        }
-    }
-
-    private static bool HasValidPathSegments(string fullPath)
-    {
-        var root = Path.GetPathRoot(fullPath);
-
-        return root is not null
-            && fullPath[root.Length..]
-                .Split(
-                    [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-                    StringSplitOptions.RemoveEmptyEntries)
-                .All(segment => segment.IndexOfAny(Path.GetInvalidFileNameChars()) < 0);
-    }
-
-    private static bool IsInvalidPreference(Exception exception) =>
-        exception is IOException
-            or UnauthorizedAccessException
-            or JsonException
-            or ArgumentException
-            or NotSupportedException;
+    private static bool IsSupportedDatabasePath(string databasePath) =>
+        DatabasePreferenceFile.TryNormalizeBookPath(databasePath, out _)
+        && string.Equals(Path.GetExtension(databasePath), ".db", StringComparison.OrdinalIgnoreCase);
 
     [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
     private string? LoadCore()
@@ -142,53 +106,23 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
         {
             return null;
         }
-        catch (Exception exception) when (IsInvalidPreference(exception))
+        catch (Exception exception) when (DatabasePreferenceFile.IsInvalidPreference(exception))
         {
         }
 
-        DeletePreferenceSilently(preferencePath);
+        DatabasePreferenceFile.DeleteSilently(fileSystem, preferencePath);
         return null;
     }
 
     private void SaveCore(string databasePath)
     {
-        var preferencePath = path.PreferencePath;
-        var directoryPath = Path.GetDirectoryName(preferencePath)
-                            ?? throw new InvalidOperationException("The preference path must have a parent directory.");
-        var temporaryPath = Path.Combine(
-            directoryPath,
-            $".{PreferenceFileName}.{Guid.NewGuid():N}.tmp");
-
-        fileSystem.CreateDirectory(directoryPath);
-
-        try
-        {
-            var preference = new DatabaseSelectionPreference(1, databasePath);
-            fileSystem.WriteAllText(
-                temporaryPath,
-                JsonSerializer.Serialize(preference, SerializerOptions));
-            fileSystem.ReplaceAtomically(temporaryPath, preferencePath);
-        }
-        finally
-        {
-            DeletePreferenceSilently(temporaryPath);
-        }
-    }
-
-    private void DeletePreferenceSilently(string preferencePath)
-    {
-        try
-        {
-            fileSystem.DeleteFile(preferencePath);
-        }
-        catch (Exception exception) when (IsInvalidPreference(exception))
-        {
-        }
+        var preference = new DatabaseSelectionPreference(1, databasePath);
+        DatabasePreferenceFile.WriteAtomically(fileSystem, path.PreferencePath, JsonSerializer.Serialize(preference, SerializerOptions));
     }
 
     private sealed record DatabaseSelectionPreference(int Version, string DatabasePath);
 
-    internal sealed class PerUserNamedMutex : IDatabaseSelectionPreferenceStoreExclusiveAccess
+    internal sealed class PerUserNamedMutex(string scope = "DatabaseSelectionPreferenceStore.v1") : IDatabaseSelectionPreferenceStoreExclusiveAccess
     {
         public void Execute(Action action)
         {
@@ -196,25 +130,28 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
 
             if (OperatingSystem.IsWindows())
             {
-                ExecuteOnWindows(action);
+                ExecuteOnWindows(scope, action);
                 return;
             }
 
-            using var mutex = new Mutex(false, GetNonWindowsMutexName());
+            using var mutex = new Mutex(false, GetScopedName(Environment.UserName, scope));
             ExecuteWithMutex(mutex, action);
         }
 
-        internal static string GetMutexName(string userSid)
+        internal static string GetMutexName(string userSid, string scope = "DatabaseSelectionPreferenceStore.v1") =>
+            $@"Global\{GetScopedName(userSid, scope)}";
+
+        private static string GetScopedName(string userSid, string scope)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(userSid);
             var userHash = Convert.ToHexString(
                 SHA256.HashData(Encoding.UTF8.GetBytes(userSid)));
 
-            return $@"Global\Gamebook.DatabaseSelectionPreferenceStore.v1.{userHash}";
+            return $"Gamebook.{scope}.{userHash}";
         }
 
         [SupportedOSPlatform("windows")]
-        private static void ExecuteOnWindows(Action action)
+        private static void ExecuteOnWindows(string scope, Action action)
         {
             using var identity = WindowsIdentity.GetCurrent();
             var userSid = identity.User
@@ -227,7 +164,7 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
                     AccessControlType.Allow));
             using var mutex = MutexAcl.Create(
                 initiallyOwned: false,
-                name: GetMutexName(userSid.Value),
+                name: GetMutexName(userSid.Value, scope),
                 createdNew: out _,
                 mutexSecurity: security);
             ExecuteWithMutex(mutex, action);
@@ -264,22 +201,12 @@ public sealed class DatabaseSelectionPreferenceStore : IDatabaseSelectionPrefere
                 }
             }
         }
-
-        private static string GetNonWindowsMutexName()
-        {
-            var userHash = Convert.ToHexString(
-                SHA256.HashData(Encoding.UTF8.GetBytes(Environment.UserName)));
-
-            return $"Gamebook.DatabaseSelectionPreferenceStore.v1.{userHash}";
-        }
     }
 
-    private sealed class LocalAppDataPreferencePath : IDatabaseSelectionPreferenceStorePath
+    internal sealed class LocalAppDataPreferencePath(string fileName = PreferenceFileName, string? directory = null) : IDatabaseSelectionPreferenceStorePath
     {
-        public string PreferencePath =>
-            Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Gamebook",
-                PreferenceFileName);
+        public string PreferencePath => Path.Combine(
+            directory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Gamebook"),
+            fileName);
     }
 }
