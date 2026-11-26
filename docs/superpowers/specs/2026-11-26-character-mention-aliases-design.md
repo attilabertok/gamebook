@@ -18,9 +18,10 @@ reference. The new syntax is:
 ```
 
 The bracketed text is always the character reference. The parenthesized text is
-the rendered alias and may be arbitrary simple, non-empty, single-line text.
-The scanner validates only the syntax; existing authoring validation determines
-whether the referenced character exists.
+the rendered alias and may be any non-empty single-line text except `(` and
+`)`. Leading and trailing whitespace are preserved. The scanner validates only
+the syntax; existing authoring validation determines whether the referenced
+character exists.
 The existing syntax must remain unchanged.
 
 ## Goals
@@ -53,7 +54,7 @@ operations.
 
 Each occurrence contains:
 
-- the validated character reference;
+- the syntactically parsed character reference text;
 - the rendered text, which is the alias when present and otherwise the
   character reference;
 - the source start index;
@@ -66,10 +67,31 @@ The scanner recognizes:
 3. `@[Character name](alias)` as an aliased mention.
 
 The bracketed reference must be non-empty and use the existing bracket
-constraints. An alias must be non-empty, single-line, and terminate at the next
-`)`. Empty aliases, unmatched parentheses, and malformed suffixes remain
-ordinary text rather than producing a partial mention. Whether the reference
-names a character is decided by the existing validation layer.
+constraints. An alias must contain at least one character, must not contain
+`(`, `)`, carriage return, or newline, and terminates at the next `)`. Empty
+aliases, aliases containing parentheses, unmatched parentheses, and
+newline-containing aliases remain ordinary text rather than producing a
+partial mention. Whether the reference names a character is decided by the
+existing validation layer.
+
+When a legacy-looking `@[Name]` is immediately followed by `(`, the scanner
+attempts the alias form. A valid suffix makes it an aliased mention. An invalid
+suffix leaves the complete candidate literal; it does not fall back to a
+legacy mention for the bracket prefix. For example:
+
+| Source | Result |
+| --- | --- |
+| `@[Name](alias)` | aliased mention |
+| `@[Name]` | legacy mention |
+| `@[Name]()` | literal text |
+| `@[Name](alias` | literal text |
+| `@[Name](a(b))` | literal text |
+| `@[Name](a` + newline + `b)` | literal text |
+
+An escaped `@@[Name](alias)` is never a mention. Rendering removes the escape
+marker from the bracket token, as it does for existing escaped mentions, and
+leaves the suffix literal: `@@[Name](alias)` renders as
+`@[Name](alias)`.
 
 `Find`, `RenderText`, and `Rename` all consume the same scanner. This prevents
 validation, display, indexing, and rename behavior from drifting apart.
@@ -118,6 +140,9 @@ Extend `CharacterMentionParserTests` to cover:
 - escaped `@@[...]`;
 - rendered text for legacy and aliased forms;
 - malformed, empty, and unmatched aliases;
+- aliases containing parentheses or newlines;
+- escaped aliased text;
+- unknown targets and the exact literal fallback for malformed boundaries;
 - occurrence positions and source lengths;
 - rename that updates only the character reference and preserves the alias.
 
