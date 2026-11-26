@@ -28,7 +28,11 @@ mass churn.
 - Rename existing and new test methods to the agreed behavior-oriented form.
 - Use FluentAssertions, custom assertions, Bogus, and AutoFixture consistently.
 - Use attribute-driven AutoFixture data with `[AutoData]` and
-  `[InlineAutoData]` through a compatible xUnit v3 integration package.
+  `[InlineAutoData]` through `AutoFixture.Xunit3` version `4.18.1`, subject to
+  restore/build confirmation. Record the compatibility result centrally in
+  `Directory.Packages.props`; if that package/version is incompatible with the
+  repository's xUnit v3 runner, record the failed decision and select the
+  smallest compatible replacement before migration.
 - Evaluate `AutoFixture.Conventions` in a focused pilot before making it a
   repository-wide requirement.
 - Preserve test strength, deterministic behavior, headless setup, and
@@ -115,11 +119,27 @@ concept reused by multiple tests.
   obscure.
 - Record package/version decisions centrally in `Directory.Packages.props`.
 
+The current solution already centralizes AutoFixture, Bogus, and
+FluentAssertions package references, but adoption is uneven across test files.
+The audit records current usage before proposing migration; it must not add
+fixture attributes or generated data merely for stylistic consistency.
+
+The AutoData pilot must include at least one representative pure
+Domain/Application test and one dependency-injected test. It is accepted only
+if it reduces setup boilerplate, preserves deterministic assertions, keeps
+failure output understandable, and passes the affected project tests. If the
+pilot fails any criterion, record the reason and retain explicit fixture setup
+for that category.
+
 ## Migration method
 
-Create an audit report listing every test project/file, taxonomy
-classification, target project, naming changes, partial-file split, fixture
-conversion, package decision, and exceptions. Migrate one bounded project or
+Create `docs/reviews/2026-11-26-test-conventions-review.md` as the audit
+artifact. Its baseline inventory must enumerate and classify every current
+test project and source file under `src/tests` (currently five projects,
+including `GameBook.Testing.Common`, with the exact source-file count captured
+when the audit runs). Record taxonomy classification, target project, naming
+changes, partial-file split, fixture conversion, package decision, and
+exceptions. Migrate one bounded project or
 feature slice at a time:
 
 1. classify tests and record the target boundary;
