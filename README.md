@@ -111,15 +111,24 @@ Renaming a character rewrites explicit speaker tags and inline references in one
 
 ## Selecting a database for the current session
 
-Use **Open…** in either app to select a local `*.db` file for this session.
+Use **File → Open book…** or **Ctrl+O** in either app to select a local `*.db` file for this session.
 The reader requires a valid configured start entry. The editor can open an
-empty book. **New Database…** in the editor creates an empty book at an unused
+empty book. **File → New book…** in the editor creates an empty book at an unused
 path. Sample stories are added only to default startup databases.
 
 Both apps automatically upgrade books whose migration history and schema match
 a supported older version. Selecting the active book again keeps the current
 session. When switching books, the editor asks about unsaved work before the
 destination can change. If opening fails, the current book stays open.
+
+**File → Recent books** lists the last five distinct books successfully opened
+in that app, newest first. Creating a book in the editor also adds it to the
+editor's list. The reader and editor keep separate histories under
+`%LOCALAPPDATA%\Gamebook` and still start with their default databases.
+Open suggests the folder of that app's most recent book when the native
+picker supports it. If a listed book has moved or is unavailable, selecting
+it shows the usual opening error and keeps the history intact. Use
+**File → Open book…** to select the book at its new location.
 
 ### Upgrades and recovery
 
