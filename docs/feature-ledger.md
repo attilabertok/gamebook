@@ -20,7 +20,7 @@ automatic reflection of implementation or feature-flag state.
 | GBB-001: Character mention alignment | Complete | [Bug and resolution](bugs/GBB-001.md#resolution) | Editor preview and playtest layout and navigation regressions are documented. |
 | GBB-002: Character mentions in choices | Complete | [Bug and resolution](bugs/GBB-002.md#resolution) | Reader, preview and playtest choice rendering regressions are documented. |
 | GBB-003: UI order and window issues | Open | [Bug report](bugs/GBB-003.md) | Multiple editor and reader issues; not all have been assessed. The editor File menu still lists Open before New and Validate outside an Actions menu. |
-| GBT-001: Parameter review | Open | [Task](tasks/GBT-001.md) | No completion evidence recorded; assess proposed conventions and exceptions before applying them. |
+| GBT-001: Parameter review | Planned | [Task](tasks/GBT-001.md) · [Design](superpowers/specs/2026-11-26-parameter-review-design.md) | Design approved; implementation plan follows spec and user review. |
 | GBT-002: Logging review | Open | [Task](tasks/GBT-002.md) · [Logging review](semantic-logging-review.md) | Structured logging work is documented, but the task's complete set of requested conventions has not been verified. |
 | GBT-003: Test conventions | Open | [Task](tasks/GBT-003.md) | No completion evidence recorded; requested test layout differs from the current `src/tests/` structure. |
 | GBT-004: Character mention aliases | Planned | [Task](tasks/GBT-004.md) · [Design](superpowers/specs/2026-11-26-character-mention-aliases-design.md) | Design approved; implementation plan follows spec and user review. |
