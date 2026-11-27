@@ -48,6 +48,8 @@ public sealed partial class ReaderActions : ViewModelBase<ReaderActions>, IDispo
 
     public Option<ReaderActionKind> ActiveAction => Feedback.ActiveAction;
 
+    public bool CanStart => CanExecute(ReaderActionKind.Start);
+
     public bool CanChoose => CanExecute(ReaderActionKind.FollowChoice);
 
     public bool CanOpenBook => CanExecute(ReaderActionKind.OpenBook);
@@ -65,7 +67,7 @@ public sealed partial class ReaderActions : ViewModelBase<ReaderActions>, IDispo
         };
 
     public Task<UiOperationOutcome> StartAsync(EntryId entry) =>
-        RunTrackedAsync(ReaderActionKind.Start, ct => CompleteAsync(model.InitializeAsync(entry, ct)));
+        StartAsync(_ => Task.FromResult(Option<EntryId>.Some(entry)));
 
     public Task<UiOperationOutcome> FollowChoiceAsync(Choice choice) =>
         RunTrackedAsync(ReaderActionKind.FollowChoice, ct => CompleteAsync(model.FollowChoiceAsync(choice, ct)));
@@ -90,6 +92,16 @@ public sealed partial class ReaderActions : ViewModelBase<ReaderActions>, IDispo
         model.PropertyChanged -= OnModelChanged;
         shutdownRegistration.Dispose();
     }
+
+    internal Task<UiOperationOutcome> StartAsync(Func<CancellationToken, Task<Option<EntryId>>> chooseEntryAsync) =>
+        RunTrackedAsync(ReaderActionKind.Start, async ct =>
+        {
+            var selected = await chooseEntryAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            return await selected.Match(
+                entry => CompleteAsync(model.InitializeAsync(entry, ct)),
+                () => Task.FromResult(UiOperationOutcome.Cancelled));
+        });
 
     private static async Task<UiOperationOutcome> CompleteAsync(Task operation)
     {
@@ -149,6 +161,7 @@ public sealed partial class ReaderActions : ViewModelBase<ReaderActions>, IDispo
     private void NotifyAvailabilityChanged()
     {
         OnPropertyChanged(nameof(Feedback));
+        OnPropertyChanged(nameof(CanStart));
         OnPropertyChanged(nameof(CanChoose));
         OnPropertyChanged(nameof(CanOpenBook));
         AvailabilityChanged?.Invoke();

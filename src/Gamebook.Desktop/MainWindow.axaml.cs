@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using Gamebook.Desktop.Services;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Desktop.Views;
+using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
@@ -20,7 +21,6 @@ public partial class MainWindow : Window
 
     private readonly MainWindowViewModel viewModel;
     private readonly IRestartConfirmationService restartConfirmationService;
-    private readonly UiOperationGuard uiOperationGuard;
     private readonly IWindowOperationLifetime windowOperationLifetime;
     private readonly IWindowFactory windowFactory;
     private readonly IDialogHost dialogHost;
@@ -30,7 +30,6 @@ public partial class MainWindow : Window
     private Func<string, CancellationToken, Task>? switchDatabaseAsync;
     private Task? shutdownTask;
     private bool allowCloseAfterShutdown;
-    private bool initialLoadCompleted;
 
     public MainWindow()
         : this(CreateDesignTimeDependencies())
@@ -51,7 +50,6 @@ public partial class MainWindow : Window
     {
         this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         this.restartConfirmationService = restartConfirmationService ?? throw new ArgumentNullException(nameof(restartConfirmationService));
-        this.uiOperationGuard = uiOperationGuard ?? throw new ArgumentNullException(nameof(uiOperationGuard));
         this.windowOperationLifetime = windowOperationLifetime ?? throw new ArgumentNullException(nameof(windowOperationLifetime));
         ArgumentNullException.ThrowIfNull(databaseUpgradeService);
         this.loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
@@ -126,11 +124,7 @@ public partial class MainWindow : Window
     internal void SetDatabaseSwitcher(Func<string, CancellationToken, Task> switchDatabaseAsync) =>
         this.switchDatabaseAsync = switchDatabaseAsync ?? throw new ArgumentNullException(nameof(switchDatabaseAsync));
 
-    internal async Task PrepareForDatabaseReplacementAsync(CancellationToken ct)
-    {
-        await viewModel.InitializeConfiguredStartAsync(ct);
-        initialLoadCompleted = true;
-    }
+    internal Task PrepareForDatabaseReplacementAsync(CancellationToken ct) => viewModel.InitializeConfiguredStartAsync(ct);
 
     protected override void OnClosed(EventArgs e)
     {
@@ -171,61 +165,31 @@ public partial class MainWindow : Window
     private async void OnOpened(object? sender, EventArgs e)
     {
         Opened -= OnOpened;
-        if (initialLoadCompleted)
-        {
-            return;
-        }
-
         try
         {
-            await windowOperationLifetime.TrackAsync(
-                ct => uiOperationGuard.RunAsync(
-                    async innerCt =>
-                    {
-                        var pickerViewModel = await viewModel.CreateEntryPickerAsync(innerCt);
-                        if (IsShuttingDown())
-                        {
-                            return;
-                        }
-
-                        var dialog = windowFactory.Create<EntryPickerDialog>();
-                        dialog.DataContext = pickerViewModel;
-
-                        var selectedEntryId = await dialogHost.ShowAsync<EntryId?>(dialog, this, innerCt);
-                        if (IsShuttingDown())
-                        {
-                            return;
-                        }
-
-                        if (selectedEntryId is not { } entryId)
-                        {
-                            Close();
-                            return;
-                        }
-
-                        var outcome = await actions.StartAsync(entryId);
-                        initialLoadCompleted = outcome == UiOperationOutcome.Completed;
-                        if (outcome == UiOperationOutcome.Failed && !IsShuttingDown())
-                        {
-                            Close();
-                        }
-                    },
-                    onFailure: _ =>
-                    {
-                        if (IsShuttingDown())
-                        {
-                            return Task.CompletedTask;
-                        }
-
-                        Close();
-                        return Task.CompletedTask;
-                    },
-                    cancellationToken: ct));
+            var outcome = await actions.StartAsync(ChooseStartingEntryAsync);
+            if (outcome == UiOperationOutcome.Failed && !IsShuttingDown())
+            {
+                Close();
+            }
         }
         catch (OperationCanceledException) when (IsShuttingDown())
         {
         }
     }
+
+    private async Task<Option<EntryId>> ChooseStartingEntryAsync(CancellationToken ct)
+    {
+        var picker = await viewModel.CreateEntryPickerAsync(ct);
+        ct.ThrowIfCancellationRequested();
+        var dialog = windowFactory.Create<EntryPickerDialog>();
+        dialog.DataContext = picker;
+        var selection = await dialogHost.ShowAsync<EntryId?>(dialog, this, ct);
+        return selection is { } entry ? Option<EntryId>.Some(entry) : Option<EntryId>.None();
+    }
+
+    private async void ChooseStartingEntry_Click(object? sender, RoutedEventArgs e) =>
+        await actions.StartAsync(ChooseStartingEntryAsync);
 
     private async void ChoiceButton_Click(object? sender, RoutedEventArgs e)
     {

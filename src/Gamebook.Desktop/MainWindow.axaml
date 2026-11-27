@@ -71,6 +71,11 @@
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="12">
+                <Button x:Name="ChooseStartingEntryButton"
+                        Content="Choose starting entry…"
+                        IsVisible="{Binding !HasStarted}"
+                        IsEnabled="{Binding Actions.CanStart, ElementName=RootWindow}"
+                        Click="ChooseStartingEntry_Click" />
                 <ItemsControl x:Name="StoryItemsControl" ItemsSource="{Binding Story}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
