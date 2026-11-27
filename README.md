@@ -43,7 +43,7 @@ powershell -ExecutionPolicy Bypass -File .\src\tests\Verify-LegacyProjectArtifac
 dotnet run --project .\src\Gamebook.Desktop\Gamebook.Desktop.csproj
 ```
 
-The reader opens its default book and asks which entry to start from.
+The reader opens its default book and asks which entry to start from. Cancel or press Escape to leave the reader open. You can then choose a starting entry again, open another book with Ctrl+O, or use File → Recent books.
 
 ### Editor
 
@@ -52,7 +52,7 @@ dotnet run --project .\src\Gamebook.Editor\Gamebook.Editor.csproj
 ```
 
 The editor starts against its default database and provides entry authoring controls.
-Use **Validate Gamebook** to analyze the complete persisted entry graph. If no
+Use **Actions → Validate book** to analyze the complete persisted entry graph. If no
 start entry has been configured, the editor opens the searchable entry picker
 and saves the selected start before it runs validation. Results show severity,
 code, message, and related entry; use **Open** or double-click a result to
@@ -94,8 +94,8 @@ Follow these steps when adding a temporary feature. The [worked example](src/tes
 - Select an act, chapter, or scene in the entry tree to choose the location for new entries. The destination is shown above the tree; selecting a branch leaves the current draft open.
 - **New entry** reuses that location. **New chapter…** keeps the act; **New scene…** keeps the act and chapter. Choose existing names from the location suggestions or type new ones. New groups appear after their first entry is saved.
 - **Save and new entry** saves the draft and prepares another entry in the same location. Entry codes remain explicit; prose and choices are not copied.
-- Toolbar groups keep navigation, creation, saving and inspection together. Use **Entry actions → Delete entry** for deletion; very small windows let the command area scroll. Destructive prompts start on **Cancel**, while save prompts keep **Save** as the default.
-- The window title and footer identify the active database. The footer distinguishes unsaved changes, saving, and a successful save. Use `Ctrl+S` to save, `Ctrl+N` for a new entry, `Ctrl+O` to open a book, and `Alt+Left`/`Alt+Right` for entry history. Entry shortcuts apply in the Entries workspace.
+- Use the top toolbar to navigate or create entries, chapters and scenes. The bottom of the entry pane contains Save, Save and new entry, Preview, Playtest and Delete entry. Delete asks for confirmation. The command rows scroll on narrow windows.
+- The status line shows the active database, validation status and save feedback. In Entries, use `Ctrl+S` to save and `Ctrl+N` for a new entry. In Characters, `Ctrl+N` focuses the new character name. `Alt+Left` and `Alt+Right` revisit selections in the current workspace. `Ctrl+O` opens a book from either tab.
 - Search entries by location, code, or prose. Filter for placeholders or entries in the latest validation report. A stale report is labelled and can be refreshed through **Validate book**.
 - **Preview entry** renders the current draft, including unsaved changes. Its **Edit target** actions explicitly leave preview and navigate through the draft guard. **Playtest from here** uses a saved snapshot and keeps story navigation inside the playtest window; **Edit this entry** returns to authoring. Playtesting does not change the configured start entry.
 - In a target picker, use **Select target** for a saved entry or **Create and use placeholder** below the new target fields. Both require explicit activation; pressing Enter while editing placeholder fields does not select an existing entry.
@@ -103,9 +103,9 @@ Follow these steps when adding a temporary feature. The [worked example](src/tes
 
 ### Inline character references and scene index
 
-In prose, type `@` and select a character with the keyboard or chooser. The stored reference is `@[Character Name]`, so names can contain spaces. `Enter`/`Tab` inserts a selected suggestion; `Escape` dismisses it. Use **Insert character reference (@)** to discover the feature. A plain `@` and ordinary email addresses remain text; `@@[Name]` displays a literal `@[Name]`.
+In prose, type `@` and select a character with the keyboard or chooser. The stored reference is `@[Character Name]`, so names can contain spaces. `Enter`/`Tab` inserts a selected suggestion; `Escape` dismisses it. Use **Insert character reference (@)** to discover the feature. A plain `@` and ordinary email addresses remain text; `@@[Name]` displays a literal `@[Name]`. Open **Story text help** beside the prose field to consult the syntax while you write.
 
-The reader and previews show the readable character name. Speaker tags (`[Name]:`) and inline references are indexed separately. In **Characters**, select a character to browse **Referenced in**, grouped by the full act/chapter/scene location, then choose **Open entry**. The index describes saved content and excludes unsaved entry edits. Use Refresh when it is marked stale.
+The reader and previews show the readable character name. Speaker tags (`[Name]:`) and inline references are indexed separately. In **Characters**, select a character and open **References** to see saved entries grouped by act, chapter and scene. Choose **Open entry** to navigate there. Use Refresh when the index is marked stale. Edit the character's name and colour under **Properties**.
 
 Renaming a character rewrites explicit speaker tags and inline references in one transaction; ordinary narration is unchanged. Deleting a character retains story text, with validation warnings for unresolved references. Choose a character colour from the **Named colour** dropdown (names and swatches), or enter a custom colour with hex, RGB, or the picker. Character colours have an explicit **Apply colour** / **Revert colour** workflow; leaving pending colour edits offers apply, discard, or cancel.
 

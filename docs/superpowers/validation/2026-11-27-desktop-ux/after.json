@@ -1,0 +1,24 @@
+[
+  {
+    "app": "Gamebook.Editor",
+    "dpi": 96,
+    "monitor": "0,0,2560,1080",
+    "work": "0,38,2560,1040",
+    "initial": "163,194,1221,973",
+    "maximized": "0,38,2560,1040",
+    "restored": "163,194,1221,973",
+    "fills": true,
+    "restores": true
+  },
+  {
+    "app": "Gamebook.Desktop",
+    "dpi": 96,
+    "monitor": "0,0,2560,1080",
+    "work": "0,38,2560,1040",
+    "initial": "111,142,2417,1076",
+    "maximized": "0,38,2560,1040",
+    "restored": "111,142,2417,1076",
+    "fills": true,
+    "restores": true
+  }
+]
