@@ -39,6 +39,7 @@ public sealed class CharacterReferenceNavigationTests
         model.Selected = model.Items[0];
 
         model.SelectedReferenceFilter = CharacterReferenceFilter.Speaking;
+        model.ReferenceSummary.Should().Be("1 scene · 1 entry");
         model.ReferenceScenes.Should().ContainSingle().Which.Entries.Should().ContainSingle().Which.Kinds.Should().Be("Speaking");
         model.SelectedReferenceFilter = CharacterReferenceFilter.Mentioned;
         model.ReferenceScenes.Should().ContainSingle().Which.Entries.Should().ContainSingle().Which.Kinds.Should().Be("Mentioned");

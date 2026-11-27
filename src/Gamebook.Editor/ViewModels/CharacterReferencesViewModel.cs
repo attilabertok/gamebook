@@ -16,4 +16,12 @@ public static class CharacterReferencesViewModel
                         entry.Key,
                         string.Join(", ", entry.Select(reference => reference.Kind == CharacterReferenceKind.Speaker ? "Speaking" : "Mentioned").Distinct()),
                         entry.First().Excerpt))]))];
+
+    internal static string Summarize(ImmutableArray<CharacterSceneReferences> scenes)
+    {
+        var entryCount = scenes.Sum(scene => scene.Entries.Length);
+        var sceneLabel = scenes.Length == 1 ? "scene" : "scenes";
+        var entryLabel = entryCount == 1 ? "entry" : "entries";
+        return $"{scenes.Length} {sceneLabel} · {entryCount} {entryLabel}";
+    }
 }

@@ -134,7 +134,7 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
         ? CharacterReferencesViewModel.Group(referenceIndex.ForName(item.Name.Value).Where(MatchesReferenceFilter))
         : [];
 
-    public string ReferenceSummary => $"{ReferenceScenes.Length} scenes · {ReferenceScenes.Sum(scene => scene.Entries.Length)} entries";
+    public string ReferenceSummary => CharacterReferencesViewModel.Summarize(ReferenceScenes);
 
     public bool HasNoReferences => referenceLoadState == ReferenceLoadState.Ready && ReferenceScenes.IsEmpty;
 
