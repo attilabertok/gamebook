@@ -27,6 +27,7 @@ automatic reflection of implementation or feature-flag state.
 | GBT-005: OpenTelemetry | Planned | [Task](tasks/GBT-005.md) · [Design](superpowers/specs/2026-11-26-opentelemetry-design.md) | Design approved; implementation plan follows spec and user review. |
 | GBT-006: Aspire host | Open | [Task](tasks/GBT-006.md) | Wrap the reader and editor in an Aspire host; coordinate with OpenTelemetry work. |
 | GBT-007: Humanizer for user-facing counts | Open | [Task](tasks/GBT-007.md) | Replace hand-written count labels in character references and confirmations, and check for similar wording across both apps. |
+| GBT-008: Keep Add choice visible | Open | [Task](tasks/GBT-008.md) | Dock Add choice in the Choices heading and let the list scroll independently. |
 
 ## Statuses
 
