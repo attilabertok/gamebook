@@ -1,12 +1,73 @@
+using AutoFixture;
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
 using FluentAssertions;
+using Gamebook.Desktop.Services;
+using Gamebook.Editor.Services;
+using Gamebook.Editor.ViewModels;
 using GameBook.Testing.Common;
 using Gamebook.UI;
+using EditorWindow = Gamebook.Editor.MainWindow;
 
 namespace Gamebook.Desktop.Tests.Editor;
 
+[Collection(nameof(AvaloniaTestCollection))]
 public sealed class WindowSizingTests
 {
+    [AvaloniaFact]
+    public void Reader_starts_below_the_working_area_and_leaves_native_maximize_room_for_the_whole_monitor()
+    {
+        var window = new Window { Content = new Border() };
+        ReaderWindowLayout.Configure(window);
+        try
+        {
+            window.Show();
+            var screen = window.Screens.ScreenFromWindow(window)!;
+            var workingArea = screen.WorkingArea.Size.ToSize(screen.Scaling);
+            window.Width.Should().BePositive().And.BeLessThan(workingArea.Width);
+            window.Height.Should().BePositive().And.BeLessThan(workingArea.Height);
+            window.SizeToContent.Should().Be(SizeToContent.Manual);
+            window.MaxWidth.Should().BeGreaterThanOrEqualTo(workingArea.Width);
+            window.MaxHeight.Should().BeGreaterThanOrEqualTo(workingArea.Height);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void Editor_fits_its_normal_content_and_allows_it_to_fill_a_maximized_or_manually_resized_window()
+    {
+        var fixture = new EditorFixture();
+        var editor = new EditorWindow(fixture.Create<MainWindowViewModel>(), fixture.Create<IDialogService>());
+        var content = (Control)editor.Content!;
+        try
+        {
+            var screen = editor.Screens.ScreenFromWindow(editor) ?? editor.Screens.Primary!;
+            var workingArea = screen.WorkingArea.Size.ToSize(screen.Scaling);
+            editor.SizeToContent.Should().Be(SizeToContent.WidthAndHeight);
+            editor.MaxWidth.Should().BeGreaterThanOrEqualTo(workingArea.Width);
+            editor.MaxHeight.Should().BeGreaterThanOrEqualTo(workingArea.Height);
+            content.MaxWidth.Should().BePositive().And.BeLessThan(workingArea.Width);
+            content.MaxHeight.Should().BePositive().And.BeLessThan(workingArea.Height);
+
+            editor.WindowState = WindowState.Maximized;
+            content.MaxWidth.Should().BeGreaterThanOrEqualTo(workingArea.Width);
+            content.MaxHeight.Should().BeGreaterThanOrEqualTo(workingArea.Height);
+
+            editor.WindowState = WindowState.Normal;
+            editor.SizeToContent = SizeToContent.Manual;
+            content.MaxWidth.Should().BeGreaterThanOrEqualTo(workingArea.Width);
+            content.MaxHeight.Should().BeGreaterThanOrEqualTo(workingArea.Height);
+        }
+        finally
+        {
+            editor.Close();
+        }
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(1.5)]

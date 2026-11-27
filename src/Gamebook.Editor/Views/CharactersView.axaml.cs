@@ -19,6 +19,29 @@ public partial class CharactersView : UserControl
 
     private CharactersViewModel? ViewModel => DataContext as CharactersViewModel;
 
+    internal WorkspaceSidebar ShareSidebarWith(Window window, Grid entriesWorkspace) =>
+        new(window, entriesWorkspace, CharacterWorkspace);
+
+    internal Task GoBackAsync() =>
+        RunAsync((viewModel, ct) => viewModel.GoBackAsync(TopLevel.GetTopLevel(this) as Window, ct));
+
+    internal Task GoForwardAsync() =>
+        RunAsync((viewModel, ct) => viewModel.GoForwardAsync(TopLevel.GetTopLevel(this) as Window, ct));
+
+    internal void FocusNewCharacterName()
+    {
+        if (ViewModel is { IsBusy: false })
+        {
+            NewNameBox.Focus();
+        }
+    }
+
+    private async void BackButton_Click(object? sender, RoutedEventArgs e) => await GoBackAsync();
+
+    private async void ForwardButton_Click(object? sender, RoutedEventArgs e) => await GoForwardAsync();
+
+    private void NewCharacterButton_Click(object? sender, RoutedEventArgs e) => FocusNewCharacterName();
+
     private Task RunAsync(Func<CharactersViewModel, CancellationToken, Task> operation)
     {
         if (ViewModel is not { } viewModel)

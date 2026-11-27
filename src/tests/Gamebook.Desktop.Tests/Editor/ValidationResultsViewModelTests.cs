@@ -108,10 +108,11 @@ public sealed class ValidationResultsViewModelTests
         await viewModel.SelectEntryAsync(source.Id, TestContext.Current.CancellationToken);
         editor.Prose = "Unsaved source.";
 
-        var validateButton = window
-            .GetLogicalDescendants()
-            .OfType<MenuItem>()
-            .Single(item => item.Header is "Validate book");
+        var menu = window.GetLogicalDescendants().OfType<Menu>().Single();
+        var file = menu.Items.OfType<MenuItem>().Single(item => item.Header is "_File");
+        file.Items.OfType<MenuItem>().Select(item => item.Header).Should().Equal("New book…", "Open book…", "Recent books");
+        var actions = menu.Items.OfType<MenuItem>().Single(item => item.Header is "_Actions");
+        var validateButton = actions.Items.OfType<MenuItem>().Single(item => item.Header is "Validate book");
         validateButton.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
 
         await lifetime.WaitForTrackedOperationAsync(TestContext.Current.CancellationToken);

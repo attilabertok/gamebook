@@ -51,6 +51,12 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
         {
             if (SetProperty(ref selected, value))
             {
+                if (value is not null)
+                {
+                    history = history.Record(value.Name);
+                }
+
+                NotifyHistory();
                 NotifyReferences();
                 OnPropertyChanged(nameof(HasSelectedCharacter));
             }
@@ -72,7 +78,13 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
     public bool IsBusy
     {
         get => isBusy;
-        private set => SetProperty(ref isBusy, value);
+        private set
+        {
+            if (SetProperty(ref isBusy, value))
+            {
+                NotifyHistory();
+            }
+        }
     }
 
     public string SearchText
@@ -156,16 +168,8 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
         return true;
     }
 
-    public async Task<bool> TrySelectAsync(CharacterItemViewModel item, Window? owner, CancellationToken ct)
-    {
-        if (!await EnsurePendingColourAsync(owner, ct))
-        {
-            return false;
-        }
-
-        Selected = item;
-        return true;
-    }
+    public Task<bool> TrySelectAsync(CharacterItemViewModel item, Window? owner, CancellationToken ct) =>
+        ChangeSelectionAsync(item, history.Record(item.Name), owner, ct);
 
     public Task<bool> RefreshAsync(CancellationToken ct) =>
         RunExclusiveAsync(async () =>
@@ -222,7 +226,7 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
                     }
 
                     ContentChanged?.Invoke();
-                    return await ReloadAsync(null, ct);
+                    return await ReloadAsync(Selected?.Name, ct);
                 },
                 error => ReportFailureAsync(error));
         });
@@ -312,6 +316,7 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
                     return false;
                 }
 
+                history = history with { Entries = [.. history.Entries.Select(name => name.Equals(item.Name) ? target : name)] };
                 CharacterRenamed?.Invoke(new CharacterReferenceRename(item.Name, target));
                 ContentChanged?.Invoke();
                 return await ReloadAsync(target, ct);
@@ -388,7 +393,12 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
             items.Add(new CharacterItemViewModel(character));
         }
 
-        Selected = select is null ? null : items.FirstOrDefault(item => item.Name.Equals(select));
+        var names = loaded.Select(character => character.Name).ToHashSet();
+        history = history.Retain(names.Contains);
+        var fallback = history.Entries.IsEmpty ? null : history.Entries[history.Position];
+        var selectedName = select is null || names.Contains(select) ? select : fallback;
+        Selected = items.FirstOrDefault(item => item.Name.Equals(selectedName));
+        NotifyHistory();
         OnPropertyChanged(nameof(FilteredItems));
         await LoadReferencesAsync(ct);
         return true;

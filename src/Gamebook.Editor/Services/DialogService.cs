@@ -22,6 +22,20 @@ public sealed class DialogService : IDialogService
     public Task ShowErrorAsync(string message, CancellationToken ct) =>
         factory.Create<EditorErrorDialog>().ShowAsync(MainWindowOwner(), message, ct);
 
+    public void ShowProseHelp(Window owner)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        if (owner.OwnedWindows.OfType<ProseHelpDialog>().FirstOrDefault() is { } existing)
+        {
+            existing.Activate();
+            return;
+        }
+
+        var dialog = factory.Create<ProseHelpDialog>();
+        dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        dialog.Show(owner);
+    }
+
     public Task<bool> ConfirmDeleteEntryAsync(Window? owner, EntryId entryId, CancellationToken ct)
     {
         if (owner is null || !owner.IsVisible)

@@ -33,8 +33,10 @@
                         </StackPanel>
                     </Grid>
                 </StackPanel>
-                <TextBlock Text="Story text" FontWeight="SemiBold" Margin="0,8,0,0" />
-                <TextBlock Text="Use [Name]: dialogue for a speaker, or type @ to mention a character. Manage names and colours in Characters. Separate paragraphs with a blank line." TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                    <TextBlock Text="Story text" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Button Content="?" AutomationProperties.Name="Story text help" ToolTip.Tip="Story text help" Click="ProseHelpButton_Click" />
+                </StackPanel>
                 <Button AutomationProperties.Name="Insert character reference (@)" ToolTip.Tip="Insert character reference (@)" Click="InsertMentionButton_Click" HorizontalAlignment="Left">
                     <icons:IconLabel Symbol="Mention" Label="Mention character" />
                 </Button>
@@ -51,27 +53,33 @@
                 <ItemsControl ItemsSource="{Binding Choices}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderThickness="1" BorderBrush="{DynamicResource ThemeBorderLowBrush}" Padding="8" Margin="0,0,0,8">
-                                <StackPanel Spacing="6">
-                                    <TextBox x:Name="ChoiceTextBox" Text="{Binding Text}" PlaceholderText="Choice text" TextWrapping="Wrap" AcceptsReturn="True" AutomationProperties.Name="Choice text" />
-                                    <TextBlock Text="{Binding TextError}" Foreground="IndianRed" TextWrapping="Wrap" />
-                                    <WrapPanel>
-                                        <Button x:Name="ChoiceTargetButton" Tag="{Binding}" Click="ChooseTargetButton_Click" ToolTip.Tip="{Binding TargetDisplayText}" Margin="0,0,8,4">
-                                            <TextBlock Text="{Binding TargetDisplayText}" TextWrapping="Wrap" />
-                                        </Button>
-                                        <Button Content="Open target" Tag="{Binding}" IsEnabled="{Binding HasTarget}" Click="OpenTargetButton_Click" Margin="0,0,8,4" />
-                                        <Button Tag="{Binding}" IsEnabled="{Binding CanMoveUp}" Click="MoveChoiceUpButton_Click" AutomationProperties.Name="Move choice up" ToolTip.Tip="Move choice up" Margin="0,0,8,4">
+                            <Border BorderThickness="1" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" CornerRadius="4" Padding="8" Margin="0,0,0,8">
+                                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="6">
+                                    <StackPanel>
+                                        <TextBox x:Name="ChoiceTextBox" Text="{Binding Text}" PlaceholderText="Choice text" TextWrapping="Wrap" AcceptsReturn="True" AutomationProperties.Name="Choice text" />
+                                        <TextBlock Text="{Binding TextError}" IsVisible="{Binding TextError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="IndianRed" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1">
+                                        <WrapPanel ItemSpacing="6" LineSpacing="4">
+                                            <Button x:Name="ChoiceTargetButton" Tag="{Binding}" Click="ChooseTargetButton_Click" ToolTip.Tip="{Binding TargetDisplayText}">
+                                                <TextBlock Text="{Binding TargetDisplayText}" TextWrapping="Wrap" />
+                                            </Button>
+                                            <Button Content="Open target" Tag="{Binding}" IsEnabled="{Binding HasTarget}" Click="OpenTargetButton_Click" />
+                                        </WrapPanel>
+                                        <TextBlock Text="{Binding TargetError}" IsVisible="{Binding TargetError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="IndianRed" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Spacing="4">
+                                        <Button Tag="{Binding}" IsEnabled="{Binding CanMoveUp}" Click="MoveChoiceUpButton_Click" AutomationProperties.Name="Move choice up" ToolTip.Tip="Move choice up">
                                             <icons:SymbolIcon Symbol="MoveUp" />
                                         </Button>
-                                        <Button Tag="{Binding}" IsEnabled="{Binding CanMoveDown}" Click="MoveChoiceDownButton_Click" AutomationProperties.Name="Move choice down" ToolTip.Tip="Move choice down" Margin="0,0,8,4">
+                                        <Button Tag="{Binding}" IsEnabled="{Binding CanMoveDown}" Click="MoveChoiceDownButton_Click" AutomationProperties.Name="Move choice down" ToolTip.Tip="Move choice down">
                                             <icons:SymbolIcon Symbol="MoveDown" />
                                         </Button>
-                                        <Button Tag="{Binding}" Click="RemoveChoiceButton_Click" AutomationProperties.Name="Remove choice" ToolTip.Tip="Remove choice" Margin="0,0,8,4">
-                                            <icons:SymbolIcon Symbol="Remove" />
-                                        </Button>
-                                    </WrapPanel>
-                                    <TextBlock Text="{Binding TargetError}" Foreground="IndianRed" TextWrapping="Wrap" />
-                                </StackPanel>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Top" Tag="{Binding}" Click="RemoveChoiceButton_Click" AutomationProperties.Name="Remove choice" ToolTip.Tip="Remove choice">
+                                        <icons:SymbolIcon Symbol="Remove" />
+                                    </Button>
+                                </Grid>
                             </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

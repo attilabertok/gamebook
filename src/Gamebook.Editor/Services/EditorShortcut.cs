@@ -7,4 +7,7 @@ public enum EditorShortcut
     SaveEntry,
     GoBack,
     GoForward,
+    NewCharacter,
+    PreviousCharacter,
+    NextCharacter,
 }

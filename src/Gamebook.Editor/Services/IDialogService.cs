@@ -48,6 +48,10 @@ public interface IDialogService
 
     Task ShowErrorAsync(string message, CancellationToken ct);
 
+    void ShowProseHelp(Window owner)
+    {
+    }
+
     Task<bool> ConfirmDeleteEntryAsync(Window? owner, EntryId entryId, CancellationToken ct) =>
         Task.FromResult(false);
 

@@ -13,6 +13,9 @@ public static class EditorShortcuts
             (Key.S, KeyModifiers.Control, EditorWorkspace.Entries, SaveAvailability.Available) => Option<EditorShortcut>.Some(EditorShortcut.SaveEntry),
             (Key.Left, KeyModifiers.Alt, EditorWorkspace.Entries, _) => Option<EditorShortcut>.Some(EditorShortcut.GoBack),
             (Key.Right, KeyModifiers.Alt, EditorWorkspace.Entries, _) => Option<EditorShortcut>.Some(EditorShortcut.GoForward),
+            (Key.N, KeyModifiers.Control, EditorWorkspace.Characters, _) => Option<EditorShortcut>.Some(EditorShortcut.NewCharacter),
+            (Key.Left, KeyModifiers.Alt, EditorWorkspace.Characters, _) => Option<EditorShortcut>.Some(EditorShortcut.PreviousCharacter),
+            (Key.Right, KeyModifiers.Alt, EditorWorkspace.Characters, _) => Option<EditorShortcut>.Some(EditorShortcut.NextCharacter),
             _ => Option<EditorShortcut>.None(),
         };
 }

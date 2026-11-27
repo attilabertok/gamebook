@@ -16,7 +16,7 @@ public sealed class EditorNavigationService(
     private readonly IEditorDraftConfirmationService draftConfirmationService =
         draftConfirmationService ?? throw new ArgumentNullException(nameof(draftConfirmationService));
 
-    private EditorHistory history = EditorHistory.Empty;
+    private EditorHistory<EntryId> history = EditorHistory<EntryId>.Empty;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -173,7 +173,7 @@ public sealed class EditorNavigationService(
         SetHistory(history.RecordTransition(source, target));
     }
 
-    private void SetHistory(EditorHistory value)
+    private void SetHistory(EditorHistory<EntryId> value)
     {
         history = value;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanGoBack)));

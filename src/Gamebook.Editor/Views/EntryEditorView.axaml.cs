@@ -28,6 +28,8 @@ public partial class EntryEditorView : UserControl
 
     public event EventHandler<ChoiceDraftEventArgs>? TargetPickerRequested;
 
+    public event EventHandler? ProseHelpRequested;
+
     public Func<IEnumerable<string>> CharacterNamesProvider { get; set; } = () => [];
 
     public void FocusEntryCode() => Dispatcher.UIThread.Post(() => CodeBox.Focus());
@@ -158,6 +160,8 @@ public partial class EntryEditorView : UserControl
         ProseBox.SelectedText = "@";
         UpdateMentionSuggestions();
     }
+
+    private void ProseHelpButton_Click(object? sender, RoutedEventArgs e) => ProseHelpRequested?.Invoke(this, EventArgs.Empty);
 
     private void ProseBox_KeyDown(object? sender, KeyEventArgs e)
     {

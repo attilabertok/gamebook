@@ -155,11 +155,7 @@ public sealed class EditorDeleteWorkflowTests
 
     private static void ClickDelete(Gamebook.Editor.MainWindow window)
     {
-        var entryActions = window.FindControl<Button>("EntryActionsButton")!;
-        var deleteItem = ((MenuFlyout)entryActions.Flyout!).Items.OfType<MenuItem>()
-            .Single(item => AutomationProperties.GetName(item) == "Delete entry");
-
-        deleteItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        window.FindControl<Button>("DeleteEntryButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
     private static Entry CreateEntry(string code, string prose) =>

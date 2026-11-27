@@ -16,6 +16,7 @@ namespace Gamebook.Editor;
 public partial class MainWindow : Window
 {
     private readonly MainWindowViewModel viewModel;
+    private readonly WorkspaceSidebar workspaceSidebar;
     private readonly EditorAuthoringActions authoringActions;
     private readonly IDialogService dialogService;
     private readonly UiOperationGuard uiOperationGuard;
@@ -48,6 +49,7 @@ public partial class MainWindow : Window
         desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
         desktopLifetime?.Exit += OnDesktopExit;
         InitializeComponent();
+        workspaceSidebar = CharactersPage.ShareSidebarWith(this, EntriesWorkspace);
         treeSelection = new EntryTreeSelection(EntryTree);
         Closing += OnClosing;
     }
@@ -120,12 +122,14 @@ public partial class MainWindow : Window
         InitializeComponent();
         RecentBooksMenu.LoadBooks = () => bookSelection.RecentBooks;
         RecentBooksMenu.OpenBookAsync = OpenBookAsync;
+        workspaceSidebar = CharactersPage.ShareSidebarWith(this, EntriesWorkspace);
         treeSelection = new EntryTreeSelection(EntryTree);
         CharactersPage.OperationRunner = RunCharacterOperationAsync;
-        WindowSizing.FitToAvailableScreen(this);
+        WindowSizing.FitMainWindowContentToAvailableScreen(this);
         this.viewModel.AttachNavigation(this.editorNavigationService);
         DataContext = this.viewModel;
         EntryEditor.TargetPickerRequested += EntryEditor_TargetPickerRequested;
+        EntryEditor.ProseHelpRequested += EntryEditor_ProseHelpRequested;
         EntryEditor.CharacterNamesProvider = () => this.viewModel.Characters.Items.Select(item => item.Name.Value);
         CharactersPage.EntryOpenRequested += CharacterReference_OpenRequested;
         this.viewModel.EntryEditor.TargetOpenRequested += EntryEditor_TargetOpenRequested;
@@ -163,6 +167,7 @@ public partial class MainWindow : Window
         RecentBooksMenu.LoadBooks = null;
         RecentBooksMenu.OpenBookAsync = null;
         EntryEditor.TargetPickerRequested -= EntryEditor_TargetPickerRequested;
+        EntryEditor.ProseHelpRequested -= EntryEditor_ProseHelpRequested;
         viewModel.EntryEditor.TargetOpenRequested -= EntryEditor_TargetOpenRequested;
         if (desktopLifetime is not null)
         {
@@ -509,6 +514,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        workspaceSidebar.PreserveWidthOnTabChange(this, EntrySidebar.Bounds.Width);
         activeWorkspaceIndex = WorkspaceTabs.SelectedIndex;
         if (ShouldRefreshCharacterReferences(e))
         {
@@ -587,6 +593,8 @@ public partial class MainWindow : Window
         {
         }
     }
+
+    private void EntryEditor_ProseHelpRequested(object? sender, EventArgs e) => dialogService.ShowProseHelp(this);
 
     private async void EntryEditor_TargetPickerRequested(object? sender, ChoiceDraftEventArgs e)
     {
@@ -831,6 +839,15 @@ public partial class MainWindow : Window
                 break;
             case EditorShortcut.GoForward:
                 _ = NavigateHistoryAsync(editorNavigationService.GoForwardAsync);
+                break;
+            case EditorShortcut.NewCharacter:
+                CharactersPage.FocusNewCharacterName();
+                break;
+            case EditorShortcut.PreviousCharacter:
+                _ = CharactersPage.GoBackAsync();
+                break;
+            case EditorShortcut.NextCharacter:
+                _ = CharactersPage.GoForwardAsync();
                 break;
         }
     }

@@ -7,7 +7,7 @@ internal static class ReaderWindowLayout
 {
     public static void Configure(Window window)
     {
-        WindowSizing.FitToAvailableScreen(window);
+        WindowSizing.FitMainWindowContentToAvailableScreen(window);
         window.Opened += ApplyInitialSize;
     }
 

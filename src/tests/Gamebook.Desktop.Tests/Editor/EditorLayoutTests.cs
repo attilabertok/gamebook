@@ -27,7 +27,7 @@ public sealed class EditorLayoutTests(ITestOutputHelper output)
     [InlineData(320, 240)]
     [InlineData(640, 480)]
     [InlineData(960, 640)]
-    public async Task Toolbar_groups_wrap_and_keep_save_and_entry_actions_reachable(int width, int height)
+    public async Task Toolbar_and_footer_keep_entry_actions_reachable(int width, int height)
     {
         var fixture = new EditorFixture();
         var entry = fixture.Create<Entry>();
@@ -78,8 +78,13 @@ public sealed class EditorLayoutTests(ITestOutputHelper output)
             (position.Y + save.Bounds.Height).Should().BeLessThanOrEqualTo(window.ClientSize.Height);
             var toolbar = window.FindControl<WrapPanel>("EntryToolbar");
             toolbar.Should().NotBeNull();
-            toolbar!.Children.Select(child => child.Name).Should().Equal("EntryHistoryCommands", "EntryCreationCommands", "EntrySaveCommands", "EntryInspectionCommands", "EntryActionsButton");
-            toolbar.GetLogicalDescendants().OfType<Button>().Should().NotContain(button => Avalonia.Automation.AutomationProperties.GetName(button) == "Delete entry");
+            var tools = toolbar!.Children.OfType<Button>().ToArray();
+            tools.Select(CommandName).Should().Equal("Back", "Forward", "New entry", "New chapter…", "New scene…");
+            tools[0].Bounds.Height.Should().Be(tools[2].Bounds.Height);
+            var footer = window.FindControl<StackPanel>("EntryFooter")!;
+            footer.Children.OfType<Button>().Select(CommandName).Should().Equal("Save entry", "Save and new entry", "Preview entry", "Playtest from here", "Delete entry");
+            var tree = window.FindControl<TreeView>("EntryTree")!;
+            tree.Bounds.Width.Should().BeApproximately(window.FindControl<TextBox>("EntrySearch")!.Bounds.Width, 1);
             foreach (var button in toolbar.GetLogicalDescendants().OfType<Button>())
             {
                 button.BringIntoView();
@@ -96,22 +101,14 @@ public sealed class EditorLayoutTests(ITestOutputHelper output)
             saveAndNew.IsFocused.Should().BeTrue();
             window.KeyPress(Key.Tab, RawInputModifiers.Shift, PhysicalKey.Tab, null);
             save.IsFocused.Should().BeTrue();
-            var entryActions = window.FindControl<Button>("EntryActionsButton")!;
-            entryActions.BringIntoView();
+            var delete = window.FindControl<Button>("DeleteEntryButton")!;
+            delete.BringIntoView();
             Dispatcher.UIThread.RunJobs();
-            var flyout = (MenuFlyout)entryActions.Flyout!;
-            flyout.ShowAt(entryActions);
-            Dispatcher.UIThread.RunJobs();
-            var delete = flyout.Items.OfType<MenuItem>().Single();
-            delete.Header.Should().Be("Delete entry");
+            delete.Flyout.Should().BeNull();
             delete.IsEnabled.Should().BeTrue();
-            flyout.Hide();
             window.FindControl<EntryEditorView>("EntryEditor")!.Bounds.Height.Should().BePositive("commands must leave space for the editor");
             model.EntryEditor.NewEntry();
-            flyout.ShowAt(entryActions);
-            Dispatcher.UIThread.RunJobs();
             delete.IsEnabled.Should().BeFalse("deletion stays discoverable but unavailable for a new entry");
-            flyout.Hide();
         }
         finally
         {
@@ -128,4 +125,7 @@ public sealed class EditorLayoutTests(ITestOutputHelper output)
             Avalonia.Application.Current!.Styles.Remove(theme);
         }
     }
+
+    private static string CommandName(Button button) =>
+        Avalonia.Automation.AutomationProperties.GetName(button) ?? (string)button.Content!;
 }

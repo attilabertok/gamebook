@@ -17,7 +17,7 @@ public sealed class EditorCommandTests
         var first = fixture.Create<EntryId>();
         var second = fixture.Create<EntryId>();
         var third = fixture.Create<EntryId>();
-        var initial = EditorHistory.Empty;
+        var initial = EditorHistory<EntryId>.Empty;
 
         var history = initial.RecordTransition(Option<EntryId>.Some(first), second)
             .RecordTransition(Option<EntryId>.Some(second), third);
@@ -34,7 +34,7 @@ public sealed class EditorCommandTests
         var first = fixture.Create<EntryId>();
         var second = fixture.Create<EntryId>();
         var third = fixture.Create<EntryId>();
-        var initial = EditorHistory.Empty;
+        var initial = EditorHistory<EntryId>.Empty;
         var history = initial.Record(first).Record(second);
         history.CanGoBack.Should().BeTrue();
         history.CanGoForward.Should().BeFalse();
