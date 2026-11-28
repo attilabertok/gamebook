@@ -24,13 +24,13 @@
 **Files:**
 - Create: `docs/reviews/2026-11-26-parameter-review.md`
 
-- [ ] **Step 0: Freeze the audit-only boundary**
+- [x] **Step 0: Freeze the audit-only boundary**
 
   Record in the report that Chunk 1 is documentation-only: no production or
   test source may be edited, no refactoring may be performed, and every code
   issue is recorded as a later finding.
 
-- [ ] **Step 1: Create the report with scope, rules, and audit metadata**
+- [x] **Step 1: Create the report with scope, rules, and audit metadata**
 
   Start the report with links to the task and approved design, the current
   commit/date, the commands used, and the explicit rules:
@@ -44,7 +44,7 @@
   - boolean data properties remain outside scope;
   - public and interface signatures are included.
 
-- [ ] **Step 2: Enumerate the complete C# source set**
+- [x] **Step 2: Enumerate the complete C# source set**
 
   From `D:\dev\gamebook`, run:
 
@@ -71,7 +71,7 @@
   any command. Record each manifest path in the report's coverage table with
   one status: `reviewed`, `candidate`, `generated/excluded`, or `blocked`.
 
-- [ ] **Step 3: Reconcile source coverage before classifying findings**
+- [x] **Step 3: Reconcile source coverage before classifying findings**
 
   Before a later inventory run, preserve the prior manifest:
 
@@ -132,7 +132,7 @@
     -ErrorAction SilentlyContinue
   ```
 
-- [ ] **Step 4: Generate parameter-count candidates**
+- [x] **Step 4: Generate parameter-count candidates**
 
   Run a bounded search to locate declarations and likely multiline signatures,
   then inspect each result rather than treating text matches as findings:
@@ -155,7 +155,7 @@
   and local functions. A file cannot be marked `reviewed` until every
   checklist category is marked `checked`, `candidate`, or `not present`.
 
-- [ ] **Step 5: Generate boolean, logger, and cancellation candidates**
+- [x] **Step 5: Generate boolean, logger, and cancellation candidates**
 
   Run and record focused searches:
 
@@ -172,7 +172,7 @@
   discovered in Step 2 to each command above and to every later search; never
   rely on an exclusion that appears only in the report.
 
-- [ ] **Step 6: Record the initial inventory and commit the audit scaffold**
+- [x] **Step 6: Record the initial inventory and commit the audit scaffold**
 
   The report and committed source manifest must include the complete
   candidate-file list, search commands, exact exclusion policy, counts, and
@@ -189,7 +189,7 @@
 **Files:**
 - Modify: `docs/reviews/2026-11-26-parameter-review.md`
 
-- [ ] **Step 1: Add a structured finding schema to the report**
+- [x] **Step 1: Add a structured finding schema to the report**
 
   Add a table with these columns:
 
@@ -211,7 +211,7 @@
   | Effort/risk | Investigation, implementation, migration, test, and uncertainty estimates |
   | Slice | Proposed bounded implementation slice |
 
-- [ ] **Step 2: Review every candidate file against the per-file checklist**
+- [x] **Step 2: Review every candidate file against the per-file checklist**
 
   For each source file in the manifest, inspect:
 
@@ -230,7 +230,7 @@
   declaration or callers cannot be understood without missing context; record
   the missing context and the next investigation step.
 
-- [ ] **Step 3: Classify mechanical conventions without inventing abstractions**
+- [x] **Step 3: Classify mechanical conventions without inventing abstractions**
 
   For default ordering, cancellation defaults, and logger defaults, record the
   exact signature and all callers. Mark a finding `mechanical` only when the
@@ -240,7 +240,7 @@
   default` and `ILogger<T>? logger = null` with a
   `NullLogger<T>.Instance` fallback.
 
-- [ ] **Step 4: Identify clumps, primitive obsession, and boolean modes**
+- [x] **Step 4: Identify clumps, primitive obsession, and boolean modes**
 
   Compare parameters at the declaration and call sites. Record a proposed
   value object only when the values have one domain meaning, invariants, or
@@ -251,7 +251,7 @@
   properties and fields are out of scope unless passed as control flags. Do
   not propose an options object solely to hide unrelated values.
 
-- [ ] **Step 5: Map public and interface contract impact**
+- [x] **Step 5: Map public and interface contract impact**
 
   For each `contract-change`, locate implementations, callers, adapters, mocks,
   fakes, and test builders with symbol searches. Record the migration order and
@@ -260,7 +260,7 @@
   direction in the risk note; do not propose moving UI or persistence types
   into Domain merely to reduce a parameter count.
 
-- [ ] **Step 6: Assign priorities and effort**
+- [x] **Step 6: Assign priorities and effort**
 
   Assign each finding:
 
@@ -273,7 +273,7 @@
   Add a T-shirt effort estimate (`S`, `M`, or `L`) and list investigation,
   implementation, migration, test, and uncertainty components separately.
 
-- [ ] **Step 7: Review the classified inventory for completeness**
+- [x] **Step 7: Review the classified inventory for completeness**
 
   Confirm every manifest file has a checklist result, every candidate has one
   classification and status, every exception has evidence, and every
@@ -283,7 +283,7 @@
   later implementation slices; Chunk 2 itself edits only the review report,
   not production or test source. TDD begins when a later slice is executed.
 
-- [ ] **Step 8: Commit the classified audit slice**
+- [x] **Step 8: Commit the classified audit slice**
 
   ```powershell
   git add docs/reviews/2026-11-26-parameter-review.md
@@ -296,7 +296,7 @@
 - Modify: `docs/reviews/2026-11-26-parameter-review.md`
 - Modify: `docs/feature-ledger.md`
 
-- [ ] **Step 1: Group findings into bounded implementation slices**
+- [x] **Step 1: Group findings into bounded implementation slices**
 
   For each proposed slice, record:
 
@@ -311,20 +311,20 @@
   Keep mechanical convention changes separate from new domain abstractions
   and from cross-layer contract migrations.
 
-- [ ] **Step 2: Order the backlog by priority and dependency**
+- [x] **Step 2: Order the backlog by priority and dependency**
 
   Add a prioritized table sorted by `P0`, `P1`, and `P2`, then by dependency.
   Do not treat effort as priority. A slice with a lower effort may follow a
   higher-risk contract migration if it depends on the migration.
 
-- [ ] **Step 3: Record explicit exceptions and deferred decisions**
+- [x] **Step 3: Record explicit exceptions and deferred decisions**
 
   Add an exceptions section for framework callbacks, data properties,
   generated code, or signatures whose explicit parameter list is justified.
   For each exception, record the rule, evidence, owner of the decision, and
   the condition that would cause reassessment.
 
-- [ ] **Step 4: Verify the audit report and repository state**
+- [x] **Step 4: Verify the audit report and repository state**
 
   From `D:\dev\gamebook`, run:
 
@@ -338,7 +338,7 @@
   and a successful baseline build. If the build exposes a pre-existing issue,
   record it as unrelated evidence; do not modify source as part of GBT-001.
 
-- [ ] **Step 5: Mark GBT-001 complete only after acceptance checks**
+- [x] **Step 5: Mark GBT-001 complete only after acceptance checks**
 
   Update `docs/feature-ledger.md` only when:
 
@@ -353,9 +353,18 @@
   this implementation plan. Do not mark the task complete merely because the
   report exists.
 
-- [ ] **Step 6: Commit the completed audit evidence**
+- [x] **Step 6: Commit the completed audit evidence**
 
   ```powershell
   git add docs/reviews/2026-11-26-parameter-review.md docs/reviews/2026-11-26-parameter-review-source-manifest.txt docs/feature-ledger.md
   git commit -m "docs: complete parameter review audit"
   ```
+
+## Verification record
+
+Verified on 2026-11-28 against source revision `9024f23`.
+
+- Roslyn bound 1,676 parameterized declarations across all 532 hand-authored C# files in the twelve solution projects, including `Common/`. Syntax-based discovery and semantic analysis covered the candidate searches in this plan. The compiler reported zero semantic errors.
+- The 605 classified sites reconcile with the per-file coverage table. Every site has an effort and risk estimate. All four typed character-rename contracts, implementations and doubles have a migration decision. Regenerating both tables reproduced their contents byte for byte. All 206 local links in the review documents resolve.
+- `dotnet build Gamebook.slnx --no-restore --nologo --verbosity quiet` succeeded using SDK `11.0.100-rc.3.26522.148` targeting .NET 10, with 14 existing StyleCop warnings and zero errors.
+- `git diff --exit-code 9024f23 -- src Common` confirmed that production and test sources match the baseline. Application tests were not run for this audit. The review identifies the tests to run when implementing each refactor.

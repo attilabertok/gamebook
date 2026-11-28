@@ -6,8 +6,12 @@ $source = Get-Content -Raw .superpowers/gbt-001/data.json | ConvertFrom-Json -As
 $manifest = Get-Content "docs/reviews/$prefix-source-manifest.txt"
 $baseline = "docs/reviews/$prefix-inventory.tsv"
 $decisions = @{}
+$identifiers = @{}
+$nextId = 1
 if (Test-Path -LiteralPath $baseline) {
     foreach ($finding in (Import-Csv $baseline -Delimiter "`t")) {
+        $identifiers.Add($finding.Location, $finding.ID)
+        $nextId = [Math]::Max($nextId, 1 + [int]$finding.ID.Substring(4))
         if ($finding.StructuralCategory) {
             $decisions[$finding.Location] = @($finding.StructuralCategory, $finding.StructuralPriority, $finding.StructuralAction, $finding.Signature)
         }
@@ -24,10 +28,13 @@ $declarations = @{}
 $implementations = @{}
 $pairs = @{}
 $primitive = '^(bool|string|int|long|double|byte|ActId|ChapterId|SceneId|EntryCode|EntryId)\??$'
+function Test-GroupType($type) {
+    $type -match $primitive -or $type -match '^(CharacterName|NameColor|CharacterUsageCounts)$'
+}
 function Get-Pairs($parameters) {
     for ($i = 1; $i -lt $parameters.Count; $i++) {
         $first, $second = $parameters[($i-1)..$i]
-        if ($first.Type -match $primitive -and $second.Type -match $primitive) {
+        if ((Test-GroupType $first.Type) -and (Test-GroupType $second.Type)) {
             $first.Name.ToLowerInvariant() + ' ' + $second.Name.ToLowerInvariant()
         }
     }
@@ -130,8 +137,20 @@ foreach ($row in $source.Rows) {
     $contracts = foreach ($key in $row.Contracts) {
         if ($declarations.ContainsKey($key)) { $declarations[$key] } else { $key }
     }
+    $categories = @($decision | Select-Object -First 1) + @($tokenDecision | Select-Object -First 1)
+    $planned = @($categories | Where-Object { $_ -in @('contract-change','mechanical','abstraction-needed') }).Count -gt 0
+    $profile = if (!$planned) { 'retain' }
+        elseif ($row.Type -match 'SessionRootSwitchCoordinator|GamebookDatabaseUpgradeService|EditorNavigationService' -and $decision -and $decision[1] -eq 'P0') { 'lifecycle' }
+        elseif ($categories -contains 'contract-change' -and ($row.Kind -eq 'interface' -or $row.Contracts.Count)) { 'coordinated contract' }
+        elseif ($categories -contains 'abstraction-needed') { 'abstraction' }
+        elseif ($categories -contains 'contract-change') { 'call surface' }
+        else { 'local edit' }
+    if (!$identifiers.ContainsKey($place)) {
+        $identifiers.Add($place, 'PAR-{0:D3}' -f $nextId)
+        $nextId++
+    }
     $record = [pscustomobject][ordered]@{
-        ID = 'PAR-{0:D3}' -f ($findings.Count + 1)
+        ID = $identifiers[$place]
         Location = $place
         EndLine = $row.End
         Type = $row.Type
@@ -146,8 +165,8 @@ foreach ($row in $source.Rows) {
         TokenCategory = $token ? $tokenDecision[0] : ''
         TokenPriority = $token ? $tokenDecision[1] : ''
         TokenAction = $token ? $tokenDecision[2] : ''
-        Status = if (($decision -and $decision[0] -in @('contract-change','mechanical','abstraction-needed')) -or
-            ($token -and $tokenDecision[0] -in @('contract-change','mechanical'))) { 'planned' } else { 'reviewed' }
+        Status = $planned ? 'planned' : 'reviewed'
+        EffortRiskProfile = $profile
         PublicSurface = $row.PublicSurface
         Contract = $contracts -join ' '
         Implementations = $implementations[$row.Key] -join ' '

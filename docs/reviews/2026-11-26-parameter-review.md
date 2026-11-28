@@ -15,11 +15,24 @@ Review signatures with four or more parameters for a cohesive concept at their c
 
 ## Results
 
-The compiler bound 1,676 parameterized declarations across the 532 files with zero semantic errors. The inventory classifies 601 declaration sites in 214 files. Of these, 254 received a structural decision and 398 received a cancellation decision, with 51 receiving both. The 127 signatures with four or more parameters include EF schema descriptors, framework converters and test theories alongside refactoring candidates. Each row has its own rationale. [Classified inventory](2026-11-26-parameter-review-inventory.tsv) · [Per-file coverage](2026-11-26-parameter-review-coverage.tsv)
+The compiler bound 1,676 parameterized declarations across the 532 files with zero semantic errors. The inventory classifies 605 declaration sites in 218 files. Of these, 274 received a structural decision and 398 received a cancellation decision, with 67 receiving both. The 127 signatures with four or more parameters include EF schema descriptors, framework converters and test theories alongside refactoring candidates. Each row has its own rationale. [Classified inventory](2026-11-26-parameter-review-inventory.tsv) · [Per-file coverage](2026-11-26-parameter-review-coverage.tsv)
 
 Read a `PAR` row at its baseline revision. It gives the signature, source range, direct C# references, matching contracts, implementations, other partial declarations and a test filter. The cancellation and structural decisions can differ for the same method. Follow the interface row to see callers typed against the interface and implementation rows to see concrete callers. Repository searches also covered composition, XAML, reflection-based test setup and framework callbacks in the layer reviews. External consumers and runtime-selected calls cannot be enumerated from C# bindings alone.
 
 The coverage table counts parameterized declarations of each kind in every file. Zero means the compiler found none of that kind. A candidate file lists its finding IDs. Discovery also checked default ordering, adjacent repeated primitive or identity arguments, and all-primitive groups of three or more. No custom parameterized delegate declarations appeared. Built-in predicate delegates carry Boolean results. The retained compiler data records their owning signatures.
+
+### Effort and risk
+
+Each inventory row names an effort and risk profile below. Estimates apply to a change submitted with its callers. Multiple rows on the same contract share the migration cost. The layer review identifies complications specific to a slice.
+
+| Profile | Size | Investigation and implementation | Caller migration and tests | Risk and remaining uncertainty |
+| --- | --- | --- | --- | --- |
+| retain | None | Decision recorded with the reason to retain the signature. | Reassess with the next caller or framework contract change. | No current change to release. |
+| local edit | S | Inspect the forwarding body and add the trailing default. | Check named calls and run the owning test filter. | Low. An explicitly supplied token still needs to propagate. |
+| call surface | S–M | Check overloads, optional arguments, source-facing names and delegate conversions. | Build direct callers and exercise omitted and explicit values. | Medium. External named or positional calls may need migration. |
+| abstraction | M | Identify who owns the grouped values and when they become valid. Implement the smallest conversion at that boundary. | Update producers and consumers together. Exercise invalid, empty and normal cases. | Medium. Draft inputs, persisted identities and UI projections have different invariants. |
+| coordinated contract | M–L | Check the interface or override, concrete implementations and compatibility policy. | Migrate all in-solution implementations, doubles and callers in one build. Test calls through both static types. | Medium to high. External consumers and optional argument binding widen the release impact. |
+| lifecycle | L | Trace ownership, cancellation, rollback and disposal before changing callback groups. | Migrate one workflow at a time. Exercise cancellation, failure after preparation and successful promotion. | High. A mistake can dispose the active window or leave an incomplete switch. |
 
 ## Implementation order
 
@@ -43,7 +56,9 @@ dotnet build Gamebook.slnx
 .\src\tests\Invoke-BoundedTests.ps1 -Target src/tests/Gamebook.Desktop.Tests -Filter 'FullyQualifiedName~DatabaseSelectionWorkflowTests|FullyQualifiedName~PendingCharacterColourTests'
 ```
 
-The other rows follow the same migration unit: contracts and concrete callers move together. Priority reflects compatibility and behavior risk. The core, editor and shared-UI reviews identify the relevant tests and conditions for reconsidering exceptions. For an isolated internal edit, the inventory's `TestFilter` selects a starting checkpoint. For public changes, include the filters from the layer review as well.
+For the other changes, migrate each contract with its concrete callers. Priority reflects compatibility and behavior risk. The core, editor and shared-UI reviews identify the relevant tests and conditions for reconsidering exceptions. For an isolated internal edit, the inventory's `TestFilter` selects a starting checkpoint. For public changes, include the filters from the layer review as well.
+
+Within the authoring-store work, separate the cancellation-default change from the rename request. After the authoring service validates the proposed name, the port passes two adjacent `CharacterName` values through EF and both store fakes. Reuse `CharacterReferenceRename` for this validated pair. Keep raw text at the input boundary and exercise rewrites of both speaker tags and inline mentions before changing the store signature. [Domain type](../../src/Gamebook.Domain/CharacterReferenceRename.cs) · [Authoring store](../../src/Gamebook.Application/Authoring/IGamebookStore.cs) · [EF integration tests](../../src/tests/Gamebook.Infrastructure.Tests/Authoring/EfGamebookStoreTests.cs)
 
 ## Reproducing the audit
 
