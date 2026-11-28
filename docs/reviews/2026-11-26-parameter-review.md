@@ -12,3 +12,47 @@ rg --files src Common -g '*.cs' @exclude | ForEach-Object { $_.Replace('\','/') 
 ```
 
 Review signatures with four or more parameters for a cohesive concept at their callers. Look for recurring groups even in shorter signatures. Put defaulted parameters last. The cancellation convention is `CancellationToken cancellationToken = default`. A typed logger constructor parameter uses `ILogger<T>? logger = null` and a `NullLogger<T>.Instance` fallback, directly or through an existing helper. Use named choices for behavioral switches. Record framework contracts, Boolean data, logging payloads and test expectations separately so the reason for keeping a signature remains visible.
+
+## Results
+
+The compiler bound 1,676 parameterized declarations across the 532 files with zero semantic errors. The inventory classifies 601 declaration sites in 214 files. Of these, 254 received a structural decision and 398 received a cancellation decision, with 51 receiving both. The 127 signatures with four or more parameters include EF schema descriptors, framework converters and test theories alongside refactoring candidates. Each row has its own rationale. [Classified inventory](2026-11-26-parameter-review-inventory.tsv) · [Per-file coverage](2026-11-26-parameter-review-coverage.tsv)
+
+Read a `PAR` row at its baseline revision. It gives the signature, source range, direct C# references, matching contracts, implementations, other partial declarations and a test filter. The cancellation and structural decisions can differ for the same method. Follow the interface row to see callers typed against the interface and implementation rows to see concrete callers. Repository searches also covered composition, XAML, reflection-based test setup and framework callbacks in the layer reviews. External consumers and runtime-selected calls cannot be enumerated from C# bindings alone.
+
+The coverage table counts parameterized declarations of each kind in every file. Zero means the compiler found none of that kind. A candidate file lists its finding IDs. Discovery also checked default ordering, adjacent repeated primitive or identity arguments, and all-primitive groups of three or more. No custom parameterized delegate declarations appeared. Built-in predicate delegates carry Boolean results. The retained compiler data records their owning signatures.
+
+## Implementation order
+
+| Priority | Bounded change | Regression and sequencing |
+| --- | --- | --- |
+| P0 | Replace the two editor book-selection flags with the existing `DraftState` (PAR-122 and PAR-124). | Start here. Both flags have the same caller-side meaning, and the recent-book path already accepts the enum. Preserve pending colour drafts, same-file detection and cancellation before activation. [Editor workflow and tests](2026-11-26-parameter-review-editor.md) |
+| P0 | Migrate reader entry and character source contracts (PAR-042–044). Then migrate the two start-entry operations (PAR-045–046) and the twelve authoring store operations (PAR-027–038) in separate changes. | In each change, update interface defaults, concrete implementations and doubles together. Keep passing the live operation token at storage boundaries. [Core contract map and tests](2026-11-26-parameter-review-core.md) |
+| P0 | Reorder the shared existing-file picker arguments (PAR-412). | Change the shared contract, Avalonia adapter, both apps and picker doubles in the same build. Preserve recent-folder suggestions and cancellation. Coordinate any public compatibility overload before removing the old order. [Picker migration](2026-11-26-parameter-review-desktop-tests.md) |
+| P0 | Separate preparation and promotion inputs for database upgrades and session replacement (including PAR-051). | Begin with failure-path tests. Preserve the active book, exclusive backup, rollback and lifetime ownership at each checkpoint. Sequence the navigation context separately from the file picker. [Core lifecycle](2026-11-26-parameter-review-core.md) · [Editor navigation](2026-11-26-parameter-review-editor.md) |
+| P1 | Group confirmed repeating inputs in character references, draft conversion and confirmation dialogs. Review logger fallback and the operation runner independently. | Keep invalid drafts representable, preserve reference coordinates, and retain event categories and caller names. [Core](2026-11-26-parameter-review-core.md) · [Editor](2026-11-26-parameter-review-editor.md) · [Reader and shared UI](2026-11-26-parameter-review-desktop-tests.md) |
+| P2 | Separate the two speaker-name operations (PAR-117) and clean up individual test setup modes. | Preserve repeated speaker counts and unique-name enumeration. In tests, distinguish a mode that selects a code path from a Boolean value used as an expected result. [Domain](2026-11-26-parameter-review-core.md) · [Test helpers](2026-11-26-parameter-review-desktop-tests.md) |
+
+### First change to implement
+
+1. In the existing editor database-selection tests, cover a clean entry with a pending character colour. Exercise Open, New and selecting the active path. Assert the prompt decision, the active window, and the number of activations. [Workflow tests](../../src/tests/Gamebook.Desktop.Tests/DatabaseSelectionWorkflowTests.cs) · [Recent-book tests](../../src/tests/Gamebook.Desktop.Tests/DatabaseSelectionWorkflowTests.Recent.cs) · [Pending colour tests](../../src/tests/Gamebook.Desktop.Tests/Editor/PendingCharacterColourTests.cs)
+2. Change the two public workflow arguments from `bool hasUnsavedChanges` to `DraftState`. Map the aggregate entry/character draft state once in the main window and update direct test callers. Keep operation delegates and path ordering in this first change. Replacing a public parameter type changes the CLR signature. Check separately distributed consumers before releasing it. [Workflow](../../src/Gamebook.Editor/EditorDatabaseSelectionWorkflow.cs) · [Main window](../../src/Gamebook.Editor/MainWindow.axaml.cs) · [Existing enum](../../src/Gamebook.Editor/ViewModels/DraftState.cs)
+3. Build the solution, run the bounded tests below, then commit the workflow and callers as a unit. Reverting that commit restores the original call contract.
+
+```powershell
+dotnet build Gamebook.slnx
+.\src\tests\Invoke-BoundedTests.ps1 -Target src/tests/Gamebook.Desktop.Tests -Filter 'FullyQualifiedName~DatabaseSelectionWorkflowTests|FullyQualifiedName~PendingCharacterColourTests'
+```
+
+The other rows follow the same migration unit: contracts and concrete callers move together. Priority reflects compatibility and behavior risk. The core, editor and shared-UI reviews identify the relevant tests and conditions for reconsidering exceptions. For an isolated internal edit, the inventory's `TestFilter` selects a starting checkpoint. For public changes, include the filters from the layer review as well.
+
+## Reproducing the audit
+
+Run from the repository root with PowerShell 7, the solution dependencies restored, and the .NET SDK installed. The collector uses Roslyn from the installed SDK. The build emits generated sources under the existing intermediate directories so references to generated members bind correctly. The manifest scopes which declarations enter the review. [Collector](parameter-audit/Collect.ps1) · [Compiler traversal](parameter-audit/Program.cs) · [Publisher](parameter-audit/Publish.ps1)
+
+```powershell
+dotnet build Gamebook.slnx --no-restore -t:Rebuild -p:EmitCompilerGeneratedFiles=true -m:2
+.\docs\reviews\parameter-audit\Collect.ps1
+.\docs\reviews\parameter-audit\Publish.ps1
+```
+
+The collector keeps intermediate compiler arguments and symbols in `.superpowers/gbt-001/`. The publisher reloads reviewed decisions from the committed table and rejects changed signatures and missing structural reviews. When auditing another revision, regenerate and reconcile the manifest first, review the new or changed declarations, and supply updated decisions through `-DecisionFiles`. Each decision file contains one tab-separated row per source location with location, category, priority and rationale. The published IDs identify this baseline snapshot.
