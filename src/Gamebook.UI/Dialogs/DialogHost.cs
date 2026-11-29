@@ -5,47 +5,47 @@ namespace Gamebook.UI.Dialogs;
 
 public sealed class DialogHost : IDialogHost
 {
-    public Task<TResult> ShowAsync<TResult>(Window dialog, Window owner, CancellationToken ct)
+    public Task<TResult> ShowAsync<TResult>(Window dialog, Window owner, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(dialog);
         ArgumentNullException.ThrowIfNull(owner);
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
         dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
         return ModalDialogOperation.AwaitResultAsync(
             dialog.ShowDialog<TResult>(owner),
             () => Dispatcher.UIThread.Post(() => dialog.Close(default(TResult))),
-            ct);
+            cancellationToken);
     }
 
-    public async Task ShowMessageAsync(Window dialog, Window? owner, CancellationToken ct)
+    public async Task ShowMessageAsync(Window dialog, Window? owner, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(dialog);
         if (HasVisibleOwner(owner))
         {
-            _ = await ShowAsync<object?>(dialog, owner!, ct);
+            _ = await ShowAsync<object?>(dialog, owner!, cancellationToken);
             return;
         }
 
-        await ShowModelessAsync(dialog, ct);
+        await ShowModelessAsync(dialog, cancellationToken);
     }
 
-    public async Task<ConfirmationResult> ShowConfirmationAsync(ConfirmationDialog dialog, Window? owner, CancellationToken ct)
+    public async Task<ConfirmationResult> ShowConfirmationAsync(ConfirmationDialog dialog, Window? owner, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(dialog);
         if (HasVisibleOwner(owner))
         {
-            return await ShowAsync<ConfirmationResult>(dialog, owner!, ct);
+            return await ShowAsync<ConfirmationResult>(dialog, owner!, cancellationToken);
         }
 
-        await ShowModelessAsync(dialog, ct);
+        await ShowModelessAsync(dialog, cancellationToken);
         return dialog.Result;
     }
 
     private static bool HasVisibleOwner(Window? owner) => owner is { IsVisible: true };
 
-    private static async Task ShowModelessAsync(Window dialog, CancellationToken ct)
+    private static async Task ShowModelessAsync(Window dialog, CancellationToken cancellationToken = default)
     {
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
         dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         dialog.Closed += OnClosed;
@@ -55,7 +55,7 @@ public sealed class DialogHost : IDialogHost
             await ModalDialogOperation.AwaitResultAsync(
                 AwaitClosureAsync(),
                 () => Dispatcher.UIThread.Post(dialog.Close),
-                ct);
+                cancellationToken);
         }
         finally
         {

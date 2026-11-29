@@ -70,7 +70,7 @@ internal sealed class ReaderViewportCoordinator : IDisposable
     {
         var saved = history.Find(navigation.After);
         var decision = ReaderViewportPolicy.Decide(new ReaderViewportTransition(
-            navigation.Kind, navigation.Outcome, navigation.Before, navigation.After, saved, model.StoryPresentation.CurrentPassageStartIndex));
+            navigation.Kind, navigation.Outcome, saved, model.StoryPresentation.CurrentPassageStartIndex));
         history = history.Prune(model.ReachableReadingFrames);
         QueueDecision(navigation.After, decision);
     }

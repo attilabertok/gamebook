@@ -7,6 +7,6 @@ internal static class ModalDialogOperation
     public static Task<TResult> AwaitResultAsync<TResult>(
         Task<TResult> dialogTask,
         Action requestClose,
-        CancellationToken ct) =>
-        SharedModalDialogOperation.AwaitResultAsync(dialogTask, requestClose, ct);
+        CancellationToken cancellationToken = default) =>
+        SharedModalDialogOperation.AwaitResultAsync(dialogTask, requestClose, cancellationToken);
 }

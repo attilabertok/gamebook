@@ -4,9 +4,9 @@ namespace Gamebook.UI.Dialogs;
 
 public interface IDialogHost
 {
-    Task<TResult> ShowAsync<TResult>(Window dialog, Window owner, CancellationToken ct);
+    Task<TResult> ShowAsync<TResult>(Window dialog, Window owner, CancellationToken cancellationToken = default);
 
-    Task ShowMessageAsync(Window dialog, Window? owner, CancellationToken ct);
+    Task ShowMessageAsync(Window dialog, Window? owner, CancellationToken cancellationToken = default);
 
-    Task<ConfirmationResult> ShowConfirmationAsync(ConfirmationDialog dialog, Window? owner, CancellationToken ct);
+    Task<ConfirmationResult> ShowConfirmationAsync(ConfirmationDialog dialog, Window? owner, CancellationToken cancellationToken = default);
 }

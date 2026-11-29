@@ -5,12 +5,12 @@ namespace Gamebook.Desktop;
 
 internal static class DialogWindowHost
 {
-    public static Task<TResult> ShowDialogAsync<TResult>(Window dialog, Window owner, CancellationToken ct) =>
-        new DialogHost().ShowAsync<TResult>(dialog, owner, ct);
+    public static Task<TResult> ShowDialogAsync<TResult>(Window dialog, Window owner, CancellationToken cancellationToken = default) =>
+        new DialogHost().ShowAsync<TResult>(dialog, owner, cancellationToken);
 
     internal static Task<TResult> AwaitDialogResultAsync<TResult>(
         Task<TResult> dialogTask,
         Action requestClose,
-        CancellationToken ct) =>
-        SharedModalDialogOperation.AwaitResultAsync(dialogTask, requestClose, ct);
+        CancellationToken cancellationToken = default) =>
+        SharedModalDialogOperation.AwaitResultAsync(dialogTask, requestClose, cancellationToken);
 }

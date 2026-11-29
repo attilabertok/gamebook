@@ -5,21 +5,19 @@ public static class ModalDialogOperation
     public static Task<TResult> AwaitResultAsync<TResult>(
         Task<TResult> dialogTask,
         Action requestClose,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(dialogTask);
         ArgumentNullException.ThrowIfNull(requestClose);
 
-        if (!ct.CanBeCanceled || dialogTask.IsCompleted)
+        if (!cancellationToken.CanBeCanceled || dialogTask.IsCompleted)
         {
             return dialogTask;
         }
 
-        var completion = new TaskCompletionSource<TResult>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var state = new CancellationAwareDialogState<TResult>(dialogTask, completion, requestClose, ct);
+        var state = new CancellationAwareDialogState<TResult>(dialogTask, requestClose, cancellationToken);
 
-        state.Registration = ct.Register(
+        state.Registration = cancellationToken.Register(
             static stateObject => ((CancellationAwareDialogState<TResult>)stateObject!).Cancel(),
             state);
 
@@ -55,20 +53,19 @@ public static class ModalDialogOperation
             TaskContinuationOptions.ExecuteSynchronously,
             TaskScheduler.Default);
 
-        return completion.Task;
+        return state.Completion.Task;
     }
 
     private sealed class CancellationAwareDialogState<TResult>(
         Task<TResult> dialogTask,
-        TaskCompletionSource<TResult> completion,
         Action requestClose,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken = default)
     {
         private int cancellationRequested;
 
         public Task<TResult> DialogTask { get; } = dialogTask;
 
-        public TaskCompletionSource<TResult> Completion { get; } = completion;
+        public TaskCompletionSource<TResult> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public Action RequestClose { get; } = requestClose;
 

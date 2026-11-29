@@ -63,7 +63,7 @@ public sealed class WindowOperationLifetime : IWindowOperationLifetime, IDisposa
 
     public void Dispose() => shutdownCancellation.Dispose();
 
-    private async Task RunTrackedAsync(Func<CancellationToken, Task> operation, CancellationToken cancellationToken)
+    private async Task RunTrackedAsync(Func<CancellationToken, Task> operation, CancellationToken cancellationToken = default)
     {
         try
         {

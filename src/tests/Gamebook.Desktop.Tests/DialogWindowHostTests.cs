@@ -191,6 +191,6 @@ public sealed class DialogWindowHostTests
     private static Task<bool> InvokeConfirmationAwaiter(
         Task<bool> dialogTask,
         Action requestClose,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken = default) =>
         DialogWindowHost.AwaitDialogResultAsync(dialogTask, requestClose, cancellationToken);
 }

@@ -43,10 +43,7 @@ public sealed class ReaderViewportPolicyTests
     [InlineData(ReaderActionKind.Restart)]
     public void New_passages_and_restart_reveal_the_current_occurrence(ReaderActionKind action)
     {
-        var fixture = new GamebookFixture();
-        var entry = fixture.Create<Entry>();
-        var frame = new ReadingFrame([entry]);
-        var transition = Transition(action, frame, frame, UiOperationOutcome.Completed);
+        var transition = Transition(action, UiOperationOutcome.Completed);
         ReaderViewportPolicy.Decide(transition).Intent.Should().Be(ReaderViewportIntent.RevealCurrentPassage);
     }
 
@@ -55,9 +52,7 @@ public sealed class ReaderViewportPolicyTests
     [InlineData(UiOperationOutcome.Cancelled)]
     public void Unsuccessful_navigation_keeps_the_viewport(UiOperationOutcome outcome)
     {
-        var fixture = new GamebookFixture();
-        var frame = new ReadingFrame([fixture.Create<Entry>()]);
-        ReaderViewportPolicy.Decide(Transition(ReaderActionKind.FollowChoice, frame, frame, outcome))
+        ReaderViewportPolicy.Decide(Transition(ReaderActionKind.FollowChoice, outcome))
             .Intent.Should().Be(ReaderViewportIntent.Keep);
     }
 
@@ -67,9 +62,8 @@ public sealed class ReaderViewportPolicyTests
     public void History_restores_a_saved_offset_or_reveals_the_current_passage(ReaderActionKind action)
     {
         var fixture = new GamebookFixture();
-        var frame = new ReadingFrame([fixture.Create<Entry>()]);
         var snapshot = new ReaderViewportSnapshot(new Vector(0, fixture.Data.Random.Double(1, 1000)), Option<int>.None());
-        var transition = Transition(action, frame, frame, UiOperationOutcome.Completed);
+        var transition = Transition(action, UiOperationOutcome.Completed);
         ReaderViewportPolicy.Decide(transition).Intent.Should().Be(ReaderViewportIntent.RevealCurrentPassage);
         var restore = ReaderViewportPolicy.Decide(transition with { Saved = Option<ReaderViewportSnapshot>.Some(snapshot) });
         restore.Intent.Should().Be(ReaderViewportIntent.RestoreOffset);
@@ -93,6 +87,6 @@ public sealed class ReaderViewportPolicyTests
         new ReadingFrame([first]).Equals(frame).Should().BeFalse();
     }
 
-    private static ReaderViewportTransition Transition(ReaderActionKind action, ReadingFrame before, ReadingFrame after, UiOperationOutcome outcome) =>
-        new(action, outcome, before, after, Option<ReaderViewportSnapshot>.None(), Option<int>.Some(0));
+    private static ReaderViewportTransition Transition(ReaderActionKind action, UiOperationOutcome outcome) =>
+        new(action, outcome, Option<ReaderViewportSnapshot>.None(), Option<int>.Some(0));
 }
