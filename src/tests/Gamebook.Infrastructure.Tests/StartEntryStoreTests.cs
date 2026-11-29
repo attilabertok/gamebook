@@ -36,12 +36,12 @@ public sealed class StartEntryStoreTests
         await using (var context = database.CreateContext())
         {
             await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
-            context.Entries.Add(PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "4A"));
+            context.Entries.Add(PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("4A")));
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         var store = new EfGamebookStartEntryStore(database.CreateFactory());
-        var expected = PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "4A");
+        var expected = PersistenceTestData.CreateEntryId("4A");
 
         var saveResult = await store.SaveStartEntry(
             Option<EntryId>.Some(expected),
@@ -62,13 +62,13 @@ public sealed class StartEntryStoreTests
         await using (var context = database.CreateContext())
         {
             await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
-            context.Entries.Add(PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "4A"));
+            context.Entries.Add(PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("4A")));
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         var store = new EfGamebookStartEntryStore(database.CreateFactory());
         var configuredStart = Option<EntryId>.Some(
-            PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "4A"));
+            PersistenceTestData.CreateEntryId("4A"));
 
         _ = PersistenceTestData.UnwrapSuccess(
             await store.SaveStartEntry(configuredStart, TestContext.Current.CancellationToken));
@@ -110,7 +110,7 @@ public sealed class StartEntryStoreTests
         var store = new EfGamebookStartEntryStore(database.CreateFactory());
 
         var result = await store.SaveStartEntry(
-            Option<EntryId>.Some(PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "4A")),
+            Option<EntryId>.Some(PersistenceTestData.CreateEntryId("4A")),
             TestContext.Current.CancellationToken);
 
         PersistenceTestData.UnwrapFailure(result).Should().BeOfType<DatabaseFailure>();
@@ -174,7 +174,7 @@ public sealed class StartEntryStoreTests
         using (var context = database.CreateContext())
         {
             context.Database.Migrate();
-            context.Entries.Add(PersistenceTestData.CreateEntryEntity("Act 9", "Chapter 9", "Scene 9", "99"));
+            context.Entries.Add(PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("99", act: "Act 9", chapter: "Chapter 9", scene: "Scene 9")));
             context.SaveChanges();
         }
 

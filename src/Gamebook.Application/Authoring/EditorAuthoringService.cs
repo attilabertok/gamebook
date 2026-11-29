@@ -58,7 +58,7 @@ public sealed partial class EditorAuthoringService(
         string? newName,
         CancellationToken ct) =>
         ParseCharacterName(newName).Match(
-            onSuccess: characterName => gamebookStore.RenameCharacter(name, characterName, ct),
+            onSuccess: characterName => gamebookStore.RenameCharacter(new CharacterReferenceRename(name, characterName), ct),
             onFailure: error => Task.FromResult(Result<int, EditorError>.Failure(error)));
 
     public Task<Result<int, EditorError>> DeleteCharacterAsync(CharacterName name, CancellationToken ct) =>

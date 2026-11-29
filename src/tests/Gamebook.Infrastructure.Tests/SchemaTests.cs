@@ -44,8 +44,8 @@ public sealed class SchemaTests : IDisposable
         await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
 
         context.Entries.AddRange(
-            CreateEntry("Act 1", "Chapter 1", "Scene 1", "A1"),
-            CreateEntry("Act 1", "Chapter 1", "Scene 1", "A2"));
+            PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("A1")),
+            PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("A2")));
         context.Choices.Add(new ChoiceEntity
         {
             SourceAct = "Act 1",
@@ -74,7 +74,7 @@ public sealed class SchemaTests : IDisposable
         await using var context = CreateContext();
         await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
 
-        context.Entries.Add(CreateEntry("Act 1", "Chapter 1", "Scene 1", "A1"));
+        context.Entries.Add(PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("A1")));
         context.Choices.Add(new ChoiceEntity
         {
             SourceAct = "Act 1",
@@ -102,7 +102,7 @@ public sealed class SchemaTests : IDisposable
         {
             await setupContext.Database.MigrateAsync(TestContext.Current.CancellationToken);
 
-            setupContext.Entries.Add(CreateEntry("Act 1", "Chapter 1", "Scene 1", "Start"));
+            setupContext.Entries.Add(PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("Start")));
             setupContext.GamebookConfiguration.Add(new GamebookConfigurationEntity
             {
                 StartAct = "Act 1",
@@ -173,15 +173,6 @@ public sealed class SchemaTests : IDisposable
             Directory.Delete(databaseDirectory, recursive: true);
         }
     }
-
-    private static EntryEntity CreateEntry(string act, string chapter, string scene, string code) =>
-        new()
-        {
-            Act = act,
-            Chapter = chapter,
-            Scene = scene,
-            Code = code,
-        };
 
     private GamebookDbContext CreateContext() => new(options);
 }

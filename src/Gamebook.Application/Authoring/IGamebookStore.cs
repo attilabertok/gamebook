@@ -24,7 +24,7 @@ public interface IGamebookStore
 
     Task<Result<Unit, EditorError>> SetCharacterColor(CharacterName name, NameColor color, CancellationToken cancellationToken = default);
 
-    Task<Result<int, EditorError>> RenameCharacter(CharacterName from, CharacterName to, CancellationToken cancellationToken = default);
+    Task<Result<int, EditorError>> RenameCharacter(CharacterReferenceRename rename, CancellationToken cancellationToken = default);
 
     Task<Result<int, EditorError>> DeleteCharacter(CharacterName name, CancellationToken cancellationToken = default);
 

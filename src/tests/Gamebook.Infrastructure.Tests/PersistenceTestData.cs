@@ -8,16 +8,16 @@ namespace Gamebook.Infrastructure.Tests;
 
 internal static class PersistenceTestData
 {
-    public static EntryEntity CreateEntryEntity(string act, string chapter, string scene, string code) =>
+    public static EntryEntity CreateEntryEntity(EntryId id) =>
         new()
         {
-            Act = act,
-            Chapter = chapter,
-            Scene = scene,
-            Code = code,
+            Act = id.Act.Value,
+            Chapter = id.Chapter.Value,
+            Scene = id.Scene.Value,
+            Code = id.Code.Value,
         };
 
-    public static EntryId CreateEntryId(string act, string chapter, string scene, string code) =>
+    public static EntryId CreateEntryId(string code, string act = "Act 1", string chapter = "Chapter 1", string scene = "Scene 1") =>
         new(new ActId(act), new ChapterId(chapter), new SceneId(scene), new EntryCode(code));
 
     public static T UnwrapSuccess<T>(Result<T, ReaderError> result) =>

@@ -36,7 +36,7 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
 
             return entity is null
                 ? Result<Entry, EditorError>.Failure(new EntryDoesNotExist(id))
-                : Result<Entry, EditorError>.Success(MapEntry(entity));
+                : Result<Entry, EditorError>.Success(EntryMapping.ToEntry(entity));
         }
         catch (DbException exception)
         {
@@ -67,7 +67,7 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
             return Result<ImmutableArray<EntryId>, EditorError>.Success(
             [
                 .. entities
-                    .Select(entity => CreateEntryId(entity.Act, entity.Chapter, entity.Scene, entity.Code))
+                    .Select(entity => EntryMapping.CreateEntryId(entity.Act, entity.Chapter, entity.Scene, entity.Code))
             ]);
         }
         catch (DbException exception)
@@ -225,7 +225,7 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
                         [
                             .. inboundReferences
                                 .Select(reference => new EntryReference(
-                                    CreateEntryId(
+                                    EntryMapping.CreateEntryId(
                                         reference.SourceAct,
                                         reference.SourceChapter,
                                         reference.SourceScene,
@@ -271,7 +271,7 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
                 .ToListAsync(cancellationToken);
 
             return Result<ImmutableArray<Entry>, EditorError>.Success(
-                [.. entities.Select(MapEntry)]);
+                [.. entities.Select(EntryMapping.ToEntry)]);
         }
         catch (DbException exception)
         {
@@ -363,26 +363,26 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
     }
 
     public async Task<Result<int, EditorError>> RenameCharacter(
-        CharacterName from,
-        CharacterName to,
+        CharacterReferenceRename rename,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(from);
-        ArgumentNullException.ThrowIfNull(to);
+        ArgumentNullException.ThrowIfNull(rename);
+        ArgumentNullException.ThrowIfNull(rename.From);
+        ArgumentNullException.ThrowIfNull(rename.To);
 
         try
         {
             await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
             await using var transaction = await BeginImmediateTransactionAsync(context, cancellationToken);
 
-            if (!await CharacterExistsAsync(context, from, cancellationToken))
+            if (!await CharacterExistsAsync(context, rename.From, cancellationToken))
             {
-                return Result<int, EditorError>.Failure(new CharacterDoesNotExist(from));
+                return Result<int, EditorError>.Failure(new CharacterDoesNotExist(rename.From));
             }
 
-            if (!from.Equals(to) && await CharacterExistsAsync(context, to, cancellationToken))
+            if (!rename.From.Equals(rename.To) && await CharacterExistsAsync(context, rename.To, cancellationToken))
             {
-                return Result<int, EditorError>.Failure(new CharacterAlreadyExists(to));
+                return Result<int, EditorError>.Failure(new CharacterAlreadyExists(rename.To));
             }
 
             var rewrittenLines = 0;
@@ -391,7 +391,7 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
                 .ToListAsync(cancellationToken);
             foreach (var paragraph in paragraphs)
             {
-                var (text, referenceCount) = new CharacterReferenceRename(from, to).Apply(paragraph.Text);
+                var (text, referenceCount) = rename.Apply(paragraph.Text);
                 if (referenceCount > 0)
                 {
                     if (text.Length > ParagraphEntity.TextMaxLength)
@@ -407,8 +407,8 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
 
             await context.SaveChangesAsync(cancellationToken);
             await context.Characters
-                .Where(character => character.Name == from.Value)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(character => character.Name, to.Value), cancellationToken);
+                .Where(character => character.Name == rename.From.Value)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(character => character.Name, rename.To.Value), cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
             return Result<int, EditorError>.Success(rewrittenLines);
@@ -416,13 +416,13 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
         catch (SqliteException exception) when (IsUniqueConstraintViolation(exception))
         {
             // ExecuteUpdateAsync surfaces the raw SqliteException rather than a DbUpdateException.
-            return Result<int, EditorError>.Failure(new CharacterAlreadyExists(to));
+            return Result<int, EditorError>.Failure(new CharacterAlreadyExists(rename.To));
         }
         catch (DbUpdateException exception)
             when (TryGetDbException(exception) is SqliteException sqliteException
                 && IsUniqueConstraintViolation(sqliteException))
         {
-            return Result<int, EditorError>.Failure(new CharacterAlreadyExists(to));
+            return Result<int, EditorError>.Failure(new CharacterAlreadyExists(rename.To));
         }
         catch (DbUpdateException exception) when (TryGetDbException(exception) is { } dbException)
         {
@@ -609,29 +609,6 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
                 TargetScene = choice.Target.Scene.Value,
                 TargetEntryCode = choice.Target.Code.Value,
             });
-
-    private static Entry MapEntry(EntryEntity entity) =>
-        new(
-            CreateEntryId(entity.Act, entity.Chapter, entity.Scene, entity.Code),
-            [
-                .. entity.Paragraphs
-                    .OrderBy(paragraph => paragraph.Ordinal)
-                    .Select(paragraph => new Paragraph(paragraph.Text))
-            ],
-            [
-                .. entity.SourceChoices
-                    .OrderBy(choice => choice.Ordinal)
-                    .Select(choice => new Choice(
-                        choice.Text,
-                        CreateEntryId(
-                            choice.TargetAct,
-                            choice.TargetChapter,
-                            choice.TargetScene,
-                            choice.TargetEntryCode)))
-            ]);
-
-    private static EntryId CreateEntryId(string act, string chapter, string scene, string code) =>
-        new(new ActId(act), new ChapterId(chapter), new SceneId(scene), new EntryCode(code));
 
     private static DbException? TryGetDbException(DbUpdateException exception) =>
         exception.GetBaseException() as DbException;

@@ -193,17 +193,17 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
         return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
     }
 
-    public Task<Result<int, EditorError>> RenameCharacter(CharacterName from, CharacterName to, CancellationToken cancellationToken = default)
+    public Task<Result<int, EditorError>> RenameCharacter(CharacterReferenceRename rename, CancellationToken cancellationToken = default)
     {
-        var index = Characters.FindIndex(existing => existing.Name.Equals(from));
+        var index = Characters.FindIndex(existing => existing.Name.Equals(rename.From));
         if (index < 0)
         {
-            return Task.FromResult(Result<int, EditorError>.Failure(new CharacterDoesNotExist(from)));
+            return Task.FromResult(Result<int, EditorError>.Failure(new CharacterDoesNotExist(rename.From)));
         }
 
-        if (!from.Equals(to) && Characters.Any(existing => existing.Name.Equals(to)))
+        if (!rename.From.Equals(rename.To) && Characters.Any(existing => existing.Name.Equals(rename.To)))
         {
-            return Task.FromResult(Result<int, EditorError>.Failure(new CharacterAlreadyExists(to)));
+            return Task.FromResult(Result<int, EditorError>.Failure(new CharacterAlreadyExists(rename.To)));
         }
 
         var count = 0;
@@ -212,7 +212,7 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
             var paragraphs = entry.Paragraphs
                 .Select(paragraph =>
                 {
-                    var (text, renamed) = new CharacterReferenceRename(from, to).Apply(paragraph.Text);
+                    var (text, renamed) = rename.Apply(paragraph.Text);
                     count += renamed;
                     return new Paragraph(text);
                 })
@@ -220,7 +220,7 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
             entries[entry.Id] = new Entry(entry.Id, paragraphs, entry.Choices);
         }
 
-        Characters[index] = Characters[index] with { Name = to };
+        Characters[index] = Characters[index] with { Name = rename.To };
         return Task.FromResult(Result<int, EditorError>.Success(count));
     }
 

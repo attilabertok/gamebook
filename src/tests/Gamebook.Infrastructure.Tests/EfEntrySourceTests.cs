@@ -21,9 +21,9 @@ public sealed class EfEntrySourceTests
             await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
 
             context.Entries.AddRange(
-                PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "1"),
-                PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "2A"),
-                PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "2B"));
+                PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("1")),
+                PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("2A")),
+                PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("2B")));
             context.Paragraphs.AddRange(
                 new ParagraphEntity
                 {
@@ -77,20 +77,20 @@ public sealed class EfEntrySourceTests
         var source = new EfEntrySource(database.CreateFactory());
 
         var result = await source.LoadEntry(
-            PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "1"),
+            PersistenceTestData.CreateEntryId("1"),
             TestContext.Current.CancellationToken);
 
         var entry = PersistenceTestData.UnwrapSuccess(result);
 
         entry.Should().Be(new Entry(
-                PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "1"),
+                PersistenceTestData.CreateEntryId("1"),
                 [
                     new Paragraph("Первый абзац: шаги гулко звучат в пустом зале."),
                     new Paragraph("第二段：灯笼在风中轻轻摇晃。")
                 ],
                 [
-                    new Choice("Open the cedar door", PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "2A")),
-                    new Choice("Follow the silver thread", PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "2B"))
+                    new Choice("Open the cedar door", PersistenceTestData.CreateEntryId("2A")),
+                    new Choice("Follow the silver thread", PersistenceTestData.CreateEntryId("2B"))
                 ]));
     }
 
@@ -105,7 +105,7 @@ public sealed class EfEntrySourceTests
         }
 
         var source = new EfEntrySource(database.CreateFactory());
-        var missingId = PersistenceTestData.CreateEntryId("Act 9", "Chapter 9", "Scene 9", "404");
+        var missingId = PersistenceTestData.CreateEntryId("404", act: "Act 9", chapter: "Chapter 9", scene: "Scene 9");
 
         var result = await source.LoadEntry(missingId, TestContext.Current.CancellationToken);
 
@@ -124,12 +124,12 @@ public sealed class EfEntrySourceTests
             await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
 
             context.Entries.AddRange(
-                PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 2", "Scene 1", "3"),
-                PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "4A"),
-                PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "1"),
-                PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "2B"),
-                PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "2A"),
-                PersistenceTestData.CreateEntryEntity("Act 2", "Chapter 1", "Scene 1", "1"));
+                PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("3", chapter: "Chapter 2")),
+                PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("4A")),
+                PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("1")),
+                PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("2B")),
+                PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("2A")),
+                PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("1", act: "Act 2")));
 
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
@@ -141,12 +141,12 @@ public sealed class EfEntrySourceTests
         var ids = PersistenceTestData.UnwrapSuccess(result);
 
         ids.Should().Equal([
-                PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "1"),
-                PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "2A"),
-                PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "2B"),
-                PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", "4A"),
-                PersistenceTestData.CreateEntryId("Act 1", "Chapter 2", "Scene 1", "3"),
-                PersistenceTestData.CreateEntryId("Act 2", "Chapter 1", "Scene 1", "1")
+                PersistenceTestData.CreateEntryId("1"),
+                PersistenceTestData.CreateEntryId("2A"),
+                PersistenceTestData.CreateEntryId("2B"),
+                PersistenceTestData.CreateEntryId("4A"),
+                PersistenceTestData.CreateEntryId("3", chapter: "Chapter 2"),
+                PersistenceTestData.CreateEntryId("1", act: "Act 2")
             ]);
     }
 
@@ -242,7 +242,7 @@ public sealed class EfEntrySourceTests
 
         await using (var context = database.CreateContext())
         {
-            context.Entries.Add(PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "1"));
+            context.Entries.Add(PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("1")));
             context.Paragraphs.Add(
                 new ParagraphEntity
                 {
@@ -288,7 +288,7 @@ public sealed class EfEntrySourceTests
 
         await using (var context = database.CreateContext())
         {
-            context.Entries.Add(PersistenceTestData.CreateEntryEntity("Act 9", "Chapter 9", "Scene 9", "99"));
+            context.Entries.Add(PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("99", act: "Act 9", chapter: "Chapter 9", scene: "Scene 9")));
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
@@ -337,5 +337,5 @@ public sealed class EfEntrySourceTests
     }
 
     private static EntryId CreateSeededEntryId(string code) =>
-        PersistenceTestData.CreateEntryId("Act 1", "Chapter 1", "Scene 1", code);
+        PersistenceTestData.CreateEntryId(code);
 }
