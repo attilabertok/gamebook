@@ -9,4 +9,8 @@ public sealed record TranscriptItem(string Text, bool IsChoice)
         IsChoice || string.IsNullOrWhiteSpace(Text)
             ? [new StoryLine(null, Text)]
             : SpeakerTagParser.Parse(Text);
+
+    public static TranscriptItem Prose(Paragraph paragraph) => new(paragraph.Text, IsChoice: false);
+
+    public static TranscriptItem SelectedChoice(Choice choice) => new(choice.Text, IsChoice: true);
 }

@@ -4,8 +4,8 @@ public sealed record CharacterReferenceRename(CharacterName From, CharacterName 
 {
     public (string Text, int Count) Apply(string text)
     {
-        var speakers = SpeakerTagParser.Rename(text, From.Value, To.Value);
-        var mentions = CharacterMentionParser.Rename(speakers.Text, From.Value, To.Value);
+        var speakers = SpeakerTagParser.Rename(text, this);
+        var mentions = CharacterMentionParser.Rename(speakers.Text, this);
         return (mentions.Text, speakers.Count + mentions.Count);
     }
 }

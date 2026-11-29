@@ -23,6 +23,9 @@ public static partial class CharacterMentionParser
         return (Text: rewritten, Count: references);
     }
 
+    internal static (string Text, int Count) Rename(string text, CharacterReferenceRename rename) =>
+        Rename(text, rename.From.Value, rename.To.Value);
+
     [GeneratedRegex(@"@@?\[([^\[\]\r\n]+)\]")]
     private static partial Regex Token();
 

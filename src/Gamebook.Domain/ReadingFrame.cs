@@ -21,12 +21,12 @@ public sealed record ReadingFrame
 
             for (var i = 0; i < Trail.Length; i++)
             {
-                items.AddRange(Trail[i].Paragraphs.Select(paragraph => new TranscriptItem(paragraph.Text, false)));
-                items.Add(new TranscriptItem(Paragraph.Empty.Text, false));
+                items.AddRange(Trail[i].Paragraphs.Select(TranscriptItem.Prose));
+                items.Add(TranscriptItem.Prose(Paragraph.Empty));
 
                 if (i < Selections.Length)
                 {
-                    items.Add(new TranscriptItem(Selections[i].Text, true));
+                    items.Add(TranscriptItem.SelectedChoice(Selections[i]));
                 }
             }
 

@@ -38,25 +38,24 @@ public static partial class SpeakerTagParser
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(name);
 
-        return SpeakerNames(text, distinct: false).Count(speaker => string.Equals(speaker, name, StringComparison.OrdinalIgnoreCase));
+        return MatchedNames(text).Count(speaker => string.Equals(speaker, name, StringComparison.OrdinalIgnoreCase));
     }
 
     public static ImmutableArray<string> SpeakerNames(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        return [.. SpeakerNames(text, distinct: true)];
+        return [.. MatchedNames(text).Distinct(StringComparer.OrdinalIgnoreCase)];
     }
+
+    internal static (string Text, int Count) Rename(string text, CharacterReferenceRename rename) =>
+        Rename(text, rename.From.Value, rename.To.Value);
 
     [GeneratedRegex(@"^\[([^\]\r\n]+)\]:[ ]?", RegexOptions.Multiline)]
     private static partial Regex Tag();
 
-    private static IEnumerable<string> SpeakerNames(string text, bool distinct)
-    {
-        var names = Tag().Matches(text).Select(match => match.Groups[1].Value);
-
-        return distinct ? names.Distinct(StringComparer.OrdinalIgnoreCase) : names;
-    }
+    private static IEnumerable<string> MatchedNames(string text) =>
+        Tag().Matches(text).Select(match => match.Groups[1].Value);
 
     private static string[] SplitLines(string text) => text.Split(["\r\n", "\n"], StringSplitOptions.None);
 
