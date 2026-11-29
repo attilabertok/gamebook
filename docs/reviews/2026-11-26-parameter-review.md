@@ -71,3 +71,18 @@ dotnet build Gamebook.slnx --no-restore -t:Rebuild -p:EmitCompilerGeneratedFiles
 ```
 
 The collector keeps intermediate compiler arguments and symbols in `.superpowers/gbt-001/`. The publisher reloads reviewed decisions from the committed table and rejects changed signatures and missing structural reviews. When auditing another revision, regenerate and reconcile the manifest first, review the new or changed declarations, and supply updated decisions through `-DecisionFiles`. Each decision file contains one tab-separated row per source location with location, category, priority and rationale. The published IDs identify this baseline snapshot.
+
+## Implementation and compatibility
+
+The reader, editor, and storage adapters now accept a trailing optional `CancellationToken cancellationToken = default`. Calls that own a window lifetime, database operation, or recovery action still supply its token explicitly. When updating a separately compiled consumer, rebuild against the new signatures and rename named `ct:` arguments to `cancellationToken:`.
+
+| Caller | Migration |
+| --- | --- |
+| Editor book switching and navigation | Build an `EditorBookSwitch` for each attempt. Its `DraftState` includes pending character colour as well as entry edits. Named draft and navigation contexts carry the window and callbacks for that operation. |
+| Reader selection and session replacement | `ReaderDatabaseSelectionWorkflow.SelectAsync` returns an optional path. Activate the selected path after the tracked selection operation completes. The session coordinator accepts an `ISessionRootLifecycle<T>` for preparation, quiescence, promotion, and candidate disposal. |
+| Shared UI and logging | Pass the suggested directory before the picker token. Use `cancellationToken:` when omitting the operation name on a guard or runner. A derived view model can call `LogPropertyValueChanged(propertyName)`. Invalid flag settings retain event 6020 under the `EnvironmentFeatureDefinitionProvider` category. Reader rollback retains event 3006 on the reader view model's logger. |
+| Authoring and persistence | Pass a validated `CharacterReferenceRename` to the store. Construct `SaveEntryCommand` with an `EntryDraftIdentity`, which retains incomplete text for field validation. Database preparation still supports positional `(path, token)` calls. |
+
+Public signature and positional-record changes require downstream consumers to recompile. Framework callbacks, generated logging methods, Boolean observations, and captured token data retain their original contracts. No database schema or file format changed.
+
+Verified on 2026-11-29 with .NET SDK 11.0.100 targeting .NET 10. `dotnet build Gamebook.slnx --no-restore` passed. The bounded solution run executed 793 tests across all four test projects, with zero failures or skips. Regression cases cover colour-only drafts, same-file aliases, omitted and explicit tokens, operation names, reference rewrites, and a failed rollback that preserves the original error and logs the secondary failure.
