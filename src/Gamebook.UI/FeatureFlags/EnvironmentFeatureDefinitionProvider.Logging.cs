@@ -5,9 +5,11 @@ namespace Gamebook.UI.FeatureFlags;
 
 public sealed partial class EnvironmentFeatureDefinitionProvider
 {
-    private static void LogInvalidValue(ILogger? logger, string flagName) =>
-        InvalidFlagValue(logger ?? NullLogger.Instance, flagName);
+    private readonly ILogger<EnvironmentFeatureDefinitionProvider> logger;
+
+    private static ILogger<EnvironmentFeatureDefinitionProvider> ResolveLogger(ILogger<EnvironmentFeatureDefinitionProvider>? logger) =>
+        logger ?? NullLogger<EnvironmentFeatureDefinitionProvider>.Instance;
 
     [LoggerMessage(EventId = 6020, Level = LogLevel.Warning, Message = "Ignoring invalid setting for feature flag {FlagName}. The feature is disabled.")]
-    private static partial void InvalidFlagValue(ILogger logger, string flagName);
+    private partial void InvalidFlagValue(string flagName);
 }

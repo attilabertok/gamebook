@@ -10,12 +10,13 @@ public sealed partial class EnvironmentFeatureDefinitionProvider : IFeatureDefin
     public EnvironmentFeatureDefinitionProvider(
         IEnumerable<FeatureFlagDefinition> definitions,
         Func<string, string?> readEnvironment,
-        ILogger? logger = null)
+        ILogger<EnvironmentFeatureDefinitionProvider>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(readEnvironment);
+        this.logger = ResolveLogger(logger);
         settings = definitions.ToDictionary(
             flag => flag.Name,
-            flag => ReadStatus(flag, readEnvironment(flag.EnvironmentVariable), logger),
+            flag => ReadStatus(flag, readEnvironment(flag.EnvironmentVariable)),
             StringComparer.Ordinal);
     }
 
@@ -32,7 +33,7 @@ public sealed partial class EnvironmentFeatureDefinitionProvider : IFeatureDefin
         EnabledFor = status == FeatureStatus.Conditional ? [new FeatureFilterConfiguration { Name = "AlwaysOn" }] : [],
     };
 
-    private static FeatureStatus ReadStatus(FeatureFlagDefinition flag, string? value, ILogger? logger)
+    private FeatureStatus ReadStatus(FeatureFlagDefinition flag, string? value)
     {
         var setting = value?.Trim();
         if (string.Equals(setting, bool.TrueString, StringComparison.OrdinalIgnoreCase))
@@ -42,7 +43,7 @@ public sealed partial class EnvironmentFeatureDefinitionProvider : IFeatureDefin
 
         if (setting is not null && !string.Equals(setting, bool.FalseString, StringComparison.OrdinalIgnoreCase))
         {
-            LogInvalidValue(logger, flag.Name);
+            InvalidFlagValue(flag.Name);
         }
 
         return FeatureStatus.Disabled;

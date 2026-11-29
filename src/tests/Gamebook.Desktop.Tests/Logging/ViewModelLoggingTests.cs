@@ -24,24 +24,23 @@ public sealed class ViewModelLoggingTests
     }
 
     [Fact]
-    public void Value_changes_never_emit_the_old_or_new_payload()
+    public void Value_changes_record_only_the_property_name()
     {
         var fixture = new GamebookFixture();
         var logger = new RecordingLogger<TestViewModel>();
         fixture.Inject<ILogger<TestViewModel>>(logger);
         var model = fixture.Create<TestViewModel>();
-        var before = fixture.Data.Lorem.Paragraph();
-        var after = fixture.Data.Lorem.Paragraph();
+        var property = fixture.Create<string>();
 
-        model.Change(fixture.Create<string>(), before, after, value => value!);
+        model.Change(property);
 
         var entry = logger.Events.Should().ContainSingle().Which;
-        entry.Message.Should().NotContain(before).And.NotContain(after);
+        entry.Properties["PropertyName"].Should().Be(property);
         entry.Properties.Keys.Should().NotContain("OldValue").And.NotContain("NewValue");
     }
 
     [Fact]
-    public void Disabled_diagnostics_never_evaluate_a_value_formatter()
+    public void Disabled_diagnostics_skip_value_change_events()
     {
         var fixture = new GamebookFixture();
         var logger = new RecordingLogger<TestViewModel>(LogLevel.Information);
@@ -49,16 +48,15 @@ public sealed class ViewModelLoggingTests
         var model = fixture.Create<TestViewModel>();
         var property = fixture.Create<string>();
 
-        var act = () => model.Change(property, fixture.Create<string>(), fixture.Create<string>(), _ => throw new InvalidOperationException());
+        model.Change(property);
 
-        act.Should().NotThrow();
         logger.Events.Should().BeEmpty();
     }
 
-    public sealed class TestViewModel(ILogger<TestViewModel> logger) : ViewModelBase<TestViewModel>(logger)
+    public sealed class TestViewModel(ILogger<TestViewModel>? logger = null) : ViewModelBase<TestViewModel>(logger)
     {
         public void Notify(string property) => OnPropertyChanged(property);
 
-        public void Change(string property, string before, string after, Func<string?, string> format) => LogValueChanged(property, before, after, format);
+        public void Change(string property) => LogPropertyValueChanged(property);
     }
 }

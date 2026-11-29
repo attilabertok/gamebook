@@ -6,7 +6,7 @@ namespace Gamebook.UI;
 
 public abstract partial class ViewModelBase<T> : ObservableObject
 {
-    protected ViewModelBase(ILogger<T>? logger)
+    protected ViewModelBase(ILogger<T>? logger = null)
     {
         this.logger = ResolveLogger(logger);
     }

@@ -55,6 +55,8 @@ public static class ApplicationLogHost
 
     public static MelLogger CreateLogger(string category) => bootstrapFactory?.CreateLogger(category) ?? NullLogger.Instance;
 
+    public static Microsoft.Extensions.Logging.ILogger<T> CreateLogger<T>() => bootstrapFactory?.CreateLogger<T>() ?? NullLogger<T>.Instance;
+
     private static LogEventLevel MinimumLevel() =>
         Enum.TryParse<LogEventLevel>(Environment.GetEnvironmentVariable(LevelVariable), true, out var level) && Enum.IsDefined(level)
             ? level : LogEventLevel.Information;

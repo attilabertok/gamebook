@@ -11,7 +11,7 @@ internal sealed partial class DesktopComposition
     private static IFeatureDefinitionProvider CaptureProcessFeatureFlags() => new EnvironmentFeatureDefinitionProvider(
         FeatureFlagRegistry.Definitions,
         Environment.GetEnvironmentVariable,
-        ApplicationLogHost.CreateLogger("Gamebook.Desktop.DesktopComposition"));
+        ApplicationLogHost.CreateLogger<EnvironmentFeatureDefinitionProvider>());
 
     private static void ConfigureLogging(IServiceCollection services, string databasePath) => ApplicationLogHost.RegisterBookLogging(services, databasePath);
 

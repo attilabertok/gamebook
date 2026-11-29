@@ -11,7 +11,7 @@ public sealed class ViewModelBaseTests
     [Fact]
     public void Shared_base_exposes_property_changing_notifications()
     {
-        var viewModel = new TestViewModel(null);
+        var viewModel = new TestViewModel();
 
         ((object)viewModel).Should().BeAssignableTo<INotifyPropertyChanging>();
     }
@@ -34,7 +34,7 @@ public sealed class ViewModelBaseTests
         events.Should().Equal("log:Property changed: Example", "changed:Example");
     }
 
-    private sealed class TestViewModel(ILogger<TestViewModel>? logger) : ViewModelBase<TestViewModel>(logger)
+    private sealed class TestViewModel(ILogger<TestViewModel>? logger = null) : ViewModelBase<TestViewModel>(logger)
     {
         public void Notify() => OnPropertyChanged("Example");
     }

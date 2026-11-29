@@ -103,6 +103,6 @@ public sealed class EnvironmentFeatureDefinitionProviderTests
     private static IVariantFeatureManager CreateManager(
         IEnumerable<FeatureFlagDefinition> definitions,
         Func<string, string?> readEnvironment,
-        ILogger? logger = null) =>
+        ILogger<EnvironmentFeatureDefinitionProvider>? logger = null) =>
         new FeatureManager(new EnvironmentFeatureDefinitionProvider(definitions, readEnvironment, logger), new FeatureManagementOptions());
 }

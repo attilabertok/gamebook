@@ -11,7 +11,7 @@ public sealed partial class EditorComposition
     private static IFeatureDefinitionProvider CaptureProcessFeatureFlags() => new EnvironmentFeatureDefinitionProvider(
         FeatureFlagRegistry.Definitions,
         Environment.GetEnvironmentVariable,
-        ApplicationLogHost.CreateLogger("Gamebook.Editor.EditorComposition"));
+        ApplicationLogHost.CreateLogger<EnvironmentFeatureDefinitionProvider>());
 
     private static void ConfigureLogging(IServiceCollection services, string databasePath) => ApplicationLogHost.RegisterBookLogging(services, databasePath);
 
