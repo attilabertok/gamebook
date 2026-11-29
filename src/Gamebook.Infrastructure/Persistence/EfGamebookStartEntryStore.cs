@@ -14,15 +14,15 @@ public sealed partial class EfGamebookStartEntryStore(IDbContextFactory<Gamebook
 {
     private readonly IDbContextFactory<GamebookDbContext> dbContextFactory = dbContextFactory;
 
-    public async Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken ct)
+    public async Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken cancellationToken = default)
     {
         try
         {
-            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
             var configuration = await context.GamebookConfiguration
                 .AsNoTracking()
-                .SingleOrDefaultAsync(entity => entity.Id == GamebookConfigurationEntity.SingletonId, ct);
+                .SingleOrDefaultAsync(entity => entity.Id == GamebookConfigurationEntity.SingletonId, cancellationToken);
 
             return Result<Option<EntryId>, ReaderError>.Success(MapStartEntry(configuration));
         }
@@ -32,14 +32,14 @@ public sealed partial class EfGamebookStartEntryStore(IDbContextFactory<Gamebook
         }
     }
 
-    public async Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken ct)
+    public async Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken cancellationToken = default)
     {
         try
         {
-            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
             var configuration = await context.GamebookConfiguration
-                .SingleOrDefaultAsync(entity => entity.Id == GamebookConfigurationEntity.SingletonId, ct);
+                .SingleOrDefaultAsync(entity => entity.Id == GamebookConfigurationEntity.SingletonId, cancellationToken);
 
             if (configuration is null)
             {
@@ -53,7 +53,7 @@ public sealed partial class EfGamebookStartEntryStore(IDbContextFactory<Gamebook
             }
 
             ApplyStartEntry(configuration, startEntryId);
-            await context.SaveChangesAsync(ct);
+            await context.SaveChangesAsync(cancellationToken);
 
             return Result<Option<EntryId>, ReaderError>.Success(startEntryId);
         }

@@ -36,15 +36,15 @@ internal sealed class FakeStartEntryStore(List<string>? operationLog = null) : I
         return this;
     }
 
-    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken ct)
+    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken cancellationToken = default)
     {
         LoadCallCount++;
-        LoadCancellationTokens.Add(ct);
+        LoadCancellationTokens.Add(cancellationToken);
         operationLog?.Add("load-start");
         return Task.FromResult(loadResult);
     }
 
-    public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken ct)
+    public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken cancellationToken = default)
     {
         SaveRequests.Add(startEntryId);
         operationLog?.Add($"save-start:{FormatOption(startEntryId)}");

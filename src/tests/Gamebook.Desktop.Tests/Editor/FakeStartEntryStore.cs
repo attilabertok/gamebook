@@ -7,9 +7,9 @@ namespace Gamebook.Desktop.Tests.Editor;
 
 internal sealed class FakeStartEntryStore : IGamebookStartEntryStore
 {
-    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken ct) =>
+    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken cancellationToken = default) =>
         Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(Option<EntryId>.None()));
 
-    public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken ct) =>
+    public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(startEntryId));
 }
