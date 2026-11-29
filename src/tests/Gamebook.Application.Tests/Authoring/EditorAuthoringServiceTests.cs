@@ -7,6 +7,7 @@ using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Xunit.Sdk;
+using static Gamebook.Application.Tests.Authoring.AuthoringTestData;
 
 namespace Gamebook.Application.Tests.Authoring;
 
@@ -389,17 +390,6 @@ public sealed class EditorAuthoringServiceTests
     private static CharacterName CreateName(string value) =>
         CharacterName.Create(value).Match(static name => name, static error => throw new XunitException(error.Message));
 
-    private static ValidationIssue AssertIssue(
-        ImmutableArray<ValidationIssue> issues,
-        ValidationSeverity severity,
-        string code,
-        string entryCode) =>
-        issues.Where(issue =>
-                issue.Severity == severity
-                && issue.Code == code
-                && issue.EntryId is { } entryId
-                && entryId.Code.Value == entryCode).Should().ContainSingle().Which;
-
     private static void AssertOptionSome(Option<EntryId> option, EntryId expected)
     {
         var value = option.Match(
@@ -427,36 +417,6 @@ public sealed class EditorAuthoringServiceTests
                 throw new XunitException($"Unhandled reader error {readerError.GetType().Name}.");
         }
     }
-
-    private static SaveEntryCommand CreateCommand(
-        string act = "1",
-        string chapter = "2",
-        string scene = "3",
-        string code = "4A",
-        string text = "A quiet room.",
-        params SaveChoiceCommand[] choices) =>
-        new(
-            act,
-            chapter,
-            scene,
-            code,
-            text,
-            [.. choices]);
-
-    private static Entry CreateEntry(
-        string code,
-        Paragraph[]? paragraphs = null,
-        Choice[]? choices = null) =>
-        new(
-            CreateEntryId(code),
-            [.. paragraphs ?? [new Paragraph($"Entry {code}.")]],
-            [.. choices ?? []]);
-
-    private static Choice CreateChoice(string text, string targetCode) =>
-        new(text, CreateEntryId(targetCode));
-
-    private static EntryId CreateEntryId(string code) =>
-        new(new ActId("1"), new ChapterId("2"), new SceneId("3"), new EntryCode(code));
 
     private static T AssertSuccess<T>(Result<T, EditorError> result) =>
         result.Match(

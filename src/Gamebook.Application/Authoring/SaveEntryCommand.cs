@@ -6,60 +6,18 @@ namespace Gamebook.Application.Authoring;
 public sealed record SaveEntryCommand
 {
     public SaveEntryCommand(
-        string act,
-        string chapter,
-        string scene,
-        string code,
+        EntryDraftIdentity identity,
         string text,
         ImmutableArray<SaveChoiceCommand> choices)
     {
-        Act = act;
-        Chapter = chapter;
-        Scene = scene;
-        Code = code;
+        Identity = identity;
         Text = text;
         Choices = choices;
     }
 
     [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
     [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
-    public string Act
-    {
-        get;
-        init
-        {
-            ArgumentNullException.ThrowIfNull(value);
-            field = value;
-        }
-    } = null!;
-
-    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
-    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
-    public string Chapter
-    {
-        get;
-        init
-        {
-            ArgumentNullException.ThrowIfNull(value);
-            field = value;
-        }
-    } = null!;
-
-    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
-    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
-    public string Scene
-    {
-        get;
-        init
-        {
-            ArgumentNullException.ThrowIfNull(value);
-            field = value;
-        }
-    } = null!;
-
-    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
-    [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
-    public string Code
+    public EntryDraftIdentity Identity
     {
         get;
         init

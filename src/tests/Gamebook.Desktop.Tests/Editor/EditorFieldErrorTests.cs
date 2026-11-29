@@ -15,11 +15,11 @@ public sealed class EditorFieldErrorTests
     {
         var fixture = new EditorFixture();
         var choiceIndex = fixture.Create<int>();
-        var missingChapter = new BlankEntryMetadata(nameof(SaveEntryCommand.Chapter));
+        var missingChapter = new BlankEntryMetadata(nameof(EntryDraftIdentity.Chapter));
 
         var errors = EditorFieldError.From(new InvalidEntryDraft([missingChapter, new MissingChoiceTarget(choiceIndex)]));
 
-        errors.Select(error => error.FieldKey).Should().Equal(nameof(SaveEntryCommand.Chapter), nameof(SaveChoiceCommand.Target));
+        errors.Select(error => error.FieldKey).Should().Equal(nameof(EntryDraftIdentity.Chapter), nameof(SaveChoiceCommand.Target));
         errors[1].ChoiceIndex.Match(index => index, () => throw new InvalidOperationException()).Should().Be(choiceIndex);
     }
 
@@ -55,7 +55,7 @@ public sealed class EditorFieldErrorTests
         (await editor.SaveAsync(TestContext.Current.CancellationToken)).Should().BeFalse();
 
         editor.Prose.Should().Be(prose);
-        editor.ChapterError.Should().Be(new BlankEntryMetadata(nameof(SaveEntryCommand.Chapter)).Message);
+        editor.ChapterError.Should().Be(new BlankEntryMetadata(nameof(EntryDraftIdentity.Chapter)).Message);
         editor.Chapter = fixture.Create<ChapterId>().Value;
         editor.ChapterError.Should().BeEmpty();
     }

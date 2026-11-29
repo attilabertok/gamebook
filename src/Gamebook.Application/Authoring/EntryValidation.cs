@@ -12,10 +12,10 @@ public static class EntryValidation
 
         var issues = ImmutableArray.CreateBuilder<EntryValidationIssue>();
 
-        AddBlankMetadataIssueIfNeeded(command.Act, nameof(command.Act), issues);
-        AddBlankMetadataIssueIfNeeded(command.Chapter, nameof(command.Chapter), issues);
-        AddBlankMetadataIssueIfNeeded(command.Scene, nameof(command.Scene), issues);
-        AddBlankMetadataIssueIfNeeded(command.Code, nameof(command.Code), issues);
+        AddBlankMetadataIssueIfNeeded(command.Identity.Act, nameof(command.Identity.Act), issues);
+        AddBlankMetadataIssueIfNeeded(command.Identity.Chapter, nameof(command.Identity.Chapter), issues);
+        AddBlankMetadataIssueIfNeeded(command.Identity.Scene, nameof(command.Identity.Scene), issues);
+        AddBlankMetadataIssueIfNeeded(command.Identity.Code, nameof(command.Identity.Code), issues);
 
         for (var index = 0; index < command.Choices.Length; index++)
         {
@@ -39,10 +39,10 @@ public static class EntryValidation
 
         var entry = new Entry(
             new EntryId(
-                new ActId(command.Act),
-                new ChapterId(command.Chapter),
-                new SceneId(command.Scene),
-                new EntryCode(command.Code)),
+                new ActId(command.Identity.Act),
+                new ChapterId(command.Identity.Chapter),
+                new SceneId(command.Identity.Scene),
+                new EntryCode(command.Identity.Code)),
             EntryDraftParser.ParseParagraphs(command.Text),
             [
                 .. command.Choices

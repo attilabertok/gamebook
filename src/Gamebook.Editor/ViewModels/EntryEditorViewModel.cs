@@ -25,7 +25,7 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
     private string code = string.Empty;
     private string prose = string.Empty;
     private bool suppressUnsavedChangeTracking;
-    private EntryDraftSnapshot savedDraft = EntryDraftSnapshot.Empty;
+    private SaveEntryCommand savedDraft = new(new EntryDraftIdentity(string.Empty, string.Empty, string.Empty, string.Empty), string.Empty, []);
     private long loadVersion;
     private int editingLockCount;
     private ImmutableArray<EntryId> knownLocations = [];
@@ -51,8 +51,7 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
         get => act;
         set
         {
-            var locationChanged = SetEditableProperty(ref act, value ?? string.Empty);
-            if (ShouldResetDescendants(locationChanged))
+            if (SetEditableProperty(ref act, value ?? string.Empty) && !IsExistingEntry)
             {
                 Chapter = string.Empty;
                 Scene = string.Empty;
@@ -66,8 +65,7 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
         get => chapter;
         set
         {
-            var locationChanged = SetEditableProperty(ref chapter, value ?? string.Empty);
-            if (ShouldResetDescendants(locationChanged))
+            if (SetEditableProperty(ref chapter, value ?? string.Empty) && !IsExistingEntry)
             {
                 Scene = string.Empty;
                 NotifyLocationOptions();
@@ -153,6 +151,10 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
 
     public bool IsEditingEnabled => Volatile.Read(ref editingLockCount) == 0;
 
+    internal EntryCreationContext DraftLocation => EntryCreationContext.FromDraft(Act, Chapter, Scene);
+
+    internal DraftState CurrentDraftState => IsDirty ? DraftState.Unsaved : DraftState.Clean;
+
     internal EditorAuthoringService AuthoringService => authoringService;
 
     public void SetKnownLocations(IEnumerable<EntryId> locations)
@@ -161,10 +163,10 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
         NotifyLocationOptions();
     }
 
-    public async Task LoadAsync(EntryId id, CancellationToken ct)
+    public async Task LoadAsync(EntryId id, CancellationToken cancellationToken = default)
     {
         var loadVersion = Interlocked.Increment(ref this.loadVersion);
-        var result = await gamebookStore.LoadEntry(id, ct);
+        var result = await gamebookStore.LoadEntry(id, cancellationToken);
 
         if (loadVersion != Volatile.Read(ref this.loadVersion))
         {
@@ -182,11 +184,11 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
 
     public void ApplyCharacterRename(CharacterReferenceRename rename)
     {
-        var wasDirty = IsDirty;
-        savedDraft = savedDraft with { Prose = rename.Apply(savedDraft.Prose).Text };
+        var previousState = CurrentDraftState;
+        savedDraft = savedDraft with { Text = rename.Apply(savedDraft.Text).Text };
         SetProperty(ref prose, rename.Apply(Prose).Text, nameof(Prose));
         RevalidateFields();
-        NotifyDirtyStateChange(wasDirty);
+        NotifyDirtyStateChange(previousState);
     }
 
     public void NewEntry() => NewEntry(EntryCreationContext.Empty);
@@ -194,7 +196,7 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
     public void NewEntry(EntryCreationContext context)
     {
         Interlocked.Increment(ref loadVersion);
-        var wasDirty = IsDirty;
+        var previousState = CurrentDraftState;
         suppressUnsavedChangeTracking = true;
         try
         {
@@ -213,24 +215,14 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
         finally
         {
             suppressUnsavedChangeTracking = false;
-            SetSavedDraft(CaptureDraft(), wasDirty);
+            SetSavedDraft(CaptureDraft(), previousState);
         }
     }
 
-    public async Task<bool> SaveAsync(CancellationToken ct)
+    public async Task<bool> SaveAsync(CancellationToken cancellationToken = default)
     {
         var loadVersion = Volatile.Read(ref this.loadVersion);
-        var command = new SaveEntryCommand(
-            Act,
-            Chapter,
-            Scene,
-            Code,
-            Prose,
-            [
-                .. choices
-                    .Select(choice => new SaveChoiceCommand(choice.Text, choice.Target))
-            ]);
-        var result = await authoringService.SaveEntryAsync(command, ct);
+        var result = await authoringService.SaveEntryAsync(CaptureDraft(), cancellationToken);
 
         return result.Match(
             onSuccess: entry =>
@@ -256,14 +248,14 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
             });
     }
 
-    public async Task<Result<Unit, EditorError>> DeleteAsync(CancellationToken ct)
+    public async Task<Result<Unit, EditorError>> DeleteAsync(CancellationToken cancellationToken = default)
     {
         if (CurrentEntryId is not EntryId id)
         {
             throw new InvalidOperationException("There is no saved entry to delete.");
         }
 
-        var result = await authoringService.DeleteEntryAsync(id, ct);
+        var result = await authoringService.DeleteEntryAsync(id, cancellationToken);
         _ = result.Match(
             onSuccess: _ =>
             {
@@ -280,9 +272,9 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
         return result;
     }
 
-    public async Task<EntryPreview> CreatePreviewAsync(CancellationToken ct)
+    public async Task<EntryPreview> CreatePreviewAsync(CancellationToken cancellationToken = default)
     {
-        var result = await authoringService.LoadCharactersAsync(ct);
+        var result = await authoringService.LoadCharactersAsync(cancellationToken);
         var characters = result.Match(
             onSuccess: static value => value,
             onFailure: error => throw DescribeExpectedFailure(new InvalidOperationException(FormatError(error)), error));
@@ -310,10 +302,10 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
 
     public ChoiceDraftViewModel AddChoice()
     {
-        var wasDirty = IsDirty;
+        var previousState = CurrentDraftState;
         var choice = new ChoiceDraftViewModel();
         AddChoice(choice);
-        NotifyDirtyStateChange(wasDirty);
+        NotifyDirtyStateChange(previousState);
         RevalidateFields();
         return choice;
     }
@@ -322,7 +314,7 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
     {
         ArgumentNullException.ThrowIfNull(choice);
 
-        var wasDirty = IsDirty;
+        var previousState = CurrentDraftState;
         if (!choices.Remove(choice))
         {
             return false;
@@ -331,7 +323,7 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
         choice.PropertyChanged -= OnChoicePropertyChanged;
         RevalidateFields();
         RefreshChoicePresentation();
-        NotifyDirtyStateChange(wasDirty);
+        NotifyDirtyStateChange(previousState);
         return true;
     }
 
@@ -349,14 +341,14 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
         }
     }
 
-    public async Task<TargetPickerViewModel> CreateTargetPickerAsync(CancellationToken ct)
+    public async Task<TargetPickerViewModel> CreateTargetPickerAsync(CancellationToken cancellationToken = default)
     {
-        var result = await gamebookStore.LoadEntries(ct);
+        var result = await gamebookStore.LoadEntries(cancellationToken);
         return result.Match(
             onSuccess: entries =>
             {
                 var picker = new TargetPickerViewModel(entries.Select(entry => entry.Id), searchItems: entries.Select(EntrySearchItem.From));
-                picker.PrefillLocation(EntryCreationContext.FromDraft(Act, Chapter, Scene));
+                picker.PrefillLocation(DraftLocation);
                 return picker;
             },
             onFailure: error => throw DescribeExpectedFailure(new InvalidOperationException(FormatError(error)), error));
@@ -365,7 +357,7 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
     public async Task<bool> CreateMissingTargetAsync(
         ChoiceDraftViewModel choice,
         EntryId target,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(choice);
         if (!choices.Contains(choice))
@@ -373,7 +365,7 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
             return false;
         }
 
-        var result = await authoringService.CreatePlaceholderAsync(target, ct);
+        var result = await authoringService.CreatePlaceholderAsync(target, cancellationToken);
         return result.Match(
             onSuccess: _ =>
             {
@@ -425,17 +417,12 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
             _ => error.ToString() ?? "Unknown editor error.",
         };
 
-    private static bool DraftsMatch(EntryDraftSnapshot left, EntryDraftSnapshot right) =>
-        left.Act == right.Act
-        && left.Chapter == right.Chapter
-        && left.Scene == right.Scene
-        && left.Code == right.Code
-        && left.Prose == right.Prose
-        && left.Choices.SequenceEqual(right.Choices);
+    private static bool DraftsMatch(SaveEntryCommand left, SaveEntryCommand right) =>
+        left.Identity == right.Identity && left.Text == right.Text && left.Choices.SequenceEqual(right.Choices);
 
     private void LoadExistingEntry(Entry entry)
     {
-        var wasDirty = IsDirty;
+        var previousState = CurrentDraftState;
         suppressUnsavedChangeTracking = true;
         try
         {
@@ -458,7 +445,7 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
         finally
         {
             suppressUnsavedChangeTracking = false;
-            SetSavedDraft(CaptureDraft(), wasDirty);
+            SetSavedDraft(CaptureDraft(), previousState);
         }
     }
 
@@ -483,7 +470,7 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
             return false;
         }
 
-        var wasDirty = IsDirty;
+        var previousState = CurrentDraftState;
         field = value;
         OnPropertyChanged(propertyName);
 
@@ -494,7 +481,7 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
                 or nameof(Code)
                 or nameof(Prose))
         {
-            NotifyDirtyStateChange(wasDirty);
+            NotifyDirtyStateChange(previousState);
             RevalidateFields();
             OnPropertyChanged(nameof(IdentityDisplay));
         }
@@ -534,11 +521,11 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
             return false;
         }
 
-        var wasDirty = IsDirty;
+        var previousState = CurrentDraftState;
         choices.Move(index, destination);
         RevalidateFields();
         RefreshChoicePresentation();
-        NotifyDirtyStateChange(wasDirty);
+        NotifyDirtyStateChange(previousState);
         return true;
     }
 
@@ -561,8 +548,6 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
 
     private string ErrorFor(string key) => string.Join(Environment.NewLine, fieldErrors.Where(error => error.FieldKey == key).Select(error => error.Message));
 
-    private bool ShouldResetDescendants(bool locationChanged) => locationChanged && !IsExistingEntry;
-
     private bool IsCurrentEntryLoad(long version) => version == Volatile.Read(ref loadVersion);
 
     private bool IsInActiveChapter(EntryId id) => id.Act.Value == Act && id.Chapter.Value == Chapter;
@@ -582,8 +567,7 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
     {
         if (!fieldErrors.IsEmpty)
         {
-            var snapshot = CaptureDraft();
-            var result = EntryValidation.ValidateAndBuild(new SaveEntryCommand(snapshot.Act, snapshot.Chapter, snapshot.Scene, snapshot.Code, snapshot.Prose, snapshot.Choices));
+            var result = EntryValidation.ValidateAndBuild(CaptureDraft());
             SetFieldErrors(result.Match(_ => ImmutableArray<EditorFieldError>.Empty, EditorFieldError.From));
         }
     }
@@ -607,27 +591,24 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(IdentityDisplay));
     }
 
-    private EntryDraftSnapshot CaptureDraft() =>
+    private SaveEntryCommand CaptureDraft() =>
         new(
-            Act,
-            Chapter,
-            Scene,
-            Code,
+            new EntryDraftIdentity(Act, Chapter, Scene, Code),
             Prose,
             [
                 .. choices
                     .Select(choice => new SaveChoiceCommand(choice.Text, choice.Target))
             ]);
 
-    private void SetSavedDraft(EntryDraftSnapshot savedDraft, bool wasDirty)
+    private void SetSavedDraft(SaveEntryCommand savedDraft, DraftState previousState)
     {
         this.savedDraft = savedDraft;
-        NotifyDirtyStateChange(wasDirty);
+        NotifyDirtyStateChange(previousState);
     }
 
-    private void NotifyDirtyStateChange(bool wasDirty)
+    private void NotifyDirtyStateChange(DraftState previousState)
     {
-        if (wasDirty == IsDirty)
+        if (previousState == CurrentDraftState)
         {
             return;
         }
@@ -649,22 +630,5 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
         private EntryEditorViewModel? editor = editor;
 
         public void Dispose() => Interlocked.Exchange(ref editor, null)?.EnableEditing();
-    }
-
-    private sealed record EntryDraftSnapshot(
-        string Act,
-        string Chapter,
-        string Scene,
-        string Code,
-        string Prose,
-        ImmutableArray<SaveChoiceCommand> Choices)
-    {
-        public static EntryDraftSnapshot Empty { get; } = new(
-            string.Empty,
-            string.Empty,
-            string.Empty,
-            string.Empty,
-            string.Empty,
-            ImmutableArray<SaveChoiceCommand>.Empty);
     }
 }

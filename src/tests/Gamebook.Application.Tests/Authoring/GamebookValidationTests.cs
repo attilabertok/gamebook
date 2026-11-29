@@ -3,6 +3,7 @@ using FluentAssertions;
 using Gamebook.Application.Authoring;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;
+using static Gamebook.Application.Tests.Authoring.AuthoringTestData;
 
 namespace Gamebook.Application.Tests.Authoring;
 
@@ -184,22 +185,6 @@ public sealed class GamebookValidationTests
         issue.Message.Should().Contain("9");
     }
 
-    private static ValidationIssue AssertIssue(
-        ImmutableArray<ValidationIssue> issues,
-        ValidationSeverity severity,
-        string code,
-        string entryCode)
-    {
-        var issue = issues.Where(issue =>
-                issue.Severity == severity
-                && issue.Code == code
-                && issue.EntryId is { } entryId
-                && entryId.Code.Value == entryCode).Should().ContainSingle().Which;
-
-        string.IsNullOrWhiteSpace(issue.Message).Should().BeFalse();
-        return issue;
-    }
-
     private static string[] EntryCodes(ImmutableHashSet<EntryId> entryIds) =>
     [
         .. entryIds
@@ -209,19 +194,4 @@ public sealed class GamebookValidationTests
 
     private static ImmutableDictionary<EntryId, Entry> CreateEntryMap(params Entry[] entries) =>
         entries.ToImmutableDictionary(entry => entry.Id);
-
-    private static Entry CreateEntry(
-        string code,
-        Paragraph[]? paragraphs = null,
-        Choice[]? choices = null) =>
-        new(
-            CreateEntryId(code),
-            [.. paragraphs ?? [new Paragraph($"Entry {code}.")]],
-            [.. choices ?? []]);
-
-    private static Choice CreateChoice(string text, string targetCode) =>
-        new(text, CreateEntryId(targetCode));
-
-    private static EntryId CreateEntryId(string code) =>
-        new(new ActId("1"), new ChapterId("2"), new SceneId("3"), new EntryCode(code));
 }

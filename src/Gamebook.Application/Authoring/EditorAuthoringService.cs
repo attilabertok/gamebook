@@ -12,74 +12,71 @@ public sealed partial class EditorAuthoringService(
     private readonly IGamebookStore gamebookStore = gamebookStore ?? throw new ArgumentNullException(nameof(gamebookStore));
     private readonly IGamebookStartEntryStore startEntryStore = startEntryStore ?? throw new ArgumentNullException(nameof(startEntryStore));
 
-    public Task<Result<Entry, EditorError>> SaveEntryAsync(SaveEntryCommand command, CancellationToken ct)
+    public Task<Result<Entry, EditorError>> SaveEntryAsync(SaveEntryCommand command, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);
 
         return EntryValidation.ValidateAndBuild(command).Match(
-            onSuccess: entry => SaveValidatedEntryAsync(entry, ct),
+            onSuccess: entry => SaveValidatedEntryAsync(entry, cancellationToken),
             onFailure: error => Task.FromResult(Result<Entry, EditorError>.Failure(error)));
     }
 
-    public Task<Result<Entry, EditorError>> CreatePlaceholderAsync(EntryId id, CancellationToken ct)
+    public Task<Result<Entry, EditorError>> CreatePlaceholderAsync(EntryId id, CancellationToken cancellationToken = default)
     {
         var command = new SaveEntryCommand(
-            id.Act.Value,
-            id.Chapter.Value,
-            id.Scene.Value,
-            id.Code.Value,
+            new EntryDraftIdentity(id.Act.Value, id.Chapter.Value, id.Scene.Value, id.Code.Value),
             string.Empty,
             ImmutableArray<SaveChoiceCommand>.Empty);
 
         return EntryValidation.ValidateAndBuild(command).Match(
-            onSuccess: entry => CreatePlaceholderEntryAsync(entry, ct),
+            onSuccess: entry => CreatePlaceholderEntryAsync(entry, cancellationToken),
             onFailure: error => Task.FromResult(Result<Entry, EditorError>.Failure(error)));
     }
 
-    public Task<Result<Unit, EditorError>> DeleteEntryAsync(EntryId id, CancellationToken ct) =>
-        gamebookStore.DeleteEntry(id, ct);
+    public Task<Result<Unit, EditorError>> DeleteEntryAsync(EntryId id, CancellationToken cancellationToken = default) =>
+        gamebookStore.DeleteEntry(id, cancellationToken);
 
-    public Task<Result<ImmutableArray<Character>, EditorError>> LoadCharactersAsync(CancellationToken ct) =>
-        gamebookStore.LoadCharacters(ct);
+    public Task<Result<ImmutableArray<Character>, EditorError>> LoadCharactersAsync(CancellationToken cancellationToken = default) =>
+        gamebookStore.LoadCharacters(cancellationToken);
 
-    public Task<Result<Unit, EditorError>> AddCharacterAsync(string? name, NameColor color, CancellationToken ct) =>
+    public Task<Result<Unit, EditorError>> AddCharacterAsync(string? name, NameColor color, CancellationToken cancellationToken = default) =>
         ParseCharacterName(name).Match(
-            onSuccess: characterName => gamebookStore.AddCharacter(new Character(characterName, color), ct),
+            onSuccess: characterName => gamebookStore.AddCharacter(new Character(characterName, color), cancellationToken),
             onFailure: error => Task.FromResult(Result<Unit, EditorError>.Failure(error)));
 
     public Task<Result<Unit, EditorError>> SetCharacterColorAsync(
         CharacterName name,
         NameColor color,
-        CancellationToken ct) =>
-        gamebookStore.SetCharacterColor(name, color, ct);
+        CancellationToken cancellationToken = default) =>
+        gamebookStore.SetCharacterColor(name, color, cancellationToken);
 
     public Task<Result<int, EditorError>> RenameCharacterAsync(
         CharacterName name,
         string? newName,
-        CancellationToken ct) =>
+        CancellationToken cancellationToken = default) =>
         ParseCharacterName(newName).Match(
-            onSuccess: characterName => gamebookStore.RenameCharacter(new CharacterReferenceRename(name, characterName), ct),
+            onSuccess: characterName => gamebookStore.RenameCharacter(new CharacterReferenceRename(name, characterName), cancellationToken),
             onFailure: error => Task.FromResult(Result<int, EditorError>.Failure(error)));
 
-    public Task<Result<int, EditorError>> DeleteCharacterAsync(CharacterName name, CancellationToken ct) =>
-        gamebookStore.DeleteCharacter(name, ct);
+    public Task<Result<int, EditorError>> DeleteCharacterAsync(CharacterName name, CancellationToken cancellationToken = default) =>
+        gamebookStore.DeleteCharacter(name, cancellationToken);
 
-    public Task<Result<int, EditorError>> CountCharacterLinesAsync(CharacterName name, CancellationToken ct) =>
-        gamebookStore.CountCharacterLines(name, ct);
+    public Task<Result<int, EditorError>> CountCharacterLinesAsync(CharacterName name, CancellationToken cancellationToken = default) =>
+        gamebookStore.CountCharacterLines(name, cancellationToken);
 
-    public async Task<Result<CharacterReferenceIndex, EditorError>> LoadCharacterReferencesAsync(CancellationToken ct) =>
-        (await gamebookStore.LoadEntries(ct)).Map(entries => CharacterReferenceIndex.Build(entries));
+    public async Task<Result<CharacterReferenceIndex, EditorError>> LoadCharacterReferencesAsync(CancellationToken cancellationToken = default) =>
+        (await gamebookStore.LoadEntries(cancellationToken)).Map(entries => CharacterReferenceIndex.Build(entries));
 
-    public async Task<Result<CharacterUsageCounts, EditorError>> LoadCharacterUsageAsync(CharacterName name, CancellationToken ct) =>
-        (await LoadCharacterReferencesAsync(ct)).Map(index => index.UsageFor(name.Value));
+    public async Task<Result<CharacterUsageCounts, EditorError>> LoadCharacterUsageAsync(CharacterName name, CancellationToken cancellationToken = default) =>
+        (await LoadCharacterReferencesAsync(cancellationToken)).Map(index => index.UsageFor(name.Value));
 
     public async Task<Result<ImmutableArray<ValidationIssue>, EditorError>> ValidateGamebookAsync(
         Option<EntryId> selectedStartEntryId,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
-        var configuredStartResult = await LoadStartEntryAsync(ct);
+        var configuredStartResult = await LoadStartEntryAsync(cancellationToken);
         return await configuredStartResult.Match(
-            onSuccess: configuredStart => ResolveStartAndValidateAsync(configuredStart, selectedStartEntryId, ct),
+            onSuccess: configuredStart => ResolveStartAndValidateAsync(configuredStart, selectedStartEntryId, cancellationToken),
             onFailure: error => Task.FromResult(Result<ImmutableArray<ValidationIssue>, EditorError>.Failure(error)));
     }
 
@@ -102,34 +99,34 @@ public sealed partial class EditorAuthoringService(
             _ => new EditorDatabaseFailure(error.ToString() ?? ErrorMessage.UnknownReader),
         };
 
-    private async Task<Result<Entry, EditorError>> SaveValidatedEntryAsync(Entry entry, CancellationToken ct) =>
-        (await gamebookStore.SaveEntry(entry, ct)).Map(_ => entry);
+    private async Task<Result<Entry, EditorError>> SaveValidatedEntryAsync(Entry entry, CancellationToken cancellationToken = default) =>
+        (await gamebookStore.SaveEntry(entry, cancellationToken)).Map(_ => entry);
 
-    private async Task<Result<Entry, EditorError>> CreatePlaceholderEntryAsync(Entry entry, CancellationToken ct) =>
-        (await gamebookStore.CreateEntryIfAbsent(entry, ct)).Map(_ => entry);
+    private async Task<Result<Entry, EditorError>> CreatePlaceholderEntryAsync(Entry entry, CancellationToken cancellationToken = default) =>
+        (await gamebookStore.CreateEntryIfAbsent(entry, cancellationToken)).Map(_ => entry);
 
     private async Task<Result<ImmutableArray<ValidationIssue>, EditorError>> ResolveStartAndValidateAsync(
         Option<EntryId> configuredStartEntryId,
         Option<EntryId> selectedStartEntryId,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         var validationStartResult = await configuredStartEntryId.Match(
             onSome: entryId => Task.FromResult(Result<EntryId, EditorError>.Success(entryId)),
-            onNone: () => PersistSelectedStartEntryAsync(selectedStartEntryId, ct));
+            onNone: () => PersistSelectedStartEntryAsync(selectedStartEntryId, cancellationToken));
 
         return await validationStartResult.Match(
-            onSuccess: startEntryId => ValidateWithStartAsync(startEntryId, ct),
+            onSuccess: startEntryId => ValidateWithStartAsync(startEntryId, cancellationToken),
             onFailure: error => Task.FromResult(Result<ImmutableArray<ValidationIssue>, EditorError>.Failure(error)));
     }
 
     private async Task<Result<EntryId, EditorError>> PersistSelectedStartEntryAsync(
         Option<EntryId> selectedStartEntryId,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         return await selectedStartEntryId.Match(
             onSome: async entryId =>
             {
-                var saveResult = await SaveStartEntryAsync(Option<EntryId>.Some(entryId), ct);
+                var saveResult = await SaveStartEntryAsync(Option<EntryId>.Some(entryId), cancellationToken);
                 return saveResult.Map(_ => entryId);
             },
             onNone: static () =>
@@ -138,26 +135,26 @@ public sealed partial class EditorAuthoringService(
 
     private async Task<Result<ImmutableArray<ValidationIssue>, EditorError>> ValidateWithStartAsync(
         EntryId startEntryId,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
-        var entriesResult = await gamebookStore.LoadEntries(ct);
+        var entriesResult = await gamebookStore.LoadEntries(cancellationToken);
         return await entriesResult.Match(
-            onSuccess: entries => ValidateEntriesAsync(startEntryId, entries, ct),
+            onSuccess: entries => ValidateEntriesAsync(startEntryId, entries, cancellationToken),
             onFailure: error => Task.FromResult(Result<ImmutableArray<ValidationIssue>, EditorError>.Failure(error)));
     }
 
     private async Task<Result<ImmutableArray<ValidationIssue>, EditorError>> ValidateEntriesAsync(
         EntryId startEntryId,
         ImmutableArray<Entry> entries,
-        CancellationToken ct) =>
-        (await gamebookStore.LoadCharacters(ct))
+        CancellationToken cancellationToken = default) =>
+        (await gamebookStore.LoadCharacters(cancellationToken))
             .Map(characters => GamebookValidation.Validate(startEntryId, entries, characters));
 
-    private async Task<Result<Option<EntryId>, EditorError>> LoadStartEntryAsync(CancellationToken ct) =>
-        MapStartEntryResult(await startEntryStore.LoadStartEntry(ct));
+    private async Task<Result<Option<EntryId>, EditorError>> LoadStartEntryAsync(CancellationToken cancellationToken = default) =>
+        MapStartEntryResult(await startEntryStore.LoadStartEntry(cancellationToken));
 
     private async Task<Result<Option<EntryId>, EditorError>> SaveStartEntryAsync(
         Option<EntryId> startEntryId,
-        CancellationToken ct) =>
-        MapStartEntryResult(await startEntryStore.SaveStartEntry(startEntryId, ct));
+        CancellationToken cancellationToken = default) =>
+        MapStartEntryResult(await startEntryStore.SaveStartEntry(startEntryId, cancellationToken));
 }
