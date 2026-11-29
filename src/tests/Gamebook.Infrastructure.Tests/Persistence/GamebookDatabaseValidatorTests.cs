@@ -14,6 +14,22 @@ public sealed partial class GamebookDatabaseValidatorTests
         Batteries_V2.Init();
     }
 
+    public enum SchemaDefect
+    {
+        EntriesView,
+        MissingParagraphForeignKey,
+        MissingConfigurationPrimaryKey,
+        MissingSingletonCheck,
+        CommentedSingletonCheck,
+        PartialChoiceIndex,
+    }
+
+    private enum ForeignKeyEnforcement
+    {
+        Enabled,
+        Disabled,
+    }
+
     [Fact]
     public async Task ValidateForReader_accepts_a_writable_current_schema_database_with_a_configured_entry()
     {
@@ -89,7 +105,7 @@ public sealed partial class GamebookDatabaseValidatorTests
     {
         using var directory = new TemporaryDatabaseDirectory(nameof(ValidateForEditor_rejects_an_unmigrated_sqlite_database_as_having_pending_migrations));
         var databasePath = directory.GetPath("unmigrated.db");
-        await using (var connection = CreateConnection(databasePath, foreignKeys: true))
+        await using (var connection = CreateConnection(databasePath))
         {
             await connection.OpenAsync(TestContext.Current.CancellationToken);
         }
@@ -168,7 +184,7 @@ public sealed partial class GamebookDatabaseValidatorTests
                     [.. await context.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken)];
             }
 
-            await ExecuteAsync(database.DatabasePath, $"DROP TABLE \"{tableName}\"", foreignKeys: false);
+            await ExecuteAsync(database.DatabasePath, ForeignKeyEnforcement.Disabled, $"DROP TABLE \"{tableName}\"");
             var schemaBeforeValidation = await GetSchemaAsync(database.DatabasePath);
             var contentsBeforeValidation = await File.ReadAllBytesAsync(
                 database.DatabasePath,
@@ -207,8 +223,8 @@ public sealed partial class GamebookDatabaseValidatorTests
 
             await ExecuteAsync(
                 database.DatabasePath,
-                "ALTER TABLE \"Paragraphs\" DROP COLUMN \"Text\"",
-                foreignKeys: false);
+                ForeignKeyEnforcement.Disabled,
+                "ALTER TABLE \"Paragraphs\" DROP COLUMN \"Text\"");
             var schemaBeforeValidation = await GetSchemaAsync(database.DatabasePath);
             var contentsBeforeValidation = await File.ReadAllBytesAsync(
                 database.DatabasePath,
@@ -229,28 +245,28 @@ public sealed partial class GamebookDatabaseValidatorTests
     }
 
     [Theory]
-    [InlineData("view")]
-    [InlineData("foreign-key")]
-    [InlineData("primary-key")]
-    [InlineData("check-constraint")]
-    [InlineData("check-constraint-comment")]
-    [InlineData("partial-index")]
+    [InlineData(SchemaDefect.EntriesView)]
+    [InlineData(SchemaDefect.MissingParagraphForeignKey)]
+    [InlineData(SchemaDefect.MissingConfigurationPrimaryKey)]
+    [InlineData(SchemaDefect.MissingSingletonCheck)]
+    [InlineData(SchemaDefect.CommentedSingletonCheck)]
+    [InlineData(SchemaDefect.PartialChoiceIndex)]
     public async Task Validate_rejects_forged_current_migration_history_with_invalid_schema_metadata_without_mutating_database(
-        string corruption)
+        SchemaDefect defect)
     {
         var testCases = new[] { false, true };
 
         foreach (var forReader in testCases)
         {
             using var database = new SqliteTestDatabase(
-                $"InvalidSchemaMetadata_{corruption}_{forReader}");
+                $"InvalidSchemaMetadata_{defect}_{forReader}");
             await using (var context = database.CreateContext())
             {
                 await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
             }
 
             var appliedMigrations = await GetAppliedMigrationsAsync(database.DatabasePath);
-            await ApplySchemaCorruptionAsync(database.DatabasePath, corruption);
+            await ApplySchemaCorruptionAsync(database.DatabasePath, defect);
             var schemaBeforeValidation = await GetSchemaAsync(database.DatabasePath);
             var contentsBeforeValidation = await File.ReadAllBytesAsync(
                 database.DatabasePath,
@@ -293,7 +309,7 @@ public sealed partial class GamebookDatabaseValidatorTests
         await using (var context = database.CreateContext())
         {
             await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
-            context.Entries.Add(PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "Start"));
+            context.Entries.Add(PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("Start")));
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
@@ -312,17 +328,17 @@ public sealed partial class GamebookDatabaseValidatorTests
         await using (var context = database.CreateContext())
         {
             await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
-            context.Entries.Add(PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "Other"));
+            context.Entries.Add(PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("Other")));
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await ExecuteAsync(
             database.DatabasePath,
+            ForeignKeyEnforcement.Disabled,
             """
             INSERT INTO "GamebookConfiguration" ("Id", "StartAct", "StartChapter", "StartScene", "StartEntryCode")
             VALUES (1, 'Act 1', 'Chapter 1', 'Scene 1', 'Missing')
-            """,
-            foreignKeys: false);
+            """);
 
         var result = await GamebookDatabaseValidator.ValidateForReader(
             database.DatabasePath,
@@ -336,7 +352,7 @@ public sealed partial class GamebookDatabaseValidatorTests
     {
         await using var context = database.CreateContext();
         await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
-        context.Entries.Add(PersistenceTestData.CreateEntryEntity("Act 1", "Chapter 1", "Scene 1", "Start"));
+        context.Entries.Add(PersistenceTestData.CreateEntryEntity(PersistenceTestData.CreateEntryId("Start")));
         context.GamebookConfiguration.Add(new GamebookConfigurationEntity
         {
             StartAct = "Act 1",
@@ -347,14 +363,15 @@ public sealed partial class GamebookDatabaseValidatorTests
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
-    private static async Task ApplySchemaCorruptionAsync(string databasePath, string corruption)
+    private static async Task ApplySchemaCorruptionAsync(string databasePath, SchemaDefect defect)
     {
-        switch (corruption)
+        switch (defect)
         {
-            case "view":
-                await ExecuteAsync(databasePath, "DROP TABLE \"Entries\"", foreignKeys: false);
+            case SchemaDefect.EntriesView:
+                await ExecuteAsync(databasePath, ForeignKeyEnforcement.Disabled, "DROP TABLE \"Entries\"");
                 await ExecuteAsync(
                     databasePath,
+                    ForeignKeyEnforcement.Disabled,
                     """
                     CREATE VIEW "Entries" AS
                     SELECT
@@ -363,14 +380,14 @@ public sealed partial class GamebookDatabaseValidatorTests
                         '' AS "Scene",
                         '' AS "Code"
                     WHERE 0;
-                    """,
-                    foreignKeys: false);
+                    """);
                 return;
 
-            case "foreign-key":
-                await ExecuteAsync(databasePath, "DROP TABLE \"Paragraphs\"", foreignKeys: false);
+            case SchemaDefect.MissingParagraphForeignKey:
+                await ExecuteAsync(databasePath, ForeignKeyEnforcement.Disabled, "DROP TABLE \"Paragraphs\"");
                 await ExecuteAsync(
                     databasePath,
+                    ForeignKeyEnforcement.Disabled,
                     """
                     CREATE TABLE "Paragraphs" (
                         "Act" TEXT NOT NULL,
@@ -381,76 +398,57 @@ public sealed partial class GamebookDatabaseValidatorTests
                         "Text" TEXT NOT NULL,
                         CONSTRAINT "PK_Paragraphs" PRIMARY KEY ("Act", "Chapter", "Scene", "EntryCode", "Ordinal")
                     );
-                    """,
-                    foreignKeys: false);
+                    """);
                 return;
 
-            case "primary-key":
-                await RebuildGamebookConfigurationAsync(
-                    databasePath,
-                    includePrimaryKey: false,
-                    includeSingletonCheck: true);
+            case SchemaDefect.MissingConfigurationPrimaryKey:
+            case SchemaDefect.MissingSingletonCheck:
+            case SchemaDefect.CommentedSingletonCheck:
+                await RebuildGamebookConfigurationAsync(databasePath, defect);
                 return;
 
-            case "check-constraint":
-                await RebuildGamebookConfigurationAsync(
-                    databasePath,
-                    includePrimaryKey: true,
-                    includeSingletonCheck: false,
-                    includeSingletonCheckComment: false);
-                return;
-
-            case "check-constraint-comment":
-                await RebuildGamebookConfigurationAsync(
-                    databasePath,
-                    includePrimaryKey: true,
-                    includeSingletonCheck: false,
-                    includeSingletonCheckComment: true);
-                return;
-
-            case "partial-index":
+            case SchemaDefect.PartialChoiceIndex:
                 await ExecuteAsync(
                     databasePath,
-                    "DROP INDEX \"IX_Choices_TargetAct_TargetChapter_TargetScene_TargetEntryCode\"",
-                    foreignKeys: false);
+                    ForeignKeyEnforcement.Disabled,
+                    "DROP INDEX \"IX_Choices_TargetAct_TargetChapter_TargetScene_TargetEntryCode\"");
                 await ExecuteAsync(
                     databasePath,
+                    ForeignKeyEnforcement.Disabled,
                     """
                     CREATE INDEX "IX_Choices_TargetAct_TargetChapter_TargetScene_TargetEntryCode"
                     ON "Choices" ("TargetAct", "TargetChapter", "TargetScene", "TargetEntryCode")
                     WHERE "TargetAct" IS NOT NULL;
-                    """,
-                    foreignKeys: false);
+                    """);
                 return;
 
             default:
-                throw new ArgumentOutOfRangeException(nameof(corruption));
+                throw new ArgumentOutOfRangeException(nameof(defect));
         }
     }
 
     private static async Task RebuildGamebookConfigurationAsync(
         string databasePath,
-        bool includePrimaryKey,
-        bool includeSingletonCheck,
-        bool includeSingletonCheckComment = false)
+        SchemaDefect defect)
     {
-        await ExecuteAsync(databasePath, "DROP TABLE \"GamebookConfiguration\"", foreignKeys: false);
+        await ExecuteAsync(databasePath, ForeignKeyEnforcement.Disabled, "DROP TABLE \"GamebookConfiguration\"");
 
-        var primaryKey = includePrimaryKey
+        var primaryKey = defect != SchemaDefect.MissingConfigurationPrimaryKey
             ? ", CONSTRAINT \"PK_GamebookConfiguration\" PRIMARY KEY (\"Id\")"
             : string.Empty;
-        var singletonCheck = includeSingletonCheck
+        var singletonCheck = defect == SchemaDefect.MissingConfigurationPrimaryKey
             ? ", CONSTRAINT \"CK_GamebookConfiguration_Singleton\" CHECK (\"Id\" = 1)"
             : string.Empty;
-        var singletonCheckComment = includeSingletonCheckComment
+        var singletonCheckComment = defect == SchemaDefect.CommentedSingletonCheck
             ? """
               , -- CONSTRAINT "CK_GamebookConfiguration_Singleton" CHECK ("Id" = 1)
               """
             : string.Empty;
-        var startEntryConstraintSeparator = includeSingletonCheckComment ? string.Empty : ",";
+        var startEntryConstraintSeparator = defect == SchemaDefect.CommentedSingletonCheck ? string.Empty : ",";
 
         await ExecuteAsync(
             databasePath,
+            ForeignKeyEnforcement.Disabled,
             $"""
             CREATE TABLE "GamebookConfiguration" (
                 "Id" INTEGER NOT NULL,
@@ -468,21 +466,20 @@ public sealed partial class GamebookDatabaseValidatorTests
                     FOREIGN KEY ("StartAct", "StartChapter", "StartScene", "StartEntryCode")
                     REFERENCES "Entries" ("Act", "Chapter", "Scene", "Code") ON DELETE NO ACTION
             );
-            """,
-            foreignKeys: false);
+            """);
         await ExecuteAsync(
             databasePath,
+            ForeignKeyEnforcement.Disabled,
             """
             CREATE INDEX "IX_GamebookConfiguration_StartAct_StartChapter_StartScene_StartEntryCode"
             ON "GamebookConfiguration" ("StartAct", "StartChapter", "StartScene", "StartEntryCode");
-            """,
-            foreignKeys: false);
+            """);
     }
 
     private static async Task<IReadOnlyList<string>> RemoveLastAppliedMigration(string databasePath)
     {
         var migrations = new List<string>();
-        await using var connection = CreateConnection(databasePath, foreignKeys: true);
+        await using var connection = CreateConnection(databasePath);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using (var readCommand = connection.CreateCommand())
         {
@@ -505,7 +502,7 @@ public sealed partial class GamebookDatabaseValidatorTests
     private static async Task<IReadOnlyList<string>> GetAppliedMigrationsAsync(string databasePath)
     {
         var migrations = new List<string>();
-        await using var connection = CreateConnection(databasePath, foreignKeys: true);
+        await using var connection = CreateConnection(databasePath);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT \"MigrationId\" FROM \"__EFMigrationsHistory\" ORDER BY \"MigrationId\"";
@@ -521,7 +518,7 @@ public sealed partial class GamebookDatabaseValidatorTests
 
     private static async Task<bool> TableExistsAsync(string databasePath, string tableName)
     {
-        await using var connection = CreateConnection(databasePath, foreignKeys: true);
+        await using var connection = CreateConnection(databasePath);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText =
@@ -542,7 +539,7 @@ public sealed partial class GamebookDatabaseValidatorTests
         string tableName,
         string columnName)
     {
-        await using var connection = CreateConnection(databasePath, foreignKeys: true);
+        await using var connection = CreateConnection(databasePath);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText =
@@ -555,7 +552,7 @@ public sealed partial class GamebookDatabaseValidatorTests
     private static async Task<IReadOnlyList<SqliteSchemaObject>> GetSchemaAsync(string databasePath)
     {
         var schema = new List<SqliteSchemaObject>();
-        await using var connection = CreateConnection(databasePath, foreignKeys: true);
+        await using var connection = CreateConnection(databasePath);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText =
@@ -579,11 +576,14 @@ public sealed partial class GamebookDatabaseValidatorTests
         return schema;
     }
 
+    private static Task ExecuteAsync(string databasePath, string commandText, (string Name, string Value)? parameter = null) =>
+        ExecuteAsync(databasePath, ForeignKeyEnforcement.Enabled, commandText, parameter);
+
     private static async Task ExecuteAsync(
         string databasePath,
+        ForeignKeyEnforcement foreignKeys,
         string commandText,
-        (string Name, string Value)? parameter = null,
-        bool foreignKeys = true)
+        (string Name, string Value)? parameter = null)
     {
         await using var connection = CreateConnection(databasePath, foreignKeys);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -598,12 +598,12 @@ public sealed partial class GamebookDatabaseValidatorTests
         await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
     }
 
-    private static SqliteConnection CreateConnection(string databasePath, bool foreignKeys) =>
+    private static SqliteConnection CreateConnection(string databasePath, ForeignKeyEnforcement foreignKeys = ForeignKeyEnforcement.Enabled) =>
         new(
             new SqliteConnectionStringBuilder
             {
                 DataSource = databasePath,
-                ForeignKeys = foreignKeys,
+                ForeignKeys = foreignKeys == ForeignKeyEnforcement.Enabled,
                 Pooling = false,
             }.ToString());
 

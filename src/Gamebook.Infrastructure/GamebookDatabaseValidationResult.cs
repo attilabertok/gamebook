@@ -6,14 +6,14 @@ public abstract record GamebookDatabaseValidationResult
     {
     }
 
-    public void ThrowIfCancellationRequested(CancellationToken ct)
+    public void ThrowIfCancellationRequested(CancellationToken cancellationToken = default)
     {
-        if (!ct.IsCancellationRequested)
+        if (!cancellationToken.IsCancellationRequested)
         {
             return;
         }
 
-        var cause = new OperationCanceledException(ct);
+        var cause = new OperationCanceledException(cancellationToken);
         throw this switch
         {
             Valid { BackupPath: { } backup } valid =>

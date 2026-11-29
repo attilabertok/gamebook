@@ -10,22 +10,22 @@ public sealed partial class GamebookDatabaseValidator
 
     public static Task<GamebookDatabaseClassification> ClassifyForUpgradeAsync(
         string databasePath,
-        CancellationToken ct = default) =>
+        CancellationToken cancellationToken = default) =>
         ReadExistingAsync<GamebookDatabaseClassification>(
             databasePath,
-            connection => ClassifyForUpgradeAsync(connection, databasePath, ct),
+            connection => ClassifyForUpgradeAsync(connection, databasePath, cancellationToken),
             error => new GamebookDatabaseClassification.Invalid(error),
-            ct);
+            cancellationToken);
 
     internal static async Task<GamebookDatabaseClassification> ClassifyForUpgradeAsync(
         SqliteConnection connection,
         string databasePath,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
         await using var context = CreateContext(connection);
         var known = context.Database.GetMigrations().ToImmutableArray();
-        var history = await GetAppliedMigrationsAsync(connection, ct);
+        var history = await GetAppliedMigrationsAsync(connection, cancellationToken);
         if (history is null)
         {
             return new GamebookDatabaseClassification.Invalid(new GamebookDatabaseInvalidSchema(databasePath));
@@ -43,7 +43,7 @@ public sealed partial class GamebookDatabaseValidator
             return new GamebookDatabaseClassification.Invalid(new GamebookDatabaseInvalidSchema(databasePath));
         }
 
-        if (!await GamebookMigrationSchema.MatchesAsync(connection, applied[^1], ct))
+        if (!await GamebookMigrationSchema.MatchesAsync(connection, applied[^1], cancellationToken))
         {
             return new GamebookDatabaseClassification.Invalid(new GamebookDatabaseInvalidSchema(databasePath));
         }
@@ -55,7 +55,7 @@ public sealed partial class GamebookDatabaseValidator
 
         await using var lockCheck = connection.CreateCommand();
         lockCheck.CommandText = "SELECT EXISTS (SELECT 1 FROM __EFMigrationsLock)";
-        if (Convert.ToInt64(await lockCheck.ExecuteScalarAsync(ct)) != 0)
+        if (Convert.ToInt64(await lockCheck.ExecuteScalarAsync(cancellationToken)) != 0)
         {
             return new GamebookDatabaseClassification.Invalid(new GamebookDatabaseInvalidSchema(databasePath));
         }
@@ -66,20 +66,20 @@ public sealed partial class GamebookDatabaseValidator
     internal static Task<GamebookDatabaseValidationResult> ValidateAsync(
         string databasePath,
         GamebookDatabaseConsumer consumer,
-        CancellationToken ct) =>
+        CancellationToken cancellationToken = default) =>
         ReadExistingAsync<GamebookDatabaseValidationResult>(
             databasePath,
-            connection => ValidateAsync(connection, databasePath, consumer, ct),
+            connection => ValidateAsync(connection, databasePath, consumer, cancellationToken),
             error => new GamebookDatabaseValidationResult.Invalid(error),
-            ct);
+            cancellationToken);
 
     internal static async Task<GamebookDatabaseValidationResult> ValidateAsync(
         SqliteConnection connection,
         string databasePath,
         GamebookDatabaseConsumer consumer,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
-        var classification = await ClassifyForUpgradeAsync(connection, databasePath, ct);
+        var classification = await ClassifyForUpgradeAsync(connection, databasePath, cancellationToken);
         if (classification is GamebookDatabaseClassification.Invalid invalid)
         {
             return new GamebookDatabaseValidationResult.Invalid(invalid.Error);
@@ -93,7 +93,7 @@ public sealed partial class GamebookDatabaseValidator
         if (consumer == GamebookDatabaseConsumer.Reader)
         {
             await using var context = CreateContext(connection);
-            if (await ValidateReaderDataAsync(context, ct) is { } error)
+            if (await ValidateReaderDataAsync(context, cancellationToken) is { } error)
             {
                 return new GamebookDatabaseValidationResult.Invalid(error);
             }
@@ -106,10 +106,10 @@ public sealed partial class GamebookDatabaseValidator
         string databasePath,
         Func<SqliteConnection, Task<TResult>> read,
         Func<GamebookDatabaseValidationError, TResult> invalid,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
         if (!File.Exists(databasePath))
         {
             return invalid(new GamebookDatabaseNotFound(databasePath));
@@ -127,7 +127,7 @@ public sealed partial class GamebookDatabaseValidator
         try
         {
             await using var connection = new SqliteConnection(settings.ToString());
-            await connection.OpenAsync(ct);
+            await connection.OpenAsync(cancellationToken);
             return await read(connection);
         }
         catch (SqliteException exception) when (IsNotSqlite(exception))

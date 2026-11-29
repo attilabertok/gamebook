@@ -9,16 +9,19 @@ public static class GamebookDatabaseFileIdentity
 {
     private const FileShare IdentitySharing = FileShare.ReadWrite | FileShare.Delete;
 
-    public static GamebookDatabaseValidationResult? FindSelectionConflict(string selectedPath, string? activePath)
+    public static GamebookDatabaseValidationResult? FindSelectionConflict(string selectedPath, string? activePath) =>
+        FindSelectionConflict(activePath is null ? null : new GamebookSelectionPaths(selectedPath, activePath));
+
+    internal static GamebookDatabaseValidationResult? FindSelectionConflict(GamebookSelectionPaths? paths)
     {
-        if (activePath is null)
+        if (paths is null)
         {
             return null;
         }
 
-        var selectedFullPath = Path.GetFullPath(selectedPath);
-        var activeFullPath = Path.GetFullPath(activePath);
-        if (string.Equals(selectedFullPath, activeFullPath, StringComparison.Ordinal))
+        var selectedFullPath = Path.GetFullPath(paths.SelectedPath);
+        paths = paths with { ActivePath = Path.GetFullPath(paths.ActivePath) };
+        if (string.Equals(selectedFullPath, paths.ActivePath, StringComparison.Ordinal))
         {
             return new GamebookDatabaseValidationResult.AlreadyOpen();
         }
@@ -26,24 +29,23 @@ public static class GamebookDatabaseFileIdentity
         try
         {
             using var selected = File.OpenHandle(selectedFullPath, access: FileAccess.Read, share: IdentitySharing);
-            return CompareToActiveFile(selected, selectedPath, activeFullPath);
+            return CompareToActiveFile(selected, paths);
         }
         catch (IOException exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
-            return new GamebookDatabaseValidationResult.Invalid(new GamebookDatabaseNotFound(selectedPath));
+            return new GamebookDatabaseValidationResult.Invalid(new GamebookDatabaseNotFound(paths.SelectedPath));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return Unavailable(selectedPath, activeFullPath);
+            return Unavailable(paths);
         }
     }
 
     internal static GamebookDatabaseValidationResult? FindOwnedSelectionConflict(
         SqliteConnection owner,
-        string selectedPath,
-        string? activePath)
+        GamebookSelectionPaths? paths)
     {
-        if (activePath is null)
+        if (paths is null)
         {
             return null;
         }
@@ -52,37 +54,36 @@ public static class GamebookDatabaseFileIdentity
             || owner.Handle is not { } connection
             || NativeMethods.GetSqliteFileHandle(connection, "main", NativeMethods.Win32GetHandle, out var handle) != raw.SQLITE_OK)
         {
-            return Unavailable(selectedPath, activePath);
+            return Unavailable(paths);
         }
 
         // The open SQLite connection owns this handle until it closes the source.
         using var selected = new SafeFileHandle(handle, ownsHandle: false);
-        return selected.IsInvalid ? Unavailable(selectedPath, activePath) : CompareToActiveFile(selected, selectedPath, activePath);
+        return selected.IsInvalid ? Unavailable(paths) : CompareToActiveFile(selected, paths);
     }
 
     private static GamebookDatabaseValidationResult? CompareToActiveFile(
         SafeFileHandle selected,
-        string selectedPath,
-        string activePath)
+        GamebookSelectionPaths paths)
     {
         try
         {
-            using var active = File.OpenHandle(activePath, access: FileAccess.Read, share: IdentitySharing);
+            using var active = File.OpenHandle(paths.ActivePath, access: FileAccess.Read, share: IdentitySharing);
             if (!OperatingSystem.IsWindows() || !TryGetWindowsFileId(selected, out var selectedId) || !TryGetWindowsFileId(active, out var activeId))
             {
-                return Unavailable(selectedPath, activePath);
+                return Unavailable(paths);
             }
 
             return selectedId == activeId ? new GamebookDatabaseValidationResult.AlreadyOpen() : null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return Unavailable(selectedPath, activePath);
+            return Unavailable(paths);
         }
     }
 
-    private static GamebookDatabaseValidationResult.Invalid Unavailable(string selectedPath, string activePath) =>
-        new(new GamebookDatabaseIdentityUnavailable(selectedPath, activePath));
+    private static GamebookDatabaseValidationResult.Invalid Unavailable(GamebookSelectionPaths paths) =>
+        new(new GamebookDatabaseIdentityUnavailable(paths.SelectedPath, paths.ActivePath));
 
     private static bool TryGetWindowsFileId(SafeFileHandle handle, out WindowsFileId fileId) =>
         NativeMethods.GetFileInformationByHandleEx(handle, NativeMethods.FileIdInfo, out fileId, Marshal.SizeOf<WindowsFileId>()) != 0

@@ -8,34 +8,34 @@ public sealed partial class GamebookDatabaseValidator
 {
     public static Task<GamebookDatabaseValidationResult> ValidateForReader(
         string databasePath,
-        CancellationToken ct = default) =>
-        Validate(databasePath, GamebookDatabaseConsumer.Reader, ct);
+        CancellationToken cancellationToken = default) =>
+        Validate(databasePath, GamebookDatabaseConsumer.Reader, cancellationToken);
 
     public static Task<GamebookDatabaseValidationResult> ValidateForEditor(
         string databasePath,
-        CancellationToken ct = default) =>
-        Validate(databasePath, GamebookDatabaseConsumer.Editor, ct);
+        CancellationToken cancellationToken = default) =>
+        Validate(databasePath, GamebookDatabaseConsumer.Editor, cancellationToken);
 
     private static Task<GamebookDatabaseValidationResult> Validate(
         string databasePath,
         GamebookDatabaseConsumer consumer,
-        CancellationToken ct) =>
+        CancellationToken cancellationToken = default) =>
         ReadExistingAsync<GamebookDatabaseValidationResult>(
             databasePath,
-            connection => ValidateCurrentAsync(connection, databasePath, consumer, ct),
+            connection => ValidateCurrentAsync(connection, databasePath, consumer, cancellationToken),
             error => new GamebookDatabaseValidationResult.Invalid(error),
-            ct);
+            cancellationToken);
 
     private static async Task<GamebookDatabaseValidationResult> ValidateCurrentAsync(
         SqliteConnection connection,
         string databasePath,
         GamebookDatabaseConsumer consumer,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         await using var context = CreateContext(connection);
 
         var availableMigrations = context.Database.GetMigrations().ToArray();
-        var appliedMigrations = await GetAppliedMigrationsAsync(connection, ct);
+        var appliedMigrations = await GetAppliedMigrationsAsync(connection, cancellationToken);
         if (appliedMigrations is null)
         {
             return new GamebookDatabaseValidationResult.Invalid(new GamebookDatabaseInvalidSchema(databasePath));
@@ -62,7 +62,7 @@ public sealed partial class GamebookDatabaseValidator
                 new GamebookDatabaseMigrationsPending(pendingMigrations));
         }
 
-        if (!await HasExpectedSchemaAsync(connection, ct))
+        if (!await HasExpectedSchemaAsync(connection, cancellationToken))
         {
             return new GamebookDatabaseValidationResult.Invalid(
                 new GamebookDatabaseInvalidSchema(databasePath));
@@ -70,7 +70,7 @@ public sealed partial class GamebookDatabaseValidator
 
         if (consumer is GamebookDatabaseConsumer.Reader)
         {
-            var readerValidation = await ValidateReaderDataAsync(context, ct);
+            var readerValidation = await ValidateReaderDataAsync(context, cancellationToken);
 
             if (readerValidation is not null)
             {
@@ -86,7 +86,7 @@ public sealed partial class GamebookDatabaseValidator
 
     private static async Task<IReadOnlyList<string>?> GetAppliedMigrationsAsync(
         SqliteConnection connection,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         await using (var tableExistsCommand = connection.CreateCommand())
         {
@@ -99,7 +99,7 @@ public sealed partial class GamebookDatabaseValidator
                 );
                 """;
 
-            var tableExists = Convert.ToInt64(await tableExistsCommand.ExecuteScalarAsync(ct)) == 1;
+            var tableExists = Convert.ToInt64(await tableExistsCommand.ExecuteScalarAsync(cancellationToken)) == 1;
 
             if (!tableExists)
             {
@@ -115,9 +115,9 @@ public sealed partial class GamebookDatabaseValidator
             FROM "__EFMigrationsHistory"
             ORDER BY rowid;
             """;
-        await using var reader = await command.ExecuteReaderAsync(ct);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
-        while (await reader.ReadAsync(ct))
+        while (await reader.ReadAsync(cancellationToken))
         {
             if (reader.IsDBNull(0) || reader.GetFieldType(0) != typeof(string))
             {
@@ -132,15 +132,15 @@ public sealed partial class GamebookDatabaseValidator
 
     private static async Task<bool> HasExpectedSchemaAsync(
         SqliteConnection connection,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         foreach (var expectedTable in ExpectedTables)
         {
-            var tableSql = await GetTableSqlAsync(connection, expectedTable.Name, ct);
+            var tableSql = await GetTableSqlAsync(connection, expectedTable.Name, cancellationToken);
             if (tableSql is null
-                || !await HasExpectedColumnsAsync(connection, expectedTable, ct)
-                || !await HasExpectedForeignKeysAsync(connection, expectedTable, ct)
-                || !await HasExpectedIndexesAsync(connection, expectedTable, ct)
+                || !await HasExpectedColumnsAsync(connection, expectedTable, cancellationToken)
+                || !await HasExpectedForeignKeysAsync(connection, expectedTable, cancellationToken)
+                || !await HasExpectedIndexesAsync(connection, expectedTable, cancellationToken)
                 || !MatchesFingerprint(tableSql, expectedTable.SchemaSql))
             {
                 return false;
@@ -153,7 +153,7 @@ public sealed partial class GamebookDatabaseValidator
     private static async Task<string?> GetTableSqlAsync(
         SqliteConnection connection,
         string tableName,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         await using var command = connection.CreateCommand();
         command.CommandText =
@@ -164,21 +164,21 @@ public sealed partial class GamebookDatabaseValidator
             """;
         command.Parameters.AddWithValue("$tableName", tableName);
 
-        var sql = await command.ExecuteScalarAsync(ct);
+        var sql = await command.ExecuteScalarAsync(cancellationToken);
         return sql as string;
     }
 
     private static async Task<bool> HasExpectedColumnsAsync(
         SqliteConnection connection,
         ExpectedTable expectedTable,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         var actualColumns = new List<ActualColumn>();
         await using var command = connection.CreateCommand();
         command.CommandText = $"PRAGMA table_info({QuoteIdentifier(expectedTable.Name)});";
-        await using var reader = await command.ExecuteReaderAsync(ct);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
-        while (await reader.ReadAsync(ct))
+        while (await reader.ReadAsync(cancellationToken))
         {
             actualColumns.Add(new ActualColumn(
                 reader.GetString(1),
@@ -199,14 +199,14 @@ public sealed partial class GamebookDatabaseValidator
     private static async Task<bool> HasExpectedForeignKeysAsync(
         SqliteConnection connection,
         ExpectedTable expectedTable,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         var rowsByForeignKey = new Dictionary<long, List<ActualForeignKeyColumn>>();
         await using var command = connection.CreateCommand();
         command.CommandText = $"PRAGMA foreign_key_list({QuoteIdentifier(expectedTable.Name)});";
-        await using var reader = await command.ExecuteReaderAsync(ct);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
-        while (await reader.ReadAsync(ct))
+        while (await reader.ReadAsync(cancellationToken))
         {
             var foreignKeyId = reader.GetInt64(0);
             if (!rowsByForeignKey.TryGetValue(foreignKeyId, out var columns))
@@ -250,15 +250,15 @@ public sealed partial class GamebookDatabaseValidator
     private static async Task<bool> HasExpectedIndexesAsync(
         SqliteConnection connection,
         ExpectedTable expectedTable,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         var actualIndexes = new Dictionary<string, bool>(StringComparer.Ordinal);
         await using (var command = connection.CreateCommand())
         {
             command.CommandText = $"PRAGMA index_list({QuoteIdentifier(expectedTable.Name)});";
-            await using var reader = await command.ExecuteReaderAsync(ct);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
-            while (await reader.ReadAsync(ct))
+            while (await reader.ReadAsync(cancellationToken))
             {
                 actualIndexes.Add(reader.GetString(1), reader.GetInt64(2) != 0);
             }
@@ -268,8 +268,8 @@ public sealed partial class GamebookDatabaseValidator
         {
             if (!actualIndexes.TryGetValue(expectedIndex.Name, out var isUnique)
                 || isUnique != expectedIndex.IsUnique
-                || !await HasExpectedIndexColumnsAsync(connection, expectedIndex, ct)
-                || !await MatchesExpectedIndexSqlAsync(connection, expectedIndex, ct))
+                || !await HasExpectedIndexColumnsAsync(connection, expectedIndex, cancellationToken)
+                || !await MatchesExpectedIndexSqlAsync(connection, expectedIndex, cancellationToken))
             {
                 return false;
             }
@@ -281,14 +281,14 @@ public sealed partial class GamebookDatabaseValidator
     private static async Task<bool> HasExpectedIndexColumnsAsync(
         SqliteConnection connection,
         ExpectedIndex expectedIndex,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         var actualColumns = new List<string>();
         await using var command = connection.CreateCommand();
         command.CommandText = $"PRAGMA index_info({QuoteIdentifier(expectedIndex.Name)});";
-        await using var reader = await command.ExecuteReaderAsync(ct);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
-        while (await reader.ReadAsync(ct))
+        while (await reader.ReadAsync(cancellationToken))
         {
             actualColumns.Add(reader.GetString(2));
         }
@@ -299,7 +299,7 @@ public sealed partial class GamebookDatabaseValidator
     private static async Task<bool> MatchesExpectedIndexSqlAsync(
         SqliteConnection connection,
         ExpectedIndex expectedIndex,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         await using var command = connection.CreateCommand();
         command.CommandText =
@@ -310,7 +310,7 @@ public sealed partial class GamebookDatabaseValidator
             """;
         command.Parameters.AddWithValue("$indexName", expectedIndex.Name);
 
-        var sql = await command.ExecuteScalarAsync(ct) as string;
+        var sql = await command.ExecuteScalarAsync(cancellationToken) as string;
         return sql is not null && MatchesFingerprint(sql, expectedIndex.SchemaSql);
     }
 
@@ -328,9 +328,9 @@ public sealed partial class GamebookDatabaseValidator
 
     private static async Task<GamebookDatabaseValidationError?> ValidateReaderDataAsync(
         GamebookDbContext context,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
-        if (!await context.Entries.AsNoTracking().AnyAsync(ct))
+        if (!await context.Entries.AsNoTracking().AnyAsync(cancellationToken))
         {
             return new ReaderDatabaseHasNoEntries();
         }
@@ -339,7 +339,7 @@ public sealed partial class GamebookDatabaseValidator
             .AsNoTracking()
             .SingleOrDefaultAsync(
                 entity => entity.Id == GamebookConfigurationEntity.SingletonId,
-                ct);
+                cancellationToken);
 
         if (configuration is
             {
@@ -356,7 +356,7 @@ public sealed partial class GamebookDatabaseValidator
                         && entry.Chapter == chapter
                         && entry.Scene == scene
                         && entry.Code == code,
-                    ct);
+                    cancellationToken);
 
             return startExists ? null : new ReaderDatabaseStartIsDangling();
         }

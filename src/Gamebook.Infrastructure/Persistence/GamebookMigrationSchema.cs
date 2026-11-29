@@ -11,26 +11,26 @@ internal static class GamebookMigrationSchema
 {
     private static readonly ConcurrentDictionary<string, ImmutableArray<SchemaObject>> ExpectedSchemas = new(StringComparer.Ordinal);
 
-    internal static async Task<bool> MatchesAsync(SqliteConnection source, string migration, CancellationToken ct)
+    internal static async Task<bool> MatchesAsync(SqliteConnection source, string migration, CancellationToken cancellationToken = default)
     {
         if (!ExpectedSchemas.TryGetValue(migration, out var expected))
         {
             await using var reference = new SqliteConnection("Data Source=:memory:;Pooling=False");
-            await reference.OpenAsync(ct);
+            await reference.OpenAsync(cancellationToken);
             var options = new DbContextOptionsBuilder<GamebookDbContext>().UseSqlite(reference).Options;
             await using var context = new GamebookDbContext(options);
-            await context.GetService<IMigrator>().MigrateAsync(migration, ct);
-            expected = await ReadSchemaAsync(reference, ct);
+            await context.GetService<IMigrator>().MigrateAsync(migration, cancellationToken);
+            expected = await ReadSchemaAsync(reference, cancellationToken);
             ExpectedSchemas.TryAdd(migration, expected);
         }
 
-        var actual = await ReadSchemaAsync(source, ct);
+        var actual = await ReadSchemaAsync(source, cancellationToken);
         return actual.SequenceEqual(expected);
     }
 
     internal static string NormalizeCatalogSql(string sql) => sql.Replace("\r\n", "\n", StringComparison.Ordinal);
 
-    private static async Task<ImmutableArray<SchemaObject>> ReadSchemaAsync(SqliteConnection connection, CancellationToken ct)
+    private static async Task<ImmutableArray<SchemaObject>> ReadSchemaAsync(SqliteConnection connection, CancellationToken cancellationToken = default)
     {
         // SQLite records keys, constraints and collations in the CREATE statements. It also
         // records implicit indexes with a NULL statement. ANALYZE may add its own statistics
@@ -48,9 +48,9 @@ internal static class GamebookMigrationSchema
             )
             ORDER BY type, name;
             """;
-        await using var reader = await command.ExecuteReaderAsync(ct);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         var schema = ImmutableArray.CreateBuilder<SchemaObject>();
-        while (await reader.ReadAsync(ct))
+        while (await reader.ReadAsync(cancellationToken))
         {
             schema.Add(new SchemaObject(
                 reader.GetString(0),

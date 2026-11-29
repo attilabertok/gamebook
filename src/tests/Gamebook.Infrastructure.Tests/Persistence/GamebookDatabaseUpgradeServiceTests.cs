@@ -22,6 +22,30 @@ public sealed class GamebookDatabaseUpgradeServiceTests
     private const string InsertMarker = "INSERT INTO Entries VALUES ('A', 'B', 'C', 'marker')";
     private const string CountMarker = "SELECT COUNT(*) FROM Entries WHERE Code='marker'";
 
+    public enum BookSchema
+    {
+        Current,
+        Future,
+    }
+
+    public enum SnapshotFault
+    {
+        CopyInterrupted,
+        InvalidSchema,
+    }
+
+    public enum CancellationState
+    {
+        Requested,
+        Active,
+    }
+
+    public enum PreparationRoute
+    {
+        Startup,
+        ReaderSelection,
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
@@ -48,16 +72,16 @@ public sealed class GamebookDatabaseUpgradeServiceTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Current_and_unrecognized_books_remain_byte_identical_without_a_backup(bool current)
+    [InlineData(BookSchema.Current)]
+    [InlineData(BookSchema.Future)]
+    public async Task Current_and_unrecognized_books_remain_byte_identical_without_a_backup(BookSchema schema)
     {
         using var database = await BookAtAsync(Latest);
         var path = database.DatabasePath;
         using (var writer = Open(path))
         {
             Sql(writer, "INSERT INTO Characters(Name, NameColor) VALUES ('Alice', '#123456')");
-            if (!current)
+            if (schema == BookSchema.Future)
             {
                 Sql(writer, "INSERT INTO __EFMigrationsHistory VALUES ('99999999999999_Future', '10')");
             }
@@ -66,7 +90,7 @@ public sealed class GamebookDatabaseUpgradeServiceTests
         var original = await File.ReadAllBytesAsync(path, Ct);
         var result = await new GamebookDatabaseUpgradeService().PrepareForReaderAsync(path, Ct);
 
-        if (current)
+        if (schema == BookSchema.Current)
         {
             result.Should().Be(new GamebookDatabaseValidationResult.Valid(path));
         }
@@ -86,6 +110,21 @@ public sealed class GamebookDatabaseUpgradeServiceTests
         var result = await new GamebookDatabaseUpgradeService().PrepareForEditorAsync(database.DatabasePath, Ct);
         result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which.Error.Should().BeOfType<GamebookDatabaseNotFound>();
         Files(database.DatabasePath).Should().BeEmpty();
+    }
+
+    [Fact]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "xUnit1051", Justification = "Verifies positional default overload resolution.")]
+    public async Task A_positional_default_token_prepares_the_selected_path_for_either_app()
+    {
+        using var book = new SqliteTestDatabase(nameof(A_positional_default_token_prepares_the_selected_path_for_either_app));
+        var service = new GamebookDatabaseUpgradeService();
+
+        var reader = await service.PrepareForReaderAsync(book.DatabasePath, default);
+        var editor = await service.PrepareForEditorAsync(book.DatabasePath, default);
+
+        reader.Should().Be(new GamebookDatabaseValidationResult.Invalid(new GamebookDatabaseNotFound(book.DatabasePath)));
+        editor.Should().Be(reader);
+        Files(book.DatabasePath).Should().BeEmpty();
     }
 
     [Fact]
@@ -128,9 +167,9 @@ public sealed class GamebookDatabaseUpgradeServiceTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Failed_or_unusable_snapshot_stops_before_migration(bool incomplete)
+    [InlineData(SnapshotFault.InvalidSchema)]
+    [InlineData(SnapshotFault.CopyInterrupted)]
+    public async Task Failed_or_unusable_snapshot_stops_before_migration(SnapshotFault fault)
     {
         using var database = await BookAtAsync(Initial);
         var path = database.DatabasePath;
@@ -138,7 +177,7 @@ public sealed class GamebookDatabaseUpgradeServiceTests
         var service = new GamebookDatabaseUpgradeService(null, (_, destination) =>
         {
             Sql(destination, "CREATE TABLE Unrelated (Id INTEGER)");
-            if (incomplete)
+            if (fault == SnapshotFault.CopyInterrupted)
             {
                 throw new IOException("Insufficient space");
             }
@@ -156,9 +195,9 @@ public sealed class GamebookDatabaseUpgradeServiceTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Publication_failure_retains_the_verified_snapshot_and_leaves_the_source_unchanged(bool cancel)
+    [InlineData(CancellationState.Active)]
+    [InlineData(CancellationState.Requested)]
+    public async Task Publication_failure_retains_the_verified_snapshot_and_leaves_the_source_unchanged(CancellationState cancellationState)
     {
         using var database = await BookAtAsync(Diagnose);
         var path = database.DatabasePath;
@@ -171,7 +210,7 @@ public sealed class GamebookDatabaseUpgradeServiceTests
 
             // A Windows observer can permit verification and flushing while denying a rename.
             observer = File.Open(destination.DataSource, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            if (cancel)
+            if (cancellationState == CancellationState.Requested)
             {
                 cancellation.Cancel();
             }
@@ -180,7 +219,7 @@ public sealed class GamebookDatabaseUpgradeServiceTests
         string? backup;
         try
         {
-            if (cancel)
+            if (cancellationState == CancellationState.Requested)
             {
                 var exception = await Assert.ThrowsAsync<GamebookDatabaseUpgradeCanceledException>(
                     () => service.PrepareForEditorAsync(path, cancellation.Token));
@@ -234,9 +273,9 @@ public sealed class GamebookDatabaseUpgradeServiceTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Failure_after_a_committed_write_retains_the_original_snapshot(bool cancel)
+    [InlineData(CancellationState.Requested)]
+    [InlineData(CancellationState.Active)]
+    public async Task Failure_after_a_committed_write_retains_the_original_snapshot(CancellationState cancellationState)
     {
         using var database = await BookAtAsync(Diagnose);
         var path = database.DatabasePath;
@@ -245,7 +284,7 @@ public sealed class GamebookDatabaseUpgradeServiceTests
         var service = new GamebookDatabaseUpgradeService((connection, token) =>
         {
             Sql(connection, InsertMarker);
-            if (cancel)
+            if (cancellationState == CancellationState.Requested)
             {
                 cancellation.Cancel();
                 token.ThrowIfCancellationRequested();
@@ -255,7 +294,7 @@ public sealed class GamebookDatabaseUpgradeServiceTests
         });
 
         string? backup;
-        if (cancel)
+        if (cancellationState == CancellationState.Requested)
         {
             var exception = await Assert.ThrowsAsync<GamebookDatabaseUpgradeCanceledException>(
                 () => service.PrepareForEditorAsync(path, cancellation.Token));
@@ -291,7 +330,7 @@ public sealed class GamebookDatabaseUpgradeServiceTests
         }
 
         var original = Snapshot(path);
-        var result = await new GamebookDatabaseUpgradeService().UpgradeAsync(candidate, GamebookDatabaseConsumer.Editor, Ct);
+        var result = await new GamebookDatabaseUpgradeService().UpgradeAsync(new GamebookDatabaseSelection(candidate.DatabasePath, GamebookDatabaseConsumer.Editor), Ct);
 
         result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which.Error.Should().BeOfType<GamebookDatabaseSchemaTooNew>();
         Snapshot(path).Should().Be(original);
@@ -337,9 +376,9 @@ public sealed class GamebookDatabaseUpgradeServiceTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Startup_accepts_an_unconfigured_start_and_selected_reader_reports_the_backup(bool startup)
+    [InlineData(PreparationRoute.Startup)]
+    [InlineData(PreparationRoute.ReaderSelection)]
+    public async Task Startup_accepts_an_unconfigured_start_and_selected_reader_reports_the_backup(PreparationRoute route)
     {
         using var database = await BookAtAsync(Diagnose);
         var path = database.DatabasePath;
@@ -349,9 +388,9 @@ public sealed class GamebookDatabaseUpgradeServiceTests
         }
 
         var service = new GamebookDatabaseUpgradeService();
-        var result = startup ? await service.PrepareForStartupAsync(path, Ct) : await service.PrepareForReaderAsync(path, Ct);
+        var result = route == PreparationRoute.Startup ? await service.PrepareForStartupAsync(path, Ct) : await service.PrepareForReaderAsync(path, Ct);
 
-        if (startup)
+        if (route == PreparationRoute.Startup)
         {
             result.Should().BeOfType<GamebookDatabaseValidationResult.Valid>().Which.BackupPath.Should().NotBeNull();
         }

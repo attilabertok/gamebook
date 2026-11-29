@@ -30,7 +30,7 @@ public sealed partial class GamebookDatabaseCreator
 
     public async Task<GamebookDatabaseCreationResult> Create(
         string databasePath,
-        CancellationToken ct = default)
+        CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
 
@@ -46,14 +46,14 @@ public sealed partial class GamebookDatabaseCreator
         try
         {
             privateDatabasePath = CreatePrivateDatabase(databasePath);
-            ct.ThrowIfCancellationRequested();
+            cancellationToken.ThrowIfCancellationRequested();
 
             await using (var context = CreateContext(privateDatabasePath))
             {
-                await initializeDatabaseAsync(context, ct);
+                await initializeDatabaseAsync(context, cancellationToken);
             }
 
-            ct.ThrowIfCancellationRequested();
+            cancellationToken.ThrowIfCancellationRequested();
 
             try
             {
@@ -88,19 +88,19 @@ public sealed partial class GamebookDatabaseCreator
         }
     }
 
-    private static async Task InitializeDatabaseAsync(GamebookDbContext context, CancellationToken ct)
+    private static async Task InitializeDatabaseAsync(GamebookDbContext context, CancellationToken cancellationToken = default)
     {
-        await context.Database.MigrateAsync(ct);
+        await context.Database.MigrateAsync(cancellationToken);
 
         var configuration = await context.GamebookConfiguration
             .SingleOrDefaultAsync(
                 entity => entity.Id == GamebookConfigurationEntity.SingletonId,
-                ct);
+                cancellationToken);
 
         if (configuration is null)
         {
             context.GamebookConfiguration.Add(new GamebookConfigurationEntity());
-            await context.SaveChangesAsync(ct);
+            await context.SaveChangesAsync(cancellationToken);
         }
     }
 
