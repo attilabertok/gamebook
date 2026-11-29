@@ -61,7 +61,7 @@ internal sealed partial class DesktopComposition(Func<IFeatureDefinitionProvider
             var window = resolveMainWindow(serviceProvider);
             var windowLifetime = serviceProvider.GetRequiredService<IWindowOperationLifetime>();
             LogStartupCompleted();
-            return DesktopStartupResult<TWindow>.Success(
+            return new DesktopStartupResult<TWindow>.Ready(
                 serviceProvider,
                 new ServiceProviderHost(serviceProvider, windowLifetime),
                 window);
@@ -70,7 +70,7 @@ internal sealed partial class DesktopComposition(Func<IFeatureDefinitionProvider
         {
             LogStartupFailure(exception);
             serviceProvider?.Dispose();
-            return DesktopStartupResult<TWindow>.Failure(exception.GetBaseException().Message);
+            return new DesktopStartupResult<TWindow>.Failed(exception.GetBaseException().Message);
         }
     }
 
@@ -120,8 +120,10 @@ internal sealed partial class DesktopComposition(Func<IFeatureDefinitionProvider
         services.AddTransient<ReaderController>();
         services.AddTransient<SampleDataSeeder>();
         services.AddTransient<GamebookDatabaseUpgradeService>();
+        services.AddTransient<ReaderBookSelectionFactory>();
         services.AddTransient<GamebookDatabaseCreator>();
         services.AddTransient<GamebookStartupDatabase>();
+        services.AddTransient<ReaderStartupWorkflow>();
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<IRestartConfirmationService, RestartConfirmationService>();
         services.AddSingleton<Gamebook.UI.Dialogs.IWindowFactory, Gamebook.UI.Dialogs.WindowFactory>();

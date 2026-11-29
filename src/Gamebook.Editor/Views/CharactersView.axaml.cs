@@ -98,7 +98,7 @@ public partial class CharactersView : UserControl
 
     private async void RenameButton_Click(object? sender, RoutedEventArgs e) =>
         await RunAsync((viewModel, ct) =>
-            viewModel.Selected is { } item ? viewModel.RenameWithDraftProtectionAsync(item, item.EditName, TopLevel.GetTopLevel(this) as Window, ct) : Task.CompletedTask);
+            viewModel.Selected is { } item ? viewModel.RenameWithDraftProtectionAsync(item, TopLevel.GetTopLevel(this) as Window, ct) : Task.CompletedTask);
 
     private async void ApplyButton_Click(object? sender, RoutedEventArgs e) =>
         await RunAsync((viewModel, ct) =>

@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using AutoFixture;
 using FluentAssertions;
 using Gamebook.Editor;
+using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -30,7 +31,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         var originalHistory = await book.CreateAsync(migration);
         var activePath = book.ActivePath;
 
-        await OpenSelectedBookAsync(application, book, (selectedPath, _) =>
+        await book.OpenAsync(application, (selectedPath, _) =>
         {
             selectedPath.Should().Be(book.CandidatePath);
             SelectedBook.MigrationHistory(selectedPath).Should().Equal(book.KnownMigrations());
@@ -54,7 +55,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         await book.CreateAsync(migration: null);
         var activePath = book.ActivePath;
 
-        await OpenSelectedBookAsync(application, book, (selectedPath, _) =>
+        await book.OpenAsync(application, (selectedPath, _) =>
         {
             activePath = selectedPath;
             return Task.CompletedTask;
@@ -72,8 +73,8 @@ public sealed partial class DatabaseSelectionWorkflowTests
         var originalHistory = await book.CreateAsync(InitialMigration);
         book.Execute("DELETE FROM GamebookConfiguration");
 
-        var error = (await FluentActions.Awaiting(() => OpenSelectedBookAsync(
-                ApplicationKind.Reader, book, RejectActivation))
+        var error = (await FluentActions.Awaiting(() => book.OpenAsync(
+                ApplicationKind.Reader, RejectActivation))
             .Should().ThrowExactlyAsync<InvalidOperationException>()).Which;
 
         error.Message.Should().Contain("configured start entry").And.Contain(book.CandidatePath).And.Contain(book.BackupPath());
@@ -91,7 +92,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         book.Execute("INSERT INTO __EFMigrationsHistory VALUES ('20991231235959_Future', '10.0.10')");
         var originalHistory = SelectedBook.MigrationHistory(book.CandidatePath);
 
-        await FluentActions.Awaiting(() => OpenSelectedBookAsync(application, book, RejectActivation))
+        await FluentActions.Awaiting(() => book.OpenAsync(application, RejectActivation))
             .Should().ThrowExactlyAsync<InvalidOperationException>().WithMessage("*newer version*");
 
         book.Backups().Should().BeEmpty();
@@ -113,15 +114,16 @@ public sealed partial class DatabaseSelectionWorkflowTests
         var confirmationRequested = false;
 
         await workflow.OpenAsync(
-            hasUnsavedChanges: true,
-            _ =>
-            {
-                confirmationRequested = true;
-                return Task.FromResult(false);
-            },
-            RejectActivation,
-            TestContext.Current.CancellationToken,
-            book.ActivePath);
+            new EditorBookSwitch(
+                DraftState.Unsaved,
+                _ =>
+                {
+                    confirmationRequested = true;
+                    return Task.FromResult(false);
+                },
+                RejectActivation,
+                book.ActivePath),
+            TestContext.Current.CancellationToken);
 
         confirmationRequested.Should().BeTrue();
         book.Backups().Should().BeEmpty();
@@ -137,12 +139,11 @@ public sealed partial class DatabaseSelectionWorkflowTests
         var message = $"Could not create a pre-upgrade backup for '{book.CandidatePath}'.";
         var failure = new GamebookDatabaseUpgradeFailed(book.CandidatePath, null, GamebookDatabaseUpgradeStage.Backup, message);
 
-        await FluentActions.Awaiting(() => OpenWithPreparationAsync(
+        await FluentActions.Awaiting(() => book.OpenWithPreparationAsync(
                 application,
-                book.CandidatePath,
                 (_, _) => Task.FromResult<GamebookDatabaseValidationResult>(new GamebookDatabaseValidationResult.Invalid(failure)),
                 RejectActivation,
-                TestContext.Current.CancellationToken))
+                cancellationToken: TestContext.Current.CancellationToken))
             .Should().ThrowExactlyAsync<InvalidOperationException>().WithMessage(message);
     }
 
@@ -155,9 +156,8 @@ public sealed partial class DatabaseSelectionWorkflowTests
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var backup = book.CandidatePath + ".backup";
 
-        var error = (await FluentActions.Awaiting(() => OpenWithPreparationAsync(
+        var error = (await FluentActions.Awaiting(() => book.OpenWithPreparationAsync(
                 application,
-                book.CandidatePath,
                 (_, ct) =>
                 {
                     cancellation.Cancel();
@@ -165,7 +165,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
                         book.CandidatePath, backup, GamebookDatabaseUpgradeStage.Migration, new OperationCanceledException(ct));
                 },
                 RejectActivation,
-                cancellation.Token))
+                cancellationToken: cancellation.Token))
             .Should().ThrowExactlyAsync<GamebookDatabaseUpgradeCanceledException>()).Which;
 
         error.BackupPath.Should().Be(backup);
@@ -180,16 +180,15 @@ public sealed partial class DatabaseSelectionWorkflowTests
         using var book = new SelectedBook();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
 
-        await FluentActions.Awaiting(() => OpenWithPreparationAsync(
+        await FluentActions.Awaiting(() => book.OpenWithPreparationAsync(
                 application,
-                book.CandidatePath,
                 (path, _) =>
                 {
                     cancellation.Cancel();
                     return Task.FromResult<GamebookDatabaseValidationResult>(new GamebookDatabaseValidationResult.Valid(path));
                 },
                 RejectActivation,
-                cancellation.Token))
+                cancellationToken: cancellation.Token))
             .Should().ThrowExactlyAsync<OperationCanceledException>();
     }
 
@@ -210,16 +209,15 @@ public sealed partial class DatabaseSelectionWorkflowTests
             : new GamebookDatabaseValidationResult.Invalid(
                 new GamebookDatabaseUpgradeFailed(book.CandidatePath, backup, stage, "Migration failed."));
 
-        var error = (await FluentActions.Awaiting(() => OpenWithPreparationAsync(
+        var error = (await FluentActions.Awaiting(() => book.OpenWithPreparationAsync(
                 application,
-                book.CandidatePath,
                 (_, _) =>
                 {
                     cancellation.Cancel();
                     return Task.FromResult(preparation);
                 },
                 RejectActivation,
-                cancellation.Token))
+                cancellationToken: cancellation.Token))
             .Should().ThrowExactlyAsync<GamebookDatabaseUpgradeCanceledException>()).Which;
 
         error.DatabasePath.Should().Be(book.CandidatePath);
@@ -240,13 +238,12 @@ public sealed partial class DatabaseSelectionWorkflowTests
         File.Copy(book.CandidatePath, book.ActivePath);
         using var lockedActiveBook = File.Open(book.ActivePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
-        await FluentActions.Awaiting(() => OpenWithPreparationAsync(
+        await FluentActions.Awaiting(() => book.OpenWithPreparationAsync(
                 application,
-                book.CandidatePath,
                 (_, _) => throw new Xunit.Sdk.XunitException("Preparation requires a distinct destination."),
                 RejectActivation,
-                TestContext.Current.CancellationToken,
-                book.ActivePath))
+                book.ActivePath,
+                TestContext.Current.CancellationToken))
             .Should().ThrowExactlyAsync<InvalidOperationException>().WithMessage("*verify*active book*");
 
         book.Backups().Should().BeEmpty();
@@ -263,7 +260,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         book.Execute("PRAGMA journal_mode=DELETE");
         File.Move(book.CandidatePath, book.ActivePath);
 
-        await FluentActions.Awaiting(() => OpenSelectedBookAsync(application, book, RejectActivation, book.ActivePath))
+        await FluentActions.Awaiting(() => book.OpenAsync(application, RejectActivation, book.ActivePath))
             .Should().ThrowExactlyAsync<InvalidOperationException>().WithMessage(new GamebookDatabaseNotFound(book.CandidatePath).Message);
     }
 
@@ -281,16 +278,17 @@ public sealed partial class DatabaseSelectionWorkflowTests
             (_, _) => throw new Xunit.Sdk.XunitException("Opening does not create a database."));
 
         await workflow.OpenAsync(
-            hasUnsavedChanges: true,
-            _ =>
-            {
-                File.Delete(book.CandidatePath);
-                CreateHardLink(book.CandidatePath, book.ActivePath);
-                return Task.FromResult(true);
-            },
-            RejectActivation,
-            TestContext.Current.CancellationToken,
-            book.ActivePath);
+            new EditorBookSwitch(
+                DraftState.Unsaved,
+                _ =>
+                {
+                    File.Delete(book.CandidatePath);
+                    CreateHardLink(book.CandidatePath, book.ActivePath);
+                    return Task.FromResult(true);
+                },
+                RejectActivation,
+                book.ActivePath),
+            TestContext.Current.CancellationToken);
 
         book.Backups().Should().BeEmpty();
         SelectedBook.MigrationHistory(book.ActivePath).Should().Equal(originalHistory);
@@ -338,7 +336,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         var originalHistory = await book.CreateAsync(InitialMigration);
         var activePath = Path.Combine(Path.GetDirectoryName(book.CandidatePath)!, ".", Path.GetFileName(book.CandidatePath));
 
-        await OpenSelectedBookAsync(application, book, RejectActivation, activePath, hasUnsavedChanges: true);
+        await book.OpenAsync(application, RejectActivation, activePath, draftState: DraftState.Unsaved);
 
         book.Backups().Should().BeEmpty();
         SelectedBook.MigrationHistory(book.CandidatePath).Should().Equal(originalHistory);
@@ -355,58 +353,23 @@ public sealed partial class DatabaseSelectionWorkflowTests
         book.Execute("PRAGMA journal_mode=DELETE");
         CreateHardLink(book.ActivePath, book.CandidatePath);
 
-        await OpenSelectedBookAsync(application, book, RejectActivation, book.ActivePath, hasUnsavedChanges: true);
+        await book.OpenAsync(application, RejectActivation, book.ActivePath, draftState: DraftState.Unsaved);
 
         book.Backups().Should().BeEmpty();
         SelectedBook.MigrationHistory(book.CandidatePath).Should().Equal(originalHistory);
     }
 
-    private static Task OpenSelectedBookAsync(
-        ApplicationKind application,
-        SelectedBook book,
+    private static async Task OpenReaderAsync(
+        ReaderDatabaseSelectionWorkflow workflow,
         Func<string, CancellationToken, Task> activateAsync,
-        string? activePath = null,
-        bool hasUnsavedChanges = false)
+        string? recentPath = null,
+        CancellationToken cancellationToken = default)
     {
-        var ct = TestContext.Current.CancellationToken;
-        var upgradeService = new GamebookDatabaseUpgradeService();
-        if (activePath is null)
-        {
-            File.Copy(book.CandidatePath, book.ActivePath);
-            activePath = book.ActivePath;
-        }
-
-        return application switch
-        {
-            ApplicationKind.Reader => new ReaderDatabaseSelectionWorkflow(new ReaderPicker(book.CandidatePath), upgradeService)
-                .OpenAsync(activateAsync, ct, activePath),
-            ApplicationKind.Editor => new EditorDatabaseSelectionWorkflow(
-                    new EditorPicker(existingDatabasePath: book.CandidatePath), upgradeService, new GamebookDatabaseCreator())
-                .OpenAsync(hasUnsavedChanges, _ => throw new Xunit.Sdk.XunitException("Confirmation should not be needed."), activateAsync, ct, activePath),
-            _ => throw new ArgumentOutOfRangeException(nameof(application)),
-        };
+        var selection = await workflow.SelectAsync(recentPath, cancellationToken);
+        await selection.Match(path => activateAsync(path, cancellationToken), () => Task.CompletedTask);
     }
 
-    private static Task OpenWithPreparationAsync(
-        ApplicationKind application,
-        string path,
-        Func<string, CancellationToken, Task<GamebookDatabaseValidationResult>> prepareAsync,
-        Func<string, CancellationToken, Task> activateAsync,
-        CancellationToken ct,
-        string? activePath = null) =>
-        application switch
-        {
-            ApplicationKind.Reader => new ReaderDatabaseSelectionWorkflow(new ReaderPicker(path), prepareAsync)
-                .OpenAsync(activateAsync, ct, activePath),
-            ApplicationKind.Editor => new EditorDatabaseSelectionWorkflow(
-                    new EditorPicker(existingDatabasePath: path),
-                    prepareAsync,
-                    (_, _) => throw new Xunit.Sdk.XunitException("Opening does not create a database."))
-                .OpenAsync(hasUnsavedChanges: false, _ => throw new Xunit.Sdk.XunitException("The draft is clean."), activateAsync, ct, activePath),
-            _ => throw new ArgumentOutOfRangeException(nameof(application)),
-        };
-
-    private static Task RejectActivation(string path, CancellationToken ct) =>
+    private static Task RejectActivation(string path, CancellationToken cancellationToken = default) =>
         throw new Xunit.Sdk.XunitException($"The selected database should remain inactive: {path}");
 
     private static void CreateHardLink(string alias, string path)
@@ -473,6 +436,47 @@ public sealed partial class DatabaseSelectionWorkflowTests
                 """);
             return MigrationHistory(CandidatePath);
         }
+
+        public Task OpenAsync(
+            ApplicationKind application,
+            Func<string, CancellationToken, Task> activateAsync,
+            string? activePath = null,
+            DraftState draftState = DraftState.Clean)
+        {
+            var ct = TestContext.Current.CancellationToken;
+            var upgradeService = new GamebookDatabaseUpgradeService();
+            if (activePath is null)
+            {
+                File.Copy(CandidatePath, ActivePath);
+                activePath = ActivePath;
+            }
+
+            return application switch
+            {
+                ApplicationKind.Reader => OpenReaderAsync(new ReaderDatabaseSelectionWorkflow(new ReaderPicker(CandidatePath), upgradeService, activePath), activateAsync, cancellationToken: ct),
+                ApplicationKind.Editor => new EditorDatabaseSelectionWorkflow(
+                        new EditorPicker(existingDatabasePath: CandidatePath), upgradeService, new GamebookDatabaseCreator())
+                    .OpenAsync(new EditorBookSwitch(draftState, _ => throw new Xunit.Sdk.XunitException("Confirmation should not be needed."), activateAsync, activePath), ct),
+                _ => throw new ArgumentOutOfRangeException(nameof(application)),
+            };
+        }
+
+        public Task OpenWithPreparationAsync(
+            ApplicationKind application,
+            Func<string, CancellationToken, Task<GamebookDatabaseValidationResult>> prepareAsync,
+            Func<string, CancellationToken, Task> activateAsync,
+            string? activePath = null,
+            CancellationToken cancellationToken = default) =>
+            application switch
+            {
+                ApplicationKind.Reader => OpenReaderAsync(new ReaderDatabaseSelectionWorkflow(new ReaderPicker(CandidatePath), prepareAsync, activePath), activateAsync, cancellationToken: cancellationToken),
+                ApplicationKind.Editor => new EditorDatabaseSelectionWorkflow(
+                        new EditorPicker(existingDatabasePath: CandidatePath),
+                        prepareAsync,
+                        (_, _) => throw new Xunit.Sdk.XunitException("Opening does not create a database."))
+                    .OpenAsync(new EditorBookSwitch(draftState: DraftState.Clean, _ => throw new Xunit.Sdk.XunitException("The draft is clean."), activateAsync, activePath), cancellationToken),
+                _ => throw new ArgumentOutOfRangeException(nameof(application)),
+            };
 
         public string[] KnownMigrations()
         {

@@ -23,7 +23,7 @@ public sealed class ValidationResultsViewModelTests
     [Fact]
     public void Results_expose_structured_issue_details_and_only_open_related_entries()
     {
-        var relatedEntry = CreateEntryId("Act I", "Chapter 2", "Library", "4A");
+        var relatedEntry = EditorTestSupport.CreateEntryId("Act I", "Chapter 2", "Library", "4A");
         var results = new ValidationResultsViewModel(
         [
             new ValidationIssue(
@@ -57,8 +57,8 @@ public sealed class ValidationResultsViewModelTests
     [Fact]
     public async Task ValidateGamebookAsync_requests_and_persists_a_start_before_presenting_results()
     {
-        var start = CreateEntry("2A", "Start.");
-        var ending = CreateEntry("2B", "Ending.");
+        var start = EditorTestSupport.CreateEntry("2A", "Start.");
+        var ending = EditorTestSupport.CreateEntry("2B", "Ending.");
         var store = new FakeGamebookStore(start, ending);
         var starts = new TrackingStartEntryStore();
         var authoring = new EditorAuthoringService(store, starts);
@@ -85,8 +85,8 @@ public sealed class ValidationResultsViewModelTests
     [AvaloniaFact]
     public async Task Validate_button_opens_a_related_result_through_the_dirty_navigation_guard()
     {
-        var source = CreateEntry("2A", "Source.");
-        var target = CreateEntry("2B", "Target.");
+        var source = EditorTestSupport.CreateEntry("2A", "Source.");
+        var target = EditorTestSupport.CreateEntry("2B", "Target.");
         var store = new FakeGamebookStore(source, target);
         var starts = new TrackingStartEntryStore();
         var authoring = new EditorAuthoringService(store, starts);
@@ -101,8 +101,7 @@ public sealed class ValidationResultsViewModelTests
             dialogs,
             new Gamebook.Editor.UiOperationGuard(dialogs),
             lifetime,
-            new GamebookDatabaseUpgradeService(),
-            new GamebookDatabaseCreator(),
+            Gamebook.Editor.EditorDatabaseSelectionWorkflow.CreateWindowFactory(new(), new()),
             confirmation,
             navigation);
         await viewModel.SelectEntryAsync(source.Id, TestContext.Current.CancellationToken);
@@ -125,27 +124,18 @@ public sealed class ValidationResultsViewModelTests
         editor.Prose.Should().Be("Target.");
     }
 
-    private static Entry CreateEntry(string code, string prose) =>
-        new(
-            CreateEntryId("Act A", "Chapter 1", "Scene East", code),
-            [new Paragraph(prose)],
-            ImmutableArray<Choice>.Empty);
-
-    private static EntryId CreateEntryId(string act, string chapter, string scene, string code) =>
-        new(new ActId(act), new ChapterId(chapter), new SceneId(scene), new EntryCode(code));
-
     private sealed class TrackingStartEntryStore : IGamebookStartEntryStore
     {
         private Option<EntryId> configuredStart = Option<EntryId>.None();
 
         public List<EntryId> SavedStarts { get; } = [];
 
-        public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken ct) =>
+        public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken cancellationToken = default) =>
             Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(configuredStart));
 
         public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(
             Option<EntryId> startEntryId,
-            CancellationToken ct)
+            CancellationToken cancellationToken = default)
         {
             configuredStart = startEntryId;
             _ = startEntryId.Match(
@@ -166,25 +156,25 @@ public sealed class ValidationResultsViewModelTests
 
         public int ResultsCalls { get; private set; }
 
-        public Task ShowErrorAsync(string message, CancellationToken ct) => Task.CompletedTask;
+        public Task ShowErrorAsync(string message, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public Task<EntryId?> SelectValidationStartEntryAsync(
             Window? owner,
             TargetPickerViewModel picker,
-            CancellationToken ct)
+            CancellationToken cancellationToken = default)
         {
             StartSelectionCalls++;
             picker.FilteredTargets.Should().Contain(option => option.EntryId == startEntryId);
             return Task.FromResult<EntryId?>(startEntryId);
         }
 
-        public Task<SavedContentDecision> ConfirmValidationScopeAsync(Window? owner, CancellationToken ct) =>
+        public Task<SavedContentDecision> ConfirmValidationScopeAsync(Window? owner, CancellationToken cancellationToken = default) =>
             Task.FromResult(SavedContentDecision.UseSavedVersion);
 
         public Task<EntryId?> ShowValidationResultsAsync(
             Window? owner,
             ValidationResultsViewModel results,
-            CancellationToken ct)
+            CancellationToken cancellationToken = default)
         {
             ResultsCalls++;
             results.Results.Should().Contain(result => result.Severity == ValidationSeverity.Info
@@ -199,12 +189,12 @@ public sealed class ValidationResultsViewModelTests
     {
         public int Calls { get; private set; }
 
-        public Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken ct) =>
+        public Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken cancellationToken = default) =>
             Task.FromResult(false);
 
         public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(
             Window? owner,
-            CancellationToken ct)
+            CancellationToken cancellationToken = default)
         {
             Calls++;
             return Task.FromResult(decision);
@@ -229,10 +219,10 @@ public sealed class ValidationResultsViewModelTests
 
         public Task ShutdownAsync() => Task.CompletedTask;
 
-        public async Task WaitForTrackedOperationAsync(CancellationToken ct)
+        public async Task WaitForTrackedOperationAsync(CancellationToken cancellationToken = default)
         {
-            var operation = await trackedOperation.Task.WaitAsync(ct);
-            await operation.WaitAsync(ct);
+            var operation = await trackedOperation.Task.WaitAsync(cancellationToken);
+            await operation.WaitAsync(cancellationToken);
         }
     }
 }

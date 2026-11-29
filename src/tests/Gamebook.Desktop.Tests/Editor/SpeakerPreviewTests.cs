@@ -18,7 +18,7 @@ public sealed class SpeakerPreviewTests
     [Fact]
     public void CharacterPalette_resolves_case_insensitively_and_returns_null_for_unknown()
     {
-        var palette = new CharacterPalette([Character("Ann", 1, 2, 3)]);
+        var palette = new CharacterPalette([Character("Ann", NameColor.FromRgb(1, 2, 3))]);
 
         palette.Resolve("ANN").Should().Be(NameColor.FromRgb(1, 2, 3));
         palette.Resolve("Zed").Should().BeNull();
@@ -31,7 +31,7 @@ public sealed class SpeakerPreviewTests
         var editor = CreateEditor(new FakeGamebookStore());
         editor.Prose = Prose;
 
-        var preview = editor.CreatePreview(new CharacterPalette([Character("ann", 1, 2, 3)]));
+        var preview = editor.CreatePreview(new CharacterPalette([Character("ann", NameColor.FromRgb(1, 2, 3))]));
 
         preview.Lines.Should().HaveCount(2);
         preview.Lines[0].Should().Equal(
@@ -44,7 +44,7 @@ public sealed class SpeakerPreviewTests
     public async Task CreatePreviewAsync_loads_the_current_characters()
     {
         var store = new FakeGamebookStore();
-        store.Characters.Add(Character("Zed", 9, 8, 7));
+        store.Characters.Add(Character("Zed", NameColor.FromRgb(9, 8, 7)));
         var editor = CreateEditor(store);
         editor.Prose = Prose;
 
@@ -75,8 +75,8 @@ public sealed class SpeakerPreviewTests
     private static EntryEditorViewModel CreateEditor(FakeGamebookStore store) =>
         new(new EditorAuthoringService(store, new FakeStartEntryStore()), store);
 
-    private static Character Character(string name, byte r, byte g, byte b) =>
+    private static Character Character(string name, NameColor color) =>
         new(
             CharacterName.Create(name).Match(static value => value, static _ => throw new InvalidOperationException()),
-            NameColor.FromRgb(r, g, b));
+            color);
 }

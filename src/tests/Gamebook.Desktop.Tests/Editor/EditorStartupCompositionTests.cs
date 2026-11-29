@@ -92,9 +92,7 @@ public sealed class EditorStartupCompositionTests
             },
             resolveMainWindow: static _ => "unused");
 
-        startup.ServiceProvider.Should().BeNull();
-        startup.ServiceProviderHost.Should().BeNull();
-        startup.FailureMessage.Should().Be("migration failed");
+        startup.Should().BeOfType<EditorStartupResult<string>.Failed>().Which.Message.Should().Be("migration failed");
         disposable!.IsDisposed.Should().BeTrue();
     }
 
@@ -115,9 +113,7 @@ public sealed class EditorStartupCompositionTests
             },
             resolveMainWindow: static _ => "unused");
 
-        startup.ServiceProvider.Should().BeNull();
-        startup.ServiceProviderHost.Should().BeNull();
-        startup.FailureMessage.Should().Be("migration failed");
+        startup.Should().BeOfType<EditorStartupResult<string>.Failed>().Which.Message.Should().Be("migration failed");
         disposable!.IsAsyncDisposed.Should().BeTrue();
     }
 

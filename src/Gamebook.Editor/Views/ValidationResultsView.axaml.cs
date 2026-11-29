@@ -15,15 +15,15 @@ public partial class ValidationResultsView : Window
 
     internal EntryId? OpenedEntryId { get; private set; }
 
-    internal Task<EntryId?> ShowDialogAsync(Window owner, CancellationToken ct)
+    internal Task<EntryId?> ShowDialogAsync(Window owner, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(owner);
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
 
         return ModalDialogOperation.AwaitResultAsync(
             ShowDialog<EntryId?>(owner),
             () => Dispatcher.UIThread.Post(Close),
-            ct);
+            cancellationToken);
     }
 
     internal void OpenResult(ValidationResultViewModel? result)

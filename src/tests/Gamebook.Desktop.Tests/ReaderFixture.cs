@@ -30,7 +30,7 @@ internal sealed class ReaderFixture : GamebookFixture, IDisposable
         fixture.Inject<IBusyStateCapabilityFactory>(new BusyStateCapabilityFactory(NullLoggerFactory.Instance));
         fixture.Inject<IWindowOperationLifetime>(Lifetime);
         fixture.Inject<IErrorDialogService>(new FakeErrorDialogService(Errors));
-        fixture.Inject<IRestartConfirmationService>(new FakeRestartConfirmationService(false, RestartEvents));
+        fixture.Inject<IRestartConfirmationService>(new FakeRestartConfirmationService(ConfirmationResult.Cancelled, RestartEvents));
         fixture.Inject<IWindowFactory>(new WindowFactory());
         fixture.Inject<IDialogHost>(new DialogHost());
         fixture.Inject<Func<CancellationToken, Task<ConfirmationResult>>>(_ => Task.FromResult(ConfirmationResult.Cancelled));

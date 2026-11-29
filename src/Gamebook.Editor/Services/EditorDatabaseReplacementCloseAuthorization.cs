@@ -1,22 +1,20 @@
-using Avalonia.Controls;
-
 namespace Gamebook.Editor.Services;
 
 internal sealed class EditorDatabaseReplacementCloseAuthorization(
     EditorNavigationService navigationService,
-    Func<CancellationToken, Task<bool>> saveAsync)
+    EditorDraftContext context)
 {
     private readonly EditorNavigationService navigationService =
         navigationService ?? throw new ArgumentNullException(nameof(navigationService));
 
-    private readonly Func<CancellationToken, Task<bool>> saveAsync =
-        saveAsync ?? throw new ArgumentNullException(nameof(saveAsync));
+    private readonly EditorDraftContext context =
+        context ?? throw new ArgumentNullException(nameof(context));
 
     public bool IsAuthorized { get; private set; }
 
-    public async Task<bool> AuthorizeAsync(Window? owner, CancellationToken ct)
+    public async Task<bool> AuthorizeAsync(CancellationToken cancellationToken = default)
     {
-        IsAuthorized = await navigationService.CanCloseAsync(saveAsync, owner, ct);
+        IsAuthorized = await navigationService.CanCloseAsync(context, cancellationToken);
         return IsAuthorized;
     }
 

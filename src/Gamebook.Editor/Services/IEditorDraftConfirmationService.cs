@@ -7,15 +7,15 @@ public interface IEditorDraftConfirmationService
     Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(
         Window? owner,
         string entryDescription,
-        CancellationToken ct) => ConfirmUnsavedChangesAsync(owner, ct);
+        CancellationToken cancellationToken = default) => ConfirmUnsavedChangesAsync(owner, cancellationToken);
 
-    Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken ct);
+    Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken cancellationToken = default);
 
     async Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(
         Window? owner,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
-        var discard = await ConfirmDiscardDraftAsync(owner, ct);
+        var discard = await ConfirmDiscardDraftAsync(owner, cancellationToken);
         return discard ? UnsavedChangesDecision.Discard : UnsavedChangesDecision.Cancel;
     }
 }

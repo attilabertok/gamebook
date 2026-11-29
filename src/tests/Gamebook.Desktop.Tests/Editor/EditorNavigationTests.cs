@@ -29,8 +29,8 @@ public sealed class EditorNavigationTests
     [Fact]
     public async Task Tree_selection_saves_a_dirty_draft_before_loading_the_target()
     {
-        var first = CreateEntry("2A", "Original.");
-        var second = CreateEntry("2B", "Second.");
+        var first = EditorTestSupport.CreateEntry("2A", "Original.");
+        var second = EditorTestSupport.CreateEntry("2B", "Second.");
         var store = new FakeGamebookStore(first, second);
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -41,9 +41,7 @@ public sealed class EditorNavigationTests
 
         var navigated = await navigation.NavigateToAsync(
             second.Id,
-            LoadWith(viewModel),
-            viewModel.SaveAsync,
-            owner: null,
+            new EditorNavigationContext(LoadWith(viewModel), viewModel.SaveAsync, null),
             TestContext.Current.CancellationToken);
 
         navigated.Should().BeTrue();
@@ -56,8 +54,8 @@ public sealed class EditorNavigationTests
     [Fact]
     public async Task Tree_selection_keeps_the_dirty_draft_when_its_save_fails()
     {
-        var first = CreateEntry("2A", "Original.");
-        var second = CreateEntry("2B", "Second.");
+        var first = EditorTestSupport.CreateEntry("2A", "Original.");
+        var second = EditorTestSupport.CreateEntry("2B", "Second.");
         var store = new FakeGamebookStore(first, second)
         {
             SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked")),
@@ -72,9 +70,7 @@ public sealed class EditorNavigationTests
 
         var navigated = await navigation.NavigateToAsync(
             second.Id,
-            LoadWith(viewModel),
-            viewModel.SaveAsync,
-            owner: null,
+            new EditorNavigationContext(LoadWith(viewModel), viewModel.SaveAsync, null),
             TestContext.Current.CancellationToken);
 
         navigated.Should().BeFalse();
@@ -86,8 +82,8 @@ public sealed class EditorNavigationTests
     [Fact]
     public async Task Tree_selection_discards_the_dirty_draft_before_loading_the_target()
     {
-        var first = CreateEntry("2A", "Original.");
-        var second = CreateEntry("2B", "Second.");
+        var first = EditorTestSupport.CreateEntry("2A", "Original.");
+        var second = EditorTestSupport.CreateEntry("2B", "Second.");
         var store = new FakeGamebookStore(first, second);
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -99,9 +95,7 @@ public sealed class EditorNavigationTests
 
         var navigated = await navigation.NavigateToAsync(
             second.Id,
-            LoadWith(viewModel),
-            viewModel.SaveAsync,
-            owner: null,
+            new EditorNavigationContext(LoadWith(viewModel), viewModel.SaveAsync, null),
             TestContext.Current.CancellationToken);
 
         navigated.Should().BeTrue();
@@ -114,8 +108,8 @@ public sealed class EditorNavigationTests
     [Fact]
     public async Task Tree_selection_rejects_late_edits_until_a_delayed_load_completes()
     {
-        var first = CreateEntry("2A", "Original.");
-        var second = CreateEntry("2B", "Second.");
+        var first = EditorTestSupport.CreateEntry("2A", "Original.");
+        var second = EditorTestSupport.CreateEntry("2B", "Second.");
         var store = new FakeGamebookStore(first, second);
         store.DelayLoad(second.Id);
         var editor = CreateEditor(store);
@@ -128,9 +122,7 @@ public sealed class EditorNavigationTests
 
         var navigationTask = navigation.NavigateToAsync(
             second.Id,
-            LoadWith(viewModel),
-            viewModel.SaveAsync,
-            owner: null,
+            new EditorNavigationContext(LoadWith(viewModel), viewModel.SaveAsync, null),
             TestContext.Current.CancellationToken);
         await store.WaitForDelayedLoadToStartAsync(TestContext.Current.CancellationToken);
 
@@ -149,8 +141,8 @@ public sealed class EditorNavigationTests
     [Fact]
     public async Task Tree_selection_cancels_without_replacing_the_dirty_draft()
     {
-        var first = CreateEntry("2A", "Original.");
-        var second = CreateEntry("2B", "Second.");
+        var first = EditorTestSupport.CreateEntry("2A", "Original.");
+        var second = EditorTestSupport.CreateEntry("2B", "Second.");
         var store = new FakeGamebookStore(first, second);
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -162,9 +154,7 @@ public sealed class EditorNavigationTests
 
         var navigated = await navigation.NavigateToAsync(
             second.Id,
-            LoadWith(viewModel),
-            viewModel.SaveAsync,
-            owner: null,
+            new EditorNavigationContext(LoadWith(viewModel), viewModel.SaveAsync, null),
             TestContext.Current.CancellationToken);
 
         navigated.Should().BeFalse();
@@ -177,7 +167,7 @@ public sealed class EditorNavigationTests
     [Fact]
     public async Task New_entry_discards_the_dirty_draft_only_after_confirmation()
     {
-        var first = CreateEntry("2A", "Original.");
+        var first = EditorTestSupport.CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first);
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -193,8 +183,7 @@ public sealed class EditorNavigationTests
                 viewModel.NewEntry();
                 return Task.FromResult(true);
             },
-            viewModel.SaveAsync,
-            owner: null,
+            new EditorDraftContext(viewModel.SaveAsync, null),
             TestContext.Current.CancellationToken);
 
         created.Should().BeTrue();
@@ -206,7 +195,7 @@ public sealed class EditorNavigationTests
     [Fact]
     public async Task New_entry_saves_the_dirty_draft_before_creating_a_new_entry()
     {
-        var first = CreateEntry("2A", "Original.");
+        var first = EditorTestSupport.CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first);
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -222,8 +211,7 @@ public sealed class EditorNavigationTests
                 viewModel.NewEntry();
                 return Task.FromResult(true);
             },
-            viewModel.SaveAsync,
-            owner: null,
+            new EditorDraftContext(viewModel.SaveAsync, null),
             TestContext.Current.CancellationToken);
 
         created.Should().BeTrue();
@@ -235,7 +223,7 @@ public sealed class EditorNavigationTests
     [Fact]
     public async Task New_entry_keeps_the_dirty_draft_when_its_save_fails()
     {
-        var first = CreateEntry("2A", "Original.");
+        var first = EditorTestSupport.CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first)
         {
             SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked")),
@@ -254,8 +242,7 @@ public sealed class EditorNavigationTests
                 viewModel.NewEntry();
                 return Task.FromResult(true);
             },
-            viewModel.SaveAsync,
-            owner: null,
+            new EditorDraftContext(viewModel.SaveAsync, null),
             TestContext.Current.CancellationToken);
 
         created.Should().BeFalse();
@@ -267,7 +254,7 @@ public sealed class EditorNavigationTests
     [Fact]
     public async Task New_entry_cancels_without_replacing_the_dirty_draft()
     {
-        var first = CreateEntry("2A", "Original.");
+        var first = EditorTestSupport.CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first);
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -285,8 +272,7 @@ public sealed class EditorNavigationTests
                 viewModel.NewEntry();
                 return Task.FromResult(true);
             },
-            viewModel.SaveAsync,
-            owner: null,
+            new EditorDraftContext(viewModel.SaveAsync, null),
             TestContext.Current.CancellationToken);
 
         navigated.Should().BeFalse();
@@ -300,7 +286,7 @@ public sealed class EditorNavigationTests
     [Fact]
     public async Task Reload_saves_the_dirty_draft_before_reloading()
     {
-        var first = CreateEntry("2A", "Original.");
+        var first = EditorTestSupport.CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first);
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -317,8 +303,7 @@ public sealed class EditorNavigationTests
                 reloadCalls++;
                 return Task.FromResult(true);
             },
-            viewModel.SaveAsync,
-            owner: null,
+            new EditorDraftContext(viewModel.SaveAsync, null),
             TestContext.Current.CancellationToken);
 
         reloaded.Should().BeTrue();
@@ -330,7 +315,7 @@ public sealed class EditorNavigationTests
     [Fact]
     public async Task Reload_keeps_the_dirty_draft_when_its_save_fails()
     {
-        var first = CreateEntry("2A", "Original.");
+        var first = EditorTestSupport.CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first)
         {
             SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked")),
@@ -350,8 +335,7 @@ public sealed class EditorNavigationTests
                 reloadCalls++;
                 return Task.FromResult(true);
             },
-            viewModel.SaveAsync,
-            owner: null,
+            new EditorDraftContext(viewModel.SaveAsync, null),
             TestContext.Current.CancellationToken);
 
         reloaded.Should().BeFalse();
@@ -363,7 +347,7 @@ public sealed class EditorNavigationTests
     [Fact]
     public async Task Reload_discard_resets_an_unselected_new_entry_draft()
     {
-        var store = new FakeGamebookStore(CreateEntry("2A", "Original."));
+        var store = new FakeGamebookStore(EditorTestSupport.CreateEntry("2A", "Original."));
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(
@@ -378,8 +362,7 @@ public sealed class EditorNavigationTests
                 await viewModel.RefreshAsync(ct);
                 return true;
             },
-            viewModel.SaveAsync,
-            owner: null,
+            new EditorDraftContext(viewModel.SaveAsync, null),
             TestContext.Current.CancellationToken);
 
         reloaded.Should().BeTrue();
@@ -392,7 +375,7 @@ public sealed class EditorNavigationTests
     [Fact]
     public async Task Reload_cancels_without_replacing_the_dirty_draft()
     {
-        var first = CreateEntry("2A", "Original.");
+        var first = EditorTestSupport.CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first);
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -409,8 +392,7 @@ public sealed class EditorNavigationTests
                 reloaded = true;
                 return Task.FromResult(true);
             },
-            viewModel.SaveAsync,
-            owner: null,
+            new EditorDraftContext(viewModel.SaveAsync, null),
             TestContext.Current.CancellationToken);
 
         reload.Should().BeFalse();
@@ -422,7 +404,7 @@ public sealed class EditorNavigationTests
     [Fact]
     public async Task Close_saves_the_dirty_draft_before_closing()
     {
-        var first = CreateEntry("2A", "Original.");
+        var first = EditorTestSupport.CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first);
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -433,8 +415,7 @@ public sealed class EditorNavigationTests
         editor.Prose = "Updated.";
 
         var canClose = await navigation.CanCloseAsync(
-            viewModel.SaveAsync,
-            owner: null,
+            new EditorDraftContext(viewModel.SaveAsync, null),
             TestContext.Current.CancellationToken);
 
         canClose.Should().BeTrue();
@@ -445,7 +426,7 @@ public sealed class EditorNavigationTests
     [Fact]
     public async Task Close_keeps_the_dirty_draft_when_its_save_fails()
     {
-        var first = CreateEntry("2A", "Original.");
+        var first = EditorTestSupport.CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first)
         {
             SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked")),
@@ -459,8 +440,7 @@ public sealed class EditorNavigationTests
         editor.Prose = "Updated.";
 
         var canClose = await navigation.CanCloseAsync(
-            viewModel.SaveAsync,
-            owner: null,
+            new EditorDraftContext(viewModel.SaveAsync, null),
             TestContext.Current.CancellationToken);
 
         canClose.Should().BeFalse();
@@ -479,8 +459,7 @@ public sealed class EditorNavigationTests
         editor.Prose = "Unsaved.";
 
         var canClose = await navigation.CanCloseAsync(
-            _ => Task.FromResult(true),
-            owner: null,
+            new EditorDraftContext(_ => Task.FromResult(true), null),
             TestContext.Current.CancellationToken);
 
         canClose.Should().BeTrue();
@@ -499,8 +478,7 @@ public sealed class EditorNavigationTests
         editor.Prose = "Unsaved.";
 
         var canClose = await navigation.CanCloseAsync(
-            _ => Task.FromResult(true),
-            owner: null,
+            new EditorDraftContext(_ => Task.FromResult(true), null),
             TestContext.Current.CancellationToken);
 
         canClose.Should().BeFalse();
@@ -511,27 +489,25 @@ public sealed class EditorNavigationTests
     [Fact]
     public async Task NavigateToAsync_does_not_record_a_selection_superseded_by_a_newer_selection()
     {
-        var first = CreateEntry("2A", "First.");
-        var second = CreateEntry("2B", "Second.");
+        var first = EditorTestSupport.CreateEntry("2A", "First.");
+        var second = EditorTestSupport.CreateEntry("2B", "Second.");
         var store = new FakeGamebookStore(first, second);
         store.DelayLoad(first.Id);
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(editor, new FakeDraftConfirmationService());
 
+        var context = new EditorNavigationContext(LoadWith(viewModel), viewModel.SaveAsync, null);
+
         var firstNavigation = navigation.NavigateToAsync(
             first.Id,
-            LoadWith(viewModel),
-            viewModel.SaveAsync,
-            null,
+            context,
             TestContext.Current.CancellationToken);
         await store.WaitForDelayedLoadToStartAsync(TestContext.Current.CancellationToken);
 
         (await navigation.NavigateToAsync(
             second.Id,
-            LoadWith(viewModel),
-            viewModel.SaveAsync,
-            null,
+            context,
             TestContext.Current.CancellationToken)).Should().BeTrue();
 
         store.ReleaseDelayedLoad();
@@ -544,30 +520,32 @@ public sealed class EditorNavigationTests
     [Fact]
     public async Task Back_and_Forward_track_editor_entries_and_clear_forward_after_branching()
     {
-        var first = CreateEntry("2A", "First.");
-        var second = CreateEntry("2B", "Second.");
-        var third = CreateEntry("2C", "Third.");
-        var branch = CreateEntry("2D", "Branch.");
+        var first = EditorTestSupport.CreateEntry("2A", "First.");
+        var second = EditorTestSupport.CreateEntry("2B", "Second.");
+        var third = EditorTestSupport.CreateEntry("2C", "Third.");
+        var branch = EditorTestSupport.CreateEntry("2D", "Branch.");
         var store = new FakeGamebookStore(first, second, third, branch);
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         var navigation = new EditorNavigationService(editor, new FakeDraftConfirmationService());
 
-        (await navigation.NavigateToAsync(first.Id, LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken)).Should().BeTrue();
-        (await navigation.NavigateToAsync(second.Id, LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken)).Should().BeTrue();
-        (await navigation.NavigateToAsync(third.Id, LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken)).Should().BeTrue();
+        var context = new EditorNavigationContext(LoadWith(viewModel), viewModel.SaveAsync, null);
+
+        (await navigation.NavigateToAsync(first.Id, context, TestContext.Current.CancellationToken)).Should().BeTrue();
+        (await navigation.NavigateToAsync(second.Id, context, TestContext.Current.CancellationToken)).Should().BeTrue();
+        (await navigation.NavigateToAsync(third.Id, context, TestContext.Current.CancellationToken)).Should().BeTrue();
         navigation.CanGoBack.Should().BeTrue();
         navigation.CanGoForward.Should().BeFalse();
 
-        (await navigation.GoBackAsync(LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken)).Should().BeTrue();
+        (await navigation.GoBackAsync(context, TestContext.Current.CancellationToken)).Should().BeTrue();
         viewModel.SelectedEntryId.Should().Be(second.Id);
         navigation.CanGoForward.Should().BeTrue();
 
-        (await navigation.GoForwardAsync(LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken)).Should().BeTrue();
+        (await navigation.GoForwardAsync(context, TestContext.Current.CancellationToken)).Should().BeTrue();
         viewModel.SelectedEntryId.Should().Be(third.Id);
 
-        (await navigation.GoBackAsync(LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken)).Should().BeTrue();
-        (await navigation.NavigateToAsync(branch.Id, LoadWith(viewModel), viewModel.SaveAsync, null, TestContext.Current.CancellationToken)).Should().BeTrue();
+        (await navigation.GoBackAsync(context, TestContext.Current.CancellationToken)).Should().BeTrue();
+        (await navigation.NavigateToAsync(branch.Id, context, TestContext.Current.CancellationToken)).Should().BeTrue();
 
         viewModel.SelectedEntryId.Should().Be(branch.Id);
         navigation.CanGoForward.Should().BeFalse();
@@ -579,12 +557,6 @@ public sealed class EditorNavigationTests
     private static EntryEditorViewModel CreateEditor(FakeGamebookStore store) =>
         new(new EditorAuthoringService(store, new FakeStartEntryStore()), store);
 
-    private static Entry CreateEntry(string code, string prose) =>
-        new(
-            new EntryId(new ActId("Act A"), new ChapterId("Chapter 1"), new SceneId("Scene East"), new EntryCode(code)),
-            [new Paragraph(prose)],
-            []);
-
     private sealed class FakeDraftConfirmationService(params UnsavedChangesDecision[] decisions)
         : IEditorDraftConfirmationService
     {
@@ -592,12 +564,12 @@ public sealed class EditorNavigationTests
 
         public int Calls { get; private set; }
 
-        public Task<bool> ConfirmDiscardDraftAsync(Avalonia.Controls.Window? owner, CancellationToken ct) =>
+        public Task<bool> ConfirmDiscardDraftAsync(Avalonia.Controls.Window? owner, CancellationToken cancellationToken = default) =>
             Task.FromResult(false);
 
         public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(
             Avalonia.Controls.Window? owner,
-            CancellationToken ct)
+            CancellationToken cancellationToken = default)
         {
             Calls++;
             return Task.FromResult(decisions.Dequeue());

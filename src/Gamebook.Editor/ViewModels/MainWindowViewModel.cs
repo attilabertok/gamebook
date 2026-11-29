@@ -61,13 +61,13 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
 
     public bool CanSave => EntryEditor.IsDirty && EntryEditor.IsEditingEnabled && !IsSaving;
 
-    public DraftState CurrentDraftState => EntryEditor.IsDirty ? DraftState.Unsaved : DraftState.Clean;
+    public DraftState CurrentDraftState => EntryEditor.CurrentDraftState;
 
     public string SaveStatusText => saveFeedback.Display(CurrentDraftState);
 
     public EntryCreationContext SelectedCreationContext => explicitCreationContext.Match(
         selected => selected,
-        () => EntryCreationContext.FromDraft(EntryEditor.Act, EntryEditor.Chapter, EntryEditor.Scene));
+        () => EntryEditor.DraftLocation);
 
     public string CreationDestination => string.IsNullOrWhiteSpace(SelectedCreationContext.DisplayText)
         ? "Select a location or create your first chapter"
@@ -131,10 +131,10 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
         NotifyCreationDestination();
     }
 
-    public async Task RefreshAsync(CancellationToken ct)
+    public async Task RefreshAsync(CancellationToken cancellationToken = default)
     {
         var refreshGeneration = Interlocked.Increment(ref this.refreshGeneration);
-        var result = await gamebookStore.LoadEntries(ct);
+        var result = await gamebookStore.LoadEntries(cancellationToken);
         var entries = result.Match(
             onSuccess: static value => value,
             onFailure: error => throw DescribeExpectedFailure(new InvalidOperationException(FormatError(error)), error));
@@ -165,7 +165,7 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
         {
             if (entries.Any(entry => entry.Id == selectedId))
             {
-                await EntryEditor.LoadAsync(selectedId, ct);
+                await EntryEditor.LoadAsync(selectedId, cancellationToken);
             }
             else
             {
@@ -180,10 +180,10 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
         }
     }
 
-    public async Task RefreshTreeAsync(CancellationToken ct)
+    public async Task RefreshTreeAsync(CancellationToken cancellationToken = default)
     {
         var refreshGeneration = Interlocked.Increment(ref this.refreshGeneration);
-        var result = await gamebookStore.LoadEntries(ct);
+        var result = await gamebookStore.LoadEntries(cancellationToken);
         var entries = result.Match(
             onSuccess: static value => value,
             onFailure: error => throw DescribeExpectedFailure(new InvalidOperationException(FormatError(error)), error));
@@ -195,13 +195,13 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
         }
     }
 
-    public async Task<bool> SelectEntryAsync(EntryId id, CancellationToken ct)
+    public async Task<bool> SelectEntryAsync(EntryId id, CancellationToken cancellationToken = default)
     {
         var selectionVersion = Interlocked.Increment(ref this.selectionVersion);
 
         try
         {
-            await EntryEditor.LoadAsync(id, ct);
+            await EntryEditor.LoadAsync(id, cancellationToken);
 
             if (selectionVersion != Volatile.Read(ref this.selectionVersion))
             {
@@ -232,13 +232,13 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
         FollowDraftCreationLocation();
     }
 
-    public async Task<bool> SaveAsync(CancellationToken ct)
+    public async Task<bool> SaveAsync(CancellationToken cancellationToken = default)
     {
         var selectionVersion = Volatile.Read(ref this.selectionVersion);
         SetSaveFeedback(SaveFeedback.Saving);
         try
         {
-            if (!await EntryEditor.SaveAsync(ct))
+            if (!await EntryEditor.SaveAsync(cancellationToken))
             {
                 return false;
             }
@@ -251,7 +251,7 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
                 SetSaveFeedback(SaveFeedback.Saved);
             }
 
-            await RefreshAsync(ct);
+            await RefreshAsync(cancellationToken);
             return true;
         }
         finally
@@ -263,20 +263,20 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
         }
     }
 
-    public async Task<Result<PlaytestViewModel, EditorError>> CreatePlaytestAsync(CancellationToken ct)
+    public async Task<Result<PlaytestViewModel, EditorError>> CreatePlaytestAsync(CancellationToken cancellationToken = default)
     {
-        var entries = await gamebookStore.LoadEntries(ct);
-        var characters = await authoringService.LoadCharactersAsync(ct);
+        var entries = await gamebookStore.LoadEntries(cancellationToken);
+        var characters = await authoringService.LoadCharactersAsync(cancellationToken);
         return entries.Bind(saved => characters.Map(cast => new PlaytestViewModel(saved, new Gamebook.UI.CharacterPalette(cast))));
     }
 
     public async Task<ValidationResultsViewModel?> ValidateGamebookAsync(
         Func<TargetPickerViewModel, CancellationToken, Task<EntryId?>> requestStartEntryAsync,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(requestStartEntryAsync);
 
-        var initialResult = await authoringService.ValidateGamebookAsync(Option<EntryId>.None(), ct);
+        var initialResult = await authoringService.ValidateGamebookAsync(Option<EntryId>.None(), cancellationToken);
         var startSelectionRequired = initialResult.Match(
             onSuccess: static _ => false,
             onFailure: static error => error is StartEntrySelectionRequired);
@@ -288,8 +288,8 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
                 onFailure: error => throw DescribeExpectedFailure(new InvalidOperationException(FormatError(error)), error));
         }
 
-        var picker = await CreateValidationStartPickerAsync(ct);
-        var selectedStartEntryId = await requestStartEntryAsync(picker, ct);
+        var picker = await CreateValidationStartPickerAsync(cancellationToken);
+        var selectedStartEntryId = await requestStartEntryAsync(picker, cancellationToken);
         if (selectedStartEntryId is not { } startEntryId)
         {
             return null;
@@ -297,7 +297,7 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
 
         var validationResult = await authoringService.ValidateGamebookAsync(
             Option<EntryId>.Some(startEntryId),
-            ct);
+            cancellationToken);
         return validationResult.Match(
             onSuccess: SaveValidationReport,
             onFailure: error => throw DescribeExpectedFailure(new InvalidOperationException(FormatError(error)), error));
@@ -308,9 +308,9 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
             ? failure.Message
             : error.ToString() ?? "Unknown editor error.";
 
-    private async Task<TargetPickerViewModel> CreateValidationStartPickerAsync(CancellationToken ct)
+    private async Task<TargetPickerViewModel> CreateValidationStartPickerAsync(CancellationToken cancellationToken = default)
     {
-        var result = await gamebookStore.GetEntryIds(ct);
+        var result = await gamebookStore.GetEntryIds(cancellationToken);
         return result.Match(
             onSuccess: static entryIds => new TargetPickerViewModel(
                 entryIds,

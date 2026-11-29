@@ -10,12 +10,12 @@ public partial class ConfirmationDialog : Gamebook.UI.Dialogs.ConfirmationDialog
         InitializeComponent();
     }
 
-    public ConfirmationDialog(string title, string message, string confirmationText, ConfirmationDefaultAction defaultAction = ConfirmationDefaultAction.Cancel)
+    public ConfirmationDialog(ConfirmationRequest request)
         : this()
     {
-        Configure(new ConfirmationRequest(title, message, confirmationText, "Cancel", defaultAction));
+        Configure(request);
     }
 
-    internal async Task<bool> ShowDialogAsync(Window owner, CancellationToken ct) =>
-        await new DialogHost().ShowConfirmationAsync(this, owner, ct) == ConfirmationResult.Confirmed;
+    internal async Task<bool> ShowDialogAsync(Window owner, CancellationToken cancellationToken = default) =>
+        await new DialogHost().ShowConfirmationAsync(this, owner, cancellationToken) == ConfirmationResult.Confirmed;
 }

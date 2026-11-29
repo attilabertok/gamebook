@@ -41,17 +41,16 @@ public partial class MainWindow : Window
         IRestartConfirmationService restartConfirmationService,
         UiOperationGuard uiOperationGuard,
         IWindowOperationLifetime windowOperationLifetime,
-        GamebookDatabaseUpgradeService databaseUpgradeService,
+        ReaderBookSelectionFactory bookSelectionFactory,
         ILoggerFactory loggerFactory,
         IWindowFactory? windowFactory = null,
         IDialogHost? dialogHost = null,
-        ReaderSessionContext? session = null,
-        RecentBookHistory? recentBooks = null)
+        ReaderSessionContext? session = null)
     {
         this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         this.restartConfirmationService = restartConfirmationService ?? throw new ArgumentNullException(nameof(restartConfirmationService));
         this.windowOperationLifetime = windowOperationLifetime ?? throw new ArgumentNullException(nameof(windowOperationLifetime));
-        ArgumentNullException.ThrowIfNull(databaseUpgradeService);
+        ArgumentNullException.ThrowIfNull(bookSelectionFactory);
         this.loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
         this.windowFactory = windowFactory ?? new WindowFactory();
         this.dialogHost = dialogHost ?? new DialogHost();
@@ -59,17 +58,14 @@ public partial class MainWindow : Window
         this.viewModel.SetOperationCancellationToken(this.windowOperationLifetime.OperationCancellationToken);
         desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
         desktopLifetime?.Exit += OnDesktopExit;
-        var bookSelection = new ReaderDatabaseSelectionWorkflow(
-            new AvaloniaDatabaseFilePicker(StorageProvider),
-            databaseUpgradeService,
-            recentBooks);
+        var bookSelection = bookSelectionFactory.Create(StorageProvider, Session);
         actions = new ReaderActions(
             viewModel,
             uiOperationGuard,
             windowOperationLifetime,
             ConfirmRestartAsync,
             new ReaderBookActions(
-                (recentPath, ct) => ReaderBookActions.SelectAsync(bookSelection, recentPath, Session.DatabasePath, ct),
+                bookSelection.SelectAsync,
                 ReplaceBookAsync,
                 windowOperationLifetime),
             CreateReaderActionsLogger());
@@ -93,7 +89,7 @@ public partial class MainWindow : Window
             dependencies.RestartConfirmationService,
             dependencies.UiOperationGuard,
             dependencies.WindowOperationLifetime,
-            dependencies.DatabaseUpgradeService,
+            dependencies.BookSelectionFactory,
             CreateDesignTimeLoggerFactory())
     {
     }
@@ -104,27 +100,10 @@ public partial class MainWindow : Window
 
     public ReaderSessionContext Session { get; }
 
-    internal static async Task RestartFromHomeAsync(
-        IRestartConfirmationService restartConfirmationService,
-        Func<CancellationToken, Task> restartAsync,
-        Window? owner,
-        string message,
-        CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(restartConfirmationService);
-        ArgumentNullException.ThrowIfNull(restartAsync);
-        ArgumentNullException.ThrowIfNull(message);
-
-        if (await restartConfirmationService.ConfirmRestartAsync(owner, message, ct))
-        {
-            await restartAsync(ct);
-        }
-    }
-
     internal void SetDatabaseSwitcher(Func<string, CancellationToken, Task> switchDatabaseAsync) =>
         this.switchDatabaseAsync = switchDatabaseAsync ?? throw new ArgumentNullException(nameof(switchDatabaseAsync));
 
-    internal Task PrepareForDatabaseReplacementAsync(CancellationToken ct) => viewModel.InitializeConfiguredStartAsync(ct);
+    internal Task PrepareForDatabaseReplacementAsync(CancellationToken cancellationToken = default) => viewModel.InitializeConfiguredStartAsync(cancellationToken);
 
     protected override void OnClosed(EventArgs e)
     {
@@ -147,19 +126,18 @@ public partial class MainWindow : Window
     private static DesignTimeDependencies CreateDesignTimeDependencies()
     {
         var windowOperationLifetime = new WindowOperationLifetime();
+        var entries = new DesignTimeEntrySource();
         return new DesignTimeDependencies(
             new MainWindowViewModel(
-                new ReaderController(new DesignTimeEntrySource()),
-                new DesignTimeEntrySource(),
+                new ReaderController(entries),
+                new ReaderStartupWorkflow(entries, new DesignTimeStartEntryStore(), CreateDesignTimeLoggerFactory()),
                 new DesignTimeCharacterSource(),
-                new DesignTimeStartEntryStore(),
-                CreateDesignTimeLoggerFactory(),
                 new BusyStateCapabilityFactory(CreateDesignTimeLoggerFactory()),
                 windowOperationLifetime),
             new RestartConfirmationService(),
             new UiOperationGuard(new ErrorDialogService()),
             windowOperationLifetime,
-            new GamebookDatabaseUpgradeService());
+            new ReaderBookSelectionFactory(new GamebookDatabaseUpgradeService()));
     }
 
     private async void OnOpened(object? sender, EventArgs e)
@@ -178,13 +156,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task<Option<EntryId>> ChooseStartingEntryAsync(CancellationToken ct)
+    private async Task<Option<EntryId>> ChooseStartingEntryAsync(CancellationToken cancellationToken = default)
     {
-        var picker = await viewModel.CreateEntryPickerAsync(ct);
-        ct.ThrowIfCancellationRequested();
+        var picker = await viewModel.CreateEntryPickerAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         var dialog = windowFactory.Create<EntryPickerDialog>();
         dialog.DataContext = picker;
-        var selection = await dialogHost.ShowAsync<EntryId?>(dialog, this, ct);
+        var selection = await dialogHost.ShowAsync<EntryId?>(dialog, this, cancellationToken);
         return selection is { } entry ? Option<EntryId>.Some(entry) : Option<EntryId>.None();
     }
 
@@ -199,13 +177,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task<ConfirmationResult> ConfirmRestartAsync(CancellationToken ct) =>
-        await restartConfirmationService.ConfirmRestartAsync(this, RestartPrompt, ct)
+    private async Task<ConfirmationResult> ConfirmRestartAsync(CancellationToken cancellationToken = default) =>
+        await restartConfirmationService.ConfirmRestartAsync(this, RestartPrompt, cancellationToken)
             ? ConfirmationResult.Confirmed
             : ConfirmationResult.Cancelled;
 
-    private Task ReplaceBookAsync(string path, CancellationToken ct) =>
-        (switchDatabaseAsync ?? throw new InvalidOperationException("Database switching is not available."))(path, ct);
+    private Task ReplaceBookAsync(string path, CancellationToken cancellationToken = default) =>
+        (switchDatabaseAsync ?? throw new InvalidOperationException("Database switching is not available."))(path, cancellationToken);
 
     private void OnReaderKeyDown(object? sender, KeyEventArgs args)
     {
@@ -260,5 +238,5 @@ public partial class MainWindow : Window
         IRestartConfirmationService RestartConfirmationService,
         UiOperationGuard UiOperationGuard,
         IWindowOperationLifetime WindowOperationLifetime,
-        GamebookDatabaseUpgradeService DatabaseUpgradeService);
+        ReaderBookSelectionFactory BookSelectionFactory);
 }

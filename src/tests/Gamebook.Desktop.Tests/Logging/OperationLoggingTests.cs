@@ -9,6 +9,29 @@ namespace Gamebook.Desktop.Tests.Logging;
 public sealed class OperationLoggingTests
 {
     [Fact]
+    public async Task Both_window_guards_record_the_calling_member_and_forward_its_token()
+    {
+        var logger = new RecordingLogger<UiOperationRunner>();
+        var reader = new UiOperationGuard(new FakeErrorDialogService([]), logger);
+        var editor = new Gamebook.Editor.UiOperationGuard(new Editor.CharactersViewModelTests.RecordingDialogService(), logger);
+        var token = TestContext.Current.CancellationToken;
+        var received = new List<CancellationToken>();
+
+        await reader.RunWithOutcomeAsync(Observe, cancellationToken: token);
+        await reader.RunAsync(Observe, cancellationToken: token);
+        await editor.RunAsync(Observe, cancellationToken: token);
+
+        received.Should().Equal(token, token, token);
+        logger.Events.Select(entry => entry.Properties["OperationName"]).Should().Equal(Enumerable.Repeat(nameof(Both_window_guards_record_the_calling_member_and_forward_its_token), received.Count));
+
+        Task Observe(CancellationToken supplied)
+        {
+            received.Add(supplied);
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
     public async Task Handled_failure_keeps_the_exception_and_structured_operation_context()
     {
         var fixture = new GamebookFixture();
@@ -18,7 +41,7 @@ public sealed class OperationLoggingTests
         var runner = fixture.Create<UiOperationRunner>();
         var failure = new InvalidOperationException(fixture.Data.Lorem.Sentence());
 
-        var outcome = await runner.RunAsync(_ => throw failure, null, TestContext.Current.CancellationToken);
+        var outcome = await runner.RunAsync(_ => throw failure, cancellationToken: TestContext.Current.CancellationToken);
 
         outcome.Should().Be(UiOperationOutcome.Failed);
         var entry = logger.Events.Should().ContainSingle(log => log.Level == LogLevel.Error).Which;
@@ -37,7 +60,7 @@ public sealed class OperationLoggingTests
         fixture.Inject<Func<string, CancellationToken, Task>>((_, _) => Task.CompletedTask);
         var runner = fixture.Create<UiOperationRunner>();
 
-        var outcome = await runner.RunAsync(_ => Task.CompletedTask, null, TestContext.Current.CancellationToken);
+        var outcome = await runner.RunAsync(_ => Task.CompletedTask, cancellationToken: TestContext.Current.CancellationToken);
 
         outcome.Should().Be(UiOperationOutcome.Completed);
         logger.Events.Should().ContainSingle(log => log.Level == LogLevel.Debug)
@@ -57,7 +80,7 @@ public sealed class OperationLoggingTests
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
-        var outcome = await runner.RunAsync(token => Task.FromCanceled(token), null, cancellation.Token);
+        var outcome = await runner.RunAsync(token => Task.FromCanceled(token), cancellationToken: cancellation.Token);
 
         outcome.Should().Be(UiOperationOutcome.Cancelled);
         logger.Events.Should().NotContain(log => log.Level >= LogLevel.Warning);
@@ -80,7 +103,7 @@ public sealed class OperationLoggingTests
         var kind = fixture.Create<string>();
 
         var described = OperationFailureLogging.MarkExpected(failure, kind);
-        var outcome = await runner.RunAsync(_ => throw described, null, TestContext.Current.CancellationToken);
+        var outcome = await runner.RunAsync(_ => throw described, cancellationToken: TestContext.Current.CancellationToken);
 
         described.Should().BeSameAs(failure);
         outcome.Should().Be(UiOperationOutcome.Failed);
@@ -98,7 +121,7 @@ public sealed class OperationLoggingTests
         fixture.Inject<Func<string, CancellationToken, Task>>((_, _) => Task.CompletedTask);
         var runner = fixture.Create<UiOperationRunner>();
 
-        await runner.RunAsync(_ => Task.CompletedTask, null, TestContext.Current.CancellationToken);
+        await runner.RunAsync(_ => Task.CompletedTask, cancellationToken: TestContext.Current.CancellationToken);
 
         logger.Events.Should().NotContain(entry => entry.Level == LogLevel.Information);
     }
@@ -120,8 +143,7 @@ public sealed class OperationLoggingTests
                 cancellation.Cancel();
                 throw exception;
             },
-            null,
-            cancellation.Token);
+            cancellationToken: cancellation.Token);
 
         outcome.Should().Be(UiOperationOutcome.Cancelled);
         logger.Events.Should().ContainSingle(entry => entry.Level == LogLevel.Error).Which.Exception.Should().BeSameAs(exception);

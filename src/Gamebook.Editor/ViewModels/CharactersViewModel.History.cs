@@ -15,19 +15,19 @@ public sealed partial class CharactersViewModel
 
     private bool CanChangeSelection => !IsBusy && !changingSelection;
 
-    public Task<bool> GoBackAsync(Window? owner, CancellationToken ct) =>
-        CanGoBack ? VisitHistoryAsync(history.Position - 1, owner, ct) : Task.FromResult(false);
+    public Task<bool> GoBackAsync(Window? owner, CancellationToken cancellationToken = default) =>
+        CanGoBack ? VisitHistoryAsync(history.Position - 1, owner, cancellationToken) : Task.FromResult(false);
 
-    public Task<bool> GoForwardAsync(Window? owner, CancellationToken ct) =>
-        CanGoForward ? VisitHistoryAsync(history.Position + 1, owner, ct) : Task.FromResult(false);
+    public Task<bool> GoForwardAsync(Window? owner, CancellationToken cancellationToken = default) =>
+        CanGoForward ? VisitHistoryAsync(history.Position + 1, owner, cancellationToken) : Task.FromResult(false);
 
-    private Task<bool> VisitHistoryAsync(int position, Window? owner, CancellationToken ct)
+    private Task<bool> VisitHistoryAsync(int position, Window? owner, CancellationToken cancellationToken = default)
     {
         var target = Items.FirstOrDefault(item => item.Name.Equals(history.Entries[position]));
-        return target is null ? Task.FromResult(false) : ChangeSelectionAsync(target, history.At(position), owner, ct);
+        return target is null ? Task.FromResult(false) : ChangeSelectionAsync(target, history.At(position), owner, cancellationToken);
     }
 
-    private async Task<bool> ChangeSelectionAsync(CharacterItemViewModel item, EditorHistory<CharacterName> next, Window? owner, CancellationToken ct)
+    private async Task<bool> ChangeSelectionAsync(CharacterItemViewModel item, EditorHistory<CharacterName> next, Window? owner, CancellationToken cancellationToken = default)
     {
         if (!CanChangeSelection)
         {
@@ -38,12 +38,12 @@ public sealed partial class CharactersViewModel
         NotifyHistory();
         try
         {
-            if (!await EnsurePendingColourAsync(owner, ct))
+            if (!await EnsurePendingColourAsync(owner, cancellationToken))
             {
                 return false;
             }
 
-            ct.ThrowIfCancellationRequested();
+            cancellationToken.ThrowIfCancellationRequested();
             history = next;
             Selected = item;
             if (!FilteredItems.Contains(item))

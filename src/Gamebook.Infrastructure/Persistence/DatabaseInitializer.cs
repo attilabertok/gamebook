@@ -15,11 +15,11 @@ public sealed partial class DatabaseInitializer(
         LogMigrationCompleted(logging);
     }
 
-    public async Task Initialize(CancellationToken ct)
+    public async Task Initialize(CancellationToken cancellationToken = default)
     {
         var logging = BeginMigrationLogging();
-        await using var context = await dbContextFactory.CreateDbContextAsync(ct);
-        await context.Database.MigrateAsync(ct);
+        await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await context.Database.MigrateAsync(cancellationToken);
         LogMigrationCompleted(logging);
     }
 }

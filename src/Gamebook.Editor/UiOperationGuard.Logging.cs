@@ -6,6 +6,6 @@ public sealed partial class UiOperationGuard
 {
     public partial Task<bool> RunAsync(
         Func<CancellationToken, Task> operation,
-        CancellationToken cancellationToken,
-        [CallerMemberName] string operationName = "");
+        [CallerMemberName] string operationName = "",
+        CancellationToken cancellationToken = default);
 }

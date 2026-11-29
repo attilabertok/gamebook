@@ -150,10 +150,8 @@ public sealed class ReaderStoryColorTests
         var source = new FakeEntrySource(entries);
         var viewModel = new MainWindowViewModel(
             new ReaderController(source),
-            source,
+            new ReaderStartupWorkflow(source, new FakeStartEntryStore(Option<EntryId>.None()), NullLoggerFactory.Instance),
             characters,
-            new FakeStartEntryStore(Option<EntryId>.None()),
-            NullLoggerFactory.Instance,
             new BusyStateCapabilityFactory(NullLoggerFactory.Instance));
         await viewModel.InitializeAsync(entries[0].Id, TestContext.Current.CancellationToken);
         return viewModel;

@@ -41,17 +41,17 @@ public sealed class PlaytestViewModel : INotifyPropertyChanged
     public ImmutableArray<ImmutableArray<PreviewLine>> Story =>
         [.. controller.State.Current.Story.Select(item => item.Lines.Select(line => new PreviewLine(line.Speaker, line.Text, palette.Resolve(line.Speaker))).ToImmutableArray())];
 
-    public Task<bool> StartAsync(EntryId id, CancellationToken ct) => LoadAsync(id, new StartReading(id), ct);
+    public Task<bool> StartAsync(EntryId id, CancellationToken cancellationToken = default) => LoadAsync(id, new StartReading(id), cancellationToken);
 
-    public Task<bool> FollowAsync(EntryId id, CancellationToken ct) => LoadAsync(id, new FollowEntry(id), ct);
+    public Task<bool> FollowAsync(EntryId id, CancellationToken cancellationToken = default) => LoadAsync(id, new FollowEntry(id), cancellationToken);
 
-    public Task<bool> GoBackAsync(CancellationToken ct) => DispatchAsync(new GoBack(), ct);
+    public Task<bool> GoBackAsync(CancellationToken cancellationToken = default) => DispatchAsync(new GoBack(), cancellationToken);
 
-    public Task<bool> GoForwardAsync(CancellationToken ct) => DispatchAsync(new GoForward(), ct);
+    public Task<bool> GoForwardAsync(CancellationToken cancellationToken = default) => DispatchAsync(new GoForward(), cancellationToken);
 
-    public Task<bool> RestartAsync(CancellationToken ct) => DispatchAsync(new Restart(), ct);
+    public Task<bool> RestartAsync(CancellationToken cancellationToken = default) => DispatchAsync(new Restart(), cancellationToken);
 
-    private Task<bool> LoadAsync(EntryId id, ReaderMessage message, CancellationToken ct)
+    private Task<bool> LoadAsync(EntryId id, ReaderMessage message, CancellationToken cancellationToken = default)
     {
         if (!source.Contains(id))
         {
@@ -60,12 +60,12 @@ public sealed class PlaytestViewModel : INotifyPropertyChanged
             return Task.FromResult(false);
         }
 
-        return DispatchAsync(message, ct);
+        return DispatchAsync(message, cancellationToken);
     }
 
-    private async Task<bool> DispatchAsync(ReaderMessage message, CancellationToken ct)
+    private async Task<bool> DispatchAsync(ReaderMessage message, CancellationToken cancellationToken = default)
     {
-        await controller.DispatchAsync(message, ct);
+        await controller.DispatchAsync(message, cancellationToken);
         ErrorMessage = string.Empty;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
         return true;

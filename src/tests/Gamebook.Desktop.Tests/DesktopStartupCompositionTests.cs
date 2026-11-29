@@ -94,8 +94,7 @@ public sealed class DesktopStartupCompositionTests
             initializeDatabase: static _ => { },
             resolveMainWindow: static _ => "unused");
 
-        startup.ServiceProvider.Should().BeNull();
-        startup.FailureMessage.Should().Be("directory denied");
+        startup.Should().BeOfType<DesktopStartupResult<string>.Failed>().Which.Message.Should().Be("directory denied");
     }
 
     [Fact]
@@ -108,7 +107,6 @@ public sealed class DesktopStartupCompositionTests
             initializeDatabase: static _ => { },
             resolveMainWindow: static _ => throw new InvalidOperationException("main window failed"));
 
-        startup.ServiceProvider.Should().BeNull();
-        startup.FailureMessage.Should().Be("main window failed");
+        startup.Should().BeOfType<DesktopStartupResult<string>.Failed>().Which.Message.Should().Be("main window failed");
     }
 }

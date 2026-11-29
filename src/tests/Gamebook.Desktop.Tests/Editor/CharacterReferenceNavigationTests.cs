@@ -53,8 +53,8 @@ public sealed class CharacterReferenceNavigationTests
         var otherAct = new ActId(id.Act.Value + fixture.Create<EntryCode>().Value);
         var name = fixture.Create<CharacterName>().Value;
         var excerpt = fixture.Create<Paragraph>().Text;
-        var first = new CharacterReference(name, id, default, default, CharacterReferenceKind.Speaker, excerpt);
-        var second = first with { EntryId = new EntryId(otherAct, id.Chapter, id.Scene, id.Code) };
+        var first = new CharacterReference(name, new CharacterReferenceLocation(id, 0, 0), CharacterReferenceKind.Speaker, excerpt);
+        var second = first with { Location = first.Location with { EntryId = new EntryId(otherAct, id.Chapter, id.Scene, id.Code) } };
 
         var groups = CharacterReferencesViewModel.Group([first, second]);
 

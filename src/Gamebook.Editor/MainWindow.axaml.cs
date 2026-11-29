@@ -2,13 +2,13 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
-using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
 
 namespace Gamebook.Editor;
@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private readonly EditorDatabaseSelectionWorkflow bookSelection;
     private readonly IEditorDraftConfirmationService draftConfirmationService;
     private readonly EditorNavigationService editorNavigationService;
+    private readonly EditorNavigationContext navigationContext;
     private readonly EditorDatabaseReplacementCloseAuthorization databaseReplacementCloseAuthorization;
     private readonly IClassicDesktopStyleApplicationLifetime? desktopLifetime;
     private readonly SemaphoreSlim saveGate = new(1, 1);
@@ -45,6 +46,7 @@ public partial class MainWindow : Window
         bookSelection = null!;
         draftConfirmationService = null!;
         editorNavigationService = null!;
+        navigationContext = null!;
         databaseReplacementCloseAuthorization = null!;
         desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
         desktopLifetime?.Exit += OnDesktopExit;
@@ -60,8 +62,7 @@ public partial class MainWindow : Window
             dialogService,
             new UiOperationGuard(dialogService),
             new WindowOperationLifetime(),
-            new GamebookDatabaseUpgradeService(),
-            new GamebookDatabaseCreator(),
+            EditorDatabaseSelectionWorkflow.CreateWindowFactory(new(), new()),
             new EditorDraftConfirmationService())
     {
     }
@@ -71,16 +72,14 @@ public partial class MainWindow : Window
         IDialogService dialogService,
         UiOperationGuard uiOperationGuard,
         IWindowOperationLifetime windowOperationLifetime,
-        GamebookDatabaseUpgradeService databaseUpgradeService,
-        GamebookDatabaseCreator databaseCreator,
+        Func<IStorageProvider, EditorDatabaseSelectionWorkflow> createBookSelection,
         IEditorDraftConfirmationService draftConfirmationService)
         : this(
             viewModel,
             dialogService,
             uiOperationGuard,
             windowOperationLifetime,
-            databaseUpgradeService,
-            databaseCreator,
+            createBookSelection,
             draftConfirmationService,
             new EditorNavigationService(
                 viewModel?.EntryEditor ?? throw new ArgumentNullException(nameof(viewModel)),
@@ -93,11 +92,9 @@ public partial class MainWindow : Window
         IDialogService dialogService,
         UiOperationGuard uiOperationGuard,
         IWindowOperationLifetime windowOperationLifetime,
-        GamebookDatabaseUpgradeService databaseUpgradeService,
-        GamebookDatabaseCreator databaseCreator,
+        Func<IStorageProvider, EditorDatabaseSelectionWorkflow> createBookSelection,
         IEditorDraftConfirmationService draftConfirmationService,
-        EditorNavigationService editorNavigationService,
-        RecentBookHistory? recentBooks = null)
+        EditorNavigationService editorNavigationService)
     {
         this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         this.dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
@@ -105,18 +102,16 @@ public partial class MainWindow : Window
         this.uiOperationGuard = uiOperationGuard ?? throw new ArgumentNullException(nameof(uiOperationGuard));
         this.windowOperationLifetime = windowOperationLifetime ??
                                        throw new ArgumentNullException(nameof(windowOperationLifetime));
-        bookSelection = new EditorDatabaseSelectionWorkflow(
-            new AvaloniaDatabaseFilePicker(StorageProvider),
-            databaseUpgradeService,
-            databaseCreator,
-            recentBooks);
+        ArgumentNullException.ThrowIfNull(createBookSelection);
+        bookSelection = createBookSelection(StorageProvider);
         this.draftConfirmationService = draftConfirmationService
                                         ?? throw new ArgumentNullException(nameof(draftConfirmationService));
         this.editorNavigationService = editorNavigationService
                                        ?? throw new ArgumentNullException(nameof(editorNavigationService));
+        navigationContext = new EditorNavigationContext(LoadEntryAsync, viewModel.SaveAsync, this);
         databaseReplacementCloseAuthorization = new EditorDatabaseReplacementCloseAuthorization(
             this.editorNavigationService,
-            this.viewModel.SaveAsync);
+            navigationContext);
         desktopLifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
         desktopLifetime?.Exit += OnDesktopExit;
         InitializeComponent();
@@ -137,10 +132,16 @@ public partial class MainWindow : Window
         Opened += OnOpened;
     }
 
+    internal string DatabasePath => viewModel.DatabasePath;
+
+    private DraftState BookDraftState => viewModel.EntryEditor.HasUnsavedChanges || viewModel.Characters.HasPendingColour
+        ? DraftState.Unsaved
+        : DraftState.Clean;
+
     internal void SetDatabaseSwitcher(Func<string, CancellationToken, Task> switchDatabaseAsync) =>
         this.switchDatabaseAsync = switchDatabaseAsync ?? throw new ArgumentNullException(nameof(switchDatabaseAsync));
 
-    internal async Task PrepareForDatabaseReplacementAsync(CancellationToken ct)
+    internal async Task PrepareForDatabaseReplacementAsync(CancellationToken cancellationToken = default)
     {
         if (initialLoadCompleted)
         {
@@ -149,9 +150,8 @@ public partial class MainWindow : Window
 
         var loaded = await editorNavigationService.ReloadAsync(
             ReloadEntriesAsync,
-            viewModel.SaveAsync,
-            this,
-            ct);
+            navigationContext,
+            cancellationToken);
         if (!loaded)
         {
             throw new InvalidOperationException("The selected database initial load did not complete.");
@@ -207,7 +207,7 @@ public partial class MainWindow : Window
             await windowOperationLifetime.TrackAsync(
                 ct => uiOperationGuard.RunAsync(
                     PrepareForDatabaseReplacementAsync,
-                    ct));
+                    cancellationToken: ct));
         }
         catch (OperationCanceledException) when (IsShuttingDown())
         {
@@ -244,11 +244,10 @@ public partial class MainWindow : Window
                                 EntryEditor.FocusCreationField();
                                 return Task.FromResult(true);
                             },
-                            viewModel.SaveAsync,
-                            this,
+                            navigationContext,
                             innerCt);
                     },
-                    ct));
+                    cancellationToken: ct));
         }
         catch (OperationCanceledException) when (IsShuttingDown())
         {
@@ -294,7 +293,7 @@ public partial class MainWindow : Window
                                     EntryEditor.FocusFirstError();
                                 }
                             },
-                            ct);
+                            cancellationToken: ct);
                     }
                     finally
                     {
@@ -340,13 +339,11 @@ public partial class MainWindow : Window
                         {
                             _ = await editorNavigationService.NavigateToAsync(
                                 referenceId,
-                                LoadEntryAsync,
-                                viewModel.SaveAsync,
-                                this,
+                                navigationContext,
                                 innerCt);
                         }
                     },
-                    ct));
+                    cancellationToken: ct));
         }
         catch (OperationCanceledException) when (IsShuttingDown())
         {
@@ -362,7 +359,7 @@ public partial class MainWindow : Window
 
         try
         {
-            await windowOperationLifetime.TrackAsync(ct => uiOperationGuard.RunAsync(operation, ct));
+            await windowOperationLifetime.TrackAsync(ct => uiOperationGuard.RunAsync(operation, cancellationToken: ct));
         }
         catch (OperationCanceledException) when (IsShuttingDown())
         {
@@ -384,7 +381,7 @@ public partial class MainWindow : Window
         {
             using (viewModel.EntryEditor.DisableEditing())
             {
-                await windowOperationLifetime.TrackAsync(ct => uiOperationGuard.RunAsync(async innerCt => navigation = await action(innerCt), ct));
+                await windowOperationLifetime.TrackAsync(ct => uiOperationGuard.RunAsync(async innerCt => navigation = await action(innerCt), cancellationToken: ct));
             }
 
             await navigation.Match(ExecuteNavigationIntentAsync, () => Task.CompletedTask);
@@ -419,20 +416,14 @@ public partial class MainWindow : Window
         await OpenBookAsync();
 
     private Task OpenBookAsync(string? recentPath = null) =>
-        ChangeBookAsync((select, ct) => recentPath is null
-            ? bookSelection.OpenAsync(HasPendingAuthoringChanges(), AuthorizeDatabaseReplacementAsync, select, ct, viewModel.DatabasePath)
-            : bookSelection.OpenPathAsync(
-                recentPath,
-                HasPendingAuthoringChanges() ? DraftState.Unsaved : DraftState.Clean,
-                AuthorizeDatabaseReplacementAsync,
-                select,
-                ct,
-                viewModel.DatabasePath));
+        ChangeBookAsync((attempt, ct) => recentPath is null
+            ? bookSelection.OpenAsync(attempt, ct)
+            : bookSelection.OpenPathAsync(recentPath, attempt, ct));
 
     private async void NewDatabaseButton_Click(object? sender, RoutedEventArgs e) =>
-        await ChangeBookAsync((select, ct) => bookSelection.NewAsync(HasPendingAuthoringChanges(), AuthorizeDatabaseReplacementAsync, select, ct));
+        await ChangeBookAsync(bookSelection.NewAsync);
 
-    private async Task ChangeBookAsync(Func<Func<string, CancellationToken, Task>, CancellationToken, Task> selectBookAsync)
+    private async Task ChangeBookAsync(Func<EditorBookSwitch, CancellationToken, Task> selectBookAsync)
     {
         if (!CanEditEntry())
         {
@@ -441,19 +432,22 @@ public partial class MainWindow : Window
 
         using var editingLock = viewModel.EntryEditor.DisableEditing();
         string? selectedDatabasePath = null;
+        var attempt = new EditorBookSwitch(
+            BookDraftState,
+            AuthorizeDatabaseReplacementAsync,
+            (path, _) =>
+            {
+                selectedDatabasePath = path;
+                return Task.CompletedTask;
+            },
+            viewModel.DatabasePath);
 
         try
         {
             await windowOperationLifetime.TrackAsync(
                 ct => uiOperationGuard.RunAsync(
-                    innerCt => selectBookAsync(
-                        (databasePath, _) =>
-                        {
-                            selectedDatabasePath = databasePath;
-                            return Task.CompletedTask;
-                        },
-                        innerCt),
-                    ct));
+                    innerCt => selectBookAsync(attempt, innerCt),
+                    cancellationToken: ct));
 
             await SwitchSelectedDatabaseAsync(selectedDatabasePath);
         }
@@ -478,7 +472,7 @@ public partial class MainWindow : Window
                 ?? throw new InvalidOperationException("Database switching is not available."))(
                 databasePath,
                 ct),
-            windowOperationLifetime.OperationCancellationToken);
+            cancellationToken: windowOperationLifetime.OperationCancellationToken);
     }
 
     private async void CharacterReference_OpenRequested(EntryId id)
@@ -573,12 +567,10 @@ public partial class MainWindow : Window
                     {
                         navigated = await editorNavigationService.NavigateToAsync(
                             entryId,
-                            LoadEntryAsync,
-                            viewModel.SaveAsync,
-                            this,
+                            navigationContext,
                             innerCt);
                     },
-                    ct));
+                    cancellationToken: ct));
 
             if (!navigated && !IsShuttingDown())
             {
@@ -617,7 +609,7 @@ public partial class MainWindow : Window
                             return;
                         }
 
-                        if (selection.CreatePlaceholder)
+                        if (selection.Action == TargetSelectionAction.CreatePlaceholder)
                         {
                             if (await viewModel.EntryEditor.CreateMissingTargetAsync(
                                 e.Choice,
@@ -632,7 +624,7 @@ public partial class MainWindow : Window
 
                         viewModel.EntryEditor.SetChoiceTarget(e.Choice, selection.EntryId);
                     },
-                    ct));
+                    cancellationToken: ct));
         }
         catch (OperationCanceledException) when (IsShuttingDown())
         {
@@ -657,12 +649,10 @@ public partial class MainWindow : Window
                     {
                         opened = await editorNavigationService.NavigateToAsync(
                             targetId,
-                            LoadEntryAsync,
-                            viewModel.SaveAsync,
-                            this,
+                            navigationContext,
                             innerCt);
                     },
-                    ct));
+                    cancellationToken: ct));
 
             if (opened)
             {
@@ -681,12 +671,7 @@ public partial class MainWindow : Window
         await NavigateHistoryAsync(editorNavigationService.GoForwardAsync);
 
     private async Task NavigateHistoryAsync(
-        Func<
-            Func<EntryId, CancellationToken, Task<bool>>,
-            Func<CancellationToken, Task<bool>>,
-            Window?,
-            CancellationToken,
-            Task<bool>> navigateAsync)
+        Func<EditorNavigationContext, CancellationToken, Task<bool>> navigateAsync)
     {
         if (!CanEditEntry())
         {
@@ -700,21 +685,19 @@ public partial class MainWindow : Window
                     async innerCt =>
                     {
                         _ = await navigateAsync(
-                            LoadEntryAsync,
-                            viewModel.SaveAsync,
-                            this,
+                            navigationContext,
                             innerCt);
                     },
-                    ct));
+                    cancellationToken: ct));
         }
         catch (OperationCanceledException) when (IsShuttingDown())
         {
         }
     }
 
-    private async Task<bool> LoadEntryAsync(EntryId id, CancellationToken ct)
+    private async Task<bool> LoadEntryAsync(EntryId id, CancellationToken cancellationToken = default)
     {
-        var selected = await viewModel.SelectEntryAsync(id, ct);
+        var selected = await viewModel.SelectEntryAsync(id, cancellationToken);
         if (selected)
         {
             SynchronizeTreeSelection();
@@ -723,53 +706,51 @@ public partial class MainWindow : Window
         return selected;
     }
 
-    private Task<bool> CreateNewEntryAsync(CancellationToken ct)
+    private Task<bool> CreateNewEntryAsync(CancellationToken cancellationToken = default)
     {
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
         viewModel.NewEntry();
         return Task.FromResult(true);
     }
 
-    private async Task<bool> ReloadEntriesAsync(CancellationToken ct)
+    private async Task<bool> ReloadEntriesAsync(CancellationToken cancellationToken = default)
     {
-        await viewModel.RefreshAsync(ct);
-        await viewModel.Characters.RefreshAsync(ct);
+        await viewModel.RefreshAsync(cancellationToken);
+        await viewModel.Characters.RefreshAsync(cancellationToken);
         SynchronizeTreeSelection();
         return true;
     }
 
-    private Task<bool> PrepareDeleteAsync(CancellationToken ct) =>
+    private Task<bool> PrepareDeleteAsync(CancellationToken cancellationToken = default) =>
         editorNavigationService.ReloadAsync(
             reloadCt => viewModel.EntryEditor.CurrentEntryId is { } currentEntryId
                 ? LoadEntryAsync(currentEntryId, reloadCt)
                 : Task.FromResult(false),
-            viewModel.SaveAsync,
-            this,
-            ct);
+            navigationContext,
+            cancellationToken);
 
-    private async Task<EntryId?> CompleteDeletionAsync(CancellationToken ct)
+    private async Task<EntryId?> CompleteDeletionAsync(CancellationToken cancellationToken = default)
     {
-        await viewModel.RefreshAsync(ct);
+        await viewModel.RefreshAsync(cancellationToken);
         SynchronizeTreeSelection();
         return null;
     }
 
     private Task<EntryId?> HandleDeletionFailureAsync(
         EditorError error,
-        CancellationToken ct) =>
+        CancellationToken cancellationToken = default) =>
         error switch
         {
             EntryHasInboundReferences blocked => dialogService.ShowInboundReferencesAsync(
                 this,
-                blocked.Id,
-                blocked.References,
-                ct),
-            _ => ShowDeleteErrorAsync(ct),
+                blocked,
+                cancellationToken),
+            _ => ShowDeleteErrorAsync(cancellationToken),
         };
 
-    private async Task<EntryId?> ShowDeleteErrorAsync(CancellationToken ct)
+    private async Task<EntryId?> ShowDeleteErrorAsync(CancellationToken cancellationToken = default)
     {
-        await dialogService.ShowErrorAsync(viewModel.EntryEditor.ErrorMessage, ct);
+        await dialogService.ShowErrorAsync(viewModel.EntryEditor.ErrorMessage, cancellationToken);
         return null;
     }
 
@@ -781,8 +762,6 @@ public partial class MainWindow : Window
 
     private bool CanDeleteEntry() => CanEditEntry() && viewModel.EntryEditor.IsExistingEntry;
 
-    private bool HasPendingAuthoringChanges() => viewModel.EntryEditor.HasUnsavedChanges || viewModel.Characters.HasPendingColour;
-
     private bool IsWorkspaceSelectionChange(SelectionChangedEventArgs e) => viewModel is not null && ReferenceEquals(e.Source, WorkspaceTabs);
 
     private bool ShouldConfirmCharacterExit() => activeWorkspaceIndex == 1 && WorkspaceTabs.SelectedIndex != 1 && viewModel.Characters.HasPendingColour;
@@ -792,7 +771,7 @@ public partial class MainWindow : Window
         var allowed = false;
         try
         {
-            await windowOperationLifetime.TrackAsync(ct => uiOperationGuard.RunAsync(async innerCt => allowed = await viewModel.Characters.EnsurePendingColourAsync(this, innerCt), ct));
+            await windowOperationLifetime.TrackAsync(ct => uiOperationGuard.RunAsync(async innerCt => allowed = await viewModel.Characters.EnsurePendingColourAsync(this, innerCt), cancellationToken: ct));
         }
         catch (OperationCanceledException) when (IsShuttingDown())
         {
@@ -801,14 +780,14 @@ public partial class MainWindow : Window
         return allowed;
     }
 
-    private async Task<bool> AuthorizeDatabaseReplacementAsync(CancellationToken ct)
+    private async Task<bool> AuthorizeDatabaseReplacementAsync(CancellationToken cancellationToken = default)
     {
-        if (!await viewModel.Characters.ConfirmPendingColourForDatabaseReplacementAsync(this, ct))
+        if (!await viewModel.Characters.ConfirmPendingColourForDatabaseReplacementAsync(this, cancellationToken))
         {
             return false;
         }
 
-        return await databaseReplacementCloseAuthorization.AuthorizeAsync(this, ct);
+        return await databaseReplacementCloseAuthorization.AuthorizeAsync(cancellationToken);
     }
 
     private EditorWorkspace CurrentWorkspace() => WorkspaceTabs.SelectedIndex == 0 ? EditorWorkspace.Entries : EditorWorkspace.Characters;
@@ -894,12 +873,11 @@ public partial class MainWindow : Window
                         if (await viewModel.Characters.EnsurePendingColourAsync(this, innerCt))
                         {
                             canClose = await editorNavigationService.CanCloseAsync(
-                                viewModel.SaveAsync,
-                                this,
+                                navigationContext,
                                 innerCt);
                         }
                     },
-                    ct));
+                    cancellationToken: ct));
 
             if (canClose)
             {

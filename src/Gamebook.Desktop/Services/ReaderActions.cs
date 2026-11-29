@@ -83,7 +83,7 @@ public sealed partial class ReaderActions : ViewModelBase<ReaderActions>, IDispo
 
     public Task<UiOperationOutcome> OpenBookAsync(string? recentPath = null) =>
         CanOpenBook
-            ? ExecuteAsync(ReaderActionKind.OpenBook, ct => books.OpenAsync(ct, recentPath), lifetime.OperationCancellationToken)
+            ? ExecuteAsync(ReaderActionKind.OpenBook, ct => books.OpenAsync(recentPath, ct), lifetime.OperationCancellationToken)
             : Task.FromResult(UiOperationOutcome.Cancelled);
 
     public void Dispose()
@@ -124,12 +124,12 @@ public sealed partial class ReaderActions : ViewModelBase<ReaderActions>, IDispo
         return result;
     }
 
-    private async Task<UiOperationOutcome> RestartConfirmedAsync(CancellationToken ct) =>
-        await confirmRestartAsync(ct) == ConfirmationResult.Confirmed
-            ? await CompleteAsync(model.RestartAsync(ct))
+    private async Task<UiOperationOutcome> RestartConfirmedAsync(CancellationToken cancellationToken = default) =>
+        await confirmRestartAsync(cancellationToken) == ConfirmationResult.Confirmed
+            ? await CompleteAsync(model.RestartAsync(cancellationToken))
             : UiOperationOutcome.Cancelled;
 
-    private async Task<UiOperationOutcome> ExecuteAsync(ReaderActionKind kind, Func<CancellationToken, Task<UiOperationOutcome>> operation, CancellationToken ct)
+    private async Task<UiOperationOutcome> ExecuteAsync(ReaderActionKind kind, Func<CancellationToken, Task<UiOperationOutcome>> operation, CancellationToken cancellationToken = default)
     {
         using var logging = BeginActionLogging(kind);
         var before = model.CurrentReadingFrame;
@@ -140,7 +140,7 @@ public sealed partial class ReaderActions : ViewModelBase<ReaderActions>, IDispo
             NotifyAvailabilityChanged();
             NavigationStarted?.Invoke(new ReaderNavigationStarted(kind, before));
             var operationOutcome = UiOperationOutcome.Completed;
-            var guardedOutcome = await guard.RunWithOutcomeAsync(async innerCt => operationOutcome = await operation(innerCt), cancellationToken: ct);
+            var guardedOutcome = await guard.RunWithOutcomeAsync(async innerCt => operationOutcome = await operation(innerCt), cancellationToken: cancellationToken);
             outcome = guardedOutcome == UiOperationOutcome.Completed ? operationOutcome : guardedOutcome;
             return outcome;
         }

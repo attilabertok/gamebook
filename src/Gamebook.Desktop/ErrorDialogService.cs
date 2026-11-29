@@ -7,13 +7,13 @@ internal sealed class ErrorDialogService(IWindowFactory? factory = null, IDialog
     private readonly IWindowFactory factory = factory ?? new WindowFactory();
     private readonly IDialogHost host = host ?? new DialogHost();
 
-    public Task ShowErrorAsync(string message, CancellationToken ct)
+    public Task ShowErrorAsync(string message, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(message);
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
         var owner = (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
         var dialog = factory.Create<MessageDialog>();
         dialog.Configure(new MessageRequest("Reader error", message, "OK"));
-        return host.ShowMessageAsync(dialog, owner, ct);
+        return host.ShowMessageAsync(dialog, owner, cancellationToken);
     }
 }

@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Infrastructure.Persistence;
 
-public sealed partial class RecentBookHistory(IRecentBookStore store, ILogger logger)
+public sealed partial class RecentBookHistory(IRecentBookStore store, ILogger<RecentBookHistory>? logger = null)
 {
     public RecentBookHistory(RecentBookApplication application)
         : this(new RecentBookStore(application), CreateLogger())
@@ -25,9 +25,9 @@ public sealed partial class RecentBookHistory(IRecentBookStore store, ILogger lo
         }
     }
 
-    public async Task ActivateAsync(string databasePath, Func<string, CancellationToken, Task> activateAsync, CancellationToken ct)
+    public async Task ActivateAsync(string databasePath, Func<string, CancellationToken, Task> activateAsync, CancellationToken cancellationToken = default)
     {
-        await activateAsync(databasePath, ct);
+        await activateAsync(databasePath, cancellationToken);
         try
         {
             store.Record(databasePath);

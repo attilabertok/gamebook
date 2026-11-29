@@ -11,7 +11,7 @@ public sealed partial class UiOperationGuard(IDialogService dialogService, ILogg
 
     public async partial Task<bool> RunAsync(
         Func<CancellationToken, Task> operation,
-        CancellationToken cancellationToken,
-        string operationName) =>
-        await runner.RunAsync(operation, null, cancellationToken, operationName) == UiOperationOutcome.Completed;
+        string operationName,
+        CancellationToken cancellationToken) =>
+        await runner.RunAsync(operation, operationName: operationName, cancellationToken: cancellationToken) == UiOperationOutcome.Completed;
 }

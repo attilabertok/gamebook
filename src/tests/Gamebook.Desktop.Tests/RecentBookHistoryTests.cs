@@ -62,6 +62,7 @@ public sealed class RecentBookHistoryTests
 
         active.Should().Be(selectedPath);
         logger.Events.Should().HaveCount(2).And.OnlyContain(e => e.Level == LogLevel.Warning && e.Exception == null);
+        logger.Events.Select(e => e.EventId.Id).Should().Equal(5060, 5061);
         logger.Events.Select(e => e.Message).Should().OnlyContain(message => !message.Contains(selectedPath));
     }
 

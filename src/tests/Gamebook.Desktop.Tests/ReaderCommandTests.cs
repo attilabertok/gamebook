@@ -91,7 +91,7 @@ public sealed class ReaderCommandTests
         fixture.Inject<Func<string?, CancellationToken, Task<Option<string>>>>((_, _) => Task.FromResult(Option<string>.Some(path)));
         fixture.Inject<Func<string, CancellationToken, Task>>((_, _) => fixture.Lifetime.ShutdownAsync());
         var books = fixture.Create<ReaderBookActions>();
-        var result = await books.OpenAsync(TestContext.Current.CancellationToken)
+        var result = await books.OpenAsync(cancellationToken: TestContext.Current.CancellationToken)
             .WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
         result.Should().Be(UiOperationOutcome.Completed);
         fixture.Lifetime.IsShutdownRequested.Should().BeTrue();

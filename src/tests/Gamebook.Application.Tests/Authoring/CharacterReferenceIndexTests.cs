@@ -17,7 +17,7 @@ public sealed class CharacterReferenceIndexTests
         var mentioned = fixture.Create<CharacterName>().Value;
         var id = fixture.Create<EntryId>();
         var otherAct = new ActId(id.Act.Value + fixture.Create<EntryCode>().Value);
-        var first = new Entry(id, [new Paragraph($"[{speaker}]: @[{mentioned}]\n@[{speaker}]")], []);
+        var first = new Entry(id, [new Paragraph($"[{speaker}]: @[{mentioned}]\n@[{speaker}]"), new Paragraph($"@[{mentioned}]")], []);
         var second = new Entry(
             new EntryId(otherAct, id.Chapter, id.Scene, id.Code),
             [new Paragraph($"[{speaker.ToUpperInvariant()}]: {fixture.Data.Lorem.Sentence()}")],
@@ -30,8 +30,12 @@ public sealed class CharacterReferenceIndexTests
         references.Count(reference => reference.Kind == CharacterReferenceKind.Speaker).Should().Be(2);
         index.UsageFor(speaker).SpeakerLines.Should().Be(2);
         index.UsageFor(speaker).Mentions.Should().Be(1);
-        references.Select(reference => reference.EntryId.Act).Distinct().Should().HaveCount(2);
-        index.ForName(mentioned).Should().ContainSingle().Which.Kind.Should().Be(CharacterReferenceKind.Mention);
+        references.Select(reference => reference.Location.EntryId.Act).Distinct().Should().HaveCount(2);
+        var mentions = index.ForName(mentioned);
+        mentions.Should().OnlyContain(reference => reference.Kind == CharacterReferenceKind.Mention);
+        mentions.Select(reference => reference.Location).Should().Equal(
+            new CharacterReferenceLocation(id, 0, 0), new CharacterReferenceLocation(id, 1, 0));
+        references.Should().Contain(reference => reference.Location == new CharacterReferenceLocation(id, 0, 1));
         index.ForName(fixture.Create<CharacterName>().Value).Should().BeEmpty();
     }
 }

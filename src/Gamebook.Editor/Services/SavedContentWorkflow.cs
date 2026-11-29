@@ -10,25 +10,25 @@ public static class SavedContentWorkflow
         Func<CancellationToken, Task<SavedContentDecision>> requestDecision,
         Func<CancellationToken, Task<bool>> save,
         Func<CancellationToken, Task<T>> continueWithSavedContent,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
         var decision = draftState == DraftState.Unsaved
-            ? await requestDecision(ct)
+            ? await requestDecision(cancellationToken)
             : SavedContentDecision.UseSavedVersion;
         var proceed = decision switch
         {
             SavedContentDecision.UseSavedVersion => true,
-            SavedContentDecision.SaveAndContinue => await save(ct),
+            SavedContentDecision.SaveAndContinue => await save(cancellationToken),
             _ => false,
         };
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
         if (!proceed)
         {
             return Option<T>.None();
         }
 
-        var result = await continueWithSavedContent(ct);
+        var result = await continueWithSavedContent(cancellationToken);
         return result is null ? Option<T>.None() : Option<T>.Some(result);
     }
 }

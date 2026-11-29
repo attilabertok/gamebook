@@ -8,9 +8,9 @@ namespace Gamebook.Desktop.Tests.Editor;
 public sealed class CharacterRenameSynchronizationTests
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Rename_updates_the_open_draft_its_baseline_and_saved_search_without_losing_edits(bool editBeforeRename)
+    [InlineData(DraftState.Clean)]
+    [InlineData(DraftState.Unsaved)]
+    public async Task Rename_updates_the_open_draft_its_baseline_and_saved_search_without_losing_edits(DraftState initialState)
     {
         var fixture = new EditorFixture(dialogs: new CharactersViewModelTests.RecordingDialogService { Answer = true });
         var character = fixture.Create<Character>();
@@ -22,13 +22,13 @@ public sealed class CharacterRenameSynchronizationTests
         await model.RefreshTreeAsync(TestContext.Current.CancellationToken);
         await model.SelectEntryAsync(entry.Id, TestContext.Current.CancellationToken);
         await model.Characters.RefreshAsync(TestContext.Current.CancellationToken);
-        var suffix = editBeforeRename ? fixture.Create<Paragraph>().Text : string.Empty;
+        var suffix = initialState == DraftState.Unsaved ? fixture.Create<Paragraph>().Text : string.Empty;
         model.EntryEditor.Prose += suffix;
 
         (await model.Characters.RenameAsync(model.Characters.Items.Single(), renamed.Value, TestContext.Current.CancellationToken)).Should().BeTrue();
 
         model.EntryEditor.Prose.Should().Be($"[{renamed.Value}]: @[{renamed.Value}]" + suffix);
-        model.EntryEditor.IsDirty.Should().Be(editBeforeRename);
+        model.EntryEditor.IsDirty.Should().Be(initialState == DraftState.Unsaved);
         model.SearchText = renamed.Value;
         model.SearchResults.Should().ContainSingle().Which.Id.Should().Be(entry.Id);
         model.EntryEditor.Prose += fixture.Create<Paragraph>().Text;

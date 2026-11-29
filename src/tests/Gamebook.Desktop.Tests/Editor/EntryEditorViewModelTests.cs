@@ -15,9 +15,9 @@ public sealed class EntryEditorViewModelTests
     [Fact]
     public async Task RefreshAsync_groups_entries_by_act_chapter_scene_and_marks_empty_entries_as_placeholders()
     {
-        var populated = CreateEntry("Act A", "Chapter 1", "Scene East", "2A", "First paragraph.");
-        var placeholder = CreateEntry("Act A", "Chapter 1", "Scene East", "2B", Array.Empty<string?>());
-        var otherScene = CreateEntry("Act A", "Chapter 1", "Scene West", "1", "Other scene.");
+        var populated = CreateEntry(EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2A"), "First paragraph.");
+        var placeholder = CreateEntry(EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2B"), Array.Empty<string?>());
+        var otherScene = CreateEntry(EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene West", "1"), "Other scene.");
         var store = new FakeGamebookStore(populated, placeholder, otherScene);
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -39,10 +39,7 @@ public sealed class EntryEditorViewModelTests
     public async Task SelectEntryAsync_formats_paragraphs_and_locks_an_existing_identity()
     {
         var entry = CreateEntry(
-            "Act A",
-            "Chapter 1",
-            "Scene East",
-            "2A",
+            EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2A"),
             "First paragraph.",
             "Second paragraph.");
         var store = new FakeGamebookStore(entry);
@@ -64,7 +61,7 @@ public sealed class EntryEditorViewModelTests
     [Fact]
     public void NewEntry_creates_an_unsaved_draft_with_an_editable_identity()
     {
-        var store = new FakeGamebookStore(CreateEntry("Act A", "Chapter 1", "Scene East", "2A", "Saved."));
+        var store = new FakeGamebookStore(CreateEntry(EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2A"), "Saved."));
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
 
@@ -113,7 +110,7 @@ public sealed class EntryEditorViewModelTests
 
         saved.Should().BeTrue();
         var entry = store.SavedEntries.Should().ContainSingle().Which;
-        entry.Id.Should().Be(CreateEntryId("Act A", "Chapter 1", "Scene East", "2A"));
+        entry.Id.Should().Be(EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2A"));
         entry.Paragraphs.Select(paragraph => paragraph.Text).ToArray().Should().Equal(["First paragraph.", "Second paragraph."]);
         editor.IsExistingEntry.Should().BeTrue();
         editor.IsIdentityReadOnly.Should().BeTrue();
@@ -125,10 +122,10 @@ public sealed class EntryEditorViewModelTests
     [Fact]
     public async Task SaveAsync_preserves_loaded_choices_when_only_prose_changes()
     {
-        var firstTarget = CreateEntryId("Act A", "Chapter 1", "Scene East", "2B");
-        var secondTarget = CreateEntryId("Act B", "Chapter 3", "Scene North", "9");
+        var firstTarget = EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2B");
+        var secondTarget = EditorTestSupport.CreateEntryId("Act B", "Chapter 3", "Scene North", "9");
         var entry = new Entry(
-            CreateEntryId("Act A", "Chapter 1", "Scene East", "2A"),
+            EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2A"),
             [new Paragraph("Original prose.")],
             [
                 new Choice("Open the door", firstTarget),
@@ -180,13 +177,13 @@ public sealed class EntryEditorViewModelTests
     [Fact]
     public async Task RefreshAsync_retains_the_selected_entry_when_it_is_still_present()
     {
-        var selected = CreateEntry("Act A", "Chapter 1", "Scene East", "2A", "Before refresh.");
-        var other = CreateEntry("Act A", "Chapter 1", "Scene East", "2B", "Other.");
+        var selected = CreateEntry(EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2A"), "Before refresh.");
+        var other = CreateEntry(EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2B"), "Other.");
         var store = new FakeGamebookStore(selected, other);
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         await viewModel.SelectEntryAsync(selected.Id, TestContext.Current.CancellationToken);
-        store.Replace(CreateEntry("Act A", "Chapter 1", "Scene East", "2A", "After refresh."), other);
+        store.Replace(CreateEntry(EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2A"), "After refresh."), other);
 
         await viewModel.RefreshAsync(TestContext.Current.CancellationToken);
 
@@ -198,7 +195,7 @@ public sealed class EntryEditorViewModelTests
     public async Task RefreshAsync_resets_an_unselected_new_entry_draft()
     {
         var store = new FakeGamebookStore(
-            CreateEntry("Act A", "Chapter 1", "Scene East", "2A", "Existing entry."));
+            CreateEntry(EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2A"), "Existing entry."));
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
         viewModel.NewEntry();
@@ -223,8 +220,8 @@ public sealed class EntryEditorViewModelTests
     [Fact]
     public async Task SelectEntryAsync_keeps_the_newer_selection_when_an_earlier_load_finishes_later()
     {
-        var first = CreateEntry("Act A", "Chapter 1", "Scene East", "2A", "First entry.");
-        var second = CreateEntry("Act A", "Chapter 1", "Scene East", "2B", "Second entry.");
+        var first = CreateEntry(EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2A"), "First entry.");
+        var second = CreateEntry(EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2B"), "Second entry.");
         var store = new FakeGamebookStore(first, second);
         store.DelayLoad(first.Id);
         var editor = CreateEditor(store);
@@ -244,8 +241,8 @@ public sealed class EntryEditorViewModelTests
     [Fact]
     public async Task RefreshAsync_does_not_override_an_in_flight_selection()
     {
-        var first = CreateEntry("Act A", "Chapter 1", "Scene East", "2A", "First entry.");
-        var second = CreateEntry("Act A", "Chapter 1", "Scene East", "2B", "Second entry.");
+        var first = CreateEntry(EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2A"), "First entry.");
+        var second = CreateEntry(EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2B"), "Second entry.");
         var store = new FakeGamebookStore(first, second);
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -266,7 +263,7 @@ public sealed class EntryEditorViewModelTests
     [Fact]
     public async Task RefreshAsync_does_not_allow_an_older_load_to_overwrite_a_newly_saved_entry()
     {
-        var existing = CreateEntry("Act A", "Chapter 1", "Scene East", "2A", "Existing entry.");
+        var existing = CreateEntry(EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2A"), "Existing entry.");
         var store = new FakeGamebookStore(existing);
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -284,7 +281,7 @@ public sealed class EntryEditorViewModelTests
         editor.Prose = "Newly saved entry.";
 
         (await viewModel.SaveAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
-        var savedId = CreateEntryId("Act A", "Chapter 1", "Scene East", "2B");
+        var savedId = EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2B");
         viewModel.SelectedEntryId.Should().Be(savedId);
         GetEntryCodes(viewModel).ToArray().Should().Equal(["2A", "2B"]);
 
@@ -298,8 +295,8 @@ public sealed class EntryEditorViewModelTests
     [Fact]
     public async Task SaveAsync_does_not_override_a_selection_made_while_the_save_is_in_flight()
     {
-        var first = CreateEntry("Act A", "Chapter 1", "Scene East", "2A", "First entry.");
-        var second = CreateEntry("Act A", "Chapter 1", "Scene East", "2B", "Second entry.");
+        var first = CreateEntry(EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2A"), "First entry.");
+        var second = CreateEntry(EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2B"), "Second entry.");
         var store = new FakeGamebookStore(first, second);
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -322,22 +319,16 @@ public sealed class EntryEditorViewModelTests
         new(new EditorAuthoringService(store, new FakeStartEntryStore()), store);
 
     private static Entry CreateEntry(
-        string act,
-        string chapter,
-        string scene,
-        string code,
+        EntryId id,
         params string?[] text) =>
         new(
-            CreateEntryId(act, chapter, scene, code),
+            id,
             [
                 .. text
                     .Where(paragraph => paragraph is not null)
                     .Select(paragraph => new Paragraph(paragraph!))
             ],
             ImmutableArray<Choice>.Empty);
-
-    private static EntryId CreateEntryId(string act, string chapter, string scene, string code) =>
-        new(new ActId(act), new ChapterId(chapter), new SceneId(scene), new EntryCode(code));
 
     private static IEnumerable<string> GetEntryCodes(MainWindowViewModel viewModel) =>
         viewModel.Acts.SelectMany(

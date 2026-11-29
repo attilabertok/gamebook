@@ -15,6 +15,7 @@ internal sealed class EditorFixture : GamebookFixture
         Store = store ?? new FakeGamebookStore();
         var fixture = (IFixture)this;
         fixture.Inject<RecentBookHistory>(null!);
+        fixture.Register(() => Gamebook.Editor.EditorDatabaseSelectionWorkflow.CreateWindowFactory(new(), new(), fixture.Create<RecentBookHistory>()));
         fixture.Inject(Store);
         fixture.Inject<IGamebookStore>(Store);
         fixture.Inject<IGamebookStartEntryStore>(new FakeStartEntryStore());

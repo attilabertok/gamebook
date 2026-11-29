@@ -50,11 +50,11 @@ public sealed class ValidationScopeDialog : Window
         savedVersion.Content = $"{action} saved version";
     }
 
-    public Task<SavedContentDecision> ShowAsync(Window owner, CancellationToken ct) =>
+    public Task<SavedContentDecision> ShowAsync(Window owner, CancellationToken cancellationToken = default) =>
         ModalDialogOperation.AwaitResultAsync(
             ShowDialog<SavedContentDecision>(owner),
             () => Dispatcher.UIThread.Post(Close),
-            ct);
+            cancellationToken);
 
     private Button CreateButton(string text, SavedContentDecision decision)
     {

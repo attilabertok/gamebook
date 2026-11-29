@@ -153,9 +153,9 @@ public sealed class FeatureFlagGatingTests
             return new ExampleFeature(navigate) { IsVisible = await flags.IsEnabledAsync(Name, TestContext.Current.CancellationToken) };
         }
 
-        public Task<UiOperationOutcome> OpenAsync(CancellationToken ct) =>
+        public Task<UiOperationOutcome> OpenAsync(CancellationToken cancellationToken = default) =>
             IsVisible
-                ? guard.RunWithOutcomeAsync(navigate, cancellationToken: ct)
+                ? guard.RunWithOutcomeAsync(navigate, cancellationToken: cancellationToken)
                 : Task.FromResult(UiOperationOutcome.Cancelled);
     }
 }

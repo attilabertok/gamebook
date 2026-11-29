@@ -4,7 +4,6 @@ using Gamebook.Editor;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamebook.Desktop.Tests;
 
@@ -19,7 +18,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         await book.CreateAsync(InitialMigration);
         File.Copy(book.CandidatePath, book.ActivePath);
         var store = new HistoryStore(book.CandidatePath);
-        var history = new RecentBookHistory(store, NullLogger.Instance);
+        var history = new RecentBookHistory(store);
         string? prepared = null;
         Task Select(string path, CancellationToken selectionToken)
         {
@@ -41,7 +40,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
     public async Task Missing_recent_book_preserves_the_history_and_skips_activation(ApplicationKind application)
     {
         using var book = new SelectedBook();
-        var history = new RecentBookHistory(new HistoryStore(book.CandidatePath), NullLogger.Instance);
+        var history = new RecentBookHistory(new HistoryStore(book.CandidatePath));
 
         await FluentActions.Awaiting(() => OpenRecentBookAsync(application, book, history, RejectActivation))
             .Should().ThrowAsync<InvalidOperationException>();
@@ -57,7 +56,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         await book.CreateAsync(InitialMigration);
         File.Copy(book.CandidatePath, book.ActivePath);
         var store = new HistoryStore(book.CandidatePath);
-        var history = new RecentBookHistory(store, NullLogger.Instance);
+        var history = new RecentBookHistory(store);
         var workflow = new EditorDatabaseSelectionWorkflow(new EditorPicker(), new GamebookDatabaseUpgradeService(), new GamebookDatabaseCreator(), history);
         var ct = TestContext.Current.CancellationToken;
         var prompts = 0;
@@ -67,9 +66,9 @@ public sealed partial class DatabaseSelectionWorkflowTests
             return Task.FromResult(false);
         }
 
-        await workflow.OpenPathAsync(book.CandidatePath, DraftState.Unsaved, Decline, RejectActivation, ct, book.CandidatePath);
+        await workflow.OpenPathAsync(book.CandidatePath, new EditorBookSwitch(DraftState.Unsaved, Decline, RejectActivation, book.CandidatePath), ct);
         prompts.Should().Be(0);
-        await workflow.OpenPathAsync(book.CandidatePath, DraftState.Unsaved, Decline, RejectActivation, ct, book.ActivePath);
+        await workflow.OpenPathAsync(book.CandidatePath, new EditorBookSwitch(DraftState.Unsaved, Decline, RejectActivation, book.ActivePath), ct);
         prompts.Should().Be(1);
         store.Recorded.Should().BeEmpty();
         book.Backups().Should().BeEmpty();
@@ -83,18 +82,19 @@ public sealed partial class DatabaseSelectionWorkflowTests
         var data = new Fixture();
         var newest = Path.Combine(Path.GetTempPath(), data.Create<string>(), data.Create<string>() + ".db");
         var store = new HistoryStore(newest);
-        var history = new RecentBookHistory(store, NullLogger.Instance);
+        var history = new RecentBookHistory(store);
         var picker = new FolderCapturingPicker();
         var ct = TestContext.Current.CancellationToken;
         var upgrade = new GamebookDatabaseUpgradeService();
         if (application == ApplicationKind.Reader)
         {
-            await new ReaderDatabaseSelectionWorkflow(picker, upgrade, history).OpenAsync(RejectActivation, ct);
+            var selection = await new ReaderDatabaseSelectionWorkflow(picker, upgrade, recentBooks: history).SelectAsync(cancellationToken: ct);
+            selection.Match(_ => false, () => true).Should().BeTrue();
         }
         else
         {
             await new EditorDatabaseSelectionWorkflow(picker, upgrade, new GamebookDatabaseCreator(), history)
-                .OpenAsync(false, _ => throw new InvalidOperationException(), RejectActivation, ct);
+                .OpenAsync(new EditorBookSwitch(DraftState.Clean, _ => throw new InvalidOperationException(), RejectActivation), ct);
         }
 
         picker.Suggestion.Should().Be(Path.GetDirectoryName(newest));
@@ -107,10 +107,13 @@ public sealed partial class DatabaseSelectionWorkflowTests
         var ct = TestContext.Current.CancellationToken;
         return application switch
         {
-            ApplicationKind.Reader => new ReaderDatabaseSelectionWorkflow(new ReaderPicker(null), upgrade, history)
-                .OpenPathAsync(book.CandidatePath, select, ct, book.ActivePath),
+            ApplicationKind.Reader => OpenReaderAsync(
+                new ReaderDatabaseSelectionWorkflow(new ReaderPicker(null), upgrade, book.ActivePath, history),
+                select,
+                book.CandidatePath,
+                ct),
             ApplicationKind.Editor => new EditorDatabaseSelectionWorkflow(new EditorPicker(), upgrade, new GamebookDatabaseCreator(), history)
-                .OpenPathAsync(book.CandidatePath, DraftState.Clean, _ => throw new InvalidOperationException(), select, ct, book.ActivePath),
+                .OpenPathAsync(book.CandidatePath, new EditorBookSwitch(DraftState.Clean, _ => throw new InvalidOperationException(), select, book.ActivePath), ct),
             _ => throw new ArgumentOutOfRangeException(nameof(application)),
         };
     }
@@ -128,12 +131,12 @@ public sealed partial class DatabaseSelectionWorkflowTests
     {
         public string? Suggestion { get; private set; }
 
-        public Task<DatabaseFilePickerResult> PickExistingDatabaseAsync(string title, CancellationToken ct, string? suggestedDirectory = null)
+        public Task<DatabaseFilePickerResult> PickExistingDatabaseAsync(string title, string? suggestedDirectory = null, CancellationToken cancellationToken = default)
         {
             Suggestion = suggestedDirectory;
             return Task.FromResult<DatabaseFilePickerResult>(new DatabaseFilePickerResult.Cancelled());
         }
 
-        public Task<DatabaseFilePickerResult> PickNewDatabaseAsync(string title, CancellationToken ct) => throw new NotSupportedException();
+        public Task<DatabaseFilePickerResult> PickNewDatabaseAsync(string title, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 }

@@ -17,6 +17,7 @@ using Gamebook.Domain.Foundation;
 using Gamebook.Infrastructure.Persistence;
 using GameBook.Testing.Common;
 using Gamebook.UI;
+using Gamebook.UI.Dialogs;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamebook.Desktop.Tests;
@@ -50,10 +51,8 @@ public sealed class ReaderUxBaselineTests
         using var lifetime = new WindowOperationLifetime();
         var model = new MainWindowViewModel(
             new ReaderController(source),
-            source,
+            new ReaderStartupWorkflow(source, store, NullLoggerFactory.Instance),
             new FakeCharacterSource(),
-            store,
-            NullLoggerFactory.Instance,
             new BusyStateCapabilityFactory(NullLoggerFactory.Instance),
             lifetime);
         var theme = new FluentTheme();
@@ -62,10 +61,10 @@ public sealed class ReaderUxBaselineTests
         Avalonia.Application.Current!.Styles.Add(theme);
         var window = new MainWindow(
             model,
-            new FakeRestartConfirmationService(false, []),
+            new FakeRestartConfirmationService(ConfirmationResult.Cancelled, []),
             new UiOperationGuard(new FakeErrorDialogService([])),
             lifetime,
-            new GamebookDatabaseUpgradeService(),
+            new ReaderBookSelectionFactory(new GamebookDatabaseUpgradeService()),
             NullLoggerFactory.Instance);
         try
         {

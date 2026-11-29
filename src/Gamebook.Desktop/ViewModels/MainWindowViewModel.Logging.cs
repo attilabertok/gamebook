@@ -8,10 +8,6 @@ namespace Gamebook.Desktop.ViewModels;
 
 public sealed partial class MainWindowViewModel
 {
-    private readonly ILoggerFactory loggerFactory;
-
-    private static Exception DescribeExpectedFailure(Exception exception, ReaderError error) => OperationFailureLogging.MarkExpected(exception, error.GetType().Name);
-
     private static Exception DescribeStateRejection(Exception exception) => OperationFailureLogging.MarkExpected(exception, "ReaderStateRejected");
 
     [LoggerMessage(EventId = 3001, Level = LogLevel.Information, Message = "Reading started at entry {EntryKey}")]
@@ -32,7 +28,7 @@ public sealed partial class MainWindowViewModel
     [LoggerMessage(EventId = 3006, Level = LogLevel.Error, Message = "Previous starting entry could not be restored after initialization failed")]
     private static partial void RollbackFailure(ILogger logger, Exception exception);
 
-    private ILogger<EntryPickerViewModel> CreatePickerLogger() => loggerFactory.CreateLogger<EntryPickerViewModel>();
+    private void LogRollbackFailure(Exception exception) => RollbackFailure(Logger, exception);
 
     private void LogReadingStarted(EntryId entry) => ReadingStarted(Logger, LogIdentifier.Fingerprint(entry.Format()));
 
@@ -49,6 +45,4 @@ public sealed partial class MainWindowViewModel
     private void LogPaletteUnavailable(ReaderError error) => PaletteUnavailable(Logger, error.GetType().Name);
 
     private void LogPaletteLoadFailure(Exception exception) => PaletteLoadFailure(Logger, exception);
-
-    private void LogRollbackFailure(Exception exception) => RollbackFailure(Logger, exception);
 }

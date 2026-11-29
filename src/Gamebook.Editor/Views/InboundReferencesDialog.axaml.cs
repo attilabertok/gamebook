@@ -1,8 +1,7 @@
-using System.Collections.Immutable;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain.Ids;
 
 namespace Gamebook.Editor.Views;
@@ -16,18 +15,13 @@ public partial class InboundReferencesDialog : Window
     }
 
     public InboundReferencesDialog(
-        EntryId targetEntryId,
-        ImmutableArray<EntryReference> references)
+        EntryHasInboundReferences blocked)
         : this()
     {
-        if (references.IsDefault)
-        {
-            throw new ArgumentException("References must not be default.", nameof(references));
-        }
-
-        TargetEntryId = targetEntryId;
-        References = [.. references.Select(static reference => new InboundReferenceViewModel(reference))];
-        Message = $"Cannot delete entry {targetEntryId.Format()}.";
+        ArgumentNullException.ThrowIfNull(blocked);
+        TargetEntryId = blocked.Id;
+        References = [.. blocked.References.Select(static reference => new InboundReferenceViewModel(reference))];
+        Message = $"Cannot delete entry {TargetEntryId.Format()}.";
         DataContext = null;
         DataContext = this;
     }
@@ -48,15 +42,15 @@ public partial class InboundReferencesDialog : Window
         Close(reference.SourceEntryId);
     }
 
-    internal Task<EntryId?> ShowDialogAsync(Window owner, CancellationToken ct)
+    internal Task<EntryId?> ShowDialogAsync(Window owner, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(owner);
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
 
         return ModalDialogOperation.AwaitResultAsync(
             ShowDialog<EntryId?>(owner),
             () => Dispatcher.UIThread.Post(Close),
-            ct);
+            cancellationToken);
     }
 
     private void OpenReferenceButton_Click(object? sender, RoutedEventArgs e)

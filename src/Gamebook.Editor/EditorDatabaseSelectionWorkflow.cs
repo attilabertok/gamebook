@@ -1,3 +1,4 @@
+using Avalonia.Platform.Storage;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
@@ -53,83 +54,73 @@ public sealed partial class EditorDatabaseSelectionWorkflow
 
     public IReadOnlyList<string> RecentBooks => recentBooks?.Load() ?? [];
 
+    public static Func<IStorageProvider, EditorDatabaseSelectionWorkflow> CreateWindowFactory(
+        GamebookDatabaseUpgradeService databaseUpgradeService,
+        GamebookDatabaseCreator databaseCreator,
+        RecentBookHistory? recentBooks = null) =>
+        provider => new EditorDatabaseSelectionWorkflow(
+            new AvaloniaDatabaseFilePicker(provider), databaseUpgradeService, databaseCreator, recentBooks);
+
     public async Task OpenAsync(
-        bool hasUnsavedChanges,
-        Func<CancellationToken, Task<bool>> confirmDiscardChangesAsync,
-        Func<string, CancellationToken, Task> activateDatabaseAsync,
-        CancellationToken ct,
-        string? activeDatabasePath = null)
+        EditorBookSwitch bookSwitch,
+        CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(confirmDiscardChangesAsync);
-        ArgumentNullException.ThrowIfNull(activateDatabaseAsync);
+        ArgumentNullException.ThrowIfNull(bookSwitch);
 
         var databasePath = GetSelectedPath(
-            await filePicker.PickExistingDatabaseAsync(OpenDatabaseTitle, ct, recentBooks?.SuggestedDirectory),
+            await filePicker.PickExistingDatabaseAsync(OpenDatabaseTitle, recentBooks?.SuggestedDirectory, cancellationToken),
             OpeningUnavailableMessage);
         if (databasePath is not null)
         {
-            await OpenPathAsync(
-                databasePath,
-                hasUnsavedChanges ? DraftState.Unsaved : DraftState.Clean,
-                confirmDiscardChangesAsync,
-                activateDatabaseAsync,
-                ct,
-                activeDatabasePath);
+            await OpenPathAsync(databasePath, bookSwitch, cancellationToken);
         }
     }
 
     public async Task OpenPathAsync(
         string databasePath,
-        DraftState draftState,
-        Func<CancellationToken, Task<bool>> confirmDiscardChangesAsync,
-        Func<string, CancellationToken, Task> activateDatabaseAsync,
-        CancellationToken ct,
-        string? activeDatabasePath = null)
+        EditorBookSwitch bookSwitch,
+        CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
-        ArgumentNullException.ThrowIfNull(confirmDiscardChangesAsync);
-        ArgumentNullException.ThrowIfNull(activateDatabaseAsync);
-        ct.ThrowIfCancellationRequested();
-        if (IsAlreadyOpenOrThrow(GamebookDatabaseFileIdentity.FindSelectionConflict(databasePath, activeDatabasePath)))
+        ArgumentNullException.ThrowIfNull(bookSwitch);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (IsAlreadyOpenOrThrow(GamebookDatabaseFileIdentity.FindSelectionConflict(databasePath, bookSwitch.ActiveDatabasePath)))
         {
             return;
         }
 
-        if (draftState == DraftState.Unsaved)
+        if (bookSwitch.DraftState == DraftState.Unsaved)
         {
-            if (!await confirmDiscardChangesAsync(ct))
+            if (!await bookSwitch.ConfirmDiscardChangesAsync(cancellationToken))
             {
                 return;
             }
 
-            ct.ThrowIfCancellationRequested();
-            if (IsAlreadyOpenOrThrow(GamebookDatabaseFileIdentity.FindSelectionConflict(databasePath, activeDatabasePath)))
+            cancellationToken.ThrowIfCancellationRequested();
+            if (IsAlreadyOpenOrThrow(GamebookDatabaseFileIdentity.FindSelectionConflict(databasePath, bookSwitch.ActiveDatabasePath)))
             {
                 return;
             }
         }
 
-        var preparation = await prepareDatabaseAsync(databasePath, activeDatabasePath, ct);
-        preparation.ThrowIfCancellationRequested(ct);
+        var preparation = await prepareDatabaseAsync(databasePath, bookSwitch.ActiveDatabasePath, cancellationToken);
+        preparation.ThrowIfCancellationRequested(cancellationToken);
         if (IsAlreadyOpenOrThrow(preparation))
         {
             return;
         }
 
-        await activateDatabaseAsync(((GamebookDatabaseValidationResult.Valid)preparation).DatabasePath, ct);
+        await bookSwitch.ActivateDatabaseAsync(((GamebookDatabaseValidationResult.Valid)preparation).DatabasePath, cancellationToken);
     }
 
     public async Task NewAsync(
-        bool hasUnsavedChanges,
-        Func<CancellationToken, Task<bool>> confirmDiscardChangesAsync,
-        Func<string, CancellationToken, Task> activateDatabaseAsync,
-        CancellationToken ct)
+        EditorBookSwitch bookSwitch,
+        CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(confirmDiscardChangesAsync);
-        ArgumentNullException.ThrowIfNull(activateDatabaseAsync);
+        ArgumentNullException.ThrowIfNull(bookSwitch);
 
         var databasePath = GetSelectedPath(
-            await filePicker.PickNewDatabaseAsync(CreateDatabaseTitle, ct),
+            await filePicker.PickNewDatabaseAsync(CreateDatabaseTitle, cancellationToken),
             CreatingUnavailableMessage);
         if (databasePath is null)
         {
@@ -142,18 +133,18 @@ public sealed partial class EditorDatabaseSelectionWorkflow
                 "A database already exists at the selected path. Choose another name."));
         }
 
-        if (hasUnsavedChanges && !await confirmDiscardChangesAsync(ct))
+        if (bookSwitch.DraftState == DraftState.Unsaved && !await bookSwitch.ConfirmDiscardChangesAsync(cancellationToken))
         {
             return;
         }
 
-        var creation = await createDatabaseAsync(databasePath, ct);
+        var creation = await createDatabaseAsync(databasePath, cancellationToken);
         if (creation is GamebookDatabaseCreationResult.Failed failed)
         {
             throw DescribeCreationFailure(new InvalidOperationException(failed.Error.Message));
         }
 
-        await activateDatabaseAsync(databasePath, ct);
+        await bookSwitch.ActivateDatabaseAsync(databasePath, cancellationToken);
     }
 
     private static Func<string, string?, CancellationToken, Task<GamebookDatabaseValidationResult>> GetPreparation(

@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using FluentAssertions;
 using Gamebook.Application;
 using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor;
@@ -267,7 +268,7 @@ public sealed class EditorWindowOperationLifetimeTests
     {
         using var lifetime = new EditorWindowOperationLifetime();
         var owner = new Window();
-        var dialog = new ConfirmationDialog("Delete entry", "Delete this entry?", "Delete");
+        var dialog = new ConfirmationDialog(new Gamebook.UI.Dialogs.ConfirmationRequest("Delete entry", "Delete this entry?", "Delete", "Cancel"));
 
         owner.Show();
         var confirmationOperation = lifetime.TrackAsync(ct => dialog.ShowDialogAsync(owner, ct));
@@ -298,9 +299,9 @@ public sealed class EditorWindowOperationLifetimeTests
             new ChapterId("Chapter 1"),
             new SceneId("Scene East"),
             new EntryCode("2B"));
-        var dialog = new InboundReferencesDialog(
+        var dialog = new InboundReferencesDialog(new EntryHasInboundReferences(
             target,
-            [new EntryReference(source, "Open the library")]);
+            [new EntryReference(source, "Open the library")]));
 
         owner.Show();
         var inboundReferencesOperation = lifetime.TrackAsync(ct => dialog.ShowDialogAsync(owner, ct));
@@ -323,7 +324,20 @@ public sealed class EditorWindowOperationLifetimeTests
         var oldProvider = new FakeAsyncDisposableProvider(events);
         var oldLifetime = new EditorWindowOperationLifetime();
         var oldRoot = new SessionRoot("old", new EditorServiceProviderHost(oldProvider, oldLifetime));
-        var coordinator = new SessionRootSwitchCoordinator<SessionRoot>(oldRoot);
+        var lifecycle = new TestSessionRootLifecycle<SessionRoot>(
+            (_, _) => Task.FromException(new InvalidOperationException("initial load failed")),
+            root =>
+            {
+                events.Add($"quiesce:{root.Name}");
+                return root.Host.DisposeAsync().AsTask();
+            },
+            root =>
+            {
+                events.Add($"promote:{root.Name}");
+                return Task.CompletedTask;
+            },
+            root => root.Host.DisposeAsync());
+        var coordinator = new SessionRootSwitchCoordinator<SessionRoot>(oldRoot, lifecycle);
         var candidateProvider = new FakeAsyncDisposableProvider(events);
         var candidateRoot = new SessionRoot(
             "candidate",
@@ -336,18 +350,6 @@ public sealed class EditorWindowOperationLifetimeTests
                     validationSucceeded = true;
                     return Task.FromResult(candidateRoot);
                 },
-                (_, _) => Task.FromException(new InvalidOperationException("initial load failed")),
-                root =>
-                {
-                    events.Add($"quiesce:{root.Name}");
-                    return root.Host.DisposeAsync().AsTask();
-                },
-                root =>
-                {
-                    events.Add($"promote:{root.Name}");
-                    return Task.CompletedTask;
-                },
-                root => root.Host.DisposeAsync(),
                 TestContext.Current.CancellationToken)).Should().ThrowExactlyAsync<InvalidOperationException>();
 
         validationSucceeded.Should().BeTrue();
@@ -376,18 +378,19 @@ public sealed class EditorWindowOperationLifetimeTests
         var oldProvider = new FakeAsyncDisposableProvider(events);
         var oldLifetime = new EditorWindowOperationLifetime();
         var oldRoot = new SessionRoot("old", new EditorServiceProviderHost(oldProvider, oldLifetime));
-        var coordinator = new SessionRootSwitchCoordinator<SessionRoot>(oldRoot);
+        var lifecycle = new TestSessionRootLifecycle<SessionRoot>(
+            static (_, _) => Task.CompletedTask,
+            root => root.Host.DisposeAsync().AsTask(),
+            root =>
+            {
+                events.Add($"promote:{root.Name}");
+                return Task.CompletedTask;
+            },
+            root => root.Host.DisposeAsync());
+        var coordinator = new SessionRootSwitchCoordinator<SessionRoot>(oldRoot, lifecycle);
 
         await FluentActions.Awaiting(() => coordinator.SwitchAsync(
                 _ => Task.FromException<SessionRoot>(new InvalidOperationException("candidate failed")),
-                static (_, _) => Task.CompletedTask,
-                root => root.Host.DisposeAsync().AsTask(),
-                root =>
-                {
-                    events.Add($"promote:{root.Name}");
-                    return Task.CompletedTask;
-                },
-                root => root.Host.DisposeAsync(),
                 TestContext.Current.CancellationToken)).Should().ThrowExactlyAsync<InvalidOperationException>();
 
         coordinator.ActiveRoot.Should().BeSameAs(oldRoot);
@@ -423,14 +426,6 @@ public sealed class EditorWindowOperationLifetimeTests
             new EditorServiceProviderHost(candidateProvider, new EditorWindowOperationLifetime()));
         var switchTask = coordinator.SwitchAsync(
             _ => Task.FromResult(candidateRoot),
-            static (_, _) => Task.CompletedTask,
-            root => root.Host.DisposeAsync().AsTask(),
-            root =>
-            {
-                events.Add($"promote:{root.Name}");
-                return Task.CompletedTask;
-            },
-            root => root.Host.DisposeAsync(),
             TestContext.Current.CancellationToken);
 
         await cleanupStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
@@ -446,6 +441,57 @@ public sealed class EditorWindowOperationLifetimeTests
         events.Should().Equal(["save-start", "save-cleanup-start", "save-cleanup-complete", "dispose-async", "promote:candidate"]);
 
         await candidateRoot.Host.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task SessionRootSwitchCoordinator_promotes_when_cancellation_arrives_during_quiescence()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var active = new object();
+        var candidate = new object();
+        var lifecycle = new TestSessionRootLifecycle<object>(
+            (_, token) =>
+            {
+                token.Should().Be(cancellation.Token);
+                return Task.CompletedTask;
+            },
+            _ =>
+            {
+                cancellation.Cancel();
+                return Task.CompletedTask;
+            },
+            _ => Task.CompletedTask,
+            _ => throw new InvalidOperationException("The promoted candidate was disposed."));
+        var coordinator = new SessionRootSwitchCoordinator<object>(active, lifecycle);
+
+        await coordinator.SwitchAsync(_ => Task.FromResult(candidate), cancellation.Token);
+
+        coordinator.ActiveRoot.Should().BeSameAs(candidate);
+    }
+
+    [Fact]
+    public async Task SessionRootSwitchCoordinator_preserves_a_preparation_failure_when_disposal_also_fails()
+    {
+        var active = new object();
+        var preparationFailure = new IOException("Unable to prepare candidate.");
+        var disposed = false;
+        var lifecycle = new TestSessionRootLifecycle<object>(
+            (_, _) => Task.FromException(preparationFailure),
+            _ => throw new InvalidOperationException("Active root quiesced."),
+            _ => throw new InvalidOperationException("Candidate promoted."),
+            _ =>
+            {
+                disposed = true;
+                throw new InvalidOperationException("Unable to dispose candidate.");
+            });
+        var coordinator = new SessionRootSwitchCoordinator<object>(active, lifecycle);
+
+        var exception = await Assert.ThrowsAsync<IOException>(
+            () => coordinator.SwitchAsync(_ => Task.FromResult(new object()), TestContext.Current.CancellationToken));
+
+        exception.Should().BeSameAs(preparationFailure);
+        disposed.Should().BeTrue();
+        coordinator.ActiveRoot.Should().BeSameAs(active);
     }
 
     [Fact]
@@ -504,7 +550,7 @@ public sealed class EditorWindowOperationLifetimeTests
                 shutdown.Cancel();
                 throw new InvalidOperationException("database locked");
             },
-            shutdown.Token);
+            cancellationToken: shutdown.Token);
 
         completed.Should().BeFalse();
         dialogService.Messages.Should().BeEmpty();
@@ -528,7 +574,7 @@ public sealed class EditorWindowOperationLifetimeTests
     {
         public List<string> Messages { get; } = [];
 
-        public Task ShowErrorAsync(string message, CancellationToken ct)
+        public Task ShowErrorAsync(string message, CancellationToken cancellationToken = default)
         {
             Messages.Add(message);
             return Task.CompletedTask;

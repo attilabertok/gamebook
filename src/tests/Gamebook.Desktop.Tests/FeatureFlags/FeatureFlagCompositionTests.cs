@@ -28,18 +28,16 @@ public sealed class FeatureFlagCompositionTests
         var setting = "true";
         var composition = new DesktopComposition(() => Capture(setting));
         using var directory = new BookDirectory();
-        var startup = composition.StartDefaultBook(directory.Path);
+        var startup = composition.StartDefaultBook(directory.Path).Should().BeOfType<DesktopStartupResult<Avalonia.Controls.Window>.Ready>().Which;
         await using var initialHost = startup.ServiceProviderHost;
-        startup.FailureMessage.Should().BeNull();
         var initial = startup.ServiceProvider!.GetRequiredService<IFeatureDefinitionProvider>();
         (await IsExampleEnabledAsync(startup.ServiceProvider!)).Should().BeTrue();
 
         setting = "false";
         var selectedEntry = await directory.CreateSelectedBookAsync(TestContext.Current.CancellationToken);
-        var replacement = composition.OpenBook(directory.SelectedBookPath);
+        var replacement = composition.OpenBook(directory.SelectedBookPath).Should().BeOfType<DesktopStartupResult<MainWindow>.Ready>().Which;
         await using var replacementHost = replacement.ServiceProviderHost;
 
-        replacement.FailureMessage.Should().BeNull();
         var window = replacement.Window!;
         await window.PrepareForDatabaseReplacementAsync(TestContext.Current.CancellationToken);
         var reader = window.DataContext.Should().BeOfType<ViewModels.MainWindowViewModel>().Which;
@@ -56,18 +54,16 @@ public sealed class FeatureFlagCompositionTests
         var setting = "true";
         var composition = new EditorComposition(() => Capture(setting));
         using var directory = new BookDirectory();
-        var startup = composition.StartDefaultBook(directory.Path);
+        var startup = composition.StartDefaultBook(directory.Path).Should().BeOfType<EditorStartupResult<Avalonia.Controls.Window>.Ready>().Which;
         await using var initialHost = startup.ServiceProviderHost;
-        startup.FailureMessage.Should().BeNull();
         var initial = startup.ServiceProvider!.GetRequiredService<IFeatureDefinitionProvider>();
         (await IsExampleEnabledAsync(startup.ServiceProvider!)).Should().BeTrue();
 
         setting = "false";
         var selectedEntry = await directory.CreateSelectedBookAsync(TestContext.Current.CancellationToken);
-        var replacement = composition.OpenBook(directory.SelectedBookPath);
+        var replacement = composition.OpenBook(directory.SelectedBookPath).Should().BeOfType<EditorStartupResult<Gamebook.Editor.MainWindow>.Ready>().Which;
         await using var replacementHost = replacement.ServiceProviderHost;
 
-        replacement.FailureMessage.Should().BeNull();
         var window = replacement.Window!;
         await window.PrepareForDatabaseReplacementAsync(TestContext.Current.CancellationToken);
         var editor = window.DataContext.Should().BeOfType<Gamebook.Editor.ViewModels.MainWindowViewModel>().Which;
@@ -91,29 +87,30 @@ public sealed class FeatureFlagCompositionTests
         if (application == ApplicationKind.Editor)
         {
             var composition = new EditorComposition(() => Capture("true"));
-            var startup = composition.StartDefaultBook(directory.Path);
+            var startup = composition.StartDefaultBook(directory.Path).Should().BeOfType<EditorStartupResult<Avalonia.Controls.Window>.Ready>().Which;
             active = startup.ServiceProvider;
             host = startup.ServiceProviderHost;
-            open = path => composition.OpenBook(path).ServiceProvider;
+            open = path => (composition.OpenBook(path) as EditorStartupResult<Gamebook.Editor.MainWindow>.Ready)?.ServiceProvider;
         }
         else
         {
             var composition = new DesktopComposition(() => Capture("true"));
-            var startup = composition.StartDefaultBook(directory.Path);
+            var startup = composition.StartDefaultBook(directory.Path).Should().BeOfType<DesktopStartupResult<Avalonia.Controls.Window>.Ready>().Which;
             active = startup.ServiceProvider;
             host = startup.ServiceProviderHost;
-            open = path => composition.OpenBook(path).ServiceProvider;
+            open = path => (composition.OpenBook(path) as DesktopStartupResult<MainWindow>.Ready)?.ServiceProvider;
         }
 
         await using var activeHost = host;
-        var switcher = new SessionRootSwitchCoordinator<ServiceProvider>(active!);
-        var snapshot = active!.GetRequiredService<IFeatureDefinitionProvider>();
-        var switching = () => switcher.SwitchAsync(
-            _ => Task.FromResult(open(string.Empty) ?? throw new InvalidOperationException("Failed to open candidate")),
+        var lifecycle = new TestSessionRootLifecycle<ServiceProvider>(
             (_, _) => Task.CompletedTask,
             provider => provider.DisposeAsync().AsTask(),
             _ => Task.CompletedTask,
-            provider => provider.DisposeAsync(),
+            provider => provider.DisposeAsync());
+        var switcher = new SessionRootSwitchCoordinator<ServiceProvider>(active!, lifecycle);
+        var snapshot = active!.GetRequiredService<IFeatureDefinitionProvider>();
+        var switching = () => switcher.SwitchAsync(
+            _ => Task.FromResult(open(string.Empty) ?? throw new InvalidOperationException("Failed to open candidate")),
             TestContext.Current.CancellationToken);
 
         await switching.Should().ThrowAsync<InvalidOperationException>().WithMessage("Failed to open candidate");
@@ -149,16 +146,16 @@ public sealed class FeatureFlagCompositionTests
 
         public string SelectedBookPath => System.IO.Path.Combine(Path, "selected.db");
 
-        public async Task<Entry> CreateSelectedBookAsync(CancellationToken ct)
+        public async Task<Entry> CreateSelectedBookAsync(CancellationToken cancellationToken = default)
         {
             await using var services = EditorComposition.CreateServiceProviderForDatabase(SelectedBookPath);
-            var created = await services.GetRequiredService<GamebookDatabaseCreator>().Create(SelectedBookPath, ct);
+            var created = await services.GetRequiredService<GamebookDatabaseCreator>().Create(SelectedBookPath, cancellationToken);
             created.Should().BeOfType<GamebookDatabaseCreationResult.Created>();
 
             var entry = new GamebookFixture().Create<Entry>();
-            var saved = await services.GetRequiredService<IGamebookStore>().SaveEntry(entry, ct);
+            var saved = await services.GetRequiredService<IGamebookStore>().SaveEntry(entry, cancellationToken);
             saved.Match(value => value, error => throw new XunitException(error.ToString()));
-            var start = await services.GetRequiredService<IGamebookStartEntryStore>().SaveStartEntry(Option<EntryId>.Some(entry.Id), ct);
+            var start = await services.GetRequiredService<IGamebookStartEntryStore>().SaveStartEntry(Option<EntryId>.Some(entry.Id), cancellationToken);
             start.Match(value => value, error => throw new XunitException(error.ToString()));
             return entry;
         }

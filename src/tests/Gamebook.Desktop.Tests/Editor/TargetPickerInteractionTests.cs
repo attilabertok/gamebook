@@ -75,7 +75,7 @@ public sealed class TargetPickerInteractionTests
             create.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var result = await operation;
             result.Should().NotBeNull();
-            result!.CreatePlaceholder.Should().BeTrue();
+            result!.Action.Should().Be(TargetSelectionAction.CreatePlaceholder);
             result.EntryId.Should().Be(created);
         }
         finally
@@ -112,7 +112,7 @@ public sealed class TargetPickerInteractionTests
                 dialog.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
                 var result = await operation;
                 result.Should().NotBeNull();
-                result!.CreatePlaceholder.Should().BeFalse();
+                result!.Action.Should().Be(TargetSelectionAction.SelectExisting);
                 result.EntryId.Should().Be(model.SelectedEntryId);
             }
             else

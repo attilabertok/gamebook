@@ -10,18 +10,18 @@ public sealed partial class UiOperationRunner(Func<string, CancellationToken, Ta
     public async partial Task<UiOperationOutcome> RunAsync(
         Func<CancellationToken, Task> operation,
         Func<CancellationToken, Task>? onFailure,
-        CancellationToken ct,
-        string operationName)
+        string operationName,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(operation);
         using var logging = BeginOperationLogging(operationName);
         try
         {
-            await operation(ct);
+            await operation(cancellationToken);
             LogCallbackReturned(operationName, logging.ElapsedMilliseconds);
             return UiOperationOutcome.Completed;
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             LogOperationCancelled(operationName);
             return UiOperationOutcome.Cancelled;
@@ -29,31 +29,31 @@ public sealed partial class UiOperationRunner(Func<string, CancellationToken, Ta
         catch (Exception exception)
         {
             LogOperationFailure(exception, operationName);
-            return await PresentFailureAsync(exception, onFailure, ct);
+            return await PresentFailureAsync(exception, onFailure, cancellationToken);
         }
     }
 
     private async Task<UiOperationOutcome> PresentFailureAsync(
         Exception exception,
         Func<CancellationToken, Task>? onFailure,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
-        if (ct.IsCancellationRequested)
+        if (cancellationToken.IsCancellationRequested)
         {
             return UiOperationOutcome.Cancelled;
         }
 
         try
         {
-            await presentErrorAsync(exception.GetBaseException().Message, ct);
+            await presentErrorAsync(exception.GetBaseException().Message, cancellationToken);
             if (onFailure is not null)
             {
-                await onFailure(ct);
+                await onFailure(cancellationToken);
             }
 
             return UiOperationOutcome.Failed;
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             return UiOperationOutcome.Cancelled;
         }

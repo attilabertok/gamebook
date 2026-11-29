@@ -8,7 +8,7 @@ namespace Gamebook.Desktop.Tests;
 internal sealed class FakeStartEntryStore(
     Option<EntryId> persistedStart,
     List<string>? events = null,
-    bool cancelSaveWhenTokenIsCancelled = false) : IGamebookStartEntryStore
+    SaveCancellationPolicy cancellationPolicy = SaveCancellationPolicy.IgnoreCancellation) : IGamebookStartEntryStore
 {
     private readonly List<string> events = events ?? [];
     private Option<EntryId> persistedStart = persistedStart;
@@ -21,14 +21,14 @@ internal sealed class FakeStartEntryStore(
 
     public void SetPersistedStart(EntryId entryId) => persistedStart = Option<EntryId>.Some(entryId);
 
-    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken ct) =>
+    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken cancellationToken = default) =>
         Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(persistedStart));
 
-    public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken ct)
+    public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken cancellationToken = default)
     {
-        if (cancelSaveWhenTokenIsCancelled)
+        if (cancellationPolicy == SaveCancellationPolicy.ObserveCancellation)
         {
-            ct.ThrowIfCancellationRequested();
+            cancellationToken.ThrowIfCancellationRequested();
         }
 
         persistedStart = startEntryId;

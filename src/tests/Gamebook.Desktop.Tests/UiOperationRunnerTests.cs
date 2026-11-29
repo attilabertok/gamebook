@@ -8,6 +8,25 @@ namespace Gamebook.Desktop.Tests;
 public sealed class UiOperationRunnerTests
 {
     [Fact]
+    public async Task Omitted_operation_options_run_the_callback_with_the_default_token()
+    {
+        var runner = CreateRunner((_, _) => throw new InvalidOperationException());
+        CancellationToken? received = null;
+
+        // Omitting the token is the contract under test.
+#pragma warning disable xUnit1051
+        var outcome = await runner.RunAsync(token =>
+        {
+            received = token;
+            return Task.CompletedTask;
+        });
+#pragma warning restore xUnit1051
+
+        outcome.Should().Be(UiOperationOutcome.Completed);
+        received.Should().Be(CancellationToken.None);
+    }
+
+    [Fact]
     public async Task Failure_is_presented_before_the_app_specific_failure_hook()
     {
         var fixture = new GamebookFixture();
@@ -27,7 +46,7 @@ public sealed class UiOperationRunnerTests
                 order.Should().Equal(UiOperationOutcome.Failed);
                 return Task.CompletedTask;
             },
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
         outcome.Should().Be(UiOperationOutcome.Failed);
         presented.Should().Equal(message);
     }
@@ -36,7 +55,7 @@ public sealed class UiOperationRunnerTests
     public async Task Successful_operation_does_not_present_an_error()
     {
         var runner = CreateRunner((_, _) => throw new InvalidOperationException());
-        (await runner.RunAsync(_ => Task.CompletedTask, null, TestContext.Current.CancellationToken))
+        (await runner.RunAsync(_ => Task.CompletedTask, cancellationToken: TestContext.Current.CancellationToken))
             .Should().Be(UiOperationOutcome.Completed);
     }
 
@@ -49,7 +68,7 @@ public sealed class UiOperationRunnerTests
         var outcome = await runner.RunAsync(
             token => Task.FromCanceled(token),
             _ => throw new InvalidOperationException(),
-            cancellation.Token);
+            cancellationToken: cancellation.Token);
         outcome.Should().Be(UiOperationOutcome.Cancelled);
     }
 
@@ -62,7 +81,7 @@ public sealed class UiOperationRunnerTests
         var operation = () => runner.RunAsync(
             _ => throw new InvalidOperationException(fixture.Create<string>()),
             _ => throw new NotSupportedException(),
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
         (await operation.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(failure);
     }
 
@@ -75,7 +94,7 @@ public sealed class UiOperationRunnerTests
         var operation = () => runner.RunAsync(
             _ => throw new InvalidOperationException(fixture.Create<string>()),
             _ => throw failure,
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
         (await operation.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(failure);
     }
 

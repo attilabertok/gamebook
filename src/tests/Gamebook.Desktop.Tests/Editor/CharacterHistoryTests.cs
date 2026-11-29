@@ -1,6 +1,7 @@
 using AutoFixture;
 using Avalonia.Controls;
 using FluentAssertions;
+using Gamebook.Application.Authoring;
 using Gamebook.Domain;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
@@ -88,12 +89,12 @@ public sealed class CharacterHistoryTests
 
     private sealed class HistoryDialogs : IDialogService
     {
-        public Task ShowErrorAsync(string message, CancellationToken ct) => throw new InvalidOperationException(message);
+        public Task ShowErrorAsync(string message, CancellationToken cancellationToken = default) => throw new InvalidOperationException(message);
 
-        public Task<bool> ConfirmRenameCharacterAsync(CharacterName from, CharacterName to, int lineCount, CancellationToken ct) => Task.FromResult(true);
+        public Task<bool> ConfirmRenameCharacterAsync(CharacterReferenceRename rename, CharacterUsageCounts usage, CancellationToken cancellationToken = default) => Task.FromResult(true);
 
-        public Task<bool> ConfirmDeleteCharacterAsync(CharacterName name, int lineCount, CancellationToken ct) => Task.FromResult(true);
+        public Task<bool> ConfirmDeleteCharacterAsync(CharacterName name, CharacterUsageCounts usage, CancellationToken cancellationToken = default) => Task.FromResult(true);
 
-        public Task<UnsavedChangesDecision> ConfirmPendingColourAsync(Window? owner, CharacterName name, CancellationToken ct) => Task.FromResult(UnsavedChangesDecision.Cancel);
+        public Task<UnsavedChangesDecision> ConfirmPendingColourAsync(Window? owner, CharacterName name, CancellationToken cancellationToken = default) => Task.FromResult(UnsavedChangesDecision.Cancel);
     }
 }

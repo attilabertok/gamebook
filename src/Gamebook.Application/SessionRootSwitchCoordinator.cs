@@ -1,8 +1,9 @@
 namespace Gamebook.Application;
 
-public sealed class SessionRootSwitchCoordinator<TRoot>(TRoot activeRoot)
+public sealed class SessionRootSwitchCoordinator<TRoot>(TRoot activeRoot, ISessionRootLifecycle<TRoot> lifecycle)
     where TRoot : notnull
 {
+    private readonly ISessionRootLifecycle<TRoot> lifecycle = lifecycle ?? throw new ArgumentNullException(nameof(lifecycle));
     private readonly Lock gate = new();
     private readonly SemaphoreSlim switchGate = new(1, 1);
     private TRoot activeRoot = activeRoot;
@@ -20,34 +21,26 @@ public sealed class SessionRootSwitchCoordinator<TRoot>(TRoot activeRoot)
 
     public async Task SwitchAsync(
         Func<CancellationToken, Task<TRoot>> createCandidateAsync,
-        Func<TRoot, CancellationToken, Task> prepareCandidateAsync,
-        Func<TRoot, Task> quiesceActiveRootAsync,
-        Func<TRoot, Task> promoteCandidateAsync,
-        Func<TRoot, ValueTask> disposeCandidateAsync,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(createCandidateAsync);
-        ArgumentNullException.ThrowIfNull(prepareCandidateAsync);
-        ArgumentNullException.ThrowIfNull(quiesceActiveRootAsync);
-        ArgumentNullException.ThrowIfNull(promoteCandidateAsync);
-        ArgumentNullException.ThrowIfNull(disposeCandidateAsync);
 
-        await switchGate.WaitAsync(ct);
+        await switchGate.WaitAsync(cancellationToken);
 
         var candidateCreated = false;
         TRoot? candidate = default;
 
         try
         {
-            candidate = await createCandidateAsync(ct);
+            candidate = await createCandidateAsync(cancellationToken);
             candidateCreated = true;
-            ct.ThrowIfCancellationRequested();
+            cancellationToken.ThrowIfCancellationRequested();
 
-            await prepareCandidateAsync(candidate, ct);
-            ct.ThrowIfCancellationRequested();
+            await lifecycle.PrepareAsync(candidate, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
 
-            await quiesceActiveRootAsync(ActiveRoot);
-            await promoteCandidateAsync(candidate);
+            await lifecycle.QuiesceAsync(ActiveRoot);
+            await lifecycle.PromoteAsync(candidate);
 
             lock (gate)
             {
@@ -65,7 +58,7 @@ public sealed class SessionRootSwitchCoordinator<TRoot>(TRoot activeRoot)
 
             try
             {
-                await disposeCandidateAsync(candidate!);
+                await lifecycle.DisposeCandidateAsync(candidate!);
             }
             catch
             {

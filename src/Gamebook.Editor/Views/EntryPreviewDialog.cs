@@ -16,9 +16,9 @@ public sealed class EntryPreviewDialog : Window
     public async Task<Gamebook.Domain.Foundation.Option<EditorNavigationIntent>> ShowNavigationAsync(
         Window owner,
         EntryPreview preview,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
 
         var dialog = this;
         dialog.Title = "Draft preview — current entry";
@@ -88,7 +88,7 @@ public sealed class EntryPreviewDialog : Window
         var intent = await ModalDialogOperation.AwaitResultAsync(
             dialog.ShowDialog<EditorNavigationIntent?>(owner),
             () => Dispatcher.UIThread.Post(dialog.Close),
-            ct);
+            cancellationToken);
         return intent is { } navigation
             ? Gamebook.Domain.Foundation.Option<EditorNavigationIntent>.Some(navigation)
             : Gamebook.Domain.Foundation.Option<EditorNavigationIntent>.None();

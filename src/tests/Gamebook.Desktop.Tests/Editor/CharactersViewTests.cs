@@ -155,7 +155,7 @@ public sealed class CharactersViewTests
             await window.PrepareForDatabaseReplacementAsync(ct);
             window.Show();
             await model.SelectEntryAsync(entries[0].Id, ct);
-            await model.Navigation!.NavigateToAsync(entries[1].Id, model.SelectEntryAsync, model.SaveAsync, window, ct);
+            await model.Navigation!.NavigateToAsync(entries[1].Id, new EditorNavigationContext(model.SelectEntryAsync, model.SaveAsync, window), ct);
 
             var tabs = window.FindControl<TabControl>("WorkspaceTabs")!;
             tabs.SelectedIndex = 1;
@@ -308,8 +308,7 @@ public sealed class CharactersViewTests
             dialogs,
             new Gamebook.Editor.UiOperationGuard(dialogs),
             new ImmediateWindowOperationLifetime(),
-            new GamebookDatabaseUpgradeService(),
-            new GamebookDatabaseCreator(),
+            Gamebook.Editor.EditorDatabaseSelectionWorkflow.CreateWindowFactory(new(), new()),
             confirmation,
             new EditorNavigationService(editor, confirmation));
     }
@@ -325,9 +324,9 @@ public sealed class CharactersViewTests
 
     private sealed class NoopDraftConfirmationService : IEditorDraftConfirmationService
     {
-        public Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken ct) => Task.FromResult(false);
+        public Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken cancellationToken = default) => Task.FromResult(false);
 
-        public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(Window? owner, CancellationToken ct) =>
+        public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(Window? owner, CancellationToken cancellationToken = default) =>
             Task.FromResult(UnsavedChangesDecision.Discard);
     }
 

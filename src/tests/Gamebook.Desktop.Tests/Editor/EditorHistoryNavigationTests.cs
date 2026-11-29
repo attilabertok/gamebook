@@ -20,10 +20,12 @@ public sealed class EditorHistoryNavigationTests
         var navigation = fixture.Create<EditorNavigationService>();
         await model.SelectEntryAsync(source.Id, TestContext.Current.CancellationToken);
 
-        (await navigation.NavigateToAsync(target.Id, model.SelectEntryAsync, model.SaveAsync, null, TestContext.Current.CancellationToken)).Should().BeTrue();
+        var context = new EditorNavigationContext(model.SelectEntryAsync, model.SaveAsync, null);
+
+        (await navigation.NavigateToAsync(target.Id, context, TestContext.Current.CancellationToken)).Should().BeTrue();
 
         navigation.CanGoBack.Should().BeTrue();
-        (await navigation.GoBackAsync(model.SelectEntryAsync, model.SaveAsync, null, TestContext.Current.CancellationToken)).Should().BeTrue();
+        (await navigation.GoBackAsync(context, TestContext.Current.CancellationToken)).Should().BeTrue();
         model.SelectedEntryId.Should().Be(source.Id);
         navigation.CanGoForward.Should().BeTrue();
     }
@@ -41,10 +43,12 @@ public sealed class EditorHistoryNavigationTests
         model.EntryEditor.Code = source.Id.Code.Value;
         model.EntryEditor.Prose = source.Paragraphs.Single().Text;
 
-        (await navigation.NavigateToAsync(target.Id, model.SelectEntryAsync, model.SaveAsync, null, TestContext.Current.CancellationToken)).Should().BeTrue();
+        var context = new EditorNavigationContext(model.SelectEntryAsync, model.SaveAsync, null);
+
+        (await navigation.NavigateToAsync(target.Id, context, TestContext.Current.CancellationToken)).Should().BeTrue();
 
         navigation.CanGoBack.Should().BeTrue();
-        (await navigation.GoBackAsync(model.SelectEntryAsync, model.SaveAsync, null, TestContext.Current.CancellationToken)).Should().BeTrue();
+        (await navigation.GoBackAsync(context, TestContext.Current.CancellationToken)).Should().BeTrue();
         model.SelectedEntryId.Should().Be(source.Id);
         model.EntryEditor.Prose.Should().Be(source.Paragraphs.Single().Text);
     }
@@ -58,9 +62,9 @@ public sealed class EditorHistoryNavigationTests
 
     private sealed class SaveDraftDecision : IEditorDraftConfirmationService
     {
-        public Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken ct) => Task.FromResult(false);
+        public Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken cancellationToken = default) => Task.FromResult(false);
 
-        public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(Window? owner, CancellationToken ct) =>
+        public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(Window? owner, CancellationToken cancellationToken = default) =>
             Task.FromResult(UnsavedChangesDecision.Save);
     }
 }

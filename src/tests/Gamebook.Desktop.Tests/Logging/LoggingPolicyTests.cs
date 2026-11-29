@@ -116,7 +116,7 @@ public sealed class LoggingPolicyTests
         using var factory = LoggerFactory.Create(builder => builder.AddSerilog(logger, dispose: false));
         var runner = new UiOperationRunner((_, _) => Task.CompletedTask, factory.CreateLogger<UiOperationRunner>());
 
-        await runner.RunAsync(_ => throw failure, null, TestContext.Current.CancellationToken);
+        await runner.RunAsync(_ => throw failure, cancellationToken: TestContext.Current.CancellationToken);
 
         var entry = sink.Events.Should().ContainSingle().Which;
         entry.MessageTemplate.Text.Should().Contain("{OperationName}");

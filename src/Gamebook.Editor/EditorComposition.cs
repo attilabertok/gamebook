@@ -61,7 +61,7 @@ public sealed partial class EditorComposition
             var window = resolveMainWindow(serviceProvider);
             var windowLifetime = serviceProvider.GetRequiredService<IWindowOperationLifetime>();
             LogStartupCompleted();
-            return EditorStartupResult<TWindow>.Success(
+            return new EditorStartupResult<TWindow>.Ready(
                 serviceProvider,
                 new ServiceProviderHost(serviceProvider, windowLifetime),
                 window);
@@ -80,7 +80,7 @@ public sealed partial class EditorComposition
                 // Preserve the startup exception when cleanup also fails.
             }
 
-            return EditorStartupResult<TWindow>.Failure(exception.GetBaseException().Message);
+            return new EditorStartupResult<TWindow>.Failed(exception.GetBaseException().Message);
         }
     }
 
@@ -140,6 +140,10 @@ public sealed partial class EditorComposition
         services.AddTransient<SampleDataSeeder>();
         services.AddTransient<GamebookDatabaseUpgradeService>();
         services.AddTransient<GamebookDatabaseCreator>();
+        services.AddTransient(provider => EditorDatabaseSelectionWorkflow.CreateWindowFactory(
+            provider.GetRequiredService<GamebookDatabaseUpgradeService>(),
+            provider.GetRequiredService<GamebookDatabaseCreator>(),
+            provider.GetRequiredService<RecentBookHistory>()));
         services.AddTransient<GamebookStartupDatabase>();
         services.AddSingleton<EntryEditorViewModel>();
         services.AddSingleton<CharactersViewModel>();

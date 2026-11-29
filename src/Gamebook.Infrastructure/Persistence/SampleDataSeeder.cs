@@ -7,6 +7,9 @@ namespace Gamebook.Infrastructure.Persistence;
 
 public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbContextFactory)
 {
+    private const string SampleAct = "Act 1";
+    private const string SampleChapter = "Chapter 1";
+    private const string SampleScene = "Scene 1";
     private readonly IDbContextFactory<GamebookDbContext> dbContextFactory = dbContextFactory;
 
     public void Seed()
@@ -23,18 +26,18 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
         SeedCore(writeContext);
     }
 
-    public async Task Seed(CancellationToken ct)
+    public async Task Seed(CancellationToken cancellationToken = default)
     {
-        await using (var readContext = await dbContextFactory.CreateDbContextAsync(ct))
+        await using (var readContext = await dbContextFactory.CreateDbContextAsync(cancellationToken))
         {
-            if (await ContainsEntriesAsync(readContext, ct))
+            if (await ContainsEntriesAsync(readContext, cancellationToken))
             {
                 return;
             }
         }
 
-        await using var writeContext = await dbContextFactory.CreateDbContextAsync(ct);
-        await SeedCoreAsync(writeContext, ct);
+        await using var writeContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await SeedCoreAsync(writeContext, cancellationToken);
     }
 
     private static void SeedCore(GamebookDbContext context)
@@ -52,19 +55,19 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
         transaction.Commit();
     }
 
-    private static async Task SeedCoreAsync(GamebookDbContext context, CancellationToken ct)
+    private static async Task SeedCoreAsync(GamebookDbContext context, CancellationToken cancellationToken = default)
     {
-        await using var transaction = await BeginImmediateSeedTransactionAsync(context, ct);
+        await using var transaction = await BeginImmediateSeedTransactionAsync(context, cancellationToken);
 
-        if (await ContainsEntriesAsync(context, ct))
+        if (await ContainsEntriesAsync(context, cancellationToken))
         {
-            await transaction.CommitAsync(ct);
+            await transaction.CommitAsync(cancellationToken);
             return;
         }
 
         AddSampleData(context);
-        await context.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     private static SqliteTransaction BeginImmediateSeedTransaction(GamebookDbContext context)
@@ -82,14 +85,14 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
         return transaction;
     }
 
-    private static async Task<SqliteTransaction> BeginImmediateSeedTransactionAsync(GamebookDbContext context, CancellationToken ct)
+    private static async Task<SqliteTransaction> BeginImmediateSeedTransactionAsync(GamebookDbContext context, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(context);
 
         var connection = GetSqliteConnection(context);
         if (connection.State != ConnectionState.Open)
         {
-            await connection.OpenAsync(ct);
+            await connection.OpenAsync(cancellationToken);
         }
 
         var transaction = connection.BeginTransaction(deferred: false);
@@ -104,18 +107,18 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
     private static bool ContainsEntries(GamebookDbContext context) =>
         context.Entries.AsNoTracking().Any();
 
-    private static Task<bool> ContainsEntriesAsync(GamebookDbContext context, CancellationToken ct) =>
-        context.Entries.AsNoTracking().AnyAsync(ct);
+    private static Task<bool> ContainsEntriesAsync(GamebookDbContext context, CancellationToken cancellationToken = default) =>
+        context.Entries.AsNoTracking().AnyAsync(cancellationToken);
 
     private static void AddSampleData(GamebookDbContext context)
     {
         context.Entries.AddRange(
-            CreateEntry("Act 1", "Chapter 1", "Scene 1", "1"),
-            CreateEntry("Act 1", "Chapter 1", "Scene 1", "2A"),
-            CreateEntry("Act 1", "Chapter 1", "Scene 1", "2B"),
-            CreateEntry("Act 1", "Chapter 1", "Scene 1", "3"),
-            CreateEntry("Act 1", "Chapter 1", "Scene 1", "4A"),
-            CreateEntry("Act 1", "Chapter 1", "Scene 1", "4B"));
+            CreateEntry("1"),
+            CreateEntry("2A"),
+            CreateEntry("2B"),
+            CreateEntry("3"),
+            CreateEntry("4A"),
+            CreateEntry("4B"));
 
         context.Paragraphs.AddRange(
             CreateParagraph("1", 1, "You step into the observatory and brush dust from the brass console."),
@@ -137,21 +140,21 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
             CreateChoice("2B", 1, "Cross the last bridge", "4B"));
     }
 
-    private static EntryEntity CreateEntry(string act, string chapter, string scene, string code) =>
+    private static EntryEntity CreateEntry(string code) =>
         new()
         {
-            Act = act,
-            Chapter = chapter,
-            Scene = scene,
+            Act = SampleAct,
+            Chapter = SampleChapter,
+            Scene = SampleScene,
             Code = code,
         };
 
     private static ParagraphEntity CreateParagraph(string code, int ordinal, string text) =>
         new()
         {
-            Act = "Act 1",
-            Chapter = "Chapter 1",
-            Scene = "Scene 1",
+            Act = SampleAct,
+            Chapter = SampleChapter,
+            Scene = SampleScene,
             EntryCode = code,
             Ordinal = ordinal,
             Text = text,
@@ -160,15 +163,15 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
     private static ChoiceEntity CreateChoice(string sourceCode, int ordinal, string text, string targetCode) =>
         new()
         {
-            SourceAct = "Act 1",
-            SourceChapter = "Chapter 1",
-            SourceScene = "Scene 1",
+            SourceAct = SampleAct,
+            SourceChapter = SampleChapter,
+            SourceScene = SampleScene,
             SourceEntryCode = sourceCode,
             Ordinal = ordinal,
             Text = text,
-            TargetAct = "Act 1",
-            TargetChapter = "Chapter 1",
-            TargetScene = "Scene 1",
+            TargetAct = SampleAct,
+            TargetChapter = SampleChapter,
+            TargetScene = SampleScene,
             TargetEntryCode = targetCode,
         };
 }

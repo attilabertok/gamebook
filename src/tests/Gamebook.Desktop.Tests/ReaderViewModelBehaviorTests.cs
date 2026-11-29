@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using AutoFixture;
 using FluentAssertions;
 using Gamebook.Application;
+using Gamebook.Desktop.Tests.Logging;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
@@ -102,53 +103,13 @@ public sealed class ReaderViewModelBehaviorTests
     }
 
     [Fact]
-    public async Task RestartFromHomeAsync_does_not_dispatch_restart_when_confirmation_is_cancelled()
-    {
-        var events = new List<string>();
-        var confirmationService = new FakeRestartConfirmationService(shouldConfirm: false, events);
-
-        await MainWindow.RestartFromHomeAsync(
-            confirmationService,
-            ct =>
-            {
-                events.Add("restart");
-                return Task.CompletedTask;
-            },
-            owner: null,
-            "Restart?",
-            TestContext.Current.CancellationToken);
-
-        events.Should().Equal(["confirm"]);
-    }
-
-    [Fact]
-    public async Task RestartFromHomeAsync_dispatches_restart_after_confirmation()
-    {
-        var events = new List<string>();
-        var confirmationService = new FakeRestartConfirmationService(shouldConfirm: true, events);
-
-        await MainWindow.RestartFromHomeAsync(
-            confirmationService,
-            ct =>
-            {
-                events.Add("restart");
-                return Task.CompletedTask;
-            },
-            owner: null,
-            "Restart?",
-            TestContext.Current.CancellationToken);
-
-        events.Should().Equal(["confirm", "restart"]);
-    }
-
-    [Fact]
     public async Task CreateEntryPickerAsync_preselects_persisted_start_for_launch()
     {
         var opening = CreateEntry("1", ["Opening"], "2");
         var branch = CreateEntry("2", ["Branch"]);
         var source = new FakeEntrySource(opening, branch);
         var store = new FakeStartEntryStore(Option<EntryId>.Some(branch.Id));
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), store, NullLoggerFactory.Instance, busyStateCapabilityFactory);
+        var viewModel = CreateViewModel(source, store);
 
         var picker = await viewModel.CreateEntryPickerAsync(TestContext.Current.CancellationToken);
 
@@ -164,7 +125,7 @@ public sealed class ReaderViewModelBehaviorTests
         var events = new List<string>();
         var source = new FakeEntrySource(opening, branch, events);
         var store = new FakeStartEntryStore(Option<EntryId>.None(), events);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), store, NullLoggerFactory.Instance, busyStateCapabilityFactory);
+        var viewModel = CreateViewModel(source, store);
 
         await viewModel.InitializeAsync(branch.Id, TestContext.Current.CancellationToken);
 
@@ -182,7 +143,7 @@ public sealed class ReaderViewModelBehaviorTests
         var events = new List<string>();
         var source = new FakeEntrySource(opening, branch, events);
         var store = new FakeStartEntryStore(Option<EntryId>.Some(branch.Id), events);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), store, NullLoggerFactory.Instance, busyStateCapabilityFactory);
+        var viewModel = CreateViewModel(source, store);
 
         await viewModel.InitializeConfiguredStartAsync(TestContext.Current.CancellationToken);
 
@@ -199,7 +160,7 @@ public sealed class ReaderViewModelBehaviorTests
         var missingStart = CreateEntryId("9");
         var source = new FakeEntrySource(opening);
         var store = new FakeStartEntryStore(Option<EntryId>.Some(previousStart));
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), store, NullLoggerFactory.Instance, busyStateCapabilityFactory);
+        var viewModel = CreateViewModel(source, store);
 
         await FluentActions.Awaiting(() => viewModel.InitializeAsync(missingStart, TestContext.Current.CancellationToken)).Should().ThrowExactlyAsync<InvalidOperationException>();
 
@@ -218,8 +179,8 @@ public sealed class ReaderViewModelBehaviorTests
         var store = new FakeStartEntryStore(
             Option<EntryId>.Some(opening.Id),
             events,
-            cancelSaveWhenTokenIsCancelled: true);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), store, NullLoggerFactory.Instance, busyStateCapabilityFactory);
+            SaveCancellationPolicy.ObserveCancellation);
+        var viewModel = CreateViewModel(source, store);
         using var shutdown = new CancellationTokenSource();
 
         var initialization = viewModel.InitializeAsync(branch.Id, shutdown.Token);
@@ -247,8 +208,8 @@ public sealed class ReaderViewModelBehaviorTests
         var store = new FakeStartEntryStore(
             Option<EntryId>.Some(opening.Id),
             events,
-            cancelSaveWhenTokenIsCancelled: true);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), store, NullLoggerFactory.Instance, busyStateCapabilityFactory);
+            SaveCancellationPolicy.ObserveCancellation);
+        var viewModel = CreateViewModel(source, store);
 
         var initialization = viewModel.InitializeAsync(branch.Id, shutdown.Token);
         await source.WaitForDelayedLoadToStartAsync(branch.Id, TestContext.Current.CancellationToken);
@@ -259,6 +220,31 @@ public sealed class ReaderViewModelBehaviorTests
         viewModel.HasStarted.Should().BeFalse();
         store.CurrentPersistedStart.Should().Be(opening.Id);
         events.Should().Equal(["save:2", "load:2", "save:1"]);
+    }
+
+    [Fact]
+    public async Task Failed_rollback_keeps_the_load_error_and_reports_the_rollback_to_the_view_model_logger()
+    {
+        var fixture = new ReaderFixture();
+        var previous = fixture.Create<EntryId>();
+        var missing = fixture.Create<EntryId>();
+        var rollbackFailure = new IOException(fixture.Create<string>());
+        var logger = new RecordingLogger<MainWindowViewModel>();
+        var source = new FakeEntrySource();
+        var store = new BlockingRollbackStartEntryStore(previous, new FakeDisposableProvider([]), []);
+        store.FailRollback(rollbackFailure);
+        var model = new MainWindowViewModel(
+            new ReaderController(source),
+            new ReaderStartupWorkflow(source, store, NullLoggerFactory.Instance),
+            new FakeCharacterSource(),
+            busyStateCapabilityFactory,
+            logger: logger);
+
+        var initialize = () => model.InitializeAsync(missing, TestContext.Current.CancellationToken);
+
+        var failure = (await initialize.Should().ThrowAsync<InvalidOperationException>()).Which;
+        failure.Data[MainWindowViewModel.ErrorMessage.StartEntryRollbackFailure].Should().BeSameAs(rollbackFailure);
+        logger.Events.Should().ContainSingle(entry => entry.EventId.Id == 3006).Which.Exception.Should().BeSameAs(rollbackFailure);
     }
 
     [Fact]
@@ -273,7 +259,7 @@ public sealed class ReaderViewModelBehaviorTests
         var lifetime = new WindowOperationLifetime();
         var providerHost = new ServiceProviderHost(provider, lifetime);
         var store = new BlockingRollbackStartEntryStore(opening.Id, provider, events);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), store, NullLoggerFactory.Instance, busyStateCapabilityFactory);
+        var viewModel = CreateViewModel(source, store);
         var initialization = lifetime.TrackAsync(ct => viewModel.InitializeAsync(branch.Id, ct));
 
         await source.WaitForDelayedLoadToStartAsync(branch.Id, TestContext.Current.CancellationToken);
@@ -303,7 +289,7 @@ public sealed class ReaderViewModelBehaviorTests
         var branch = CreateEntry("2", ["Branch"], "3");
         var ending = CreateEntry("3", ["Ending"]);
         var source = new FakeEntrySource(opening, branch, ending);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), new FakeStartEntryStore(Option<EntryId>.None()), NullLoggerFactory.Instance, busyStateCapabilityFactory);
+        var viewModel = CreateViewModel(source);
 
         await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
 
@@ -350,7 +336,7 @@ public sealed class ReaderViewModelBehaviorTests
         var branch = CreateEntry("2", ["Branch"], "3");
         var ending = CreateEntry("3", ["Ending"]);
         var source = new FakeEntrySource(opening, branch, ending);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), new FakeStartEntryStore(Option<EntryId>.None()), NullLoggerFactory.Instance, busyStateCapabilityFactory);
+        var viewModel = CreateViewModel(source);
         using var commandFixture = new ReaderFixture();
         commandFixture.Inject(viewModel);
         using var actions = commandFixture.Freeze<Gamebook.Desktop.Services.ReaderActions>();
@@ -389,7 +375,7 @@ public sealed class ReaderViewModelBehaviorTests
         var branch = CreateEntry("2", ["Branch"], "3");
         var ending = CreateEntry("3", ["Ending"]);
         var source = new FakeEntrySource(opening, branch, ending);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), new FakeStartEntryStore(Option<EntryId>.None()), NullLoggerFactory.Instance, busyStateCapabilityFactory);
+        var viewModel = CreateViewModel(source);
         using var commandFixture = new ReaderFixture();
         commandFixture.Inject(viewModel);
         using var actions = commandFixture.Freeze<Gamebook.Desktop.Services.ReaderActions>();
@@ -435,7 +421,7 @@ public sealed class ReaderViewModelBehaviorTests
             [new Paragraph("Opening")],
             [new Choice("Choose 2", missingTarget)]);
         var source = new FakeEntrySource(opening);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), new FakeStartEntryStore(Option<EntryId>.None()), NullLoggerFactory.Instance, busyStateCapabilityFactory);
+        var viewModel = CreateViewModel(source);
 
         await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
 
@@ -454,7 +440,7 @@ public sealed class ReaderViewModelBehaviorTests
         var ending = CreateEntry("3", ["Ending"]);
         var source = new FakeEntrySource(opening, branch, ending)
             .WithDelayedEntry(ending.Id);
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), new FakeStartEntryStore(Option<EntryId>.None()), NullLoggerFactory.Instance, busyStateCapabilityFactory);
+        var viewModel = CreateViewModel(source);
         using var commandFixture = new ReaderFixture();
         commandFixture.Inject(viewModel);
         using var actions = commandFixture.Freeze<Gamebook.Desktop.Services.ReaderActions>();
@@ -490,7 +476,7 @@ public sealed class ReaderViewModelBehaviorTests
         var ending = CreateEntry("3", ["Ending"]);
         var source = new FakeEntrySource(opening, branch, ending);
         var store = new FakeStartEntryStore(Option<EntryId>.None());
-        var viewModel = new MainWindowViewModel(new ReaderController(source), source, new FakeCharacterSource(), store, NullLoggerFactory.Instance, busyStateCapabilityFactory);
+        var viewModel = CreateViewModel(source, store);
 
         await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
         await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
@@ -511,13 +497,7 @@ public sealed class ReaderViewModelBehaviorTests
         var opening = CreateEntry("1", ["Opening"], "2");
         var branch = CreateEntry("2", ["Branch"]);
         var source = new FakeEntrySource(opening, branch);
-        var viewModel = new MainWindowViewModel(
-            new ReaderController(source),
-            source,
-            new FakeCharacterSource(),
-            new FakeStartEntryStore(Option<EntryId>.None()),
-            NullLoggerFactory.Instance,
-            busyStateCapabilityFactory);
+        var viewModel = CreateViewModel(source);
         using var shutdown = new CancellationTokenSource();
 
         await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
@@ -538,13 +518,7 @@ public sealed class ReaderViewModelBehaviorTests
         var ending = CreateEntry("2", ["Ending"]);
         var source = new FakeEntrySource(opening, ending)
             .WithDelayedEntry(ending.Id);
-        var viewModel = new MainWindowViewModel(
-            new ReaderController(source),
-            source,
-            new FakeCharacterSource(),
-            new FakeStartEntryStore(Option<EntryId>.None()),
-            NullLoggerFactory.Instance,
-            busyStateCapabilityFactory);
+        var viewModel = CreateViewModel(source);
         using var shutdown = new CancellationTokenSource();
 
         await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
@@ -583,11 +557,18 @@ public sealed class ReaderViewModelBehaviorTests
     private static string[] ChoiceTexts(ImmutableArray<Choice> choices) =>
         [.. choices.Select(choice => choice.Text)];
 
-    private static async Task WaitUntilAsync(Func<bool> condition, CancellationToken ct)
+    private static async Task WaitUntilAsync(Func<bool> condition, CancellationToken cancellationToken = default)
     {
         while (!condition())
         {
-            await Task.Delay(TimeSpan.FromMilliseconds(10), ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(10), cancellationToken);
         }
     }
+
+    private MainWindowViewModel CreateViewModel(IEntrySource source, IGamebookStartEntryStore? store = null) =>
+        new(
+            new ReaderController(source),
+            new ReaderStartupWorkflow(source, store ?? new FakeStartEntryStore(Option<EntryId>.None()), NullLoggerFactory.Instance),
+            new FakeCharacterSource(),
+            busyStateCapabilityFactory);
 }

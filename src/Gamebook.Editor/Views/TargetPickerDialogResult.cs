@@ -4,4 +4,4 @@ namespace Gamebook.Editor.Views;
 
 public sealed record TargetPickerDialogResult(
     EntryId EntryId,
-    bool CreatePlaceholder);
+    TargetSelectionAction Action);

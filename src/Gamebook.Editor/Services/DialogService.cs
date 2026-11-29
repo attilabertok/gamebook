@@ -1,7 +1,7 @@
-using System.Collections.Immutable;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.ViewModels;
@@ -19,8 +19,8 @@ public sealed class DialogService : IDialogService
         this.factory = factory ?? new EditorDialogFactory();
     }
 
-    public Task ShowErrorAsync(string message, CancellationToken ct) =>
-        factory.Create<EditorErrorDialog>().ShowAsync(MainWindowOwner(), message, ct);
+    public Task ShowErrorAsync(string message, CancellationToken cancellationToken = default) =>
+        factory.Create<EditorErrorDialog>().ShowAsync(MainWindowOwner(), message, cancellationToken);
 
     public void ShowProseHelp(Window owner)
     {
@@ -36,98 +36,106 @@ public sealed class DialogService : IDialogService
         dialog.Show(owner);
     }
 
-    public Task<bool> ConfirmDeleteEntryAsync(Window? owner, EntryId entryId, CancellationToken ct)
+    public Task<bool> ConfirmDeleteEntryAsync(Window? owner, EntryId entryId, CancellationToken cancellationToken = default)
     {
         if (owner is null || !owner.IsVisible)
         {
             return Task.FromResult(false);
         }
 
-        var dialog = factory.CreateConfirmation(
+        var dialog = factory.CreateConfirmation(new ConfirmationRequest(
             "Delete entry",
             $"Delete entry {FormatEntryId(entryId)}? This cannot be undone.",
             "Delete",
-            ConfirmationDefaultAction.Cancel);
-        return dialog.ShowDialogAsync(owner, ct);
+            "Cancel",
+            ConfirmationDefaultAction.Cancel));
+        return dialog.ShowDialogAsync(owner, cancellationToken);
     }
 
     public Task<bool> ConfirmRenameCharacterAsync(
         CharacterName from,
         CharacterName to,
         int lineCount,
-        CancellationToken ct) =>
+        CancellationToken cancellationToken = default) =>
         ConfirmOnMainWindowAsync(
-            "Rename character",
-            $"Rename '{from.Value}' to '{to.Value}'? {FormatLineCount(lineCount)} will be updated.",
-            "Rename",
-            ConfirmationDefaultAction.Confirm,
-            ct);
+            new ConfirmationRequest(
+                "Rename character",
+                $"Rename '{from.Value}' to '{to.Value}'? {FormatLineCount(lineCount)} will be updated.",
+                "Rename",
+                "Cancel",
+                ConfirmationDefaultAction.Confirm),
+            cancellationToken);
 
-    public Task<bool> ConfirmDeleteCharacterAsync(CharacterName name, int lineCount, CancellationToken ct) =>
+    public Task<bool> ConfirmDeleteCharacterAsync(CharacterName name, int lineCount, CancellationToken cancellationToken = default) =>
         ConfirmOnMainWindowAsync(
-            "Delete character",
-            $"Delete '{name.Value}'? {FormatLineCount(lineCount)} use this character and will no longer be coloured. This cannot be undone.",
-            "Delete",
-            ConfirmationDefaultAction.Cancel,
-            ct);
+            new ConfirmationRequest(
+                "Delete character",
+                $"Delete '{name.Value}'? {FormatLineCount(lineCount)} use this character and will no longer be coloured. This cannot be undone.",
+                "Delete",
+                "Cancel",
+                ConfirmationDefaultAction.Cancel),
+            cancellationToken);
 
-    public Task<bool> ConfirmRenameCharacterAsync(CharacterName from, CharacterName to, CharacterUsageCounts usage, CancellationToken ct) =>
+    public Task<bool> ConfirmRenameCharacterAsync(CharacterReferenceRename rename, CharacterUsageCounts usage, CancellationToken cancellationToken = default) =>
         ConfirmOnMainWindowAsync(
-            "Rename character",
-            $"Rename '{from.Value}' to '{to.Value}'? {usage.SpeakerLines} speaker lines and {usage.Mentions} inline mentions will be updated. Ordinary narration is unchanged.",
-            "Rename",
-            ConfirmationDefaultAction.Confirm,
-            ct);
+            new ConfirmationRequest(
+                "Rename character",
+                $"Rename '{rename.From.Value}' to '{rename.To.Value}'? {usage.SpeakerLines} speaker lines and {usage.Mentions} inline mentions will be updated. Ordinary narration is unchanged.",
+                "Rename",
+                "Cancel",
+                ConfirmationDefaultAction.Confirm),
+            cancellationToken);
 
-    public Task<bool> ConfirmDeleteCharacterAsync(CharacterName name, CharacterUsageCounts usage, CancellationToken ct) =>
+    public Task<bool> ConfirmDeleteCharacterAsync(CharacterName name, CharacterUsageCounts usage, CancellationToken cancellationToken = default) =>
         ConfirmOnMainWindowAsync(
-            "Delete character",
-            $"Delete '{name.Value}'? {usage.SpeakerLines} speaker lines and {usage.Mentions} inline mentions will refer to an undefined character. Story text is retained. This cannot be undone.",
-            "Delete",
-            ConfirmationDefaultAction.Cancel,
-            ct);
+            new ConfirmationRequest(
+                "Delete character",
+                $"Delete '{name.Value}'? {usage.SpeakerLines} speaker lines and {usage.Mentions} inline mentions will refer to an undefined character. Story text is retained. This cannot be undone.",
+                "Delete",
+                "Cancel",
+                ConfirmationDefaultAction.Cancel),
+            cancellationToken);
 
     public Task<EntryId?> ShowInboundReferencesAsync(
         Window? owner,
-        EntryId targetEntryId,
-        ImmutableArray<EntryReference> references,
-        CancellationToken ct)
+        EntryHasInboundReferences blocked,
+        CancellationToken cancellationToken = default)
     {
         if (owner is null || !owner.IsVisible)
         {
             return Task.FromResult<EntryId?>(null);
         }
 
-        return factory.CreateInboundReferences(targetEntryId, references).ShowDialogAsync(owner, ct);
+        return factory.CreateInboundReferences(blocked).ShowDialogAsync(owner, cancellationToken);
     }
 
-    public async Task<EntryId?> ShowPreviewAsync(Window? owner, EntryPreview preview, CancellationToken ct) =>
-        (await ShowPreviewNavigationAsync(owner, preview, ct)).Match(
+    public async Task<EntryId?> ShowPreviewAsync(Window? owner, EntryPreview preview, CancellationToken cancellationToken = default) =>
+        (await ShowPreviewNavigationAsync(owner, preview, cancellationToken)).Match(
             intent => intent is EditorNavigationIntent.EditEntry edit ? (EntryId?)edit.Target : null,
             () => null);
 
-    public Task<Gamebook.Domain.Foundation.Option<EditorNavigationIntent>> ShowPreviewNavigationAsync(Window? owner, EntryPreview preview, CancellationToken ct)
+    public Task<Gamebook.Domain.Foundation.Option<EditorNavigationIntent>> ShowPreviewNavigationAsync(Window? owner, EntryPreview preview, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(preview);
 
         return owner is null || !owner.IsVisible
             ? Task.FromResult(Gamebook.Domain.Foundation.Option<EditorNavigationIntent>.None())
-            : factory.Create<EntryPreviewDialog>().ShowNavigationAsync(owner, preview, ct);
+            : factory.Create<EntryPreviewDialog>().ShowNavigationAsync(owner, preview, cancellationToken);
     }
 
-    public Task<EntryId?> ShowPlaytestAsync(Window? owner, PlaytestViewModel playtest, CancellationToken ct) =>
+    public Task<EntryId?> ShowPlaytestAsync(Window? owner, PlaytestViewModel playtest, CancellationToken cancellationToken = default) =>
         owner is { IsVisible: true }
-            ? factory.Create<PlaytestDialog>().ShowAsync(owner, playtest, ct)
+            ? factory.Create<PlaytestDialog>().ShowAsync(owner, playtest, cancellationToken)
             : Task.FromResult<EntryId?>(null);
 
-    public Task<Gamebook.Domain.Foundation.Option<EditorNavigationIntent>> ShowPlaytestNavigationAsync(Window? owner, PlaytestViewModel playtest, CancellationToken ct) =>
+    public Task<Gamebook.Domain.Foundation.Option<EditorNavigationIntent>> ShowPlaytestNavigationAsync(Window? owner, PlaytestViewModel playtest, CancellationToken cancellationToken = default) =>
         owner is { IsVisible: true }
-            ? factory.Create<PlaytestDialog>().ShowNavigationAsync(owner, playtest, ct)
+            ? factory.Create<PlaytestDialog>().ShowNavigationAsync(owner, playtest, cancellationToken)
             : Task.FromResult(Gamebook.Domain.Foundation.Option<EditorNavigationIntent>.None());
 
-    public Task<TargetPickerDialogResult?> SelectTargetAsync(Window? owner, TargetPickerViewModel picker, CancellationToken ct)
+    public Task<TargetPickerDialogResult?> SelectTargetAsync(Window? owner, TargetPickerViewModel picker, CancellationToken cancellationToken = default)
     {
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
         if (owner is not { IsVisible: true })
         {
             return Task.FromResult<TargetPickerDialogResult?>(null);
@@ -135,15 +143,15 @@ public sealed class DialogService : IDialogService
 
         var dialog = factory.Create<TargetPickerDialog>();
         dialog.DataContext = picker;
-        return dialog.ShowDialogAsync(owner, ct);
+        return dialog.ShowDialogAsync(owner, cancellationToken);
     }
 
-    public Task<SavedContentDecision> ConfirmValidationScopeAsync(Window? owner, CancellationToken ct) =>
+    public Task<SavedContentDecision> ConfirmValidationScopeAsync(Window? owner, CancellationToken cancellationToken = default) =>
         owner is { IsVisible: true }
-            ? factory.Create<ValidationScopeDialog>().ShowAsync(owner, ct)
+            ? factory.Create<ValidationScopeDialog>().ShowAsync(owner, cancellationToken)
             : Task.FromResult(SavedContentDecision.Cancel);
 
-    public Task<SavedContentDecision> ConfirmPlaytestScopeAsync(Window? owner, CancellationToken ct)
+    public Task<SavedContentDecision> ConfirmPlaytestScopeAsync(Window? owner, CancellationToken cancellationToken = default)
     {
         if (owner is not { IsVisible: true })
         {
@@ -152,13 +160,13 @@ public sealed class DialogService : IDialogService
 
         var dialog = factory.Create<ValidationScopeDialog>();
         dialog.SetAction("Playtest");
-        return dialog.ShowAsync(owner, ct);
+        return dialog.ShowAsync(owner, cancellationToken);
     }
 
     public async Task<EntryId?> SelectValidationStartEntryAsync(
         Window? owner,
         TargetPickerViewModel picker,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(picker);
 
@@ -170,23 +178,23 @@ public sealed class DialogService : IDialogService
         var dialog = factory.Create<TargetPickerDialog>();
         dialog.Title = "Select and save the book's start entry";
         dialog.DataContext = picker;
-        var selection = await dialog.ShowDialogAsync(owner, ct);
+        var selection = await dialog.ShowDialogAsync(owner, cancellationToken);
         return selection?.EntryId;
     }
 
     public Task<EntryId?> ShowValidationResultsAsync(
         Window? owner,
         ValidationResultsViewModel results,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(results);
 
         return owner is null || !owner.IsVisible
             ? Task.FromResult<EntryId?>(null)
-            : ShowValidationResultsDialogAsync(owner, results, ct);
+            : ShowValidationResultsDialogAsync(owner, results, cancellationToken);
     }
 
-    public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(Window? owner, string entryDescription, CancellationToken ct) =>
+    public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(Window? owner, string entryDescription, CancellationToken cancellationToken = default) =>
         factory.Create<DraftDecisionDialog>().ShowAsync(
             owner,
             new DraftDecisionRequest(
@@ -194,9 +202,9 @@ public sealed class DialogService : IDialogService
                 $"{entryDescription} has unsaved changes.",
                 "Save",
                 "Discard"),
-            ct);
+            cancellationToken);
 
-    public Task<UnsavedChangesDecision> ConfirmPendingColourAsync(Window? owner, CharacterName name, CancellationToken ct) =>
+    public Task<UnsavedChangesDecision> ConfirmPendingColourAsync(Window? owner, CharacterName name, CancellationToken cancellationToken = default) =>
         factory.Create<DraftDecisionDialog>().ShowAsync(
             owner,
             new DraftDecisionRequest(
@@ -204,9 +212,9 @@ public sealed class DialogService : IDialogService
                 $"Apply the pending colour for '{name.Value}' before leaving?",
                 "Apply colour",
                 "Discard colour"),
-            ct);
+            cancellationToken);
 
-    public async Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken ct) =>
+    public async Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken cancellationToken = default) =>
         await factory.Create<DraftDecisionDialog>().ShowAsync(
             owner,
             new DraftDecisionRequest(
@@ -215,7 +223,7 @@ public sealed class DialogService : IDialogService
                 "Save",
                 "Discard",
                 SaveVisibility.Hide),
-            ct) == UnsavedChangesDecision.Discard;
+            cancellationToken) == UnsavedChangesDecision.Discard;
 
     private static Window? MainWindowOwner() =>
         (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
@@ -226,23 +234,20 @@ public sealed class DialogService : IDialogService
     private static string FormatEntryId(EntryId id) =>
         $"{id.Act.Value} / {id.Chapter.Value} / {id.Scene.Value} / {id.Code.Value}";
 
-    private Task<EntryId?> ShowValidationResultsDialogAsync(Window owner, ValidationResultsViewModel results, CancellationToken ct)
+    private Task<EntryId?> ShowValidationResultsDialogAsync(Window owner, ValidationResultsViewModel results, CancellationToken cancellationToken = default)
     {
         var dialog = factory.Create<ValidationResultsView>();
         dialog.DataContext = results;
-        return dialog.ShowDialogAsync(owner, ct);
+        return dialog.ShowDialogAsync(owner, cancellationToken);
     }
 
     private Task<bool> ConfirmOnMainWindowAsync(
-        string title,
-        string message,
-        string confirmationText,
-        ConfirmationDefaultAction defaultAction,
-        CancellationToken ct)
+        ConfirmationRequest request,
+        CancellationToken cancellationToken = default)
     {
         var owner = MainWindowOwner();
         return owner is null || !owner.IsVisible
             ? Task.FromResult(false)
-            : factory.CreateConfirmation(title, message, confirmationText, defaultAction).ShowDialogAsync(owner, ct);
+            : factory.CreateConfirmation(request).ShowDialogAsync(owner, cancellationToken);
     }
 }

@@ -12,12 +12,66 @@ using Gamebook.Desktop.Services;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
 using GameBook.Testing.Common;
+using Gamebook.UI.Dialogs;
+using Gamebook.UI.Operations;
 
 namespace Gamebook.Desktop.Tests;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class ReaderSessionTests
 {
+    [AvaloniaFact]
+    public async Task Opening_the_active_window_path_preserves_the_session_without_replacement()
+    {
+        using var fixture = new ReaderFixture();
+        var session = new ReaderSessionContext(Path.Combine(Path.GetTempPath(), fixture.Data.System.FileName("db")));
+        fixture.Inject(session);
+        var window = fixture.CreateWindow();
+        var replacements = new List<string>();
+        window.SetDatabaseSwitcher((path, _) =>
+        {
+            replacements.Add(path);
+            return Task.CompletedTask;
+        });
+        try
+        {
+            (await window.Actions.OpenBookAsync(session.DatabasePath)).Should().Be(UiOperationOutcome.Cancelled);
+            replacements.Should().BeEmpty();
+            window.Session.Should().BeSameAs(session);
+            fixture.Lifetime.IsShutdownRequested.Should().BeFalse();
+        }
+        finally
+        {
+            await fixture.Lifetime.ShutdownAsync();
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ConfirmationResult.Cancelled, UiOperationOutcome.Cancelled, 1)]
+    [InlineData(ConfirmationResult.Confirmed, UiOperationOutcome.Completed, 2)]
+    public async Task Restart_reloads_the_opening_only_after_confirmation(
+        ConfirmationResult decision, UiOperationOutcome expectedOutcome, int expectedLoads)
+    {
+        var opening = new GamebookFixture().Create<Entry>();
+        using var fixture = new ReaderFixture(opening);
+        var events = new List<string>();
+        fixture.Inject<IRestartConfirmationService>(new FakeRestartConfirmationService(decision, events));
+        var window = fixture.CreateWindow();
+        try
+        {
+            await window.Actions.StartAsync(opening.Id);
+            (await window.Actions.RestartAsync()).Should().Be(expectedOutcome);
+            events.Should().Equal("confirm");
+            fixture.Source.LoadedIds.Should().Equal(Enumerable.Repeat(opening.Id, expectedLoads));
+        }
+        finally
+        {
+            await fixture.Lifetime.ShutdownAsync();
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public async Task Window_shows_book_identity_and_routes_restart_shortcuts_without_reinitializing_a_prepared_book()
     {

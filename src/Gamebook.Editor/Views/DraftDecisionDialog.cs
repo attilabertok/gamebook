@@ -15,9 +15,9 @@ public sealed class DraftDecisionDialog : Window
         SizeToContent = SizeToContent.WidthAndHeight;
     }
 
-    public async Task<UnsavedChangesDecision> ShowAsync(Window? owner, DraftDecisionRequest request, CancellationToken ct)
+    public async Task<UnsavedChangesDecision> ShowAsync(Window? owner, DraftDecisionRequest request, CancellationToken cancellationToken = default)
     {
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
         Title = request.Title;
         var cancel = CreateButton("Cancel", UnsavedChangesDecision.Cancel);
         cancel.IsCancel = true;
@@ -35,7 +35,7 @@ public sealed class DraftDecisionDialog : Window
             _ = await ModalDialogOperation.AwaitResultAsync(
                 ShowDialog<UnsavedChangesDecision>(owner),
                 () => Dispatcher.UIThread.Post(Close),
-                ct);
+                cancellationToken);
             return decision;
         }
 
@@ -43,7 +43,7 @@ public sealed class DraftDecisionDialog : Window
         var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         Closed += (_, _) => closed.TrySetResult(true);
         Show();
-        await ModalDialogOperation.AwaitResultAsync(closed.Task, () => Dispatcher.UIThread.Post(Close), ct);
+        await ModalDialogOperation.AwaitResultAsync(closed.Task, () => Dispatcher.UIThread.Post(Close), cancellationToken);
         return decision;
     }
 

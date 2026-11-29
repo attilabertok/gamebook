@@ -76,17 +76,17 @@ public sealed class PlaytestDialog : Window
         };
     }
 
-    public async Task<EntryId?> ShowAsync(Window owner, PlaytestViewModel viewModel, CancellationToken ct) =>
-        (await ShowNavigationAsync(owner, viewModel, ct)).Match(
+    public async Task<EntryId?> ShowAsync(Window owner, PlaytestViewModel viewModel, CancellationToken cancellationToken = default) =>
+        (await ShowNavigationAsync(owner, viewModel, cancellationToken)).Match(
             intent => intent is EditorNavigationIntent.EditEntry edit ? (EntryId?)edit.Target : null,
             () => null);
 
-    public async Task<Gamebook.Domain.Foundation.Option<EditorNavigationIntent>> ShowNavigationAsync(Window owner, PlaytestViewModel viewModel, CancellationToken ct)
+    public async Task<Gamebook.Domain.Foundation.Option<EditorNavigationIntent>> ShowNavigationAsync(Window owner, PlaytestViewModel viewModel, CancellationToken cancellationToken = default)
     {
         model = viewModel;
-        operationToken = ct;
+        operationToken = cancellationToken;
         Render();
-        var intent = await ModalDialogOperation.AwaitResultAsync(ShowDialog<EditorNavigationIntent?>(owner), () => Dispatcher.UIThread.Post(Close), ct);
+        var intent = await ModalDialogOperation.AwaitResultAsync(ShowDialog<EditorNavigationIntent?>(owner), () => Dispatcher.UIThread.Post(Close), cancellationToken);
         return intent is { } navigation
             ? Gamebook.Domain.Foundation.Option<EditorNavigationIntent>.Some(navigation)
             : Gamebook.Domain.Foundation.Option<EditorNavigationIntent>.None();

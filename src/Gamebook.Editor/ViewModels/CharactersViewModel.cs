@@ -145,21 +145,21 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(ReferenceStatus));
     }
 
-    public Task<bool> RefreshReferencesAsync(CancellationToken ct) => RunExclusiveAsync(() => LoadReferencesAsync(ct));
+    public Task<bool> RefreshReferencesAsync(CancellationToken cancellationToken = default) => RunExclusiveAsync(() => LoadReferencesAsync(cancellationToken));
 
-    public Task<bool> EnsurePendingColourAsync(Window? owner, CancellationToken ct) =>
-        ResolvePendingColourAsync(owner, DiscardColour, ct);
+    public Task<bool> EnsurePendingColourAsync(Window? owner, CancellationToken cancellationToken = default) =>
+        ResolvePendingColourAsync(owner, DiscardColour, cancellationToken);
 
-    public async Task<bool> TrySelectByNameAsync(string name, Window? owner, CancellationToken ct)
+    public async Task<bool> TrySelectByNameAsync(string name, Window? owner, CancellationToken cancellationToken = default)
     {
         var item = Items.FirstOrDefault(character => string.Equals(character.Name.Value, name, StringComparison.OrdinalIgnoreCase));
         if (item is null)
         {
-            await dialogService.ShowErrorAsync($"Character '{name}' is not in the character catalogue.", ct);
+            await dialogService.ShowErrorAsync($"Character '{name}' is not in the character catalogue.", cancellationToken);
             return false;
         }
 
-        if (!await TrySelectAsync(item, owner, ct))
+        if (!await TrySelectAsync(item, owner, cancellationToken))
         {
             return false;
         }
@@ -168,19 +168,19 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
         return true;
     }
 
-    public Task<bool> TrySelectAsync(CharacterItemViewModel item, Window? owner, CancellationToken ct) =>
-        ChangeSelectionAsync(item, history.Record(item.Name), owner, ct);
+    public Task<bool> TrySelectAsync(CharacterItemViewModel item, Window? owner, CancellationToken cancellationToken = default) =>
+        ChangeSelectionAsync(item, history.Record(item.Name), owner, cancellationToken);
 
-    public Task<bool> RefreshAsync(CancellationToken ct) =>
+    public Task<bool> RefreshAsync(CancellationToken cancellationToken = default) =>
         RunExclusiveAsync(async () =>
         {
-            return await ReloadAsync(selected?.Name, ct);
+            return await ReloadAsync(selected?.Name, cancellationToken);
         });
 
-    public Task<bool> AddAsync(string? name, CancellationToken ct) =>
+    public Task<bool> AddAsync(string? name, CancellationToken cancellationToken = default) =>
         RunExclusiveAsync(async () =>
         {
-            var result = await authoringService.AddCharacterAsync(name, NameColor.Default, ct);
+            var result = await authoringService.AddCharacterAsync(name, NameColor.Default, cancellationToken);
             if (!Succeeded(result))
             {
                 return false;
@@ -188,51 +188,55 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
 
             NewName = string.Empty;
             ContentChanged?.Invoke();
-            return await ReloadAsync(CharacterName.Create(name).Match(static value => value, static _ => null!), ct);
+            return await ReloadAsync(CharacterName.Create(name).Match(static value => value, static _ => null!), cancellationToken);
         });
 
-    public async Task<bool> AddWithDraftProtectionAsync(string? name, Window? owner, CancellationToken ct) =>
-        await EnsurePendingColourAsync(owner, ct) && await AddAsync(name, ct);
+    public async Task<bool> AddWithDraftProtectionAsync(string? name, Window? owner, CancellationToken cancellationToken = default) =>
+        await EnsurePendingColourAsync(owner, cancellationToken) && await AddAsync(name, cancellationToken);
 
-    public async Task<bool> RenameWithDraftProtectionAsync(CharacterItemViewModel item, string? name, Window? owner, CancellationToken ct) =>
-        await EnsurePendingColourAsync(owner, ct) && await RenameAsync(item, name, ct);
+    public async Task<bool> RenameWithDraftProtectionAsync(CharacterItemViewModel item, Window? owner, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var name = item.EditName;
+        return await EnsurePendingColourAsync(owner, cancellationToken) && await RenameAsync(item, name, cancellationToken);
+    }
 
-    public Task<bool> RenameAsync(CharacterItemViewModel item, string? newName, CancellationToken ct)
+    public Task<bool> RenameAsync(CharacterItemViewModel item, string? newName, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(item);
         return RunExclusiveAsync(() => CharacterName.Create(newName).Match(
-            target => RenameValidatedAsync(item, target, ct),
+            target => RenameValidatedAsync(item, target, cancellationToken),
             error => ReportFailureAsync(error.Message)));
     }
 
-    public Task<bool> DeleteAsync(CharacterItemViewModel item, CancellationToken ct)
+    public Task<bool> DeleteAsync(CharacterItemViewModel item, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(item);
         return RunExclusiveAsync(async () =>
         {
-            var usage = await authoringService.LoadCharacterUsageAsync(item.Name, ct);
+            var usage = await authoringService.LoadCharacterUsageAsync(item.Name, cancellationToken);
             return await usage.Match(
                 async counts =>
                 {
-                    if (!await dialogService.ConfirmDeleteCharacterAsync(item.Name, counts, ct))
+                    if (!await dialogService.ConfirmDeleteCharacterAsync(item.Name, counts, cancellationToken))
                     {
                         return false;
                     }
 
-                    var result = await authoringService.DeleteCharacterAsync(item.Name, ct);
+                    var result = await authoringService.DeleteCharacterAsync(item.Name, cancellationToken);
                     if (!Succeeded(result))
                     {
                         return false;
                     }
 
                     ContentChanged?.Invoke();
-                    return await ReloadAsync(Selected?.Name, ct);
+                    return await ReloadAsync(Selected?.Name, cancellationToken);
                 },
                 error => ReportFailureAsync(error));
         });
     }
 
-    public Task<bool> ApplyColorAsync(CharacterItemViewModel item, CancellationToken ct)
+    public Task<bool> ApplyColorAsync(CharacterItemViewModel item, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(item);
 
@@ -244,7 +248,7 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
             }
 
             var color = item.Color;
-            var result = await authoringService.SetCharacterColorAsync(item.Name, color, ct);
+            var result = await authoringService.SetCharacterColorAsync(item.Name, color, cancellationToken);
             if (!Succeeded(result))
             {
                 return false;
@@ -255,8 +259,8 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
         });
     }
 
-    internal Task<bool> ConfirmPendingColourForDatabaseReplacementAsync(Window? owner, CancellationToken ct) =>
-        ResolvePendingColourAsync(owner, static _ => true, ct);
+    internal Task<bool> ConfirmPendingColourForDatabaseReplacementAsync(Window? owner, CancellationToken cancellationToken = default) =>
+        ResolvePendingColourAsync(owner, static _ => true, cancellationToken);
 
     private static string FormatError(EditorError error) =>
         error switch
@@ -277,49 +281,50 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
     private async Task<bool> ResolvePendingColourAsync(
         Window? owner,
         Func<CharacterItemViewModel, bool> onDiscard,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         if (Selected is not { HasPendingColour: true } item)
         {
             return true;
         }
 
-        var decision = await dialogService.ConfirmPendingColourAsync(owner, item.Name, ct);
-        ct.ThrowIfCancellationRequested();
+        var decision = await dialogService.ConfirmPendingColourAsync(owner, item.Name, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         return decision switch
         {
-            UnsavedChangesDecision.Save => await ApplyColorAsync(item, ct),
+            UnsavedChangesDecision.Save => await ApplyColorAsync(item, cancellationToken),
             UnsavedChangesDecision.Discard => onDiscard(item),
             _ => false,
         };
     }
 
-    private async Task<bool> RenameValidatedAsync(CharacterItemViewModel item, CharacterName target, CancellationToken ct)
+    private async Task<bool> RenameValidatedAsync(CharacterItemViewModel item, CharacterName target, CancellationToken cancellationToken = default)
     {
         if (string.Equals(target.Value, item.Name.Value, StringComparison.Ordinal))
         {
             return false;
         }
 
-        var usage = await authoringService.LoadCharacterUsageAsync(item.Name, ct);
+        var usage = await authoringService.LoadCharacterUsageAsync(item.Name, cancellationToken);
         return await usage.Match(
             async counts =>
             {
-                if (!await dialogService.ConfirmRenameCharacterAsync(item.Name, target, counts, ct))
+                var rename = new CharacterReferenceRename(item.Name, target);
+                if (!await dialogService.ConfirmRenameCharacterAsync(rename, counts, cancellationToken))
                 {
                     return false;
                 }
 
-                var result = await authoringService.RenameCharacterAsync(item.Name, target.Value, ct);
+                var result = await authoringService.RenameCharacterAsync(item.Name, target.Value, cancellationToken);
                 if (!Succeeded(result))
                 {
                     return false;
                 }
 
                 history = history with { Entries = [.. history.Entries.Select(name => name.Equals(item.Name) ? target : name)] };
-                CharacterRenamed?.Invoke(new CharacterReferenceRename(item.Name, target));
+                CharacterRenamed?.Invoke(rename);
                 ContentChanged?.Invoke();
-                return await ReloadAsync(target, ct);
+                return await ReloadAsync(target, cancellationToken);
             },
             error => ReportFailureAsync(error));
     }
@@ -359,9 +364,9 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
         }
     }
 
-    private async Task<int?> CountLinesAsync(CharacterName name, CancellationToken ct)
+    private async Task<int?> CountLinesAsync(CharacterName name, CancellationToken cancellationToken = default)
     {
-        var result = await authoringService.CountCharacterLinesAsync(name, ct);
+        var result = await authoringService.CountCharacterLinesAsync(name, cancellationToken);
         return result.Match(
             onSuccess: static count => (int?)count,
             onFailure: error =>
@@ -372,9 +377,9 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
             });
     }
 
-    private async Task<bool> ReloadAsync(CharacterName? select, CancellationToken ct)
+    private async Task<bool> ReloadAsync(CharacterName? select, CancellationToken cancellationToken = default)
     {
-        var result = await authoringService.LoadCharactersAsync(ct);
+        var result = await authoringService.LoadCharactersAsync(cancellationToken);
         var characters = result.Match(
             onSuccess: static value => (ImmutableArray<Character>?)value,
             onFailure: error =>
@@ -400,19 +405,19 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
         Selected = items.FirstOrDefault(item => item.Name.Equals(selectedName));
         NotifyHistory();
         OnPropertyChanged(nameof(FilteredItems));
-        await LoadReferencesAsync(ct);
+        await LoadReferencesAsync(cancellationToken);
         return true;
     }
 
-    private async Task<bool> LoadReferencesAsync(CancellationToken ct)
+    private async Task<bool> LoadReferencesAsync(CancellationToken cancellationToken = default)
     {
         referenceLoadState = ReferenceLoadState.Loading;
         NotifyReferences();
         try
         {
             var version = Volatile.Read(ref referenceVersion);
-            var result = await authoringService.LoadCharacterReferencesAsync(ct);
-            ct.ThrowIfCancellationRequested();
+            var result = await authoringService.LoadCharacterReferencesAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             return result.Match(
                 index =>
                 {

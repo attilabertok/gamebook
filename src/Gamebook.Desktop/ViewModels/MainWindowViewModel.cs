@@ -1,7 +1,3 @@
-using System.Runtime.ExceptionServices;
-
-using Gamebook.Domain.Errors;
-using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Gamebook.Domain.Messages;
 using Gamebook.UI;
@@ -15,28 +11,23 @@ public sealed partial class MainWindowViewModel :
 {
     private readonly ImmutableList<string> dependentProperties = [nameof(CanChoose), nameof(CanGoBack), nameof(CanGoForward)];
     private readonly ReaderController controller;
-    private readonly IEntrySource entrySource;
+    private readonly ReaderStartupWorkflow startup;
     private readonly ICharacterSource characterSource;
-    private readonly IGamebookStartEntryStore startEntryStore;
     private CancellationTokenRegistration operationCancellationRegistration;
     private bool isOperationCancellationRequested;
 
     public MainWindowViewModel(
         ReaderController controller,
-        IEntrySource entrySource,
+        ReaderStartupWorkflow startup,
         ICharacterSource characterSource,
-        IGamebookStartEntryStore startEntryStore,
-        ILoggerFactory loggerFactory,
         IBusyStateCapabilityFactory busyStateCapabilityFactory,
         IWindowOperationLifetime? windowOperationLifetime = null,
         ILogger<MainWindowViewModel>? logger = null)
         : base(logger)
     {
         this.controller = controller ?? throw new ArgumentNullException(nameof(controller));
-        this.entrySource = entrySource ?? throw new ArgumentNullException(nameof(entrySource));
+        this.startup = startup ?? throw new ArgumentNullException(nameof(startup));
         this.characterSource = characterSource ?? throw new ArgumentNullException(nameof(characterSource));
-        this.startEntryStore = startEntryStore ?? throw new ArgumentNullException(nameof(startEntryStore));
-        this.loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
         ArgumentNullException.ThrowIfNull(busyStateCapabilityFactory);
         Busy = busyStateCapabilityFactory.Create(nameof(MainWindowViewModel), NotifyBusyChanged);
         if (windowOperationLifetime is not null)
@@ -72,70 +63,50 @@ public sealed partial class MainWindowViewModel :
 
     public BusyStateCapability Busy { get; }
 
-    public async Task<EntryPickerViewModel> CreateEntryPickerAsync(CancellationToken ct)
-    {
-        var entryIds = ExpectSuccess(await entrySource.GetEntryIds(ct), ErrorMessage.CouldNotLoadEntryIds);
-        var persistedStart = ExpectSuccess(await startEntryStore.LoadStartEntry(ct), ErrorMessage.CouldNotLoadTheConfiguredStartEntry);
+    public Task<EntryPickerViewModel> CreateEntryPickerAsync(CancellationToken cancellationToken = default) =>
+        startup.CreatePickerAsync(cancellationToken);
 
-        return EntryPickerViewModel.Create(entryIds, persistedStart, CreatePickerLogger());
-    }
-
-    public async Task InitializeAsync(EntryId selectedStartEntryId, CancellationToken ct)
+    public async Task InitializeAsync(EntryId selectedStartEntryId, CancellationToken cancellationToken = default)
     {
         if (Busy.IsBusy)
         {
             return;
         }
 
-        var previousStart = ExpectSuccess(
-            await startEntryStore.LoadStartEntry(ct), ErrorMessage.CouldNotLoadTheConfiguredStartEntry);
-
-        await Busy.RunAsync(
-            async () =>
-            {
-                _ = ExpectSuccess(
-                    await startEntryStore.SaveStartEntry(Option<EntryId>.Some(selectedStartEntryId), ct), ErrorMessage.CouldNotSaveTheConfiguredStartEntry);
-
-                ExceptionDispatchInfo? initializationFailure = null;
-
-                try
-                {
-                    await LoadPaletteAsync(ct);
-                    await DispatchAndEnsureStateAsync(
-                        new StartReading(selectedStartEntryId),
-                        state => IsRestartedAt(state, selectedStartEntryId),
-                        ErrorMessage.CreateStartEntryLoadFailureMessage(selectedStartEntryId),
-                        ct);
-                }
-                catch (Exception exception)
-                {
-                    initializationFailure = ExceptionDispatchInfo.Capture(exception);
-                }
-
-                if (initializationFailure is null)
-                {
-                    return;
-                }
-
-                await RestorePreviousStartEntryWithoutMaskingFailureAsync(previousStart, initializationFailure.SourceException);
-                initializationFailure.Throw();
-            });
+        try
+        {
+            await startup.InitializeAsync(selectedStartEntryId, Busy, LoadStoryAsync, cancellationToken);
+        }
+        catch (Exception failure) when (failure.Data[ErrorMessage.StartEntryRollbackFailure] is Exception rollbackFailure)
+        {
+            LogRollbackFailure(rollbackFailure);
+            throw;
+        }
 
         LogReadingStarted(selectedStartEntryId);
+
+        async Task LoadStoryAsync(CancellationToken token)
+        {
+            await LoadPaletteAsync(token);
+            await DispatchAndEnsureStateAsync(
+                new StartReading(selectedStartEntryId),
+                state => IsRestartedAt(state, selectedStartEntryId),
+                ErrorMessage.CreateStartEntryLoadFailureMessage(selectedStartEntryId),
+                token);
+        }
     }
 
-    public async Task InitializeConfiguredStartAsync(CancellationToken ct)
+    public async Task InitializeConfiguredStartAsync(CancellationToken cancellationToken = default)
     {
-        var configuredStart = ExpectSuccess(
-            await startEntryStore.LoadStartEntry(ct), ErrorMessage.CouldNotLoadTheConfiguredStartEntry);
+        var configuredStart = await startup.LoadStartAsync(cancellationToken);
         var selectedStartEntryId = configuredStart.Match(
             onSome: static entryId => entryId,
             onNone: static () => throw new InvalidOperationException(ErrorMessage.TheSelectedDatabaseDoesNotHaveAConfiguredStartEntry));
 
-        await InitializeAsync(selectedStartEntryId, ct);
+        await InitializeAsync(selectedStartEntryId, cancellationToken);
     }
 
-    public Task FollowChoiceAsync(Choice choice, CancellationToken ct)
+    public Task FollowChoiceAsync(Choice choice, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(choice);
         LogChoiceRequested(choice.Target);
@@ -151,28 +122,27 @@ public sealed partial class MainWindowViewModel :
             state => state.Current.Trail.Length == expectedTrailLength
                 && state.Current.Trail[^1].Id == choice.Target,
             ErrorMessage.CreateChoiceTargetLoadFailureMessage(choice),
-            ct));
+            cancellationToken));
     }
 
-    public Task GoBackAsync(CancellationToken ct)
+    public Task GoBackAsync(CancellationToken cancellationToken = default)
     {
-        return Busy.IsBusy ? Task.CompletedTask : DispatchAsync(new GoBack(), ct);
+        return Busy.IsBusy ? Task.CompletedTask : DispatchAsync(new GoBack(), cancellationToken);
     }
 
-    public Task GoForwardAsync(CancellationToken ct)
+    public Task GoForwardAsync(CancellationToken cancellationToken = default)
     {
-        return Busy.IsBusy ? Task.CompletedTask : DispatchAsync(new GoForward(), ct);
+        return Busy.IsBusy ? Task.CompletedTask : DispatchAsync(new GoForward(), cancellationToken);
     }
 
-    public async Task RestartAsync(CancellationToken ct)
+    public async Task RestartAsync(CancellationToken cancellationToken = default)
     {
         if (!HasStarted || Busy.IsBusy)
         {
             return;
         }
 
-        var persistedStart = ExpectSuccess(
-            await startEntryStore.LoadStartEntry(ct), ErrorMessage.CouldNotLoadTheConfiguredStartEntry);
+        var persistedStart = await startup.LoadStartAsync(cancellationToken);
         var currentStart = controller.State.Current.Trail[0].Id;
         var restartTarget = persistedStart.Match(
             onSome: static entryId => entryId,
@@ -182,12 +152,12 @@ public sealed partial class MainWindowViewModel :
         {
             await Busy.RunAsync(async () =>
             {
-                await LoadPaletteAsync(ct);
+                await LoadPaletteAsync(cancellationToken);
                 await DispatchAndEnsureStateAsync(
                     new Restart(),
                     state => IsRestartedAt(state, currentStart),
                     ErrorMessage.CreateStartEntryReloadFailureMessage(currentStart),
-                    ct);
+                    cancellationToken);
             });
             LogReadingRestarted(restartTarget);
             return;
@@ -195,39 +165,26 @@ public sealed partial class MainWindowViewModel :
 
         await Busy.RunAsync(async () =>
         {
-            await LoadPaletteAsync(ct);
+            await LoadPaletteAsync(cancellationToken);
             await DispatchAndEnsureStateAsync(
                 new StartReading(restartTarget),
                 state => IsRestartedAt(state, restartTarget),
                 ErrorMessage.CreateStartEntryReloadFailureMessage(restartTarget),
-                ct);
+                cancellationToken);
         });
 
         LogReadingRestarted(restartTarget);
     }
 
-    internal void SetOperationCancellationToken(CancellationToken ct)
+    internal void SetOperationCancellationToken(CancellationToken cancellationToken = default)
     {
         operationCancellationRegistration.Dispose();
-        isOperationCancellationRequested = ct.IsCancellationRequested;
-        operationCancellationRegistration = ct.CanBeCanceled
-            ? ct.Register(static state => ((MainWindowViewModel)state!).OnOperationCancellationRequested(), this)
+        isOperationCancellationRequested = cancellationToken.IsCancellationRequested;
+        operationCancellationRegistration = cancellationToken.CanBeCanceled
+            ? cancellationToken.Register(static state => ((MainWindowViewModel)state!).OnOperationCancellationRequested(), this)
             : default;
         OnOperationAvailabilityChanged();
     }
-
-    private static T ExpectSuccess<T>(Result<T, ReaderError> result, string message) =>
-        result.Match(
-            onSuccess: static value => value,
-            onFailure: error => throw DescribeExpectedFailure(new InvalidOperationException($"{message} {FormatError(error)}"), error));
-
-    private static string FormatError(ReaderError error) =>
-        error switch
-        {
-            EntryNotFound notFound => ErrorMessage.CreateMissingEntryMessage(notFound),
-            DatabaseFailure failure => failure.Message,
-            _ => error.ToString() ?? ErrorMessage.UnknownReaderError,
-        };
 
     private static bool IsRestartedAt(ReaderState state, EntryId entryId) =>
         state.Current.Trail.Length == 1
@@ -243,11 +200,11 @@ public sealed partial class MainWindowViewModel :
         OnOperationAvailabilityChanged();
     }
 
-    private async Task LoadPaletteAsync(CancellationToken ct)
+    private async Task LoadPaletteAsync(CancellationToken cancellationToken = default)
     {
         try
         {
-            Palette = (await characterSource.LoadCharacters(ct)).Match(
+            Palette = (await characterSource.LoadCharacters(cancellationToken)).Match(
                 onSuccess: static characters => new CharacterPalette(characters),
                 onFailure: error =>
                 {
@@ -264,9 +221,9 @@ public sealed partial class MainWindowViewModel :
         OnPropertyChanged(nameof(Palette));
     }
 
-    private async Task DispatchAsync(ReaderMessage message, CancellationToken ct)
+    private async Task DispatchAsync(ReaderMessage message, CancellationToken cancellationToken = default)
     {
-        _ = await controller.DispatchAsync(message, ct);
+        _ = await controller.DispatchAsync(message, cancellationToken);
         OnReaderStateChanged();
     }
 
@@ -274,34 +231,16 @@ public sealed partial class MainWindowViewModel :
         ReaderMessage message,
         Func<ReaderState, bool> success,
         string failureMessage,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(success);
         ArgumentNullException.ThrowIfNull(failureMessage);
 
-        await DispatchAsync(message, ct);
+        await DispatchAsync(message, cancellationToken);
 
         if (!success(controller.State))
         {
             throw DescribeStateRejection(new InvalidOperationException(failureMessage));
-        }
-    }
-
-    private async Task RestorePreviousStartEntryWithoutMaskingFailureAsync(
-        Option<EntryId> previousStart,
-        Exception initializationFailure)
-    {
-        ArgumentNullException.ThrowIfNull(initializationFailure);
-
-        try
-        {
-            _ = ExpectSuccess(
-                await startEntryStore.SaveStartEntry(previousStart, CancellationToken.None), ErrorMessage.CouldNotRestoreThePreviousConfiguredStartEntry);
-        }
-        catch (Exception rollbackFailure)
-        {
-            LogRollbackFailure(rollbackFailure);
-            initializationFailure.Data[ErrorMessage.StartEntryRollbackFailure] = rollbackFailure;
         }
     }
 

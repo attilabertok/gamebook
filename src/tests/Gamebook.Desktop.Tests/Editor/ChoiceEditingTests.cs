@@ -55,8 +55,8 @@ public sealed class ChoiceEditingTests
     [Fact]
     public async Task SaveAsync_persists_choices_in_the_draft_order()
     {
-        var firstTarget = CreateEntryId("Act A", "Chapter 1", "Scene East", "2B");
-        var secondTarget = CreateEntryId("Act A", "Chapter 1", "Scene East", "2C");
+        var firstTarget = EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2B");
+        var secondTarget = EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2C");
         var store = new FakeGamebookStore();
         var editor = CreateEditor(store);
         editor.NewEntry();
@@ -83,8 +83,8 @@ public sealed class ChoiceEditingTests
     [Fact]
     public void TargetPicker_filters_each_id_component_and_full_composite_id_case_insensitively()
     {
-        var library = CreateEntryId("Act I", "Chapter 2", "Library", "4A");
-        var courtyard = CreateEntryId("Prologue", "Chapter 3", "Courtyard", "7B");
+        var library = EditorTestSupport.CreateEntryId("Act I", "Chapter 2", "Library", "4A");
+        var courtyard = EditorTestSupport.CreateEntryId("Prologue", "Chapter 3", "Courtyard", "7B");
         var picker = new TargetPickerViewModel([library, courtyard]);
 
         picker.SearchText = "cHaPtEr 2";
@@ -107,7 +107,7 @@ public sealed class ChoiceEditingTests
     public void Selecting_target_updates_the_choice_draft()
     {
         var editor = CreateEditor(new FakeGamebookStore());
-        var target = CreateEntryId("Act A", "Chapter 1", "Scene East", "2B");
+        var target = EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2B");
         editor.NewEntry();
         var choice = editor.AddChoice();
         var picker = new TargetPickerViewModel([target]);
@@ -123,7 +123,7 @@ public sealed class ChoiceEditingTests
     [Fact]
     public void RequestTargetOpen_emits_a_choice_target_entry_id_intent_only_when_present()
     {
-        var target = CreateEntryId("Act A", "Chapter 1", "Scene East", "2B");
+        var target = EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2B");
         var editor = CreateEditor(new FakeGamebookStore());
         var choice = editor.AddChoice();
         EntryId? requestedTarget = null;
@@ -142,7 +142,7 @@ public sealed class ChoiceEditingTests
     [Fact]
     public void RequestTargetOpen_emits_a_preview_target_entry_id_intent_only_when_present()
     {
-        var target = CreateEntryId("Act A", "Chapter 1", "Scene East", "2B");
+        var target = EditorTestSupport.CreateEntryId("Act A", "Chapter 1", "Scene East", "2B");
         var editor = CreateEditor(new FakeGamebookStore());
         EntryId? requestedTarget = null;
         editor.TargetOpenRequested += entryId => requestedTarget = entryId;
@@ -159,8 +159,8 @@ public sealed class ChoiceEditingTests
     [AvaloniaFact]
     public async Task MainWindow_routes_a_choice_target_intent_through_the_dirty_navigation_guard()
     {
-        var source = CreateEntry("2A", "Source.");
-        var target = CreateEntry("2B", "Target.");
+        var source = EditorTestSupport.CreateEntry("2A", "Source.");
+        var target = EditorTestSupport.CreateEntry("2B", "Target.");
         var store = new FakeGamebookStore(source, target);
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -173,8 +173,7 @@ public sealed class ChoiceEditingTests
             dialogs,
             new Gamebook.Editor.UiOperationGuard(dialogs),
             lifetime,
-            new GamebookDatabaseUpgradeService(),
-            new GamebookDatabaseCreator(),
+            Gamebook.Editor.EditorDatabaseSelectionWorkflow.CreateWindowFactory(new(), new()),
             confirmation,
             navigation);
         await viewModel.SelectEntryAsync(source.Id, TestContext.Current.CancellationToken);
@@ -197,7 +196,7 @@ public sealed class ChoiceEditingTests
         var editor = CreateEditor(store);
         editor.NewEntry();
         var choice = editor.AddChoice();
-        var missingTarget = CreateEntryId("Act I", "Chapter 3", "Courtyard", "7B");
+        var missingTarget = EditorTestSupport.CreateEntryId("Act I", "Chapter 3", "Courtyard", "7B");
 
         (await editor.CreateMissingTargetAsync(choice, missingTarget, TestContext.Current.CancellationToken)).Should().BeTrue();
 
@@ -216,7 +215,7 @@ public sealed class ChoiceEditingTests
         var store = new FakeGamebookStore();
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
-        var target = CreateEntryId("Act I", "Chapter 3", "Courtyard", "7B");
+        var target = EditorTestSupport.CreateEntryId("Act I", "Chapter 3", "Courtyard", "7B");
         editor.NewEntry();
         var choice = editor.AddChoice();
 
@@ -234,15 +233,6 @@ public sealed class ChoiceEditingTests
     private static EntryEditorViewModel CreateEditor(FakeGamebookStore store) =>
         new(new EditorAuthoringService(store, new FakeStartEntryStore()), store);
 
-    private static Entry CreateEntry(string code, string prose) =>
-        new(
-            CreateEntryId("Act A", "Chapter 1", "Scene East", code),
-            [new Paragraph(prose)],
-            ImmutableArray<Choice>.Empty);
-
-    private static EntryId CreateEntryId(string act, string chapter, string scene, string code) =>
-        new(new ActId(act), new ChapterId(chapter), new SceneId(scene), new EntryCode(code));
-
     private sealed class FakeDraftConfirmationService(params UnsavedChangesDecision[] decisions)
         : IEditorDraftConfirmationService
     {
@@ -250,12 +240,12 @@ public sealed class ChoiceEditingTests
 
         public int Calls { get; private set; }
 
-        public Task<bool> ConfirmDiscardDraftAsync(Avalonia.Controls.Window? owner, CancellationToken ct) =>
+        public Task<bool> ConfirmDiscardDraftAsync(Avalonia.Controls.Window? owner, CancellationToken cancellationToken = default) =>
             Task.FromResult(false);
 
         public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(
             Avalonia.Controls.Window? owner,
-            CancellationToken ct)
+            CancellationToken cancellationToken = default)
         {
             Calls++;
             return Task.FromResult(decisions.Dequeue());
@@ -264,7 +254,7 @@ public sealed class ChoiceEditingTests
 
     private sealed class NoOpDialogService : IDialogService
     {
-        public Task ShowErrorAsync(string message, CancellationToken ct) => Task.CompletedTask;
+        public Task ShowErrorAsync(string message, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
     private sealed class RecordingWindowOperationLifetime : IEditorWindowOperationLifetime
@@ -285,10 +275,10 @@ public sealed class ChoiceEditingTests
 
         public Task ShutdownAsync() => Task.CompletedTask;
 
-        public async Task WaitForTrackedOperationAsync(CancellationToken ct)
+        public async Task WaitForTrackedOperationAsync(CancellationToken cancellationToken = default)
         {
-            var operation = await trackedOperation.Task.WaitAsync(ct);
-            await operation.WaitAsync(ct);
+            var operation = await trackedOperation.Task.WaitAsync(cancellationToken);
+            await operation.WaitAsync(cancellationToken);
         }
     }
 }

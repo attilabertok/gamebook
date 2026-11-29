@@ -11,12 +11,12 @@ internal sealed class EditorDraftConfirmationService : IEditorDraftConfirmationS
         this.dialogs = dialogs ?? new DialogService();
     }
 
-    public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(Window? owner, CancellationToken ct) =>
-        ConfirmUnsavedChangesAsync(owner, "Current entry", ct);
+    public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(Window? owner, CancellationToken cancellationToken = default) =>
+        ConfirmUnsavedChangesAsync(owner, "Current entry", cancellationToken);
 
-    public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(Window? owner, string entryDescription, CancellationToken ct) =>
-        dialogs.ConfirmUnsavedChangesAsync(owner, entryDescription, ct);
+    public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(Window? owner, string entryDescription, CancellationToken cancellationToken = default) =>
+        dialogs.ConfirmUnsavedChangesAsync(owner, entryDescription, cancellationToken);
 
-    public Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken ct) =>
-        dialogs.ConfirmDiscardDraftAsync(owner, ct);
+    public Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken cancellationToken = default) =>
+        dialogs.ConfirmDiscardDraftAsync(owner, cancellationToken);
 }

@@ -11,9 +11,9 @@ public sealed partial class UiOperationRunner
 
     public partial Task<UiOperationOutcome> RunAsync(
         Func<CancellationToken, Task> operation,
-        Func<CancellationToken, Task>? onFailure,
-        CancellationToken ct,
-        [CallerMemberName] string operationName = "");
+        Func<CancellationToken, Task>? onFailure = null,
+        [CallerMemberName] string operationName = "",
+        CancellationToken cancellationToken = default);
 
     private OperationLogContext BeginOperationLogging(string operationName)
     {

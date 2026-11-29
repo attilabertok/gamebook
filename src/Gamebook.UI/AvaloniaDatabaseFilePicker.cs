@@ -14,8 +14,8 @@ public sealed class AvaloniaDatabaseFilePicker(IStorageProvider storageProvider)
 
     public async Task<DatabaseFilePickerResult> PickExistingDatabaseAsync(
         string title,
-        CancellationToken ct,
-        string? suggestedDirectory = null)
+        string? suggestedDirectory = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
 
@@ -24,9 +24,9 @@ public sealed class AvaloniaDatabaseFilePicker(IStorageProvider storageProvider)
             return new DatabaseFilePickerResult.Unavailable();
         }
 
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
         using var folder = await ResolveSuggestedFolderAsync(suggestedDirectory);
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
 
         var files = await storageProvider.OpenFilePickerAsync(
             new FilePickerOpenOptions
@@ -36,14 +36,14 @@ public sealed class AvaloniaDatabaseFilePicker(IStorageProvider storageProvider)
                 FileTypeFilter = [DatabaseFileType,],
                 SuggestedStartLocation = folder,
             });
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
 
         return files.Count == 0
             ? new DatabaseFilePickerResult.Cancelled()
             : ToResult(files[0]);
     }
 
-    public async Task<DatabaseFilePickerResult> PickNewDatabaseAsync(string title, CancellationToken ct)
+    public async Task<DatabaseFilePickerResult> PickNewDatabaseAsync(string title, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
 
@@ -59,7 +59,7 @@ public sealed class AvaloniaDatabaseFilePicker(IStorageProvider storageProvider)
                 DefaultExtension = "db",
                 FileTypeChoices = [DatabaseFileType,],
             });
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
 
         return file is null
             ? new DatabaseFilePickerResult.Cancelled()

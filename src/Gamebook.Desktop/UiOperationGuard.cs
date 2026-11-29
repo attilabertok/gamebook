@@ -11,14 +11,14 @@ public sealed partial class UiOperationGuard(IErrorDialogService errorDialogServ
     public partial Task<UiOperationOutcome> RunWithOutcomeAsync(
         Func<CancellationToken, Task> operation,
         Func<CancellationToken, Task>? onFailure,
-        CancellationToken cancellationToken,
-        string operationName) =>
-        runner.RunAsync(operation, onFailure, cancellationToken, operationName);
+        string operationName,
+        CancellationToken cancellationToken) =>
+        runner.RunAsync(operation, onFailure, operationName, cancellationToken);
 
     public async partial Task<bool> RunAsync(
         Func<CancellationToken, Task> operation,
         Func<CancellationToken, Task>? onFailure,
-        CancellationToken cancellationToken,
-        string operationName) =>
-        await runner.RunAsync(operation, onFailure, cancellationToken, operationName) == UiOperationOutcome.Completed;
+        string operationName,
+        CancellationToken cancellationToken) =>
+        await runner.RunAsync(operation, onFailure, operationName, cancellationToken) == UiOperationOutcome.Completed;
 }

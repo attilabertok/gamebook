@@ -24,7 +24,7 @@ public sealed class DeleteAndPreviewTests
     [Fact]
     public async Task DeleteAsync_removes_an_unreferenced_current_entry()
     {
-        var entry = CreateEntry("2A", "Delete me.");
+        var entry = EditorTestSupport.CreateEntry("2A", "Delete me.");
         var store = new FakeGamebookStore(entry);
         var editor = CreateEditor(store);
         var window = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -40,8 +40,8 @@ public sealed class DeleteAndPreviewTests
     [AvaloniaFact]
     public async Task DeleteAsync_blocks_inbound_references_and_the_dialog_displays_and_opens_them()
     {
-        var target = CreateEntry("2A", "Target.");
-        var source = CreateEntry("1", "Source.");
+        var target = EditorTestSupport.CreateEntry("2A", "Target.");
+        var source = EditorTestSupport.CreateEntry("1", "Source.");
         var reference = new EntryReference(source.Id, "Enter the library");
         var store = new FakeGamebookStore(target, source);
         store.SetInboundReferences(target.Id, reference);
@@ -52,7 +52,7 @@ public sealed class DeleteAndPreviewTests
         var result = await editor.DeleteAsync(TestContext.Current.CancellationToken);
 
         var blocked = AssertFailure(result).Should().BeOfType<EntryHasInboundReferences>().Which;
-        var dialog = new InboundReferencesDialog(target.Id, blocked.References);
+        var dialog = new InboundReferencesDialog(blocked);
         var displayedReference = dialog.References.Should().ContainSingle().Which;
         displayedReference.SourceEntryDisplayText.Should().Be("Act A / Chapter 1 / Scene East / 1");
         displayedReference.ChoiceText.Should().Be("Enter the library");
@@ -66,7 +66,7 @@ public sealed class DeleteAndPreviewTests
     [Fact]
     public async Task DeleteAsync_blocks_the_configured_start_entry()
     {
-        var start = CreateEntry("2A", "Start.");
+        var start = EditorTestSupport.CreateEntry("2A", "Start.");
         var store = new FakeGamebookStore(start)
         {
             ConfiguredStartEntryId = start.Id,
@@ -84,8 +84,8 @@ public sealed class DeleteAndPreviewTests
     [Fact]
     public async Task CreatePreview_uses_the_current_unsaved_paragraphs_and_choices()
     {
-        var target = CreateEntry("2B", "Target.");
-        var source = CreateEntry("2A", "Saved.");
+        var target = EditorTestSupport.CreateEntry("2B", "Target.");
+        var source = EditorTestSupport.CreateEntry("2A", "Saved.");
         var store = new FakeGamebookStore(source, target);
         var editor = CreateEditor(store);
         var window = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -107,8 +107,8 @@ public sealed class DeleteAndPreviewTests
     [AvaloniaFact]
     public async Task Preview_button_routes_a_target_intent_through_the_dirty_navigation_guard()
     {
-        var source = CreateEntry("2A", "Source.");
-        var target = CreateEntry("2B", "Target.");
+        var source = EditorTestSupport.CreateEntry("2A", "Source.");
+        var target = EditorTestSupport.CreateEntry("2B", "Target.");
         var store = new FakeGamebookStore(source, target);
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -120,8 +120,7 @@ public sealed class DeleteAndPreviewTests
             dialogs,
             new Gamebook.Editor.UiOperationGuard(dialogs),
             new ImmediateWindowOperationLifetime(),
-            new GamebookDatabaseUpgradeService(),
-            new GamebookDatabaseCreator(),
+            Gamebook.Editor.EditorDatabaseSelectionWorkflow.CreateWindowFactory(new(), new()),
             confirmation,
             navigation);
         await viewModel.SelectEntryAsync(source.Id, TestContext.Current.CancellationToken);
@@ -141,16 +140,6 @@ public sealed class DeleteAndPreviewTests
     private static EntryEditorViewModel CreateEditor(FakeGamebookStore store) =>
         new(new EditorAuthoringService(store, new FakeStartEntryStore()), store);
 
-    private static Entry CreateEntry(string code, string prose) =>
-        new(
-            new EntryId(
-                new ActId("Act A"),
-                new ChapterId("Chapter 1"),
-                new SceneId("Scene East"),
-                new EntryCode(code)),
-            [new Paragraph(prose)],
-            ImmutableArray<Choice>.Empty);
-
     private static EditorError AssertFailure<T>(Result<T, EditorError> result) =>
         result.Match(
             onSuccess: static _ => throw new Xunit.Sdk.XunitException("Expected failure."),
@@ -158,9 +147,9 @@ public sealed class DeleteAndPreviewTests
 
     private sealed class PreviewDialogService(EntryId targetId) : IDialogService
     {
-        public Task ShowErrorAsync(string message, CancellationToken ct) => Task.CompletedTask;
+        public Task ShowErrorAsync(string message, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public Task<EntryId?> ShowPreviewAsync(Window? owner, EntryPreview preview, CancellationToken ct) =>
+        public Task<EntryId?> ShowPreviewAsync(Window? owner, EntryPreview preview, CancellationToken cancellationToken = default) =>
             Task.FromResult<EntryId?>(targetId);
     }
 
@@ -171,12 +160,12 @@ public sealed class DeleteAndPreviewTests
 
         public int Calls { get; private set; }
 
-        public Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken ct) =>
+        public Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken cancellationToken = default) =>
             Task.FromResult(false);
 
         public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(
             Window? owner,
-            CancellationToken ct)
+            CancellationToken cancellationToken = default)
         {
             Calls++;
             return Task.FromResult(decisions.Dequeue());

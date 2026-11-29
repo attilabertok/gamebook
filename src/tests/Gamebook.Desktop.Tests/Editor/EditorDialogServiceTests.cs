@@ -85,6 +85,20 @@ public sealed class EditorDialogServiceTests
         dialogs.Description.Should().Be(description);
     }
 
+    [Fact]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "xUnit1051", Justification = "Verifies positional default overload resolution.")]
+    public async Task Positional_default_uses_the_current_entry_description_on_both_calling_surfaces()
+    {
+        var dialogs = new RecordingService();
+        var adapter = new EditorDraftConfirmationService(dialogs);
+        IEditorDraftConfirmationService service = adapter;
+
+        (await adapter.ConfirmUnsavedChangesAsync(null, default)).Should().Be(UnsavedChangesDecision.Discard);
+        dialogs.Description.Should().Be("Current entry");
+        (await service.ConfirmUnsavedChangesAsync(null, default)).Should().Be(UnsavedChangesDecision.Discard);
+        dialogs.Description.Should().Be("Current entry");
+    }
+
     private sealed class RecordingFactory : EditorDialogFactory
     {
         public Window? Created { get; private set; }
@@ -101,9 +115,9 @@ public sealed class EditorDialogServiceTests
     {
         public string Description { get; private set; } = string.Empty;
 
-        public Task ShowErrorAsync(string message, CancellationToken ct) => Task.CompletedTask;
+        public Task ShowErrorAsync(string message, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(Window? owner, string entryDescription, CancellationToken ct)
+        public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(Window? owner, string entryDescription, CancellationToken cancellationToken = default)
         {
             Description = entryDescription;
             return Task.FromResult(UnsavedChangesDecision.Discard);

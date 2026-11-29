@@ -267,15 +267,15 @@ public sealed class CharactersViewModelTests
 
         public List<int> DeleteConfirmations { get; } = [];
 
-        public Task ShowErrorAsync(string message, CancellationToken ct) => Task.CompletedTask;
+        public Task ShowErrorAsync(string message, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public Task<bool> ConfirmRenameCharacterAsync(CharacterName from, CharacterName to, int lineCount, CancellationToken ct)
+        public Task<bool> ConfirmRenameCharacterAsync(CharacterName from, CharacterName to, int lineCount, CancellationToken cancellationToken = default)
         {
             RenameConfirmations.Add(lineCount);
             return Gate?.Task ?? Task.FromResult(Answer);
         }
 
-        public Task<bool> ConfirmDeleteCharacterAsync(CharacterName name, int lineCount, CancellationToken ct)
+        public Task<bool> ConfirmDeleteCharacterAsync(CharacterName name, int lineCount, CancellationToken cancellationToken = default)
         {
             DeleteConfirmations.Add(lineCount);
             return Gate?.Task ?? Task.FromResult(Answer);

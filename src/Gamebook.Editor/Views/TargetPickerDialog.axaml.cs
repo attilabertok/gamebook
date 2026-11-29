@@ -12,22 +12,22 @@ public partial class TargetPickerDialog : Window
         InitializeComponent();
     }
 
-    internal Task<TargetPickerDialogResult?> ShowDialogAsync(Window owner, CancellationToken ct)
+    internal Task<TargetPickerDialogResult?> ShowDialogAsync(Window owner, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(owner);
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
 
         return ModalDialogOperation.AwaitResultAsync(
             ShowDialog<TargetPickerDialogResult?>(owner),
             () => Dispatcher.UIThread.Post(() => Close()),
-            ct);
+            cancellationToken);
     }
 
     private void SelectButton_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is TargetPickerViewModel { SelectedEntryId: { } entryId })
         {
-            Close(new TargetPickerDialogResult(entryId, CreatePlaceholder: false));
+            Close(new TargetPickerDialogResult(entryId, TargetSelectionAction.SelectExisting));
         }
     }
 
@@ -36,7 +36,7 @@ public partial class TargetPickerDialog : Window
         if (DataContext is TargetPickerViewModel viewModel
             && viewModel.TryGetPlaceholderTarget(out var entryId))
         {
-            Close(new TargetPickerDialogResult(entryId, CreatePlaceholder: true));
+            Close(new TargetPickerDialogResult(entryId, TargetSelectionAction.CreatePlaceholder));
         }
     }
 

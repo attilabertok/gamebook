@@ -25,18 +25,17 @@ public partial class App : Avalonia.Application
         {
             var startup = composition.StartDefaultBook(AppContext.BaseDirectory);
 
-            if (startup.ServiceProviderHost is not null
-                && startup.Window is { } window)
+            if (startup is DesktopStartupResult<Window>.Ready ready)
             {
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 rootSwitcher = new SessionRootSwitchCoordinator<WindowRoot>(
-                    ActivateWindow(window, startup.ServiceProviderHost, desktop));
+                    ActivateWindow(ready.Window, ready.ServiceProviderHost, desktop), new WindowLifecycle(this, desktop));
                 LogWindowReady();
             }
-            else
+            else if (startup is DesktopStartupResult<Window>.Failed failure)
             {
                 desktop.MainWindow = DesktopComposition.CreateStartupFailureWindow(
-                    startup.FailureMessage ?? ErrorMessage.TheReaderCouldNotStart);
+                    failure.Message);
             }
         }
 
@@ -46,13 +45,13 @@ public partial class App : Avalonia.Application
     private WindowRoot CreateCandidateRoot(string databasePath)
     {
         var startup = composition.OpenBook(databasePath);
-        if (startup.ServiceProviderHost is null || startup.Window is null)
+        if (startup is DesktopStartupResult<MainWindow>.Failed failure)
         {
-            throw DescribeStartupFailure(new InvalidOperationException(
-                startup.FailureMessage ?? ErrorMessage.TheSelectedDatabaseCouldNotBeOpened));
+            throw DescribeStartupFailure(new InvalidOperationException(failure.Message));
         }
 
-        return new WindowRoot(startup.Window, startup.ServiceProviderHost);
+        var ready = (DesktopStartupResult<MainWindow>.Ready)startup;
+        return new WindowRoot(ready.Window, ready.ServiceProviderHost);
     }
 
     private WindowRoot ActivateWindow(
@@ -77,9 +76,9 @@ public partial class App : Avalonia.Application
         return new WindowRoot(mainWindow, serviceProviderHost);
     }
 
-    private async Task SwitchToDatabaseAsync(string databasePath, CancellationToken ct)
+    private async Task SwitchToDatabaseAsync(string databasePath, CancellationToken cancellationToken = default)
     {
-        if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+        if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime)
         {
             throw new InvalidOperationException(ErrorMessage.DatabaseSwitchingIsNotAvailable);
         }
@@ -89,17 +88,7 @@ public partial class App : Avalonia.Application
 
         await rootSwitcher.SwitchAsync(
             _ => Task.FromResult(CreateCandidateRoot(databasePath)),
-            (candidate, initialLoadCt) => candidate.Window.PrepareForDatabaseReplacementAsync(initialLoadCt),
-            CloseRootAndWaitAsync,
-            candidate =>
-            {
-                ActivateWindow(candidate.Window, candidate.ServiceProviderHost, desktop);
-                candidate.Window.Show();
-                LogBookActivated(databasePath);
-                return Task.CompletedTask;
-            },
-            DisposeCandidateRootAsync,
-            ct);
+            cancellationToken);
     }
 
     private Task CloseRootAndWaitAsync(WindowRoot root)
@@ -183,6 +172,24 @@ public partial class App : Avalonia.Application
 
             closedCompletion?.TrySetResult();
         }
+    }
+
+    private sealed class WindowLifecycle(App app, IClassicDesktopStyleApplicationLifetime desktop) : ISessionRootLifecycle<WindowRoot>
+    {
+        public Task PrepareAsync(WindowRoot candidate, CancellationToken cancellationToken = default) =>
+            candidate.Window.PrepareForDatabaseReplacementAsync(cancellationToken);
+
+        public Task QuiesceAsync(WindowRoot activeRoot) => app.CloseRootAndWaitAsync(activeRoot);
+
+        public Task PromoteAsync(WindowRoot candidate)
+        {
+            app.ActivateWindow(candidate.Window, candidate.ServiceProviderHost, desktop);
+            candidate.Window.Show();
+            app.LogBookActivated(candidate.Window.Session.DatabasePath);
+            return Task.CompletedTask;
+        }
+
+        public ValueTask DisposeCandidateAsync(WindowRoot candidate) => app.DisposeCandidateRootAsync(candidate);
     }
 
     private sealed record WindowRoot(MainWindow Window, ServiceProviderHost ServiceProviderHost);

@@ -1,7 +1,5 @@
-using System.Collections.Immutable;
 using Avalonia.Controls;
-using Gamebook.Application.Authoring;
-using Gamebook.Domain.Ids;
+using Gamebook.Application.Authoring.Errors;
 using Gamebook.Editor.Views;
 using Gamebook.UI;
 using Gamebook.UI.Dialogs;
@@ -19,16 +17,16 @@ public class EditorDialogFactory(Gamebook.UI.Dialogs.IWindowFactory? factory = n
         return factory.Create<T>();
     }
 
-    public virtual ConfirmationDialog CreateConfirmation(string title, string message, string confirmationText, ConfirmationDefaultAction defaultAction = ConfirmationDefaultAction.Cancel)
+    public virtual ConfirmationDialog CreateConfirmation(ConfirmationRequest request)
     {
-        var dialog = new ConfirmationDialog(title, message, confirmationText, defaultAction);
+        var dialog = new ConfirmationDialog(request);
         WindowSizing.FitToAvailableScreen(dialog);
         return dialog;
     }
 
-    public virtual InboundReferencesDialog CreateInboundReferences(EntryId target, ImmutableArray<EntryReference> references)
+    public virtual InboundReferencesDialog CreateInboundReferences(EntryHasInboundReferences blocked)
     {
-        var dialog = new InboundReferencesDialog(target, references);
+        var dialog = new InboundReferencesDialog(blocked);
         WindowSizing.FitToAvailableScreen(dialog);
         return dialog;
     }

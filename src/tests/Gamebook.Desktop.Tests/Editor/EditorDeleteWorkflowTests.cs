@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -6,11 +5,13 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using FluentAssertions;
 using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;
+using Gamebook.UI.Dialogs;
 using IEditorWindowOperationLifetime = Gamebook.UI.IWindowOperationLifetime;
 
 namespace Gamebook.Desktop.Tests.Editor;
@@ -29,7 +30,7 @@ public sealed class EditorDeleteWorkflowTests
         workflow.Store.SavedEntries.Should().ContainSingle().Which.Paragraphs.Select(paragraph => paragraph.Text).Should().Equal(["Updated."]);
         workflow.Store.DeletedEntries.Should().BeEmpty();
 
-        workflow.Dialog.CompleteDeleteConfirmation(true);
+        workflow.Dialog.CompleteDeleteConfirmation(ConfirmationResult.Confirmed);
         await workflow.Lifetime.WaitForTrackedOperationAsync(TestContext.Current.CancellationToken);
 
         workflow.Store.DeletedEntries.Should().Equal([workflow.Entry.Id]);
@@ -47,7 +48,7 @@ public sealed class EditorDeleteWorkflowTests
         workflow.Store.SavedEntries.Should().BeEmpty();
         workflow.Store.DeletedEntries.Should().BeEmpty();
 
-        workflow.Dialog.CompleteDeleteConfirmation(true);
+        workflow.Dialog.CompleteDeleteConfirmation(ConfirmationResult.Confirmed);
         await workflow.Lifetime.WaitForTrackedOperationAsync(TestContext.Current.CancellationToken);
 
         workflow.Store.DeletedEntries.Should().Equal([workflow.Entry.Id]);
@@ -72,14 +73,14 @@ public sealed class EditorDeleteWorkflowTests
     [AvaloniaFact]
     public async Task Delete_menu_does_not_delete_when_delete_confirmation_is_cancelled()
     {
-        var entry = CreateEntry("2A", "Original.");
+        var entry = EditorTestSupport.CreateEntry("2A", "Original.");
         var workflow = await CreateDeleteWorkflowAsync(
             entry,
             new FakeDraftConfirmationService(UnsavedChangesDecision.Discard));
 
         ClickDelete(workflow.Window);
         await workflow.Dialog.DeleteConfirmationRequested.WaitAsync(TestContext.Current.CancellationToken);
-        workflow.Dialog.CompleteDeleteConfirmation(false);
+        workflow.Dialog.CompleteDeleteConfirmation(ConfirmationResult.Cancelled);
         await workflow.Lifetime.WaitForTrackedOperationAsync(TestContext.Current.CancellationToken);
 
         workflow.Dialog.DeleteConfirmationCalls.Should().Be(1);
@@ -90,8 +91,8 @@ public sealed class EditorDeleteWorkflowTests
     [AvaloniaFact]
     public async Task Inbound_reference_dialog_cancellation_does_not_navigate_away_from_the_blocked_entry()
     {
-        var target = CreateEntry("2A", "Target.");
-        var source = CreateEntry("2B", "Source.");
+        var target = EditorTestSupport.CreateEntry("2A", "Target.");
+        var source = EditorTestSupport.CreateEntry("2B", "Source.");
         var workflow = await CreateDeleteWorkflowAsync(
             target,
             new FakeDraftConfirmationService(UnsavedChangesDecision.Discard),
@@ -100,7 +101,7 @@ public sealed class EditorDeleteWorkflowTests
 
         ClickDelete(workflow.Window);
         await workflow.Dialog.DeleteConfirmationRequested.WaitAsync(TestContext.Current.CancellationToken);
-        workflow.Dialog.CompleteDeleteConfirmation(true);
+        workflow.Dialog.CompleteDeleteConfirmation(ConfirmationResult.Confirmed);
         await workflow.Lifetime.WaitForTrackedOperationAsync(TestContext.Current.CancellationToken);
 
         workflow.Dialog.InboundReferencesCalls.Should().Be(1);
@@ -111,7 +112,7 @@ public sealed class EditorDeleteWorkflowTests
 
     private static async Task<DeleteWorkflow> CreateDirtyDeleteWorkflowAsync(UnsavedChangesDecision decision)
     {
-        var entry = CreateEntry("2A", "Original.");
+        var entry = EditorTestSupport.CreateEntry("2A", "Original.");
         var workflow = await CreateDeleteWorkflowAsync(entry, new FakeDraftConfirmationService(decision));
         workflow.Editor.Prose = "Updated.";
         return workflow;
@@ -135,8 +136,7 @@ public sealed class EditorDeleteWorkflowTests
             dialog,
             new Gamebook.Editor.UiOperationGuard(dialog),
             lifetime,
-            new GamebookDatabaseUpgradeService(),
-            new GamebookDatabaseCreator(),
+            Gamebook.Editor.EditorDatabaseSelectionWorkflow.CreateWindowFactory(new(), new()),
             draftConfirmation,
             navigation);
 
@@ -158,16 +158,6 @@ public sealed class EditorDeleteWorkflowTests
         window.FindControl<Button>("DeleteEntryButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
-    private static Entry CreateEntry(string code, string prose) =>
-        new(
-            new EntryId(
-                new ActId("Act A"),
-                new ChapterId("Chapter 1"),
-                new SceneId("Scene East"),
-                new EntryCode(code)),
-            [new Paragraph(prose)],
-            []);
-
     private sealed record DeleteWorkflow(
         Entry Entry,
         FakeGamebookStore Store,
@@ -183,12 +173,12 @@ public sealed class EditorDeleteWorkflowTests
     {
         public int Calls { get; private set; }
 
-        public Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken ct) =>
+        public Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken cancellationToken = default) =>
             Task.FromResult(false);
 
         public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(
             Window? owner,
-            CancellationToken ct)
+            CancellationToken cancellationToken = default)
         {
             Calls++;
             return Task.FromResult(decision);
@@ -209,10 +199,10 @@ public sealed class EditorDeleteWorkflowTests
 
         public int InboundReferencesCalls { get; private set; }
 
-        public Task ShowErrorAsync(string message, CancellationToken ct) =>
+        public Task ShowErrorAsync(string message, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
 
-        public Task<bool> ConfirmDeleteEntryAsync(Window? owner, EntryId entryId, CancellationToken ct)
+        public Task<bool> ConfirmDeleteEntryAsync(Window? owner, EntryId entryId, CancellationToken cancellationToken = default)
         {
             DeleteConfirmationCalls++;
             deleteConfirmationRequested.TrySetResult();
@@ -221,16 +211,15 @@ public sealed class EditorDeleteWorkflowTests
 
         public Task<EntryId?> ShowInboundReferencesAsync(
             Window? owner,
-            EntryId targetEntryId,
-            ImmutableArray<EntryReference> references,
-            CancellationToken ct)
+            EntryHasInboundReferences blocked,
+            CancellationToken cancellationToken = default)
         {
             InboundReferencesCalls++;
             return Task.FromResult<EntryId?>(null);
         }
 
-        public void CompleteDeleteConfirmation(bool confirmed) =>
-            deleteConfirmation.TrySetResult(confirmed);
+        public void CompleteDeleteConfirmation(ConfirmationResult decision) =>
+            deleteConfirmation.TrySetResult(decision == ConfirmationResult.Confirmed);
     }
 
     private sealed class RecordingWindowOperationLifetime : IEditorWindowOperationLifetime
@@ -251,10 +240,10 @@ public sealed class EditorDeleteWorkflowTests
 
         public Task ShutdownAsync() => Task.CompletedTask;
 
-        public async Task WaitForTrackedOperationAsync(CancellationToken ct)
+        public async Task WaitForTrackedOperationAsync(CancellationToken cancellationToken = default)
         {
-            var operation = await trackedOperation.Task.WaitAsync(ct);
-            await operation.WaitAsync(ct);
+            var operation = await trackedOperation.Task.WaitAsync(cancellationToken);
+            await operation.WaitAsync(cancellationToken);
         }
     }
 }

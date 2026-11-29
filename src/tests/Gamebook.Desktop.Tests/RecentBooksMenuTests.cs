@@ -16,7 +16,6 @@ using Gamebook.Editor.Services;
 using Gamebook.Infrastructure.Persistence;
 using GameBook.Testing.Common;
 using Gamebook.UI;
-using Microsoft.Extensions.Logging.Abstractions;
 using EditorModel = Gamebook.Editor.ViewModels.MainWindowViewModel;
 using EditorWindow = Gamebook.Editor.MainWindow;
 
@@ -116,7 +115,7 @@ public sealed class RecentBooksMenuTests
         var readerStore = new MenuStore();
         var editorStore = new MenuStore();
         using var reader = new ReaderFixture();
-        reader.Inject(new RecentBookHistory(readerStore, NullLogger.Instance));
+        reader.Inject(new RecentBookHistory(readerStore));
         var readerWindow = reader.CreateWindow();
         var editorErrors = new MenuDialogs();
         var editor = new Editor.EditorFixture(dialogs: editorErrors);
@@ -125,7 +124,7 @@ public sealed class RecentBooksMenuTests
         editor.Inject(model);
         editor.Inject<IWindowOperationLifetime>(lifetime);
         editor.Inject<IEditorDraftConfirmationService>(new EditorDraftConfirmationService());
-        editor.Inject(new RecentBookHistory(editorStore, NullLogger.Instance));
+        editor.Inject(new RecentBookHistory(editorStore));
         editor.Customize<EditorWindow>(composer => composer.FromFactory(new MethodInvoker(new GreedyConstructorQuery())).OmitAutoProperties());
         var editorWindow = editor.Create<EditorWindow>();
         try
@@ -206,7 +205,7 @@ public sealed class RecentBooksMenuTests
     {
         public List<string> Messages { get; } = [];
 
-        public Task ShowErrorAsync(string message, CancellationToken ct)
+        public Task ShowErrorAsync(string message, CancellationToken cancellationToken = default)
         {
             Messages.Add(message);
             return Task.CompletedTask;
