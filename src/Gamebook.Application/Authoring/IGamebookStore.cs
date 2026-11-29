@@ -6,27 +6,27 @@ namespace Gamebook.Application.Authoring;
 
 public interface IGamebookStore
 {
-    Task<Result<Entry, EditorError>> LoadEntry(EntryId id, CancellationToken ct);
+    Task<Result<Entry, EditorError>> LoadEntry(EntryId id, CancellationToken cancellationToken = default);
 
-    Task<Result<ImmutableArray<EntryId>, EditorError>> GetEntryIds(CancellationToken ct);
+    Task<Result<ImmutableArray<EntryId>, EditorError>> GetEntryIds(CancellationToken cancellationToken = default);
 
-    Task<Result<Unit, EditorError>> CreateEntryIfAbsent(Entry entry, CancellationToken ct);
+    Task<Result<Unit, EditorError>> CreateEntryIfAbsent(Entry entry, CancellationToken cancellationToken = default);
 
-    Task<Result<Unit, EditorError>> SaveEntry(Entry entry, CancellationToken ct);
+    Task<Result<Unit, EditorError>> SaveEntry(Entry entry, CancellationToken cancellationToken = default);
 
-    Task<Result<Unit, EditorError>> DeleteEntry(EntryId id, CancellationToken ct);
+    Task<Result<Unit, EditorError>> DeleteEntry(EntryId id, CancellationToken cancellationToken = default);
 
-    Task<Result<ImmutableArray<Entry>, EditorError>> LoadEntries(CancellationToken ct);
+    Task<Result<ImmutableArray<Entry>, EditorError>> LoadEntries(CancellationToken cancellationToken = default);
 
-    Task<Result<ImmutableArray<Character>, EditorError>> LoadCharacters(CancellationToken ct);
+    Task<Result<ImmutableArray<Character>, EditorError>> LoadCharacters(CancellationToken cancellationToken = default);
 
-    Task<Result<Unit, EditorError>> AddCharacter(Character character, CancellationToken ct);
+    Task<Result<Unit, EditorError>> AddCharacter(Character character, CancellationToken cancellationToken = default);
 
-    Task<Result<Unit, EditorError>> SetCharacterColor(CharacterName name, NameColor color, CancellationToken ct);
+    Task<Result<Unit, EditorError>> SetCharacterColor(CharacterName name, NameColor color, CancellationToken cancellationToken = default);
 
-    Task<Result<int, EditorError>> RenameCharacter(CharacterName from, CharacterName to, CancellationToken ct);
+    Task<Result<int, EditorError>> RenameCharacter(CharacterName from, CharacterName to, CancellationToken cancellationToken = default);
 
-    Task<Result<int, EditorError>> DeleteCharacter(CharacterName name, CancellationToken ct);
+    Task<Result<int, EditorError>> DeleteCharacter(CharacterName name, CancellationToken cancellationToken = default);
 
-    Task<Result<int, EditorError>> CountCharacterLines(CharacterName name, CancellationToken ct);
+    Task<Result<int, EditorError>> CountCharacterLines(CharacterName name, CancellationToken cancellationToken = default);
 }

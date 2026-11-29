@@ -77,16 +77,16 @@ internal sealed class FakeGamebookStore(List<string>? operationLog = null) : IGa
 
     public bool ContainsEntry(EntryId id) => entries.ContainsKey(id);
 
-    public Task<Result<Entry, EditorError>> LoadEntry(EntryId id, CancellationToken ct) =>
+    public Task<Result<Entry, EditorError>> LoadEntry(EntryId id, CancellationToken cancellationToken = default) =>
         Task.FromResult(
             entries.TryGetValue(id, out var entry)
                 ? Result<Entry, EditorError>.Success(entry)
                 : Result<Entry, EditorError>.Failure(new EntryDoesNotExist(id)));
 
-    public Task<Result<ImmutableArray<EntryId>, EditorError>> GetEntryIds(CancellationToken ct) =>
+    public Task<Result<ImmutableArray<EntryId>, EditorError>> GetEntryIds(CancellationToken cancellationToken = default) =>
         Task.FromResult(Result<ImmutableArray<EntryId>, EditorError>.Success([.. entries.Keys]));
 
-    public Task<Result<Unit, EditorError>> SaveEntry(Entry entry, CancellationToken ct)
+    public Task<Result<Unit, EditorError>> SaveEntry(Entry entry, CancellationToken cancellationToken = default)
     {
         SaveRequests.Add(entry);
         operationLog?.Add($"save-entry:{entry.Id.Format()}");
@@ -109,7 +109,7 @@ internal sealed class FakeGamebookStore(List<string>? operationLog = null) : IGa
         return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
     }
 
-    public Task<Result<Unit, EditorError>> CreateEntryIfAbsent(Entry entry, CancellationToken ct)
+    public Task<Result<Unit, EditorError>> CreateEntryIfAbsent(Entry entry, CancellationToken cancellationToken = default)
     {
         CreateRequests.Add(entry);
         operationLog?.Add($"create-entry:{entry.Id.Format()}");
@@ -129,9 +129,9 @@ internal sealed class FakeGamebookStore(List<string>? operationLog = null) : IGa
         return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
     }
 
-    public Task<Result<Unit, EditorError>> DeleteEntry(EntryId id, CancellationToken ct)
+    public Task<Result<Unit, EditorError>> DeleteEntry(EntryId id, CancellationToken cancellationToken = default)
     {
-        var request = new DeleteEntryRequest(id, ct);
+        var request = new DeleteEntryRequest(id, cancellationToken);
         DeleteRequests.Add(request);
         operationLog?.Add($"delete-entry:{id.Format()}");
 
@@ -158,18 +158,18 @@ internal sealed class FakeGamebookStore(List<string>? operationLog = null) : IGa
         return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
     }
 
-    public Task<Result<ImmutableArray<Entry>, EditorError>> LoadEntries(CancellationToken ct)
+    public Task<Result<ImmutableArray<Entry>, EditorError>> LoadEntries(CancellationToken cancellationToken = default)
     {
         LoadEntriesCallCount++;
         operationLog?.Add("load-entries");
         return Task.FromResult(Result<ImmutableArray<Entry>, EditorError>.Success([.. entries.Values]));
     }
 
-    public Task<Result<ImmutableArray<Character>, EditorError>> LoadCharacters(CancellationToken ct) =>
+    public Task<Result<ImmutableArray<Character>, EditorError>> LoadCharacters(CancellationToken cancellationToken = default) =>
         Task.FromResult(Result<ImmutableArray<Character>, EditorError>.Success(
             [.. Characters.OrderBy(character => character.Name.Value, StringComparer.OrdinalIgnoreCase)]));
 
-    public Task<Result<Unit, EditorError>> AddCharacter(Character character, CancellationToken ct)
+    public Task<Result<Unit, EditorError>> AddCharacter(Character character, CancellationToken cancellationToken = default)
     {
         if (Characters.Any(existing => existing.Name.Equals(character.Name)))
         {
@@ -180,7 +180,7 @@ internal sealed class FakeGamebookStore(List<string>? operationLog = null) : IGa
         return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
     }
 
-    public Task<Result<Unit, EditorError>> SetCharacterColor(CharacterName name, NameColor color, CancellationToken ct)
+    public Task<Result<Unit, EditorError>> SetCharacterColor(CharacterName name, NameColor color, CancellationToken cancellationToken = default)
     {
         var index = Characters.FindIndex(existing => existing.Name.Equals(name));
         if (index < 0)
@@ -192,7 +192,7 @@ internal sealed class FakeGamebookStore(List<string>? operationLog = null) : IGa
         return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
     }
 
-    public Task<Result<int, EditorError>> RenameCharacter(CharacterName from, CharacterName to, CancellationToken ct)
+    public Task<Result<int, EditorError>> RenameCharacter(CharacterName from, CharacterName to, CancellationToken cancellationToken = default)
     {
         var index = Characters.FindIndex(existing => existing.Name.Equals(from));
         if (index < 0)
@@ -223,7 +223,7 @@ internal sealed class FakeGamebookStore(List<string>? operationLog = null) : IGa
         return Task.FromResult(Result<int, EditorError>.Success(count));
     }
 
-    public Task<Result<int, EditorError>> DeleteCharacter(CharacterName name, CancellationToken ct)
+    public Task<Result<int, EditorError>> DeleteCharacter(CharacterName name, CancellationToken cancellationToken = default)
     {
         var index = Characters.FindIndex(existing => existing.Name.Equals(name));
         if (index < 0)
@@ -232,10 +232,10 @@ internal sealed class FakeGamebookStore(List<string>? operationLog = null) : IGa
         }
 
         Characters.RemoveAt(index);
-        return CountCharacterLines(name, ct);
+        return CountCharacterLines(name, cancellationToken);
     }
 
-    public Task<Result<int, EditorError>> CountCharacterLines(CharacterName name, CancellationToken ct) =>
+    public Task<Result<int, EditorError>> CountCharacterLines(CharacterName name, CancellationToken cancellationToken = default) =>
         Task.FromResult(Result<int, EditorError>.Success(
             entries.Values.Sum(entry => entry.Paragraphs.Sum(paragraph => SpeakerTagParser.CountLines(paragraph.Text, name.Value)))));
 }

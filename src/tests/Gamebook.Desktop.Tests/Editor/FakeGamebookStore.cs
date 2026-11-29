@@ -50,9 +50,9 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
         delayedLoadReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    public Task WaitForDelayedLoadToStartAsync(CancellationToken ct) =>
+    public Task WaitForDelayedLoadToStartAsync(CancellationToken cancellationToken = default) =>
         (delayedLoadStarted ?? throw new InvalidOperationException("No delayed load was configured."))
-        .Task.WaitAsync(ct);
+        .Task.WaitAsync(cancellationToken);
 
     public void ReleaseDelayedLoad() =>
         (delayedLoadReleased ?? throw new InvalidOperationException("No delayed load was configured."))
@@ -65,9 +65,9 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
         Volatile.Write(ref delayNextEntriesLoad, 1);
     }
 
-    public Task WaitForDelayedEntriesLoadToStartAsync(CancellationToken ct) =>
+    public Task WaitForDelayedEntriesLoadToStartAsync(CancellationToken cancellationToken = default) =>
         (delayedEntriesLoadStarted ?? throw new InvalidOperationException("No delayed entries load was configured."))
-        .Task.WaitAsync(ct);
+        .Task.WaitAsync(cancellationToken);
 
     public void ReleaseDelayedEntriesLoad() =>
         (delayedEntriesLoadReleased ?? throw new InvalidOperationException("No delayed entries load was configured."))
@@ -79,20 +79,20 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
         delayedSaveReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    public Task WaitForDelayedSaveToStartAsync(CancellationToken ct) =>
+    public Task WaitForDelayedSaveToStartAsync(CancellationToken cancellationToken = default) =>
         (delayedSaveStarted ?? throw new InvalidOperationException("No delayed save was configured."))
-        .Task.WaitAsync(ct);
+        .Task.WaitAsync(cancellationToken);
 
     public void ReleaseDelayedSave() =>
         (delayedSaveReleased ?? throw new InvalidOperationException("No delayed save was configured."))
         .TrySetResult();
 
-    public async Task<Result<Entry, EditorError>> LoadEntry(EntryId id, CancellationToken ct)
+    public async Task<Result<Entry, EditorError>> LoadEntry(EntryId id, CancellationToken cancellationToken = default)
     {
         if (this.delayedLoadEntryId is EntryId delayedLoadEntryId && id == delayedLoadEntryId)
         {
             delayedLoadStarted!.TrySetResult();
-            await delayedLoadReleased!.Task.WaitAsync(ct);
+            await delayedLoadReleased!.Task.WaitAsync(cancellationToken);
         }
 
         return
@@ -101,23 +101,23 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
                 : Result<Entry, EditorError>.Failure(new EntryDoesNotExist(id));
     }
 
-    public Task<Result<ImmutableArray<EntryId>, EditorError>> GetEntryIds(CancellationToken ct) =>
+    public Task<Result<ImmutableArray<EntryId>, EditorError>> GetEntryIds(CancellationToken cancellationToken = default) =>
         Task.FromResult(Result<ImmutableArray<EntryId>, EditorError>.Success([.. entries.Keys]));
 
-    public Task<Result<Unit, EditorError>> CreateEntryIfAbsent(Entry entry, CancellationToken ct)
+    public Task<Result<Unit, EditorError>> CreateEntryIfAbsent(Entry entry, CancellationToken cancellationToken = default)
     {
         entries.TryAdd(entry.Id, entry);
         return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
     }
 
-    public async Task<Result<Unit, EditorError>> SaveEntry(Entry entry, CancellationToken ct)
+    public async Task<Result<Unit, EditorError>> SaveEntry(Entry entry, CancellationToken cancellationToken = default)
     {
         SavedEntries.Add(entry);
 
         if (delayedSaveStarted is not null && delayedSaveReleased is not null)
         {
             delayedSaveStarted.TrySetResult();
-            await delayedSaveReleased.Task.WaitAsync(ct);
+            await delayedSaveReleased.Task.WaitAsync(cancellationToken);
         }
 
         if (SaveResult is { } result)
@@ -129,7 +129,7 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
         return Result<Unit, EditorError>.Success(Unit.Value);
     }
 
-    public Task<Result<Unit, EditorError>> DeleteEntry(EntryId id, CancellationToken ct)
+    public Task<Result<Unit, EditorError>> DeleteEntry(EntryId id, CancellationToken cancellationToken = default)
     {
         if (inboundReferences.TryGetValue(id, out var references) && !references.IsEmpty)
         {
@@ -153,24 +153,24 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
         return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
     }
 
-    public async Task<Result<ImmutableArray<Entry>, EditorError>> LoadEntries(CancellationToken ct)
+    public async Task<Result<ImmutableArray<Entry>, EditorError>> LoadEntries(CancellationToken cancellationToken = default)
     {
         var entries = this.entries.Values.ToImmutableArray();
 
         if (Interlocked.Exchange(ref delayNextEntriesLoad, 0) != 0)
         {
             delayedEntriesLoadStarted!.TrySetResult();
-            await delayedEntriesLoadReleased!.Task.WaitAsync(ct);
+            await delayedEntriesLoadReleased!.Task.WaitAsync(cancellationToken);
         }
 
         return Result<ImmutableArray<Entry>, EditorError>.Success(entries);
     }
 
-    public Task<Result<ImmutableArray<Character>, EditorError>> LoadCharacters(CancellationToken ct) =>
+    public Task<Result<ImmutableArray<Character>, EditorError>> LoadCharacters(CancellationToken cancellationToken = default) =>
         Task.FromResult(Result<ImmutableArray<Character>, EditorError>.Success(
             [.. Characters.OrderBy(character => character.Name.Value, StringComparer.OrdinalIgnoreCase)]));
 
-    public Task<Result<Unit, EditorError>> AddCharacter(Character character, CancellationToken ct)
+    public Task<Result<Unit, EditorError>> AddCharacter(Character character, CancellationToken cancellationToken = default)
     {
         if (Characters.Any(existing => existing.Name.Equals(character.Name)))
         {
@@ -181,7 +181,7 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
         return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
     }
 
-    public Task<Result<Unit, EditorError>> SetCharacterColor(CharacterName name, NameColor color, CancellationToken ct)
+    public Task<Result<Unit, EditorError>> SetCharacterColor(CharacterName name, NameColor color, CancellationToken cancellationToken = default)
     {
         var index = Characters.FindIndex(existing => existing.Name.Equals(name));
         if (index < 0)
@@ -193,7 +193,7 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
         return Task.FromResult(Result<Unit, EditorError>.Success(Unit.Value));
     }
 
-    public Task<Result<int, EditorError>> RenameCharacter(CharacterName from, CharacterName to, CancellationToken ct)
+    public Task<Result<int, EditorError>> RenameCharacter(CharacterName from, CharacterName to, CancellationToken cancellationToken = default)
     {
         var index = Characters.FindIndex(existing => existing.Name.Equals(from));
         if (index < 0)
@@ -224,7 +224,7 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
         return Task.FromResult(Result<int, EditorError>.Success(count));
     }
 
-    public Task<Result<int, EditorError>> DeleteCharacter(CharacterName name, CancellationToken ct)
+    public Task<Result<int, EditorError>> DeleteCharacter(CharacterName name, CancellationToken cancellationToken = default)
     {
         var index = Characters.FindIndex(existing => existing.Name.Equals(name));
         if (index < 0)
@@ -233,10 +233,10 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
         }
 
         Characters.RemoveAt(index);
-        return CountCharacterLines(name, ct);
+        return CountCharacterLines(name, cancellationToken);
     }
 
-    public Task<Result<int, EditorError>> CountCharacterLines(CharacterName name, CancellationToken ct) =>
+    public Task<Result<int, EditorError>> CountCharacterLines(CharacterName name, CancellationToken cancellationToken = default) =>
         Task.FromResult(Result<int, EditorError>.Success(
             entries.Values.Sum(entry => entry.Paragraphs.Sum(paragraph => SpeakerTagParser.CountLines(paragraph.Text, name.Value)))));
 }

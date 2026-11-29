@@ -18,11 +18,11 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
     private readonly IDbContextFactory<GamebookDbContext> dbContextFactory =
         dbContextFactory ?? throw new ArgumentNullException(nameof(dbContextFactory));
 
-    public async Task<Result<Entry, EditorError>> LoadEntry(EntryId id, CancellationToken ct)
+    public async Task<Result<Entry, EditorError>> LoadEntry(EntryId id, CancellationToken cancellationToken = default)
     {
         try
         {
-            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
             var entity = await context.Entries
                 .AsNoTracking()
                 .Include(entry => entry.Paragraphs)
@@ -32,7 +32,7 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
                         && entry.Chapter == id.Chapter.Value
                         && entry.Scene == id.Scene.Value
                         && entry.Code == id.Code.Value,
-                    ct);
+                    cancellationToken);
 
             return entity is null
                 ? Result<Entry, EditorError>.Failure(new EntryDoesNotExist(id))
@@ -44,11 +44,11 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
         }
     }
 
-    public async Task<Result<ImmutableArray<EntryId>, EditorError>> GetEntryIds(CancellationToken ct)
+    public async Task<Result<ImmutableArray<EntryId>, EditorError>> GetEntryIds(CancellationToken cancellationToken = default)
     {
         try
         {
-            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
             var entities = await context.Entries
                 .AsNoTracking()
                 .OrderBy(entry => entry.Act)
@@ -62,7 +62,7 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
                     entry.Scene,
                     entry.Code,
                 })
-                .ToListAsync(ct);
+                .ToListAsync(cancellationToken);
 
             return Result<ImmutableArray<EntryId>, EditorError>.Success(
             [
@@ -76,12 +76,12 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
         }
     }
 
-    public async Task<Result<Unit, EditorError>> CreateEntryIfAbsent(Entry entry, CancellationToken ct)
+    public async Task<Result<Unit, EditorError>> CreateEntryIfAbsent(Entry entry, CancellationToken cancellationToken = default)
     {
         try
         {
-            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
-            await using var transaction = await BeginImmediateTransactionAsync(context, ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+            await using var transaction = await BeginImmediateTransactionAsync(context, cancellationToken);
 
             var alreadyExists = await context.Entries
                 .AsNoTracking()
@@ -90,13 +90,13 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
                         && entity.Chapter == entry.Id.Chapter.Value
                         && entity.Scene == entry.Id.Scene.Value
                         && entity.Code == entry.Id.Code.Value,
-                    ct);
+                    cancellationToken);
             if (alreadyExists)
             {
                 return Result<Unit, EditorError>.Failure(new EntryAlreadyExists(entry.Id));
             }
 
-            var missingTarget = await FindMissingTargetAsync(context, entry, ct);
+            var missingTarget = await FindMissingTargetAsync(context, entry, cancellationToken);
             if (missingTarget is { } target)
             {
                 return Result<Unit, EditorError>.Failure(new EntryDoesNotExist(target));
@@ -105,8 +105,8 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
             context.Entries.Add(MapEntryEntity(entry));
             context.Paragraphs.AddRange(MapParagraphEntities(entry));
             context.Choices.AddRange(MapChoiceEntities(entry));
-            await context.SaveChangesAsync(ct);
-            await transaction.CommitAsync(ct);
+            await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
 
             return Result<Unit, EditorError>.Success(Unit.Value);
         }
@@ -126,14 +126,14 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
         }
     }
 
-    public async Task<Result<Unit, EditorError>> SaveEntry(Entry entry, CancellationToken ct)
+    public async Task<Result<Unit, EditorError>> SaveEntry(Entry entry, CancellationToken cancellationToken = default)
     {
         try
         {
-            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
-            await using var transaction = await BeginImmediateTransactionAsync(context, ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+            await using var transaction = await BeginImmediateTransactionAsync(context, cancellationToken);
 
-            var missingTarget = await FindMissingTargetAsync(context, entry, ct);
+            var missingTarget = await FindMissingTargetAsync(context, entry, cancellationToken);
             if (missingTarget is { } target)
             {
                 return Result<Unit, EditorError>.Failure(new EntryDoesNotExist(target));
@@ -145,16 +145,16 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
                         && entity.Chapter == entry.Id.Chapter.Value
                         && entity.Scene == entry.Id.Scene.Value
                         && entity.Code == entry.Id.Code.Value,
-                    ct);
+                    cancellationToken);
 
             if (existingEntry is null)
             {
                 context.Entries.Add(MapEntryEntity(entry));
             }
 
-            await ReplaceChildrenAsync(context, entry, ct);
-            await context.SaveChangesAsync(ct);
-            await transaction.CommitAsync(ct);
+            await ReplaceChildrenAsync(context, entry, cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
 
             return Result<Unit, EditorError>.Success(Unit.Value);
         }
@@ -168,12 +168,12 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
         }
     }
 
-    public async Task<Result<Unit, EditorError>> DeleteEntry(EntryId id, CancellationToken ct)
+    public async Task<Result<Unit, EditorError>> DeleteEntry(EntryId id, CancellationToken cancellationToken = default)
     {
         try
         {
-            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
-            await using var transaction = await BeginImmediateTransactionAsync(context, ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+            await using var transaction = await BeginImmediateTransactionAsync(context, cancellationToken);
 
             var entry = await context.Entries
                 .SingleOrDefaultAsync(
@@ -181,7 +181,7 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
                         && entity.Chapter == id.Chapter.Value
                         && entity.Scene == id.Scene.Value
                         && entity.Code == id.Code.Value,
-                    ct);
+                    cancellationToken);
             if (entry is null)
             {
                 return Result<Unit, EditorError>.Failure(new EntryDoesNotExist(id));
@@ -206,7 +206,7 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
                     choice.SourceEntryCode,
                     choice.Text,
                 })
-                .ToListAsync(ct);
+                .ToListAsync(cancellationToken);
             var isConfiguredStart = await context.GamebookConfiguration
                 .AsNoTracking()
                 .AnyAsync(
@@ -215,7 +215,7 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
                         && configuration.StartChapter == id.Chapter.Value
                         && configuration.StartScene == id.Scene.Value
                         && configuration.StartEntryCode == id.Code.Value,
-                    ct);
+                    cancellationToken);
 
             if (inboundReferences.Count > 0)
             {
@@ -240,8 +240,8 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
             }
 
             context.Entries.Remove(entry);
-            await context.SaveChangesAsync(ct);
-            await transaction.CommitAsync(ct);
+            await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
 
             return Result<Unit, EditorError>.Success(Unit.Value);
         }
@@ -255,11 +255,11 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
         }
     }
 
-    public async Task<Result<ImmutableArray<Entry>, EditorError>> LoadEntries(CancellationToken ct)
+    public async Task<Result<ImmutableArray<Entry>, EditorError>> LoadEntries(CancellationToken cancellationToken = default)
     {
         try
         {
-            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
             var entities = await context.Entries
                 .AsNoTracking()
                 .Include(entry => entry.Paragraphs)
@@ -268,7 +268,7 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
                 .ThenBy(entry => entry.Chapter)
                 .ThenBy(entry => entry.Scene)
                 .ThenBy(entry => entry.Code)
-                .ToListAsync(ct);
+                .ToListAsync(cancellationToken);
 
             return Result<ImmutableArray<Entry>, EditorError>.Success(
                 [.. entities.Select(MapEntry)]);
@@ -279,15 +279,15 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
         }
     }
 
-    public async Task<Result<ImmutableArray<Character>, EditorError>> LoadCharacters(CancellationToken ct)
+    public async Task<Result<ImmutableArray<Character>, EditorError>> LoadCharacters(CancellationToken cancellationToken = default)
     {
         try
         {
-            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
             var entities = await context.Characters
                 .AsNoTracking()
                 .OrderBy(character => character.Name)
-                .ToListAsync(ct);
+                .ToListAsync(cancellationToken);
 
             return Result<ImmutableArray<Character>, EditorError>.Success(
                 [.. entities.SelectMany(MapCharacter)]);
@@ -298,16 +298,16 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
         }
     }
 
-    public async Task<Result<Unit, EditorError>> AddCharacter(Character character, CancellationToken ct)
+    public async Task<Result<Unit, EditorError>> AddCharacter(Character character, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(character);
 
         try
         {
-            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
-            await using var transaction = await BeginImmediateTransactionAsync(context, ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+            await using var transaction = await BeginImmediateTransactionAsync(context, cancellationToken);
 
-            if (await CharacterExistsAsync(context, character.Name, ct))
+            if (await CharacterExistsAsync(context, character.Name, cancellationToken))
             {
                 return Result<Unit, EditorError>.Failure(new CharacterAlreadyExists(character.Name));
             }
@@ -317,8 +317,8 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
                 Name = character.Name.Value,
                 NameColor = character.Color.Hex,
             });
-            await context.SaveChangesAsync(ct);
-            await transaction.CommitAsync(ct);
+            await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
 
             return Result<Unit, EditorError>.Success(Unit.Value);
         }
@@ -341,16 +341,16 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
     public async Task<Result<Unit, EditorError>> SetCharacterColor(
         CharacterName name,
         NameColor color,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(name);
 
         try
         {
-            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
             var updated = await context.Characters
                 .Where(character => character.Name == name.Value)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(character => character.NameColor, color.Hex), ct);
+                .ExecuteUpdateAsync(setters => setters.SetProperty(character => character.NameColor, color.Hex), cancellationToken);
 
             return updated == 0
                 ? Result<Unit, EditorError>.Failure(new CharacterDoesNotExist(name))
@@ -365,22 +365,22 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
     public async Task<Result<int, EditorError>> RenameCharacter(
         CharacterName from,
         CharacterName to,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(to);
 
         try
         {
-            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
-            await using var transaction = await BeginImmediateTransactionAsync(context, ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+            await using var transaction = await BeginImmediateTransactionAsync(context, cancellationToken);
 
-            if (!await CharacterExistsAsync(context, from, ct))
+            if (!await CharacterExistsAsync(context, from, cancellationToken))
             {
                 return Result<int, EditorError>.Failure(new CharacterDoesNotExist(from));
             }
 
-            if (!from.Equals(to) && await CharacterExistsAsync(context, to, ct))
+            if (!from.Equals(to) && await CharacterExistsAsync(context, to, cancellationToken))
             {
                 return Result<int, EditorError>.Failure(new CharacterAlreadyExists(to));
             }
@@ -388,7 +388,7 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
             var rewrittenLines = 0;
             var paragraphs = await context.Paragraphs
                 .Where(paragraph => paragraph.Text.Contains('['))
-                .ToListAsync(ct);
+                .ToListAsync(cancellationToken);
             foreach (var paragraph in paragraphs)
             {
                 var (text, referenceCount) = new CharacterReferenceRename(from, to).Apply(paragraph.Text);
@@ -405,11 +405,11 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
                 }
             }
 
-            await context.SaveChangesAsync(ct);
+            await context.SaveChangesAsync(cancellationToken);
             await context.Characters
                 .Where(character => character.Name == from.Value)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(character => character.Name, to.Value), ct);
-            await transaction.CommitAsync(ct);
+                .ExecuteUpdateAsync(setters => setters.SetProperty(character => character.Name, to.Value), cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
 
             return Result<int, EditorError>.Success(rewrittenLines);
         }
@@ -434,25 +434,25 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
         }
     }
 
-    public async Task<Result<int, EditorError>> DeleteCharacter(CharacterName name, CancellationToken ct)
+    public async Task<Result<int, EditorError>> DeleteCharacter(CharacterName name, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(name);
 
         try
         {
-            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
-            await using var transaction = await BeginImmediateTransactionAsync(context, ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+            await using var transaction = await BeginImmediateTransactionAsync(context, cancellationToken);
 
             var deleted = await context.Characters
                 .Where(character => character.Name == name.Value)
-                .ExecuteDeleteAsync(ct);
+                .ExecuteDeleteAsync(cancellationToken);
             if (deleted == 0)
             {
                 return Result<int, EditorError>.Failure(new CharacterDoesNotExist(name));
             }
 
-            var lines = await CountLinesAsync(context, name, ct);
-            await transaction.CommitAsync(ct);
+            var lines = await CountLinesAsync(context, name, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
 
             return Result<int, EditorError>.Success(lines);
         }
@@ -462,14 +462,14 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
         }
     }
 
-    public async Task<Result<int, EditorError>> CountCharacterLines(CharacterName name, CancellationToken ct)
+    public async Task<Result<int, EditorError>> CountCharacterLines(CharacterName name, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(name);
 
         try
         {
-            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
-            return Result<int, EditorError>.Success(await CountLinesAsync(context, name, ct));
+            await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+            return Result<int, EditorError>.Success(await CountLinesAsync(context, name, cancellationToken));
         }
         catch (DbException exception)
         {
@@ -482,21 +482,21 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
     private static Task<bool> CharacterExistsAsync(
         GamebookDbContext context,
         CharacterName name,
-        CancellationToken ct) =>
+        CancellationToken cancellationToken = default) =>
         context.Characters
             .AsNoTracking()
-            .AnyAsync(character => character.Name == name.Value, ct);
+            .AnyAsync(character => character.Name == name.Value, cancellationToken);
 
     private static async Task<int> CountLinesAsync(
         GamebookDbContext context,
         CharacterName name,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         var texts = await context.Paragraphs
             .AsNoTracking()
             .Where(paragraph => paragraph.Text.Contains('['))
             .Select(paragraph => paragraph.Text)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         return texts.Sum(text => SpeakerTagParser.CountLines(text, name.Value));
     }
@@ -512,7 +512,7 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
     private static async Task<EntryId?> FindMissingTargetAsync(
         GamebookDbContext context,
         Entry entry,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         foreach (var target in entry.Choices
                      .Select(choice => choice.Target)
@@ -526,7 +526,7 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
                         && entity.Chapter == target.Chapter.Value
                         && entity.Scene == target.Scene.Value
                         && entity.Code == target.Code.Value,
-                    ct);
+                    cancellationToken);
 
             if (!exists)
             {
@@ -539,9 +539,9 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
 
     private static async Task<IDbContextTransaction> BeginImmediateTransactionAsync(
         GamebookDbContext context,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
-        await context.Database.OpenConnectionAsync(ct);
+        await context.Database.OpenConnectionAsync(cancellationToken);
 
         var connection = (SqliteConnection)context.Database.GetDbConnection();
         var transaction = connection.BeginTransaction(deferred: false);
@@ -552,7 +552,7 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
     private static async Task ReplaceChildrenAsync(
         GamebookDbContext context,
         Entry entry,
-        CancellationToken ct)
+        CancellationToken cancellationToken = default)
     {
         await context.Paragraphs
             .Where(
@@ -560,14 +560,14 @@ public sealed partial class EfGamebookStore(IDbContextFactory<GamebookDbContext>
                     && paragraph.Chapter == entry.Id.Chapter.Value
                     && paragraph.Scene == entry.Id.Scene.Value
                     && paragraph.EntryCode == entry.Id.Code.Value)
-            .ExecuteDeleteAsync(ct);
+            .ExecuteDeleteAsync(cancellationToken);
         await context.Choices
             .Where(
                 choice => choice.SourceAct == entry.Id.Act.Value
                     && choice.SourceChapter == entry.Id.Chapter.Value
                     && choice.SourceScene == entry.Id.Scene.Value
                     && choice.SourceEntryCode == entry.Id.Code.Value)
-            .ExecuteDeleteAsync(ct);
+            .ExecuteDeleteAsync(cancellationToken);
 
         context.Paragraphs.AddRange(MapParagraphEntities(entry));
         context.Choices.AddRange(MapChoiceEntities(entry));
