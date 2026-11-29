@@ -5,5 +5,5 @@ namespace Gamebook.Application;
 
 public interface ICharacterSource
 {
-    Task<Result<ImmutableArray<Character>, ReaderError>> LoadCharacters(CancellationToken ct);
+    Task<Result<ImmutableArray<Character>, ReaderError>> LoadCharacters(CancellationToken cancellationToken = default);
 }

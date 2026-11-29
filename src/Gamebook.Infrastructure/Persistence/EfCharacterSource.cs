@@ -13,16 +13,16 @@ public sealed partial class EfCharacterSource(IDbContextFactory<GamebookDbContex
 {
     private readonly IDbContextFactory<GamebookDbContext> dbContextFactory = dbContextFactory;
 
-    public async Task<Result<ImmutableArray<Character>, ReaderError>> LoadCharacters(CancellationToken ct)
+    public async Task<Result<ImmutableArray<Character>, ReaderError>> LoadCharacters(CancellationToken cancellationToken = default)
     {
         try
         {
-            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
             var entities = await context.Characters
                 .AsNoTracking()
                 .OrderBy(character => character.Name)
-                .ToListAsync(ct);
+                .ToListAsync(cancellationToken);
 
             return Result<ImmutableArray<Character>, ReaderError>.Success(
                 [.. entities.SelectMany(MapCharacter)]);

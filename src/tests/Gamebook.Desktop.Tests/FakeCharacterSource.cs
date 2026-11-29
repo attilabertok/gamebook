@@ -22,7 +22,7 @@ internal sealed class FakeCharacterSource : ICharacterSource
 
     public int LoadCount { get; private set; }
 
-    public Task<Result<ImmutableArray<Character>, ReaderError>> LoadCharacters(CancellationToken ct)
+    public Task<Result<ImmutableArray<Character>, ReaderError>> LoadCharacters(CancellationToken cancellationToken = default)
     {
         LoadCount++;
         return Task.FromResult(load());

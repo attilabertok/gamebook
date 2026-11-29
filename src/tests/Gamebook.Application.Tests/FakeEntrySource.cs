@@ -61,16 +61,16 @@ internal sealed class FakeEntrySource : IEntrySource
         return this;
     }
 
-    public Task WaitForDelayedLoadToStartAsync(EntryId id, CancellationToken ct) =>
-        delayedLoads[id].Started.Task.WaitAsync(ct);
+    public Task WaitForDelayedLoadToStartAsync(EntryId id, CancellationToken cancellationToken = default) =>
+        delayedLoads[id].Started.Task.WaitAsync(cancellationToken);
 
     public void ReleaseDelayedEntry(EntryId id) =>
         delayedLoads[id].Release.TrySetResult();
 
-    public async Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken ct)
+    public async Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken cancellationToken = default)
     {
         LoadedIds.Add(id);
-        LoadCancellationTokens.Add(ct);
+        LoadCancellationTokens.Add(cancellationToken);
 
         if (thrownExceptions.TryGetValue(id, out var exception))
         {
@@ -80,12 +80,12 @@ internal sealed class FakeEntrySource : IEntrySource
         if (delayedLoads.TryGetValue(id, out var delayedLoad))
         {
             delayedLoad.Started.TrySetResult();
-            await delayedLoad.Release.Task.WaitAsync(ct);
+            await delayedLoad.Release.Task.WaitAsync(cancellationToken);
         }
 
         if (cancellableEntries.Contains(id))
         {
-            ct.ThrowIfCancellationRequested();
+            cancellationToken.ThrowIfCancellationRequested();
         }
 
         var loadResult =
@@ -108,7 +108,7 @@ internal sealed class FakeEntrySource : IEntrySource
         return loadResult;
     }
 
-    public Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken ct) =>
+    public Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken cancellationToken = default) =>
         Task.FromResult(Result<ImmutableArray<EntryId>, ReaderError>.Success(ImmutableArray<EntryId>.Empty));
 
     private sealed class DelayedLoad

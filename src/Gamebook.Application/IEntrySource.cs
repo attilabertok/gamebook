@@ -6,7 +6,7 @@ namespace Gamebook.Application;
 
 public interface IEntrySource
 {
-    Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken ct);
+    Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken cancellationToken = default);
 
-    Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken ct);
+    Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken cancellationToken = default);
 }

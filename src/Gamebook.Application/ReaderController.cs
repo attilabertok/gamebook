@@ -16,15 +16,15 @@ public sealed class ReaderController(ReaderEffectRunner effectRunner)
 
     public ReaderState State { get; private set; } = ReaderState.Empty;
 
-    public async Task<ReaderState> DispatchAsync(ReaderMessage message, CancellationToken ct)
+    public async Task<ReaderState> DispatchAsync(ReaderMessage message, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(message);
 
-        _ = await WaitForDispatchAsync(ct);
+        _ = await WaitForDispatchAsync(cancellationToken);
 
         try
         {
-            ct.ThrowIfCancellationRequested();
+            cancellationToken.ThrowIfCancellationRequested();
 
             var originalState = State;
 
@@ -34,12 +34,12 @@ public sealed class ReaderController(ReaderEffectRunner effectRunner)
 
                 while (nextEffect.Match<ReaderEffect?>(some => some, static () => null) is { } effect)
                 {
-                    var completion = await effectRunner.RunAsync(effect, ct);
-                    ct.ThrowIfCancellationRequested();
+                    var completion = await effectRunner.RunAsync(effect, cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
                     nextEffect = Dispatch(completion);
                 }
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 State = originalState;
                 throw;
@@ -65,14 +65,14 @@ public sealed class ReaderController(ReaderEffectRunner effectRunner)
         return update.Effect;
     }
 
-    private async Task<bool> WaitForDispatchAsync(CancellationToken ct)
+    private async Task<bool> WaitForDispatchAsync(CancellationToken cancellationToken = default)
     {
         if (dispatchLock.Wait(0, CancellationToken.None))
         {
             return false;
         }
 
-        await dispatchLock.WaitAsync(ct);
+        await dispatchLock.WaitAsync(cancellationToken);
         return true;
     }
 }

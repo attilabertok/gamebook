@@ -13,17 +13,17 @@ public sealed class SavedStoryEntrySource(IEnumerable<Entry> entries) : IEntrySo
 
     public bool Contains(EntryId id) => entries.ContainsKey(id);
 
-    public Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken ct)
+    public Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken cancellationToken = default)
     {
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(entries.TryGetValue(id, out var entry)
             ? Result<Entry, ReaderError>.Success(entry)
             : Result<Entry, ReaderError>.Failure(new EntryNotFound(id)));
     }
 
-    public Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken ct)
+    public Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken cancellationToken = default)
     {
-        ct.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(Result<ImmutableArray<EntryId>, ReaderError>.Success([.. entries.Keys]));
     }
 }

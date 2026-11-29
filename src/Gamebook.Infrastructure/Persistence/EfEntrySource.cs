@@ -15,11 +15,11 @@ public sealed partial class EfEntrySource(IDbContextFactory<GamebookDbContext> d
 {
     private readonly IDbContextFactory<GamebookDbContext> dbContextFactory = dbContextFactory;
 
-    public async Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken ct)
+    public async Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken cancellationToken = default)
     {
         try
         {
-            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
             var entity = await context.Entries
                 .AsNoTracking()
@@ -30,11 +30,11 @@ public sealed partial class EfEntrySource(IDbContextFactory<GamebookDbContext> d
                         && entry.Chapter == id.Chapter.Value
                         && entry.Scene == id.Scene.Value
                         && entry.Code == id.Code.Value,
-                    ct);
+                    cancellationToken);
 
             return entity is null
                 ? Result<Entry, ReaderError>.Failure(new EntryNotFound(id))
-                : Result<Entry, ReaderError>.Success(MapEntry(entity));
+                : Result<Entry, ReaderError>.Success(EntryMapping.ToEntry(entity));
         }
         catch (DbException exception)
         {
@@ -42,11 +42,11 @@ public sealed partial class EfEntrySource(IDbContextFactory<GamebookDbContext> d
         }
     }
 
-    public async Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken ct)
+    public async Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken cancellationToken = default)
     {
         try
         {
-            await using var context = await dbContextFactory.CreateDbContextAsync(ct);
+            await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
             var ids = await context.Entries
                 .AsNoTracking()
@@ -61,39 +61,16 @@ public sealed partial class EfEntrySource(IDbContextFactory<GamebookDbContext> d
                     entry.Scene,
                     entry.Code,
                 })
-                .ToListAsync(ct);
+                .ToListAsync(cancellationToken);
 
             return Result<ImmutableArray<EntryId>, ReaderError>.Success(
-                [.. ids.Select(entry => CreateEntryId(entry.Act, entry.Chapter, entry.Scene, entry.Code))]);
+                [.. ids.Select(entry => EntryMapping.CreateEntryId(entry.Act, entry.Chapter, entry.Scene, entry.Code))]);
         }
         catch (DbException exception)
         {
             return DatabaseFailure<ImmutableArray<EntryId>>(exception);
         }
     }
-
-    private static Entry MapEntry(EntryEntity entity) =>
-        new(
-            CreateEntryId(entity.Act, entity.Chapter, entity.Scene, entity.Code),
-            [
-                .. entity.Paragraphs
-                    .OrderBy(paragraph => paragraph.Ordinal)
-                    .Select(paragraph => new Paragraph(paragraph.Text))
-            ],
-            [
-                .. entity.SourceChoices
-                    .OrderBy(choice => choice.Ordinal)
-                    .Select(choice => new Choice(
-                        choice.Text,
-                        CreateEntryId(
-                            choice.TargetAct,
-                            choice.TargetChapter,
-                            choice.TargetScene,
-                            choice.TargetEntryCode)))
-            ]);
-
-    private static EntryId CreateEntryId(string act, string chapter, string scene, string code) =>
-        new(new ActId(act), new ChapterId(chapter), new SceneId(scene), new EntryCode(code));
 
     private static Result<T, ReaderError> CreateDatabaseFailure<T>(DbException exception) =>
         Result<T, ReaderError>.Failure(new DatabaseFailure(exception.GetBaseException().Message));

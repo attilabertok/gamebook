@@ -52,18 +52,18 @@ internal sealed class FakeEntrySource : IEntrySource
         return this;
     }
 
-    public Task WaitForDelayedLoadToStartAsync(EntryId entryId, CancellationToken ct) =>
-        delayedLoads[entryId].Started.Task.WaitAsync(ct);
+    public Task WaitForDelayedLoadToStartAsync(EntryId entryId, CancellationToken cancellationToken = default) =>
+        delayedLoads[entryId].Started.Task.WaitAsync(cancellationToken);
 
     public void ReleaseDelayedEntry(EntryId entryId) =>
         delayedLoads[entryId].Release.TrySetResult();
 
-    public Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken ct) =>
+    public Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken cancellationToken = default) =>
         Task.FromResult(
             Result<ImmutableArray<EntryId>, ReaderError>.Success(
                 [.. entries.Keys.OrderBy(id => id.Code.Value)]));
 
-    public Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken ct)
+    public Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken cancellationToken = default)
     {
         LoadedIds.Add(id);
         events.Add($"load:{id.Code.Value}");
@@ -71,15 +71,15 @@ internal sealed class FakeEntrySource : IEntrySource
         if (delayedLoads.TryGetValue(id, out var delayedLoad))
         {
             delayedLoad.Started.TrySetResult();
-            return WaitForReleaseAsync(delayedLoad, id, ct);
+            return WaitForReleaseAsync(delayedLoad, id, cancellationToken);
         }
 
         return Task.FromResult(CreateLoadResult(id));
     }
 
-    private async Task<Result<Entry, ReaderError>> WaitForReleaseAsync(DelayedLoad delayedLoad, EntryId id, CancellationToken ct)
+    private async Task<Result<Entry, ReaderError>> WaitForReleaseAsync(DelayedLoad delayedLoad, EntryId id, CancellationToken cancellationToken = default)
     {
-        await delayedLoad.Release.Task.WaitAsync(ct);
+        await delayedLoad.Release.Task.WaitAsync(cancellationToken);
 
         return CreateLoadResult(id);
     }
