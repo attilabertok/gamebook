@@ -332,13 +332,12 @@ public sealed partial class GamebookDatabaseValidatorTests
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await ExecuteAsync(
-            database.DatabasePath,
-            ForeignKeyEnforcement.Disabled,
+        const string insertDanglingStart =
             """
             INSERT INTO "GamebookConfiguration" ("Id", "StartAct", "StartChapter", "StartScene", "StartEntryCode")
             VALUES (1, 'Act 1', 'Chapter 1', 'Scene 1', 'Missing')
-            """);
+            """;
+        await ExecuteAsync(database.DatabasePath, ForeignKeyEnforcement.Disabled, insertDanglingStart);
 
         var result = await GamebookDatabaseValidator.ValidateForReader(
             database.DatabasePath,
@@ -369,9 +368,7 @@ public sealed partial class GamebookDatabaseValidatorTests
         {
             case SchemaDefect.EntriesView:
                 await ExecuteAsync(databasePath, ForeignKeyEnforcement.Disabled, "DROP TABLE \"Entries\"");
-                await ExecuteAsync(
-                    databasePath,
-                    ForeignKeyEnforcement.Disabled,
+                const string createEntriesView =
                     """
                     CREATE VIEW "Entries" AS
                     SELECT
@@ -380,14 +377,13 @@ public sealed partial class GamebookDatabaseValidatorTests
                         '' AS "Scene",
                         '' AS "Code"
                     WHERE 0;
-                    """);
+                    """;
+                await ExecuteAsync(databasePath, ForeignKeyEnforcement.Disabled, createEntriesView);
                 return;
 
             case SchemaDefect.MissingParagraphForeignKey:
                 await ExecuteAsync(databasePath, ForeignKeyEnforcement.Disabled, "DROP TABLE \"Paragraphs\"");
-                await ExecuteAsync(
-                    databasePath,
-                    ForeignKeyEnforcement.Disabled,
+                const string createParagraphsWithoutForeignKey =
                     """
                     CREATE TABLE "Paragraphs" (
                         "Act" TEXT NOT NULL,
@@ -398,7 +394,8 @@ public sealed partial class GamebookDatabaseValidatorTests
                         "Text" TEXT NOT NULL,
                         CONSTRAINT "PK_Paragraphs" PRIMARY KEY ("Act", "Chapter", "Scene", "EntryCode", "Ordinal")
                     );
-                    """);
+                    """;
+                await ExecuteAsync(databasePath, ForeignKeyEnforcement.Disabled, createParagraphsWithoutForeignKey);
                 return;
 
             case SchemaDefect.MissingConfigurationPrimaryKey:
@@ -412,14 +409,13 @@ public sealed partial class GamebookDatabaseValidatorTests
                     databasePath,
                     ForeignKeyEnforcement.Disabled,
                     "DROP INDEX \"IX_Choices_TargetAct_TargetChapter_TargetScene_TargetEntryCode\"");
-                await ExecuteAsync(
-                    databasePath,
-                    ForeignKeyEnforcement.Disabled,
+                const string createPartialChoiceIndex =
                     """
                     CREATE INDEX "IX_Choices_TargetAct_TargetChapter_TargetScene_TargetEntryCode"
                     ON "Choices" ("TargetAct", "TargetChapter", "TargetScene", "TargetEntryCode")
                     WHERE "TargetAct" IS NOT NULL;
-                    """);
+                    """;
+                await ExecuteAsync(databasePath, ForeignKeyEnforcement.Disabled, createPartialChoiceIndex);
                 return;
 
             default:
@@ -446,9 +442,7 @@ public sealed partial class GamebookDatabaseValidatorTests
             : string.Empty;
         var startEntryConstraintSeparator = defect == SchemaDefect.CommentedSingletonCheck ? string.Empty : ",";
 
-        await ExecuteAsync(
-            databasePath,
-            ForeignKeyEnforcement.Disabled,
+        var createConfiguration =
             $"""
             CREATE TABLE "GamebookConfiguration" (
                 "Id" INTEGER NOT NULL,
@@ -466,14 +460,14 @@ public sealed partial class GamebookDatabaseValidatorTests
                     FOREIGN KEY ("StartAct", "StartChapter", "StartScene", "StartEntryCode")
                     REFERENCES "Entries" ("Act", "Chapter", "Scene", "Code") ON DELETE NO ACTION
             );
-            """);
-        await ExecuteAsync(
-            databasePath,
-            ForeignKeyEnforcement.Disabled,
+            """;
+        await ExecuteAsync(databasePath, ForeignKeyEnforcement.Disabled, createConfiguration);
+        const string createStartEntryIndex =
             """
             CREATE INDEX "IX_GamebookConfiguration_StartAct_StartChapter_StartScene_StartEntryCode"
             ON "GamebookConfiguration" ("StartAct", "StartChapter", "StartScene", "StartEntryCode");
-            """);
+            """;
+        await ExecuteAsync(databasePath, ForeignKeyEnforcement.Disabled, createStartEntryIndex);
     }
 
     private static async Task<IReadOnlyList<string>> RemoveLastAppliedMigration(string databasePath)

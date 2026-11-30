@@ -8,6 +8,9 @@ internal sealed class GamebookConfigurationEntityConfiguration : IEntityTypeConf
 {
     private const int IdentifierMaxLength = 64;
     private const int CodeMaxLength = 32;
+    private const string StartEntryCheck =
+        """("StartAct" IS NULL AND "StartChapter" IS NULL AND "StartScene" IS NULL AND "StartEntryCode" IS NULL) """
+        + """OR ("StartAct" IS NOT NULL AND "StartChapter" IS NOT NULL AND "StartScene" IS NOT NULL AND "StartEntryCode" IS NOT NULL)""";
 
     public void Configure(EntityTypeBuilder<GamebookConfigurationEntity> builder)
     {
@@ -18,10 +21,7 @@ internal sealed class GamebookConfigurationEntityConfiguration : IEntityTypeConf
                 tableBuilder.HasCheckConstraint(
                     "CK_GamebookConfiguration_Singleton",
                     "\"Id\" = 1");
-                tableBuilder.HasCheckConstraint(
-                    "CK_GamebookConfiguration_StartEntry",
-                    "(\"StartAct\" IS NULL AND \"StartChapter\" IS NULL AND \"StartScene\" IS NULL AND \"StartEntryCode\" IS NULL) "
-                    + "OR (\"StartAct\" IS NOT NULL AND \"StartChapter\" IS NOT NULL AND \"StartScene\" IS NOT NULL AND \"StartEntryCode\" IS NOT NULL)");
+                tableBuilder.HasCheckConstraint("CK_GamebookConfiguration_StartEntry", StartEntryCheck);
             });
 
         builder.HasKey(configuration => configuration.Id);

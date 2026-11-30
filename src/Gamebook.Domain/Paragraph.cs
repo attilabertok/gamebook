@@ -5,12 +5,12 @@ namespace Gamebook.Domain;
 
 public sealed record Paragraph
 {
-    public static Paragraph Empty = new(Environment.NewLine);
-
     public Paragraph(string text)
     {
         Text = text;
     }
+
+    public static Paragraph Empty { get; } = new(Environment.NewLine);
 
     [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1513, Justification = WarningSuppression.Reason)]
     [SuppressMessage(WarningSuppression.Category, WarningSuppression.Rule.Sa1500, Justification = WarningSuppression.Reason)]
