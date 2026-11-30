@@ -175,6 +175,21 @@ public sealed class LoggingPolicyTests
     }
 
     [Fact]
+    public void Matching_a_process_template_alone_does_not_expose_unreviewed_metadata()
+    {
+        var privateValue = new GamebookFixture().Data.Random.Hash();
+        var sink = new RecordingSink();
+        var target = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
+        using var logger = new LoggerConfiguration().WriteTo.Sink(new SafeDiagnosticSink(target)).CreateLogger();
+
+        logger.ForContext("OperationName", privateValue).Information("Application starting");
+
+        var entry = sink.Events.Should().ContainSingle().Which;
+        entry.RenderMessage().Should().Be("External diagnostic event");
+        entry.Properties["OperationName"].ToString().Should().NotContain(privateValue);
+    }
+
+    [Fact]
     public void Malformed_feature_setting_reaches_the_sink_with_its_registered_name_and_no_raw_value()
     {
         const string name = "EXAMPLE";

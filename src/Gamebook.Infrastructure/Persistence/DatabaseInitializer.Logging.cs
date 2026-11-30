@@ -8,13 +8,32 @@ public sealed partial class DatabaseInitializer
 {
     private readonly ILogger<DatabaseInitializer> log = logger ?? NullLogger<DatabaseInitializer>.Instance;
 
-    private Stopwatch BeginMigrationLogging()
+    public void Initialize()
     {
-        MigrationStarted();
-        return Stopwatch.StartNew();
+        using var scope = log.BeginScope(CreateMigrationContext());
+        var started = BeginMigration();
+        Migrate();
+        MigrationCompleted(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
     }
 
-    private void LogMigrationCompleted(Stopwatch clock) => MigrationCompleted(clock.Elapsed.TotalMilliseconds);
+    public async Task Initialize(CancellationToken cancellationToken = default)
+    {
+        using var scope = log.BeginScope(CreateMigrationContext());
+        var started = BeginMigration();
+        await MigrateAsync(cancellationToken);
+        MigrationCompleted(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+    }
+
+    private static Dictionary<string, object> CreateMigrationContext() => new()
+    {
+        ["OperationId"] = (Activity.Current?.TraceId ?? ActivityTraceId.CreateRandom()).ToString(),
+    };
+
+    private long BeginMigration()
+    {
+        MigrationStarted();
+        return Stopwatch.GetTimestamp();
+    }
 
     [LoggerMessage(EventId = 5001, Level = LogLevel.Information, Message = "Database migration started")]
     private partial void MigrationStarted();

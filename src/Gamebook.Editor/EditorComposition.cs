@@ -16,18 +16,11 @@ public sealed partial class EditorComposition
 {
     private readonly Lazy<IFeatureDefinitionProvider> featureFlags;
 
-    internal EditorComposition(Func<IFeatureDefinitionProvider> captureFeatureFlags)
-    {
-        featureFlags = new(captureFeatureFlags);
-    }
+    internal RecentBookHistory RecentBooks { get; }
 
-    internal static EditorComposition ForProcess { get; } = new(CaptureProcessFeatureFlags);
+    public static ServiceProvider CreateServiceProvider(string baseDirectory) => Default.BuildDefaultProvider(baseDirectory);
 
-    internal RecentBookHistory RecentBooks { get; } = new(RecentBookApplication.Editor);
-
-    public static ServiceProvider CreateServiceProvider(string baseDirectory) => ForProcess.BuildDefaultProvider(baseDirectory);
-
-    public static ServiceProvider CreateServiceProviderForDatabase(string databasePath) => ForProcess.BuildBookProvider(databasePath);
+    public static ServiceProvider CreateServiceProviderForDatabase(string databasePath) => Default.BuildBookProvider(databasePath);
 
     public static void InitializeDatabase(IServiceProvider serviceProvider)
     {
@@ -38,12 +31,41 @@ public sealed partial class EditorComposition
     }
 
     public static EditorStartupResult<Window> CreateStartupResult(string baseDirectory) =>
-        ForProcess.StartDefaultBook(baseDirectory);
+        Default.StartDefaultBook(baseDirectory);
 
     public static EditorStartupResult<MainWindow> CreateOpenedDatabaseStartupResult(string databasePath) =>
-        ForProcess.OpenBook(databasePath);
+        Default.OpenBook(databasePath);
 
     public static EditorStartupResult<TWindow> CreateStartupResult<TWindow>(
+        Func<ServiceProvider> createServiceProvider,
+        Action<IServiceProvider> initializeDatabase,
+        Func<IServiceProvider, TWindow> resolveMainWindow) => Default.StartBook(createServiceProvider, initializeDatabase, resolveMainWindow);
+
+    public static Window CreateStartupFailureWindow(string message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        var window = new Gamebook.UI.Dialogs.WindowFactory().Create<Gamebook.UI.Dialogs.MessageDialog>();
+        window.Configure(new Gamebook.UI.Dialogs.MessageRequest(
+            "Gamebook Editor",
+            $"The editor could not start.{Environment.NewLine}{message}",
+            "Close"));
+        window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        return window;
+    }
+
+    internal EditorStartupResult<Window> StartDefaultBook(string baseDirectory) =>
+        StartBook(
+            () => BuildDefaultProvider(baseDirectory),
+            InitializeDatabase,
+            static serviceProvider => (Window)serviceProvider.GetRequiredService<MainWindow>());
+
+    internal EditorStartupResult<MainWindow> OpenBook(string databasePath) =>
+        StartBook(
+            () => BuildBookProvider(databasePath),
+            static _ => { },
+            static serviceProvider => serviceProvider.GetRequiredService<MainWindow>());
+
+    private EditorStartupResult<TWindow> StartBook<TWindow>(
         Func<ServiceProvider> createServiceProvider,
         Action<IServiceProvider> initializeDatabase,
         Func<IServiceProvider, TWindow> resolveMainWindow)
@@ -84,30 +106,6 @@ public sealed partial class EditorComposition
         }
     }
 
-    public static Window CreateStartupFailureWindow(string message)
-    {
-        ArgumentNullException.ThrowIfNull(message);
-        var window = new Gamebook.UI.Dialogs.WindowFactory().Create<Gamebook.UI.Dialogs.MessageDialog>();
-        window.Configure(new Gamebook.UI.Dialogs.MessageRequest(
-            "Gamebook Editor",
-            $"The editor could not start.{Environment.NewLine}{message}",
-            "Close"));
-        window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        return window;
-    }
-
-    internal EditorStartupResult<Window> StartDefaultBook(string baseDirectory) =>
-        CreateStartupResult(
-            () => BuildDefaultProvider(baseDirectory),
-            InitializeDatabase,
-            static serviceProvider => (Window)serviceProvider.GetRequiredService<MainWindow>());
-
-    internal EditorStartupResult<MainWindow> OpenBook(string databasePath) =>
-        CreateStartupResult(
-            () => BuildBookProvider(databasePath),
-            static _ => { },
-            static serviceProvider => serviceProvider.GetRequiredService<MainWindow>());
-
     private ServiceProvider BuildDefaultProvider(string baseDirectory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(baseDirectory);
@@ -129,13 +127,12 @@ public sealed partial class EditorComposition
         services.AddSingleton(RecentBooks);
         services.AddSingleton(featureFlags.Value);
         services.AddFeatureManagement();
-        ConfigureLogging(services, databasePath);
+        logging.RegisterBookLogging(services, databasePath);
         services.AddSingleton(new EditorSessionContext(Path.GetFullPath(databasePath)));
         services.AddDbContextFactory<GamebookDbContext>(
             options => options.UseSqlite(connectionString),
             ServiceLifetime.Transient);
-        services.AddTransient<IGamebookStore, EfGamebookStore>();
-        services.AddTransient<IGamebookStartEntryStore, EfGamebookStartEntryStore>();
+        services.AddEditorStorage();
         services.AddTransient<EditorAuthoringService>();
         services.AddTransient<IEntryWriter, LoggingEntryWriter>();
         services.AddTransient<SampleDataSeeder>();

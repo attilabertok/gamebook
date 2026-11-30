@@ -8,15 +8,13 @@ using Microsoft.FeatureManagement;
 
 namespace Gamebook.Desktop;
 
-internal sealed partial class DesktopComposition(Func<IFeatureDefinitionProvider> captureFeatureFlags)
+internal sealed partial class DesktopComposition
 {
-    private readonly Lazy<IFeatureDefinitionProvider> featureFlags = new(captureFeatureFlags);
+    private readonly Lazy<IFeatureDefinitionProvider> featureFlags;
 
-    internal static DesktopComposition ForProcess { get; } = new(CaptureProcessFeatureFlags);
+    internal RecentBookHistory RecentBooks { get; }
 
-    internal RecentBookHistory RecentBooks { get; } = new(RecentBookApplication.Reader);
-
-    public static ServiceProvider CreateServiceProvider(string baseDirectory) => ForProcess.BuildDefaultProvider(baseDirectory);
+    public static ServiceProvider CreateServiceProvider(string baseDirectory) => Default.BuildDefaultProvider(baseDirectory);
 
     public static void InitializeDatabase(IServiceProvider serviceProvider)
     {
@@ -26,10 +24,10 @@ internal sealed partial class DesktopComposition(Func<IFeatureDefinitionProvider
         serviceProvider.GetRequiredService<GamebookStartupDatabase>().Initialize(databasePath);
     }
 
-    public static DesktopStartupResult<Window> CreateStartupResult(string baseDirectory) => ForProcess.StartDefaultBook(baseDirectory);
+    public static DesktopStartupResult<Window> CreateStartupResult(string baseDirectory) => Default.StartDefaultBook(baseDirectory);
 
     public static DesktopStartupResult<MainWindow> CreateOpenedDatabaseStartupResult(string databasePath) =>
-        ForProcess.OpenBook(databasePath);
+        Default.OpenBook(databasePath);
 
     public static Window CreateStartupFailureWindow(string message)
     {
@@ -44,6 +42,23 @@ internal sealed partial class DesktopComposition(Func<IFeatureDefinitionProvider
     }
 
     internal static DesktopStartupResult<TWindow> CreateStartupResult<TWindow>(
+        Func<ServiceProvider> createServiceProvider,
+        Action<IServiceProvider> initializeDatabase,
+        Func<IServiceProvider, TWindow> resolveMainWindow) => Default.StartBook(createServiceProvider, initializeDatabase, resolveMainWindow);
+
+    internal DesktopStartupResult<Window> StartDefaultBook(string baseDirectory) =>
+        StartBook(
+            () => BuildDefaultProvider(baseDirectory),
+            InitializeDatabase,
+            static Window (serviceProvider) => serviceProvider.GetRequiredService<MainWindow>());
+
+    internal DesktopStartupResult<MainWindow> OpenBook(string databasePath) =>
+        StartBook(
+            () => BuildBookProvider(databasePath),
+            static _ => { },
+            static serviceProvider => serviceProvider.GetRequiredService<MainWindow>());
+
+    private DesktopStartupResult<TWindow> StartBook<TWindow>(
         Func<ServiceProvider> createServiceProvider,
         Action<IServiceProvider> initializeDatabase,
         Func<IServiceProvider, TWindow> resolveMainWindow)
@@ -74,18 +89,6 @@ internal sealed partial class DesktopComposition(Func<IFeatureDefinitionProvider
         }
     }
 
-    internal DesktopStartupResult<Window> StartDefaultBook(string baseDirectory) =>
-        CreateStartupResult(
-            () => BuildDefaultProvider(baseDirectory),
-            InitializeDatabase,
-            static Window (serviceProvider) => serviceProvider.GetRequiredService<MainWindow>());
-
-    internal DesktopStartupResult<MainWindow> OpenBook(string databasePath) =>
-        CreateStartupResult(
-            () => BuildBookProvider(databasePath),
-            static _ => { },
-            static serviceProvider => serviceProvider.GetRequiredService<MainWindow>());
-
     private ServiceProvider BuildDefaultProvider(string baseDirectory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(baseDirectory);
@@ -109,14 +112,12 @@ internal sealed partial class DesktopComposition(Func<IFeatureDefinitionProvider
         services.AddSingleton(featureFlags.Value);
         services.AddFeatureManagement();
         services.AddSingleton(new ReaderSessionContext(databasePath));
-        ConfigureLogging(services, databasePath);
+        logging.RegisterBookLogging(services, databasePath);
         services.AddSingleton<IBusyStateCapabilityFactory, BusyStateCapabilityFactory>();
         services.AddDbContextFactory<GamebookDbContext>(
             options => options.UseSqlite(connectionString),
             ServiceLifetime.Transient);
-        services.AddTransient<IEntrySource, EfEntrySource>();
-        services.AddTransient<ICharacterSource, EfCharacterSource>();
-        services.AddTransient<IGamebookStartEntryStore, EfGamebookStartEntryStore>();
+        services.AddReaderStorage();
         services.AddTransient<ReaderController>();
         services.AddTransient<SampleDataSeeder>();
         services.AddTransient<GamebookDatabaseUpgradeService>();

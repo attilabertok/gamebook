@@ -7,7 +7,7 @@ namespace Gamebook.Desktop;
 
 public partial class App : Avalonia.Application
 {
-    private readonly DesktopComposition composition = DesktopComposition.ForProcess;
+    private readonly DesktopComposition composition;
     private readonly Dictionary<Window, ServiceProviderHost> serviceProviderHosts = [];
     private readonly Dictionary<Window, TaskCompletionSource> windowClosedCompletions = [];
     private readonly HashSet<Window> replacementWindows = [];

@@ -7,19 +7,15 @@ public sealed partial class DatabaseInitializer(
     IDbContextFactory<GamebookDbContext> dbContextFactory,
     ILogger<DatabaseInitializer>? logger = null)
 {
-    public void Initialize()
+    private void Migrate()
     {
-        var logging = BeginMigrationLogging();
         using var context = dbContextFactory.CreateDbContext();
         context.Database.Migrate();
-        LogMigrationCompleted(logging);
     }
 
-    public async Task Initialize(CancellationToken cancellationToken = default)
+    private async Task MigrateAsync(CancellationToken cancellationToken)
     {
-        var logging = BeginMigrationLogging();
         await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         await context.Database.MigrateAsync(cancellationToken);
-        LogMigrationCompleted(logging);
     }
 }

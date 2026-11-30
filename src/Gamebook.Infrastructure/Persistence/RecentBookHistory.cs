@@ -5,8 +5,8 @@ namespace Gamebook.Infrastructure.Persistence;
 
 public sealed partial class RecentBookHistory(IRecentBookStore store, ILogger<RecentBookHistory>? logger = null)
 {
-    public RecentBookHistory(RecentBookApplication application)
-        : this(new RecentBookStore(application), CreateLogger())
+    public RecentBookHistory(RecentBookApplication application, ILogger<RecentBookHistory>? logger = null)
+        : this(new RecentBookStore(application), logger)
     {
     }
 

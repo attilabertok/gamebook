@@ -17,12 +17,6 @@ public sealed class SafeDiagnosticSink(ILogger target) : ILogEventSink, IDisposa
         "ParentViewModelName", "BusyCount", "PropertyName", "FlagName", "SourceContext", "IsTerminating",
     };
 
-    private static readonly HashSet<string> HostTemplates = new(StringComparer.Ordinal)
-    {
-        "Application starting", "Application shutting down", "Application terminated unexpectedly",
-        "Unobserved background task failed", "Unhandled process exception; terminating: {IsTerminating}",
-    };
-
     private static readonly HashSet<string> ApplicationMetadata = new(StringComparer.Ordinal)
     {
         "Application", "ApplicationVersion", "SessionId", "BookId", "SourceContext",
@@ -30,7 +24,7 @@ public sealed class SafeDiagnosticSink(ILogger target) : ILogEventSink, IDisposa
 
     public void Emit(LogEvent logEvent)
     {
-        var isReviewedEvent = IsApplicationEvent(logEvent);
+        var isReviewedEvent = HasApplicationEventId(logEvent);
         var properties = logEvent.Properties.Where(property => property.Key != "ExceptionType")
             .Select(property => isReviewedEvent ? Project(property.Key, property.Value) : ProjectExternal(property.Key, property.Value)).ToList();
         if (logEvent.Exception is { } exception)
@@ -64,9 +58,6 @@ public sealed class SafeDiagnosticSink(ILogger target) : ILogEventSink, IDisposa
 
     private static LogEventProperty ProjectExternal(string name, LogEventPropertyValue value) =>
         ApplicationMetadata.Contains(name) || name == "EventId" ? Project(name, value) : new LogEventProperty(name, new ScalarValue(RedactedValue));
-
-    private static bool IsApplicationEvent(LogEvent logEvent) =>
-        HostTemplates.Contains(logEvent.MessageTemplate.Text) || HasApplicationEventId(logEvent);
 
     private static bool HasApplicationEventId(LogEvent logEvent) =>
         logEvent.Properties.TryGetValue("SourceContext", out var source)

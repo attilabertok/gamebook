@@ -1,13 +1,24 @@
 using GameBook.Common.Logging;
-using Gamebook.Infrastructure.Logging;
 using Gamebook.UI.Operations;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamebook.Editor;
 
 public partial class App
 {
-    private readonly ILogger applicationLogger = ApplicationLogHost.CreateLogger("Gamebook.Editor.App");
+    private readonly ILogger<App> applicationLogger;
+
+    public App()
+        : this(EditorComposition.Default, NullLogger<App>.Instance)
+    {
+    }
+
+    internal App(EditorComposition composition, ILogger<App> applicationLogger)
+    {
+        this.composition = composition;
+        this.applicationLogger = applicationLogger;
+    }
 
     private static InvalidOperationException DescribeStartupFailure(InvalidOperationException exception) =>
         OperationFailureLogging.MarkExpected(exception, "StartupServicesFailed");

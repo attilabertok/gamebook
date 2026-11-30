@@ -1,6 +1,6 @@
 using Gamebook.Infrastructure.Logging;
+using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI.FeatureFlags;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.FeatureManagement;
 
@@ -8,25 +8,35 @@ namespace Gamebook.Editor;
 
 public sealed partial class EditorComposition
 {
-    private static IFeatureDefinitionProvider CaptureProcessFeatureFlags() => new EnvironmentFeatureDefinitionProvider(
+    private readonly ApplicationLogHost logging;
+    private readonly ILogger<EditorComposition> logger;
+
+    internal EditorComposition(Func<IFeatureDefinitionProvider> captureFeatureFlags)
+        : this(ApplicationLogHost.Silent, captureFeatureFlags)
+    {
+    }
+
+    internal EditorComposition(ApplicationLogHost logging, Func<IFeatureDefinitionProvider>? captureFeatureFlags = null)
+    {
+        this.logging = logging;
+        logger = logging.LoggerFactory.CreateLogger<EditorComposition>();
+        RecentBooks = new RecentBookHistory(RecentBookApplication.Editor, logging.LoggerFactory.CreateLogger<RecentBookHistory>());
+        featureFlags = new(captureFeatureFlags ?? CaptureProcessFeatureFlags);
+    }
+
+    internal static EditorComposition Default { get; } = new(ApplicationLogHost.Silent);
+
+    private IFeatureDefinitionProvider CaptureProcessFeatureFlags() => new EnvironmentFeatureDefinitionProvider(
         FeatureFlagRegistry.Definitions,
         Environment.GetEnvironmentVariable,
-        ApplicationLogHost.CreateLogger<EnvironmentFeatureDefinitionProvider>());
+        logging.LoggerFactory.CreateLogger<EnvironmentFeatureDefinitionProvider>());
 
-    private static void ConfigureLogging(IServiceCollection services, string databasePath) => ApplicationLogHost.RegisterBookLogging(services, databasePath);
+    [LoggerMessage(EventId = 1010, EventName = "StartupCompleted", Level = LogLevel.Debug, Message = "Application services initialized")]
+    private partial void LogStartupCompleted();
 
-    private static void LogStartupCompleted() => StartupCompleted(ApplicationLogHost.CreateLogger("Gamebook.Editor.EditorComposition"));
+    [LoggerMessage(EventId = 1011, EventName = "StartupFailed", Level = LogLevel.Error, Message = "Application services could not initialize")]
+    private partial void LogStartupFailure(Exception exception);
 
-    private static void LogStartupFailure(Exception exception) => StartupFailed(ApplicationLogHost.CreateLogger("Gamebook.Editor.EditorComposition"), exception);
-
-    private static void LogStartupCleanupFailure(Exception exception) => StartupCleanupFailed(ApplicationLogHost.CreateLogger("Gamebook.Editor.EditorComposition"), exception);
-
-    [LoggerMessage(EventId = 1010, Level = LogLevel.Debug, Message = "Application services initialized")]
-    private static partial void StartupCompleted(ILogger logger);
-
-    [LoggerMessage(EventId = 1011, Level = LogLevel.Error, Message = "Application services could not initialize")]
-    private static partial void StartupFailed(ILogger logger, Exception exception);
-
-    [LoggerMessage(EventId = 1012, Level = LogLevel.Warning, Message = "Application startup cleanup failed")]
-    private static partial void StartupCleanupFailed(ILogger logger, Exception exception);
+    [LoggerMessage(EventId = 1012, EventName = "StartupCleanupFailed", Level = LogLevel.Warning, Message = "Application startup cleanup failed")]
+    private partial void LogStartupCleanupFailure(Exception exception);
 }
