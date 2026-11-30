@@ -83,7 +83,7 @@ public sealed partial class ReaderActions : ViewModelBase<ReaderActions>, IDispo
 
     public Task<UiOperationOutcome> OpenBookAsync(string? recentPath = null) =>
         CanOpenBook
-            ? ExecuteAsync(ReaderActionKind.OpenBook, ct => books.OpenAsync(recentPath, ct), lifetime.OperationCancellationToken)
+            ? ExecuteInActionScopeAsync(ReaderActionKind.OpenBook, ct => books.OpenAsync(recentPath, ct), lifetime.OperationCancellationToken)
             : Task.FromResult(UiOperationOutcome.Cancelled);
 
     public void Dispose()
@@ -120,7 +120,7 @@ public sealed partial class ReaderActions : ViewModelBase<ReaderActions>, IDispo
         }
 
         var result = UiOperationOutcome.Cancelled;
-        await lifetime.TrackAsync(async ct => result = await ExecuteAsync(kind, operation, ct));
+        await lifetime.TrackAsync(async ct => result = await ExecuteInActionScopeAsync(kind, operation, ct));
         return result;
     }
 
@@ -131,7 +131,6 @@ public sealed partial class ReaderActions : ViewModelBase<ReaderActions>, IDispo
 
     private async Task<UiOperationOutcome> ExecuteAsync(ReaderActionKind kind, Func<CancellationToken, Task<UiOperationOutcome>> operation, CancellationToken cancellationToken = default)
     {
-        using var logging = BeginActionLogging(kind);
         var before = model.CurrentReadingFrame;
         var outcome = UiOperationOutcome.Failed;
         Feedback = ReaderFeedback.Begin(kind);

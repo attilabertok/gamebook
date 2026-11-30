@@ -3,10 +3,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Desktop;
 
-public sealed partial class UiOperationGuard(IErrorDialogService errorDialogService, ILogger<UiOperationRunner>? logger = null)
+public sealed partial class UiOperationGuard(IErrorDialogService errorDialogService, ILoggerFactory? loggerFactory = null)
 {
     private readonly UiOperationRunner runner =
-        new((errorDialogService ?? throw new ArgumentNullException(nameof(errorDialogService))).ShowErrorAsync, logger);
+        UiOperationRunner.Create((errorDialogService ?? throw new ArgumentNullException(nameof(errorDialogService))).ShowErrorAsync, loggerFactory);
 
     public partial Task<UiOperationOutcome> RunWithOutcomeAsync(
         Func<CancellationToken, Task> operation,

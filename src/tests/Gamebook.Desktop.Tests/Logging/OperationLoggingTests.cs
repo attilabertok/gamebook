@@ -1,8 +1,12 @@
+using System.Diagnostics;
 using AutoFixture;
 using FluentAssertions;
+using Gamebook.Desktop.Services;
 using GameBook.Testing.Common;
 using Gamebook.UI.Operations;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamebook.Desktop.Tests.Logging;
 
@@ -12,8 +16,10 @@ public sealed class OperationLoggingTests
     public async Task Both_window_guards_record_the_calling_member_and_forward_its_token()
     {
         var logger = new RecordingLogger<UiOperationRunner>();
-        var reader = new UiOperationGuard(new FakeErrorDialogService([]), logger);
-        var editor = new Gamebook.Editor.UiOperationGuard(new Editor.CharactersViewModelTests.RecordingDialogService(), logger);
+        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Debug).AddProvider(new RunnerLogProvider(logger)));
+        using var services = new ServiceCollection().AddSingleton<ILoggerFactory>(factory).BuildServiceProvider();
+        var reader = ActivatorUtilities.CreateInstance<UiOperationGuard>(services, new FakeErrorDialogService([]));
+        var editor = ActivatorUtilities.CreateInstance<Gamebook.Editor.UiOperationGuard>(services, new Editor.CharactersViewModelTests.RecordingDialogService());
         var token = TestContext.Current.CancellationToken;
         var received = new List<CancellationToken>();
 
@@ -29,6 +35,29 @@ public sealed class OperationLoggingTests
             received.Add(supplied);
             return Task.CompletedTask;
         }
+    }
+
+    [Fact]
+    public async Task Cancelling_book_selection_correlates_the_reader_outcome_with_its_completed_callback()
+    {
+        using var fixture = new ReaderFixture();
+        var runnerLog = new RecordingLogger<UiOperationRunner>();
+        var actionLog = new RecordingLogger<ReaderActions>();
+        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Debug).AddProvider(new RunnerLogProvider(runnerLog)));
+        fixture.Inject<ILoggerFactory>(factory);
+        fixture.Inject<ILogger<ReaderActions>>(actionLog);
+        using var actions = fixture.Create<ReaderActions>();
+        using var parent = new Activity("Caller").SetIdFormat(ActivityIdFormat.W3C).Start();
+
+        var outcome = await actions.OpenBookAsync();
+
+        outcome.Should().Be(UiOperationOutcome.Cancelled);
+        var callback = runnerLog.Events.Should().ContainSingle(entry => entry.EventId.Id == 2001).Which;
+        var cancelled = actionLog.Events.Should().ContainSingle(entry => entry.EventId.Id == 3011).Which;
+        callback.Context["OperationId"].Should().Be(parent.TraceId.ToString());
+        cancelled.Context["OperationId"].Should().Be(callback.Context["OperationId"]);
+        cancelled.Context["ReaderAction"].Should().Be(ReaderActionKind.OpenBook);
+        Activity.Current.Should().BeSameAs(parent);
     }
 
     [Fact]
@@ -147,5 +176,15 @@ public sealed class OperationLoggingTests
 
         outcome.Should().Be(UiOperationOutcome.Cancelled);
         logger.Events.Should().ContainSingle(entry => entry.Level == LogLevel.Error).Which.Exception.Should().BeSameAs(exception);
+    }
+
+    private sealed class RunnerLogProvider(RecordingLogger<UiOperationRunner> logger) : ILoggerProvider
+    {
+        public ILogger CreateLogger(string categoryName) =>
+            categoryName == typeof(UiOperationRunner).FullName ? logger : NullLogger.Instance;
+
+        public void Dispose()
+        {
+        }
     }
 }

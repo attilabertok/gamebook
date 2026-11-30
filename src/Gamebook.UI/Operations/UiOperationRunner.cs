@@ -7,32 +7,6 @@ public sealed partial class UiOperationRunner(Func<string, CancellationToken, Ta
     private readonly Func<string, CancellationToken, Task> presentErrorAsync =
         presentErrorAsync ?? throw new ArgumentNullException(nameof(presentErrorAsync));
 
-    public async partial Task<UiOperationOutcome> RunAsync(
-        Func<CancellationToken, Task> operation,
-        Func<CancellationToken, Task>? onFailure,
-        string operationName,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(operation);
-        using var logging = BeginOperationLogging(operationName);
-        try
-        {
-            await operation(cancellationToken);
-            LogCallbackReturned(operationName, logging.ElapsedMilliseconds);
-            return UiOperationOutcome.Completed;
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            LogOperationCancelled(operationName);
-            return UiOperationOutcome.Cancelled;
-        }
-        catch (Exception exception)
-        {
-            LogOperationFailure(exception, operationName);
-            return await PresentFailureAsync(exception, onFailure, cancellationToken);
-        }
-    }
-
     private async Task<UiOperationOutcome> PresentFailureAsync(
         Exception exception,
         Func<CancellationToken, Task>? onFailure,

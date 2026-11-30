@@ -3,6 +3,8 @@ using Bogus;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;
 using GameBook.Testing.Common.Logging;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace GameBook.Testing.Common;
 
@@ -14,6 +16,7 @@ public class GamebookFixture : Fixture
     {
         Customizations.Add(new NullLoggerSpecimenBuilder());
         var fixture = (IFixture)this;
+        fixture.Inject<ILoggerFactory>(NullLoggerFactory.Instance);
         fixture.Register(() => Data.Lorem.Word());
         fixture.Register(() => new ActId(Data.Commerce.Department()));
         fixture.Register(() => new ChapterId(Data.Lorem.Word()));

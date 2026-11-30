@@ -12,14 +12,20 @@ public sealed partial class ReaderActions
     [LoggerMessage(EventId = 3011, Level = LogLevel.Debug, Message = "Reader action {ReaderAction} cancelled")]
     private static partial void ActionCancelled(ILogger logger, ReaderActionKind readerAction);
 
-    private ActionLogScope BeginActionLogging(ReaderActionKind kind)
+    private static Dictionary<string, object> CreateActionContext(Activity activity, ReaderActionKind kind) => new()
     {
-        var activity = new Activity("Gamebook.ReaderAction").SetIdFormat(ActivityIdFormat.W3C).Start();
-        return new ActionLogScope(activity, Logger.BeginScope(new Dictionary<string, object?>
-        {
-            ["OperationId"] = activity.TraceId.ToString(),
-            ["ReaderAction"] = kind,
-        }));
+        ["OperationId"] = activity.TraceId.ToString(),
+        ["ReaderAction"] = kind,
+    };
+
+    private async Task<UiOperationOutcome> ExecuteInActionScopeAsync(
+        ReaderActionKind kind,
+        Func<CancellationToken, Task<UiOperationOutcome>> operation,
+        CancellationToken cancellationToken)
+    {
+        using var activity = new Activity("Gamebook.ReaderAction").SetIdFormat(ActivityIdFormat.W3C).Start();
+        using var scope = Logger.BeginScope(CreateActionContext(activity, kind));
+        return await ExecuteAsync(kind, operation, cancellationToken);
     }
 
     private void LogActionFinished(ReaderActionKind action, UiOperationOutcome outcome)
@@ -31,14 +37,5 @@ public sealed partial class ReaderActions
         }
 
         ActionFinished(Logger, action, outcome);
-    }
-
-    private sealed class ActionLogScope(Activity activity, IDisposable? scope) : IDisposable
-    {
-        public void Dispose()
-        {
-            scope?.Dispose();
-            activity.Dispose();
-        }
     }
 }

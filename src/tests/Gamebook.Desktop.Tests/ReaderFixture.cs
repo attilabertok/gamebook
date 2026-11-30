@@ -25,7 +25,6 @@ internal sealed class ReaderFixture : GamebookFixture, IDisposable
         fixture.Inject<IEntrySource>(Source);
         fixture.Inject<IGamebookStartEntryStore>(Store);
         fixture.Inject<ICharacterSource>(new FakeCharacterSource());
-        fixture.Inject<ILoggerFactory>(NullLoggerFactory.Instance);
         fixture.Inject<ILogger<MainWindowViewModel>>(NullLogger<MainWindowViewModel>.Instance);
         fixture.Inject<IBusyStateCapabilityFactory>(new BusyStateCapabilityFactory(NullLoggerFactory.Instance));
         fixture.Inject<IWindowOperationLifetime>(Lifetime);

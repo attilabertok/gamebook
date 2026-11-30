@@ -9,22 +9,42 @@ public sealed partial class UiOperationRunner
 {
     private readonly ILogger<UiOperationRunner> logger = logger ?? NullLogger<UiOperationRunner>.Instance;
 
-    public partial Task<UiOperationOutcome> RunAsync(
+    public static UiOperationRunner Create(Func<string, CancellationToken, Task> presentErrorAsync, ILoggerFactory? loggerFactory) =>
+        new(presentErrorAsync, loggerFactory?.CreateLogger<UiOperationRunner>());
+
+    public async Task<UiOperationOutcome> RunAsync(
         Func<CancellationToken, Task> operation,
         Func<CancellationToken, Task>? onFailure = null,
         [CallerMemberName] string operationName = "",
-        CancellationToken cancellationToken = default);
-
-    private OperationLogContext BeginOperationLogging(string operationName)
+        CancellationToken cancellationToken = default)
     {
-        var activity = new Activity("Gamebook.UiOperation").SetIdFormat(ActivityIdFormat.W3C).Start();
-        var scope = logger.BeginScope(new Dictionary<string, object?>
+        ArgumentNullException.ThrowIfNull(operation);
+        using var activity = new Activity("Gamebook.UiOperation").SetIdFormat(ActivityIdFormat.W3C).Start();
+        using var scope = logger.BeginScope(CreateOperationContext(activity, operationName));
+        var start = Stopwatch.GetTimestamp();
+        try
         {
-            ["OperationId"] = activity.TraceId.ToString(),
-            ["OperationName"] = operationName,
-        });
-        return new OperationLogContext(activity, scope, Stopwatch.StartNew());
+            await operation(cancellationToken);
+            LogCallbackReturned(operationName, Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+            return UiOperationOutcome.Completed;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            LogOperationCancelled(operationName);
+            return UiOperationOutcome.Cancelled;
+        }
+        catch (Exception exception)
+        {
+            LogOperationFailure(exception, operationName);
+            return await PresentFailureAsync(exception, onFailure, cancellationToken);
+        }
     }
+
+    private static Dictionary<string, object> CreateOperationContext(Activity activity, string operationName) => new()
+    {
+        ["OperationId"] = activity.TraceId.ToString(),
+        ["OperationName"] = operationName,
+    };
 
     private void LogOperationFailure(Exception exception, string operationName)
     {
@@ -48,15 +68,4 @@ public sealed partial class UiOperationRunner
 
     [LoggerMessage(EventId = 2004, Level = LogLevel.Error, Message = "UI operation {OperationName} failed")]
     private partial void LogUnexpectedOperationFailure(Exception exception, string operationName);
-
-    private sealed class OperationLogContext(Activity activity, IDisposable? scope, Stopwatch clock) : IDisposable
-    {
-        public double ElapsedMilliseconds => clock.Elapsed.TotalMilliseconds;
-
-        public void Dispose()
-        {
-            scope?.Dispose();
-            activity.Dispose();
-        }
-    }
 }
