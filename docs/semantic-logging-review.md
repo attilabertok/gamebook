@@ -4,11 +4,11 @@ Both applications use local Seq at `http://localhost:5341`. Shared provider poli
 
 ## Contributor convention
 
-For a class in `X.cs`, put logger fields, event templates, event IDs, scopes, timers, context preparation, failure classifications and logging constants in `X.Logging.cs`. Make the class partial and call named helpers from the business workflow. Constructor injection remains visible in `X.cs`; logging setup belongs to its partial. Dedicated logging components also use `.Logging.cs` filenames.
+When a port's inputs and result provide all the diagnostic data, register a logging decorator in DI. For diagnostics tied to an internal state transition in `X.cs`, put the logger, events, timers, context preparation and failure classifications in `X.Logging.cs`. Call a named helper at the transition. Dedicated logging components also use `.Logging.cs` filenames.
 
 Use source-generated `LoggerMessage` methods with constant English templates and named properties. Pass the original exception to the logging API. Keep expected `Result` failures and existing UI messages unchanged; the logging partial may mark a translated exception as expected without changing its type, message or identity.
 
-Register each new event's exact ID/template pair in `DiagnosticEventCatalog.Logging.cs`. The sink preserves only reviewed application templates and fixed host events. A regression test discovers declared `LoggerMessage` methods and verifies that the catalog preserves them, preventing a stale catalog from silently hiding a new event.
+Register each new event's exact ID/template pair in `DiagnosticEventCatalog.Logging.cs`. The Seq sink requires a Gamebook logger category and a catalog match, including for process events. A regression test discovers declared `LoggerMessage` methods and passes each one through the sink.
 
 ## Review and corrections
 
@@ -27,11 +27,15 @@ Register each new event's exact ID/template pair in `DiagnosticEventCatalog.Logg
 | IDs | Purpose and default volume |
 | --- | --- |
 | 1001–1012 | Window readiness, book activation, startup and cleanup; once per lifecycle transition. |
+| 1020–1024 | Process start, orderly shutdown, terminal failure, unobserved task failure and unhandled exception. |
 | 2001–2004 | Callback diagnostics, cancellation, expected rejection and unexpected failure; scoped per guarded operation. Callback return is Debug. |
 | 3001–3011 | Reader start/restart, choice diagnostics, palette fallback, rollback failure and action outcome; per action or failure. Choice diagnostics are Debug. |
 | 4001–4011 | Completed entry save/delete, editor rejection and character failure; per command. |
 | 5001–5021 | Migration timing, persistence failure and database creation; per migration, failure or creation. |
+| 5030–5033 | Book upgrade outcome and stage. |
+| 5060–5061 | Failure to read or save recent books. |
 | 6001–6011 | Property and busy-state diagnostics; potentially frequent, Trace only. |
+| 6020 | Invalid feature flag setting at startup. |
 
 Events identify `Application`, `ApplicationVersion` and process `SessionId`. Book-scoped providers add `BookId`; operation scopes add `OperationId` and `OperationName`. Book paths and entry IDs become deterministic truncated SHA-256 fingerprints. They are diagnostic pseudonyms, not anonymous identifiers or durable business IDs.
 
@@ -57,3 +61,25 @@ Verified on 2026-11-18:
 - Independent code review findings were addressed, including cancellation races, truthful callback events, duplicate exception ownership, exact event-template validation and fatal flush ordering.
 
 Validation used SDK `11.0.100-rc.3.26522.148` targeting .NET 10 because the .NET 10 SDK is not installed on this machine. The tests validate event construction and sanitization without Seq; server ingestion, retention and a real terminating-process crash were not exercised.
+
+## GBT-002 implementation
+
+Both launchers create one `ApplicationLogHost` per process. It owns the Serilog provider and flushes it on shutdown, including when startup throws. Closing a book disposes its service provider while the process and its Seq sink continue running. Code that constructs a child component uses `ILoggerFactory` to give that component its own category.
+
+| Boundary | How to use and interpret its events |
+| --- | --- |
+| Editor entry writes | The editor registers `LoggingEntryWriter` for `IEntryWriter`. Events 4001–4003 retain their IDs and templates. Update Seq filters on their old view-model category to `Gamebook.Editor.Services.LoggingEntryWriter`. Saves and deletes report durable outcomes. |
+| EF storage | Both composition roots register wrappers around the EF queries and writes. The wrapper translating a provider exception emits one error with its original cause and returns the existing typed failure. Expected unique-key conflicts and cancellation keep their existing behavior. |
+| Operation scopes | Named helpers build property dictionaries for guarded UI callbacks, reader actions and the database initializer. Nested UI work shares the caller's trace. Each initializer call emits its start and completion with the same operation ID. |
+| Payloads and enrichment | Serilog adds application, session and book context. The sink projects the numeric event ID from its structured value and sanitizes exceptions before transport. Entry text, character objects and book paths stay out of Seq. Current outcome events need only scalar fields. |
+
+Lifecycle, cancellation and UI state diagnostics stay in the owning class's `.Logging.cs` partial so they can observe the actual transition. The domain and application layers remain independent of the logging provider.
+
+For manual construction, both `UiOperationGuard` constructors accept an optional `ILoggerFactory`. The optional third argument of `EntryEditorViewModel` is now an `IEntryWriter`. Its two-argument form uses the supplied authoring service. Editor DI supplies the logging decorator.
+
+### Verification on 2026-11-30
+
+- Built `Gamebook.slnx` for .NET 10 with SDK `11.0.100`. The logging regressions cover typed categories, nested scopes, exception identity, one error per storage failure, payload redaction and disposal of the process sink.
+- Ran `./src/tests/Invoke-BoundedTests.ps1 -Target Gamebook.slnx -TimeoutSeconds 420` with the 512 MB per-process limit. All **802 tests passed** (74 Domain, 61 Application, 168 Infrastructure, 499 Desktop). The existing Windows preference mutex test timed out on an earlier run and passed on the full rerun. TRX files are in `gamebook-tests-46d79595f7cd42c09f96c7567b665daf` under the Windows temporary directory.
+- Launched the native reader and editor against separate, freshly created books. Both reached their main windows and exited with code 0. The reader also opened and dismissed its starting-entry picker.
+- The local Seq API responded on port 5341. Its event query required authentication, so live ingestion remains unverified. To check the smoke runs in Seq, select 10:06–10:08 UTC on the verification date and filter on `EventId.Id = 1020 or EventId.Id = 1001 or EventId.Id = 1021`. Each app should show start, window ready and shutdown under one session ID.

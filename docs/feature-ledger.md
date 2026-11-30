@@ -1,6 +1,6 @@
 # Feature ledger
 
-Last reviewed: 2026-11-29. This is a manually maintained overview, not an
+Last reviewed: 2026-11-30. This is a manually maintained overview, not an
 automatic reflection of implementation or feature-flag state.
 
 | Feature | Status | Plan or specification | Notes |
@@ -22,7 +22,7 @@ automatic reflection of implementation or feature-flag state.
 | GBB-003: UI order and window issues | Complete | [Resolution](bugs/GBB-003.md#resolution) · [Verification and screenshots](superpowers/plans/2026-11-26-desktop-ux-corrections.md#verification-record) | All four work items verified. Native Windows checks covered reader retry, maximize and restore, sidebar widths and opening an indexed character scene. All 778 solution tests passed. |
 | GBT-001: Parameter review | Complete | [Task](tasks/GBT-001.md) · [Audit plan](superpowers/plans/2026-11-26-parameter-review.md) · [Review and cleanup order](reviews/2026-11-26-parameter-review.md) | Classified 605 declaration sites across 532 source files. The implementation is tracked separately below. |
 | GBT-001 implementation: Parameter cleanup | Complete | [Implementation, compatibility, and verification](reviews/2026-11-26-parameter-review.md#implementation-and-compatibility) | Migrated editor and reader workflows, storage ports, shared UI, and test doubles. All 793 solution tests passed. |
-| GBT-002: Logging review | Open | [Task](tasks/GBT-002.md) · [Logging review](semantic-logging-review.md) | Structured logging work is documented, but the task's complete set of requested conventions has not been verified. |
+| GBT-002: Logging review | Complete | [Task](tasks/GBT-002.md) · [Implementation and verification](semantic-logging-review.md#gbt-002-implementation) | Both apps own a process logger, correlate UI work and log storage failures at the translation boundary. All 802 tests passed. Native reader and editor startup and shutdown verified. |
 | GBT-003: Test conventions | Planned | [Task](tasks/GBT-003.md) · [Design](superpowers/specs/2026-11-26-test-conventions-design.md) | Design approved; implementation plan follows spec and user review. |
 | GBT-004: Character mention aliases | Planned | [Task](tasks/GBT-004.md) · [Design](superpowers/specs/2026-11-26-character-mention-aliases-design.md) | Design approved; implementation plan follows spec and user review. |
 | GBT-005: OpenTelemetry | Planned | [Task](tasks/GBT-005.md) · [Design](superpowers/specs/2026-11-26-opentelemetry-design.md) | Design approved; implementation plan follows spec and user review. |
