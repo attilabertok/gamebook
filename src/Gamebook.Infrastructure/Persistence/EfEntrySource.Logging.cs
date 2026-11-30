@@ -1,7 +1,5 @@
 using System.Data.Common;
-using System.Runtime.CompilerServices;
 using Gamebook.Domain.Errors;
-using Gamebook.Domain.Foundation;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -9,12 +7,18 @@ namespace Gamebook.Infrastructure.Persistence;
 
 public sealed partial class EfEntrySource
 {
-    private readonly ILogger<EfEntrySource> logger = logger ?? NullLogger<EfEntrySource>.Instance;
+    private readonly ILogger<EfEntrySource> logger;
 
-    private Result<T, ReaderError> DatabaseFailure<T>(DbException exception, [CallerMemberName] string operation = "")
+    internal EfEntrySource(EfEntryQueries storage, ILogger<EfEntrySource>? logger)
+    {
+        this.storage = storage;
+        this.logger = logger ?? NullLogger<EfEntrySource>.Instance;
+    }
+
+    private ReaderError TranslateFailure(DbException exception, string operation)
     {
         LogDatabaseFailure(exception, operation, DatabaseDiagnosticCode.From(exception));
-        return CreateDatabaseFailure<T>(exception);
+        return new DatabaseFailure(exception.GetBaseException().Message);
     }
 
     [LoggerMessage(EventId = 5010, Level = LogLevel.Error, Message = "Database operation {DatabaseOperation} failed with code {DatabaseErrorCode}")]
