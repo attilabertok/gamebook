@@ -28,6 +28,7 @@ public sealed class EditorStartupCompositionTests
             serviceProvider.GetRequiredService<IGamebookStore>().Should().NotBeSameAs(serviceProvider.GetRequiredService<IGamebookStore>());
             serviceProvider.GetRequiredService<IGamebookStartEntryStore>().Should().NotBeSameAs(serviceProvider.GetRequiredService<IGamebookStartEntryStore>());
             serviceProvider.GetRequiredService<EditorAuthoringService>().Should().NotBeSameAs(serviceProvider.GetRequiredService<EditorAuthoringService>());
+            serviceProvider.GetRequiredService<IEntryWriter>().Should().BeOfType<LoggingEntryWriter>();
             serviceProvider.GetRequiredService<EntryEditorViewModel>().Should().NotBeNull();
             serviceProvider.GetRequiredService<MainWindowViewModel>().Should().NotBeNull();
             serviceProvider.GetRequiredService<EditorNavigationService>().Should().NotBeNull();

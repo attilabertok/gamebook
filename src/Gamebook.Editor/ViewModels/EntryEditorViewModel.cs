@@ -9,13 +9,13 @@ using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Gamebook.UI;
-using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Editor.ViewModels;
 
 public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
 {
     private readonly EditorAuthoringService authoringService;
+    private readonly IEntryWriter entryWriter;
     private readonly IGamebookStore gamebookStore;
     private readonly ObservableCollection<ChoiceDraftViewModel> choices = [];
 
@@ -34,11 +34,11 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
     public EntryEditorViewModel(
         EditorAuthoringService authoringService,
         IGamebookStore gamebookStore,
-        ILogger<EntryEditorViewModel>? logger = null)
+        IEntryWriter? entryWriter = null)
     {
         this.authoringService = authoringService ?? throw new ArgumentNullException(nameof(authoringService));
         this.gamebookStore = gamebookStore ?? throw new ArgumentNullException(nameof(gamebookStore));
-        this.logger = ResolveLogger(logger);
+        this.entryWriter = entryWriter ?? authoringService;
         Choices = new ReadOnlyObservableCollection<ChoiceDraftViewModel>(choices);
     }
 
@@ -222,12 +222,11 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
     public async Task<bool> SaveAsync(CancellationToken cancellationToken = default)
     {
         var loadVersion = Volatile.Read(ref this.loadVersion);
-        var result = await authoringService.SaveEntryAsync(CaptureDraft(), cancellationToken);
+        var result = await entryWriter.SaveEntryAsync(CaptureDraft(), cancellationToken);
 
         return result.Match(
             onSuccess: entry =>
             {
-                LogEntrySaved(entry);
                 if (IsCurrentEntryLoad(loadVersion))
                 {
                     LoadExistingEntry(entry);
@@ -237,7 +236,6 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
             },
             onFailure: error =>
             {
-                LogEntryRejected(error);
                 if (IsCurrentEntryLoad(loadVersion))
                 {
                     ErrorMessage = FormatError(error);
@@ -255,11 +253,10 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
             throw new InvalidOperationException("There is no saved entry to delete.");
         }
 
-        var result = await authoringService.DeleteEntryAsync(id, cancellationToken);
+        var result = await entryWriter.DeleteEntryAsync(id, cancellationToken);
         _ = result.Match(
             onSuccess: _ =>
             {
-                LogEntryDeleted(id);
                 ErrorMessage = string.Empty;
                 return Unit.Value;
             },

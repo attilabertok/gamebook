@@ -20,6 +20,7 @@ internal sealed class EditorFixture : GamebookFixture
         fixture.Inject<IGamebookStore>(Store);
         fixture.Inject<IGamebookStartEntryStore>(new FakeStartEntryStore());
         fixture.Inject<IDialogService>(dialogs ?? new CharactersViewModelTests.RecordingDialogService());
+        fixture.Register<IEntryWriter>(() => fixture.Create<LoggingEntryWriter>());
         fixture.Customize<EntryEditorViewModel>(composer => composer.OmitAutoProperties());
         fixture.Customize<CharactersViewModel>(composer => composer.OmitAutoProperties());
         fixture.Customize<MainWindowViewModel>(composer => composer.OmitAutoProperties());

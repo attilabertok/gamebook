@@ -7,7 +7,7 @@ namespace Gamebook.Application.Authoring;
 
 public sealed partial class EditorAuthoringService(
     IGamebookStore gamebookStore,
-    IGamebookStartEntryStore startEntryStore)
+    IGamebookStartEntryStore startEntryStore) : IEntryWriter
 {
     private readonly IGamebookStore gamebookStore = gamebookStore ?? throw new ArgumentNullException(nameof(gamebookStore));
     private readonly IGamebookStartEntryStore startEntryStore = startEntryStore ?? throw new ArgumentNullException(nameof(startEntryStore));

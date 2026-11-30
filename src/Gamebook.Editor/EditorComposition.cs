@@ -137,6 +137,7 @@ public sealed partial class EditorComposition
         services.AddTransient<IGamebookStore, EfGamebookStore>();
         services.AddTransient<IGamebookStartEntryStore, EfGamebookStartEntryStore>();
         services.AddTransient<EditorAuthoringService>();
+        services.AddTransient<IEntryWriter, LoggingEntryWriter>();
         services.AddTransient<SampleDataSeeder>();
         services.AddTransient<GamebookDatabaseUpgradeService>();
         services.AddTransient<GamebookDatabaseCreator>();
