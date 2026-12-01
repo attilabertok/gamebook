@@ -1,0 +1,21 @@
+using AutoFixture.Idioms;
+using Gamebook.Domain.Ids;
+using GameBook.Testing.Common;
+
+namespace Gamebook.Domain.Tests.Ids;
+
+public sealed class IdentifierConstructorTests
+{
+    [Theory]
+    [InlineData(typeof(ActId))]
+    [InlineData(typeof(ChapterId))]
+    [InlineData(typeof(SceneId))]
+    [InlineData(typeof(EntryCode))]
+    public void Should_RejectNullText_When_ConstructingAnIdentifier(Type identifierType)
+    {
+        var constructor = identifierType.GetConstructor([typeof(string)])
+            ?? throw new InvalidOperationException($"{identifierType.Name} must have a public text constructor.");
+
+        new GuardClauseAssertion(new GamebookFixture()).Verify(constructor);
+    }
+}

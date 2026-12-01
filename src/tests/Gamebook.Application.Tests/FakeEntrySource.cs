@@ -7,7 +7,7 @@ using Gamebook.Domain.Ids;
 
 namespace Gamebook.Application.Tests;
 
-internal sealed class FakeEntrySource : IEntrySource
+public sealed class FakeEntrySource : IEntrySource
 {
     private readonly Dictionary<EntryId, Result<Entry, ReaderError>> entries = [];
     private readonly HashSet<EntryId> cancellableEntries = [];
