@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Text.Json;
 using FluentAssertions;
 using Gamebook.Infrastructure.Persistence;
@@ -256,7 +257,7 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task Per_user_mutex_on_windows_times_out_while_another_instance_holds_it_then_releases_access()
+    public async Task Should_TimeOutThenReacquireAccess_When_AnotherInstanceHoldsTheWindowsMutex()
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -265,44 +266,47 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
 
         var firstMutex = CreateProductionMutex();
         var secondMutex = CreateProductionMutex();
-        using var firstActionStarted = new ManualResetEventSlim();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var upperBound = TimeSpan.FromSeconds(2);
+        var firstActionStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var contentionStarted = new ManualResetEventSlim();
         using var releaseFirstAction = new ManualResetEventSlim();
-        var firstExecution = Task.Run(
+        var firstExecution = Task.Factory.StartNew(
             () => firstMutex.Execute(
                 () =>
                 {
-                    firstActionStarted.Set();
-                    releaseFirstAction.Wait(TestContext.Current.CancellationToken);
+                    firstActionStarted.SetResult();
+                    contentionStarted.Wait(cancellationToken);
+                    releaseFirstAction.Wait(upperBound, cancellationToken);
                 }),
-            TestContext.Current.CancellationToken);
-
-        firstActionStarted.Wait(
-                TimeSpan.FromSeconds(5),
-                TestContext.Current.CancellationToken).Should().BeTrue();
+            CancellationToken.None,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default);
 
         try
         {
-            var secondActionExecuted = false;
-            var timedExecution = Task.Run(
-                () => Record.Exception(
-                    () => secondMutex.Execute(() => secondActionExecuted = true)));
+            // Propagate an owner startup failure as well as a successful acquisition.
+            await Task.WhenAny(firstActionStarted.Task, firstExecution).Unwrap().WaitAsync(cancellationToken);
 
-            var completedTask = await Task.WhenAny(
-                timedExecution,
-                Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
-            completedTask.Should().BeSameAs(timedExecution);
-            (await timedExecution).Should().BeOfType<TimeoutException>();
-            secondActionExecuted.Should().BeFalse();
+            var secondActionExecuted = false;
+            var elapsed = Stopwatch.StartNew();
+            contentionStarted.Set();
+            var failure = Record.Exception(() => secondMutex.Execute(() => secondActionExecuted = true));
+            elapsed.Stop();
 
             releaseFirstAction.Set();
-            await firstExecution;
+            failure.Should().BeOfType<TimeoutException>();
+            elapsed.Elapsed.Should().BeLessThan(upperBound);
+            secondActionExecuted.Should().BeFalse();
 
+            await firstExecution;
             secondMutex.Execute(() => secondActionExecuted = true);
 
             secondActionExecuted.Should().BeTrue();
         }
         finally
         {
+            contentionStarted.Set();
             releaseFirstAction.Set();
             await firstExecution;
         }
@@ -338,8 +342,8 @@ public sealed class DatabaseSelectionPreferenceStoreTests : IDisposable
         }
     }
 
-    private static IDatabaseSelectionPreferenceStoreExclusiveAccess CreateProductionMutex()
-        => new DatabaseSelectionPreferenceStore.PerUserNamedMutex();
+    private IDatabaseSelectionPreferenceStoreExclusiveAccess CreateProductionMutex()
+        => new DatabaseSelectionPreferenceStore.PerUserNamedMutex(Path.GetFileName(preferenceDirectory));
 
     private DatabaseSelectionPreferenceStore CreateStore(
         IDatabaseSelectionPreferenceStoreFileSystem? files = null,
