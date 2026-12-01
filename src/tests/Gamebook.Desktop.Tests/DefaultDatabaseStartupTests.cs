@@ -14,6 +14,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Gamebook.Desktop.Tests;
 
 [Collection(nameof(AvaloniaTestCollection))]
+[Trait("Category", "Acceptance")]
 public sealed class DefaultDatabaseStartupTests
 {
     private const string InitialMigration = "20260809045256_InitialCreate";

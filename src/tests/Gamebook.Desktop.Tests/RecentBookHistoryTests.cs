@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Desktop.Tests;
 
+[Trait("Category", "Component")]
 public sealed class RecentBookHistoryTests
 {
     private readonly string selectedPath = Path.Combine(Path.GetTempPath(), new Fixture().Create<string>() + ".db");

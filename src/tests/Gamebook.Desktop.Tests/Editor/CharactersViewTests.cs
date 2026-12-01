@@ -25,6 +25,7 @@ namespace Gamebook.Desktop.Tests.Editor;
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class CharactersViewTests
 {
+    [Trait("Category", "Acceptance")]
     [AvaloniaFact]
     public async Task Invalid_hex_can_be_reverted_without_changing_the_saved_colour()
     {
@@ -58,6 +59,7 @@ public sealed class CharactersViewTests
         }
     }
 
+    [Trait("Category", "Component")]
     [AvaloniaFact]
     public void Main_window_has_Entries_and_Characters_tabs()
     {
@@ -68,6 +70,7 @@ public sealed class CharactersViewTests
         window.GetLogicalDescendants().OfType<CharactersView>().Should().ContainSingle();
     }
 
+    [Trait("Category", "Component")]
     [AvaloniaFact]
     public async Task Both_workspaces_share_the_initial_auto_sized_sidebar()
     {
@@ -102,6 +105,7 @@ public sealed class CharactersViewTests
         }
     }
 
+    [Trait("Category", "Component")]
     [AvaloniaFact]
     public async Task Both_workspaces_keep_the_same_sidebar_width_when_either_splitter_moves()
     {
@@ -139,6 +143,7 @@ public sealed class CharactersViewTests
         }
     }
 
+    [Trait("Category", "Acceptance")]
     [AvaloniaFact]
     public async Task Back_and_forward_use_the_active_workspaces_history_after_switching_tabs()
     {
@@ -183,6 +188,7 @@ public sealed class CharactersViewTests
         }
     }
 
+    [Trait("Category", "Acceptance")]
     [AvaloniaFact]
     public async Task Character_toolbar_navigates_and_focuses_new_name_and_the_tabs_group_properties_and_references()
     {
@@ -237,6 +243,7 @@ public sealed class CharactersViewTests
         }
     }
 
+    [Trait("Category", "Acceptance")]
     [AvaloniaFact]
     public async Task Adding_a_character_lists_it_and_editing_hex_updates_the_swatch()
     {

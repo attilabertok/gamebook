@@ -22,6 +22,7 @@ using EditorWindow = Gamebook.Editor.MainWindow;
 namespace Gamebook.Desktop.Tests;
 
 [Collection(nameof(AvaloniaTestCollection))]
+[Trait("Category", "Acceptance")]
 public sealed class RecentBooksMenuTests
 {
     [AvaloniaFact]

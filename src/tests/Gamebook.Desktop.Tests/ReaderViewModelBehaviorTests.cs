@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamebook.Desktop.Tests;
 
+[Trait("Category", "Component")]
 public sealed class ReaderViewModelBehaviorTests
 {
     private readonly BusyStateCapabilityFactory busyStateCapabilityFactory = new(NullLoggerFactory.Instance);

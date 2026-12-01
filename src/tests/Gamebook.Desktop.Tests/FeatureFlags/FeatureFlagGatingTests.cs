@@ -17,6 +17,7 @@ using Microsoft.FeatureManagement;
 namespace Gamebook.Desktop.Tests.FeatureFlags;
 
 [Collection(nameof(AvaloniaTestCollection))]
+[Trait("Category", "Component")]
 public sealed class FeatureFlagGatingTests
 {
     [AvaloniaTheory]

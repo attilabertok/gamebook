@@ -6,6 +6,7 @@ using GameBook.Testing.Common.AutoData;
 
 namespace Gamebook.Application.Tests.Authoring;
 
+[Trait("Category", "Unit")]
 public sealed class CharacterReferenceIndexTests
 {
     [Theory]

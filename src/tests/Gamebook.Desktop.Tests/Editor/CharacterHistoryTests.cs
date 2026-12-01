@@ -8,6 +8,7 @@ using Gamebook.Editor.ViewModels;
 
 namespace Gamebook.Desktop.Tests.Editor;
 
+[Trait("Category", "Component")]
 public sealed class CharacterHistoryTests
 {
     private readonly EditorFixture fixture = new(dialogs: new HistoryDialogs());

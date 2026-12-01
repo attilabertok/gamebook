@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamebook.Desktop.Tests.Logging;
 
+[Trait("Category", "Component")]
 public sealed class OperationLoggingTests
 {
     [Fact]

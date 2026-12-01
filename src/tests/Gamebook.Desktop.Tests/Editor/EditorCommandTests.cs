@@ -8,6 +8,7 @@ using GameBook.Testing.Common;
 
 namespace Gamebook.Desktop.Tests.Editor;
 
+[Trait("Category", "Unit")]
 public sealed class EditorCommandTests
 {
     [Fact]

@@ -11,6 +11,7 @@ namespace Gamebook.Desktop.Tests;
 
 public sealed partial class DatabaseSelectionWorkflowTests
 {
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Reader_selection_returns_the_prepared_database()
     {
@@ -23,6 +24,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         selected.Match<string?>(path => path, () => null).Should().Be(@"C:\stories\reader.db");
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Reader_selection_returns_no_path_when_the_picker_is_cancelled()
     {
@@ -40,6 +42,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         selected.Match(_ => false, () => true).Should().BeTrue();
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Reader_selection_rejects_a_database_without_a_configured_start()
     {
@@ -52,6 +55,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
             .WithMessage("The selected database does not have a configured start entry.");
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Editor_open_activates_a_schema_valid_empty_database()
     {
@@ -76,6 +80,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         activeDatabase.Should().Be(@"C:\stories\empty.db");
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Editor_open_does_nothing_when_the_picker_is_cancelled()
     {
@@ -99,6 +104,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         activeDatabase.Should().Be(@"C:\stories\current.db");
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Editor_open_rejects_an_invalid_database_and_retains_the_current_database()
     {
@@ -124,6 +130,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         activeDatabase.Should().Be(@"C:\stories\current.db");
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Editor_open_keeps_the_current_database_when_discarding_a_dirty_draft_is_cancelled()
     {
@@ -154,6 +161,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         activeDatabase.Should().Be(@"C:\stories\current.db");
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Editor_new_rejects_an_existing_destination_with_an_actionable_message()
     {
@@ -193,6 +201,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         }
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Editor_new_creates_and_activates_an_empty_database()
     {
@@ -217,6 +226,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         activeDatabase.Should().Be(@"C:\stories\new.db");
     }
 
+    [Trait("Category", "Component")]
     [Theory]
     [InlineData(UnsavedChangesDecision.Save, 1)]
     [InlineData(UnsavedChangesDecision.Discard, 0)]

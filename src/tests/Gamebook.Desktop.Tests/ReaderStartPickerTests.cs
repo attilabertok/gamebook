@@ -32,6 +32,7 @@ public sealed class ReaderStartPickerTests
         WindowClose,
     }
 
+    [Trait("Category", "Acceptance")]
     [AvaloniaTheory]
     [InlineData(Dismissal.CancelButton)]
     [InlineData(Dismissal.Escape)]
@@ -107,6 +108,7 @@ public sealed class ReaderStartPickerTests
         }
     }
 
+    [Trait("Category", "Component")]
     [AvaloniaTheory]
     [InlineData(320, 240)]
     [InlineData(640, 480)]
@@ -144,6 +146,7 @@ public sealed class ReaderStartPickerTests
         }
     }
 
+    [Trait("Category", "Unit")]
     [Fact]
     public void Search_filters_loaded_identities_case_insensitively_and_clears_a_hidden_selection()
     {
@@ -161,6 +164,7 @@ public sealed class ReaderStartPickerTests
         picker.CanConfirm.Should().BeFalse();
     }
 
+    [Trait("Category", "Unit")]
     [Fact]
     public void Empty_books_and_nonmatching_queries_explain_why_start_is_unavailable()
     {
@@ -176,6 +180,7 @@ public sealed class ReaderStartPickerTests
         picker.CanConfirm.Should().BeFalse();
     }
 
+    [Trait("Category", "Unit")]
     [Fact]
     public void Missing_configured_start_falls_back_to_the_first_loaded_identity()
     {
@@ -186,6 +191,7 @@ public sealed class ReaderStartPickerTests
         picker.CanConfirm.Should().BeTrue();
     }
 
+    [Trait("Category", "Component")]
     [AvaloniaFact]
     public async Task Enter_cannot_start_without_a_visible_selection_but_down_then_enter_selects_a_result()
     {

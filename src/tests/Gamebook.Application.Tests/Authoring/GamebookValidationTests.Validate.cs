@@ -7,6 +7,7 @@ namespace Gamebook.Application.Tests.Authoring;
 
 public sealed partial class GamebookValidationTests
 {
+    [Trait("Category", "Unit")]
     public sealed class Validate
     {
         [Fact]

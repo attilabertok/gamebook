@@ -24,6 +24,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         ActiveAlias,
     }
 
+    [Trait("Category", "Acceptance")]
     [AvaloniaTheory]
     [InlineData(BookSelection.Open, 1)]
     [InlineData(BookSelection.New, 1)]
@@ -81,6 +82,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         }
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Cancelling_an_open_after_discard_confirmation_skips_preparation_and_activation()
     {

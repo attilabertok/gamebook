@@ -16,6 +16,7 @@ using Gamebook.UI.Dialogs;
 namespace Gamebook.Desktop.Tests;
 
 [Collection(nameof(AvaloniaTestCollection))]
+[Trait("Category", "Component")]
 public sealed class SharedDialogTests
 {
     [AvaloniaTheory]

@@ -9,6 +9,7 @@ namespace Gamebook.Desktop.Tests;
 
 public sealed partial class DatabaseSelectionWorkflowTests
 {
+    [Trait("Category", "Acceptance")]
     [Theory]
     [InlineData(ApplicationKind.Reader)]
     [InlineData(ApplicationKind.Editor)]
@@ -34,6 +35,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         store.Recorded.Should().BeEmpty("preparing a selection has not yet promoted the window");
     }
 
+    [Trait("Category", "Acceptance")]
     [Theory]
     [InlineData(ApplicationKind.Reader)]
     [InlineData(ApplicationKind.Editor)]
@@ -49,6 +51,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         File.Exists(book.CandidatePath).Should().BeFalse();
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Recent_selection_preserves_editor_drafts_when_already_active_or_discard_is_declined()
     {
@@ -74,6 +77,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         book.Backups().Should().BeEmpty();
     }
 
+    [Trait("Category", "Acceptance")]
     [Theory]
     [InlineData(ApplicationKind.Reader)]
     [InlineData(ApplicationKind.Editor)]

@@ -21,6 +21,7 @@ using Gamebook.UI;
 namespace Gamebook.Desktop.Tests;
 
 [Collection(nameof(AvaloniaTestCollection))]
+[Trait("Category", "Acceptance")]
 public sealed class ChoiceMentionTests
 {
     private readonly Character character;

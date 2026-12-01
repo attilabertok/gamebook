@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Gamebook.Desktop.Tests.Editor;
 
+[Trait("Category", "Component")]
 public sealed class EditorSessionStatusTests
 {
     [Fact]

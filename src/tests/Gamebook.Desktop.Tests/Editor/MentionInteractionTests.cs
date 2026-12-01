@@ -13,6 +13,7 @@ using Gamebook.Editor.Views;
 namespace Gamebook.Desktop.Tests.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
+[Trait("Category", "Component")]
 public sealed class MentionInteractionTests
 {
     [AvaloniaTheory]

@@ -11,6 +11,7 @@ namespace Gamebook.Application.Tests.Authoring;
 
 public sealed partial class EditorAuthoringServiceTests
 {
+    [Trait("Category", "Component")]
     public sealed class ValidateGamebookAsync
     {
         [Theory]

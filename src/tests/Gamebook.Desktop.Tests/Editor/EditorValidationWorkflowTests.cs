@@ -7,6 +7,7 @@ using GameBook.Testing.Common;
 
 namespace Gamebook.Desktop.Tests.Editor;
 
+[Trait("Category", "Component")]
 public sealed class EditorValidationWorkflowTests
 {
     [Theory]

@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Gamebook.Desktop.Tests;
 
+[Trait("Category", "Component")]
 public sealed class DesktopStartupCompositionTests
 {
     [Fact]

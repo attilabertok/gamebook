@@ -5,6 +5,7 @@ using Gamebook.Editor.ViewModels;
 
 namespace Gamebook.Desktop.Tests.Editor;
 
+[Trait("Category", "Acceptance")]
 public sealed class CharacterRenameSynchronizationTests
 {
     [Theory]

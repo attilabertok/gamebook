@@ -23,6 +23,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Gamebook.Desktop.Tests;
 
 [Collection(nameof(AvaloniaTestCollection))]
+[Trait("Category", "Acceptance")]
 public sealed class ReaderUxBaselineTests
 {
     private const int ManyChoices = 20;

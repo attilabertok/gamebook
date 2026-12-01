@@ -21,6 +21,7 @@ namespace Gamebook.Desktop.Tests.Editor;
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class DeleteAndPreviewTests
 {
+    [Trait("Category", "Component")]
     [Fact]
     public async Task DeleteAsync_removes_an_unreferenced_current_entry()
     {
@@ -37,6 +38,7 @@ public sealed class DeleteAndPreviewTests
         AssertFailure(await store.LoadEntry(entry.Id, TestContext.Current.CancellationToken)).Should().BeOfType<EntryDoesNotExist>();
     }
 
+    [Trait("Category", "Acceptance")]
     [AvaloniaFact]
     public async Task DeleteAsync_blocks_inbound_references_and_the_dialog_displays_and_opens_them()
     {
@@ -63,6 +65,7 @@ public sealed class DeleteAndPreviewTests
         store.DeletedEntries.Should().BeEmpty();
     }
 
+    [Trait("Category", "Component")]
     [Fact]
     public async Task DeleteAsync_blocks_the_configured_start_entry()
     {
@@ -81,6 +84,7 @@ public sealed class DeleteAndPreviewTests
         store.DeletedEntries.Should().BeEmpty();
     }
 
+    [Trait("Category", "Component")]
     [Fact]
     public async Task CreatePreview_uses_the_current_unsaved_paragraphs_and_choices()
     {
@@ -104,6 +108,7 @@ public sealed class DeleteAndPreviewTests
         editor.IsDirty.Should().BeTrue();
     }
 
+    [Trait("Category", "Acceptance")]
     [AvaloniaFact]
     public async Task Preview_button_routes_a_target_intent_through_the_dirty_navigation_guard()
     {

@@ -11,6 +11,7 @@ using Gamebook.UI;
 namespace Gamebook.Desktop.Tests.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
+[Trait("Category", "Component")]
 public sealed class SpeakerPreviewTests
 {
     private const string Prose = "[Ann]: Hello there.\nNarration line.\n\n[Zed]: Who?";

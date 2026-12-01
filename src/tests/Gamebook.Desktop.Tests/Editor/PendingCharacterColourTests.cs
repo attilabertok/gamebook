@@ -8,6 +8,7 @@ using Gamebook.Editor.ViewModels;
 
 namespace Gamebook.Desktop.Tests.Editor;
 
+[Trait("Category", "Component")]
 public sealed class PendingCharacterColourTests
 {
     [Theory]

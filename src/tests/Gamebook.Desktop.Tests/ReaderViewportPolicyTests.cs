@@ -11,6 +11,7 @@ using Gamebook.UI.Operations;
 
 namespace Gamebook.Desktop.Tests;
 
+[Trait("Category", "Unit")]
 public sealed class ReaderViewportPolicyTests
 {
     [Fact]

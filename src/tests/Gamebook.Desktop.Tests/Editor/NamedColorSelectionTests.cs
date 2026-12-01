@@ -8,6 +8,7 @@ using Gamebook.UI.Palettes;
 
 namespace Gamebook.Desktop.Tests.Editor;
 
+[Trait("Category", "Unit")]
 public sealed class NamedColorSelectionTests
 {
     [Fact]

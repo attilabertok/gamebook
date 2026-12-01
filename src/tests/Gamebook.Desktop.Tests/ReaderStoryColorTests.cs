@@ -16,6 +16,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Gamebook.Desktop.Tests;
 
 [Collection(nameof(AvaloniaTestCollection))]
+[Trait("Category", "Component")]
 public sealed class ReaderStoryColorTests
 {
     private static readonly NameColor AnnColor = NameColor.FromRgb(1, 2, 3);

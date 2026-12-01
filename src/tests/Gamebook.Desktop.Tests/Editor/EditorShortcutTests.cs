@@ -4,6 +4,7 @@ using Gamebook.Editor.Services;
 
 namespace Gamebook.Desktop.Tests.Editor;
 
+[Trait("Category", "Unit")]
 public sealed class EditorShortcutTests
 {
     [Theory]

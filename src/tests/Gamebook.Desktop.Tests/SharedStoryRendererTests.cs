@@ -15,6 +15,7 @@ using Gamebook.UI.Story;
 namespace Gamebook.Desktop.Tests;
 
 [Collection(nameof(AvaloniaTestCollection))]
+[Trait("Category", "Component")]
 public sealed class SharedStoryRendererTests
 {
     [AvaloniaFact]

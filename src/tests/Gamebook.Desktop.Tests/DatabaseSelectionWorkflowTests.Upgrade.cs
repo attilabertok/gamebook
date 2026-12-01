@@ -22,6 +22,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         Editor,
     }
 
+    [Trait("Category", "Acceptance")]
     [Theory]
     [InlineData(ApplicationKind.Reader, InitialMigration)]
     [InlineData(ApplicationKind.Editor, PreviousMigration)]
@@ -46,6 +47,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         activePath.Should().Be(book.CandidatePath);
     }
 
+    [Trait("Category", "Acceptance")]
     [Theory]
     [InlineData(ApplicationKind.Reader)]
     [InlineData(ApplicationKind.Editor)]
@@ -66,6 +68,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         SelectedBook.Prose(book.CandidatePath).Should().Equal(book.Paragraph);
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Reader_open_reports_the_backup_when_the_upgraded_book_has_no_configured_start()
     {
@@ -82,6 +85,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         SelectedBook.MigrationHistory(book.BackupPath()).Should().Equal(originalHistory);
     }
 
+    [Trait("Category", "Acceptance")]
     [Theory]
     [InlineData(ApplicationKind.Reader)]
     [InlineData(ApplicationKind.Editor)]
@@ -99,6 +103,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         SelectedBook.MigrationHistory(book.CandidatePath).Should().Equal(originalHistory);
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Editor_open_keeps_the_destination_untouched_when_pending_changes_are_kept()
     {
@@ -130,6 +135,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         File.ReadAllBytes(book.CandidatePath).Should().Equal(originalBytes);
     }
 
+    [Trait("Category", "Acceptance")]
     [Theory]
     [InlineData(ApplicationKind.Reader)]
     [InlineData(ApplicationKind.Editor)]
@@ -147,6 +153,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
             .Should().ThrowExactlyAsync<InvalidOperationException>().WithMessage(message);
     }
 
+    [Trait("Category", "Acceptance")]
     [Theory]
     [InlineData(ApplicationKind.Reader)]
     [InlineData(ApplicationKind.Editor)]
@@ -172,6 +179,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         error.CancellationToken.Should().Be(cancellation.Token);
     }
 
+    [Trait("Category", "Acceptance")]
     [Theory]
     [InlineData(ApplicationKind.Reader)]
     [InlineData(ApplicationKind.Editor)]
@@ -192,6 +200,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
             .Should().ThrowExactlyAsync<OperationCanceledException>();
     }
 
+    [Trait("Category", "Acceptance")]
     [Theory]
     [InlineData(ApplicationKind.Reader, GamebookDatabaseUpgradeStage.Validation)]
     [InlineData(ApplicationKind.Editor, GamebookDatabaseUpgradeStage.Validation)]
@@ -226,6 +235,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         error.CancellationToken.Should().Be(cancellation.Token);
     }
 
+    [Trait("Category", "Acceptance")]
     [Theory]
     [InlineData(ApplicationKind.Reader)]
     [InlineData(ApplicationKind.Editor)]
@@ -250,6 +260,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         SelectedBook.MigrationHistory(book.CandidatePath).Should().Equal(originalHistory);
     }
 
+    [Trait("Category", "Acceptance")]
     [Theory]
     [InlineData(ApplicationKind.Reader)]
     [InlineData(ApplicationKind.Editor)]
@@ -264,6 +275,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
             .Should().ThrowExactlyAsync<InvalidOperationException>().WithMessage(new GamebookDatabaseNotFound(book.CandidatePath).Message);
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Editor_does_not_prepare_a_selection_retargeted_to_the_active_book_during_confirmation()
     {
@@ -294,6 +306,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         SelectedBook.MigrationHistory(book.ActivePath).Should().Equal(originalHistory);
     }
 
+    [Trait("Category", "Component")]
     [Fact]
     public async Task File_identity_matches_a_hard_link_and_distinguishes_a_separate_copy()
     {
@@ -309,6 +322,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         GamebookDatabaseFileIdentity.FindSelectionConflict(book.ActivePath, book.CandidatePath).Should().BeNull();
     }
 
+    [Trait("Category", "Component")]
     [Fact]
     public async Task File_identity_checks_different_case_spellings_against_the_physical_file()
     {
@@ -327,6 +341,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
             .Should().BeOfType<GamebookDatabaseIdentityUnavailable>();
     }
 
+    [Trait("Category", "Acceptance")]
     [Theory]
     [InlineData(ApplicationKind.Reader)]
     [InlineData(ApplicationKind.Editor)]
@@ -342,6 +357,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         SelectedBook.MigrationHistory(book.CandidatePath).Should().Equal(originalHistory);
     }
 
+    [Trait("Category", "Acceptance")]
     [Theory]
     [InlineData(ApplicationKind.Reader)]
     [InlineData(ApplicationKind.Editor)]

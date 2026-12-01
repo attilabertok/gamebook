@@ -12,6 +12,7 @@ using Xunit.Sdk;
 
 namespace Gamebook.Desktop.Tests.Editor;
 
+[Trait("Category", "Component")]
 public sealed class EditorStartupCompositionTests
 {
     [Fact]

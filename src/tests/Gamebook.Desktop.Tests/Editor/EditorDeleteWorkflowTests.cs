@@ -17,6 +17,7 @@ using IEditorWindowOperationLifetime = Gamebook.UI.IWindowOperationLifetime;
 namespace Gamebook.Desktop.Tests.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
+[Trait("Category", "Acceptance")]
 public sealed class EditorDeleteWorkflowTests
 {
     [AvaloniaFact]

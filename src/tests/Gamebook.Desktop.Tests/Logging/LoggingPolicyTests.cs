@@ -12,6 +12,7 @@ using Serilog.Events;
 
 namespace Gamebook.Desktop.Tests.Logging;
 
+[Trait("Category", "Component")]
 public sealed class LoggingPolicyTests
 {
     [Fact]

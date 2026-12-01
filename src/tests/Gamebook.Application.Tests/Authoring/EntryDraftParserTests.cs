@@ -5,6 +5,7 @@ using Gamebook.Domain;
 
 namespace Gamebook.Application.Tests.Authoring;
 
+[Trait("Category", "Unit")]
 public sealed class EntryDraftParserTests
 {
     [Fact]

@@ -16,6 +16,7 @@ using ConfirmationDialog = Gamebook.UI.Dialogs.ConfirmationDialog;
 namespace Gamebook.Desktop.Tests;
 
 [Collection(nameof(AvaloniaTestCollection))]
+[Trait("Category", "Component")]
 public sealed class ButtonSafetyTests
 {
     [AvaloniaTheory]

@@ -6,6 +6,7 @@ using Microsoft.FeatureManagement;
 
 namespace Gamebook.Desktop.Tests.FeatureFlags;
 
+[Trait("Category", "Component")]
 public sealed class EnvironmentFeatureDefinitionProviderTests
 {
     private const string Example = "EXAMPLE";

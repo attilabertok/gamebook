@@ -10,6 +10,7 @@ using GameBook.Testing.Common;
 namespace Gamebook.Desktop.Tests;
 
 [Collection(nameof(AvaloniaTestCollection))]
+[Trait("Category", "Component")]
 public sealed class ReaderFeedbackViewTests
 {
     [AvaloniaFact]

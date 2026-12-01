@@ -18,6 +18,7 @@ using Gamebook.UI.Dialogs;
 namespace Gamebook.Desktop.Tests.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
+[Trait("Category", "Component")]
 public sealed class TargetPickerInteractionTests
 {
     public enum CompletionAction

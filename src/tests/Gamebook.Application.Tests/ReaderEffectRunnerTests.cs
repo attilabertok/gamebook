@@ -8,6 +8,7 @@ using GameBook.Testing.Common.AutoData;
 
 namespace Gamebook.Application.Tests;
 
+[Trait("Category", "Unit")]
 public sealed class ReaderEffectRunnerTests
 {
     [Theory]

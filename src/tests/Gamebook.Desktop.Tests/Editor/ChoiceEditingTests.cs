@@ -12,6 +12,7 @@ using IEditorWindowOperationLifetime = Gamebook.UI.IWindowOperationLifetime;
 namespace Gamebook.Desktop.Tests.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
+[Trait("Category", "Component")]
 public sealed class ChoiceEditingTests
 {
     [Fact]

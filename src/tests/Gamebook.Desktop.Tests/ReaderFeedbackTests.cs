@@ -9,6 +9,7 @@ using Gamebook.UI.Operations;
 
 namespace Gamebook.Desktop.Tests;
 
+[Trait("Category", "Component")]
 public sealed class ReaderFeedbackTests
 {
     [Theory]

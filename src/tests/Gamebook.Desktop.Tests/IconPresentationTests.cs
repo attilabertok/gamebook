@@ -20,6 +20,7 @@ using Gamebook.UI.Icons;
 namespace Gamebook.Desktop.Tests;
 
 [Collection(nameof(AvaloniaTestCollection))]
+[Trait("Category", "Component")]
 public sealed class IconPresentationTests
 {
     public enum ThemeVariantKind

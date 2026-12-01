@@ -9,6 +9,7 @@ namespace Gamebook.Application.Tests;
 
 public sealed partial class ReaderControllerTests
 {
+    [Trait("Category", "Component")]
     public sealed class DispatchAsync
     {
         [Theory]

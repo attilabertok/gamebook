@@ -3,6 +3,7 @@ using Gamebook.UI;
 
 namespace Gamebook.Desktop.Tests;
 
+[Trait("Category", "Component")]
 public sealed class WindowOperationLifetimeTests
 {
     [Fact]

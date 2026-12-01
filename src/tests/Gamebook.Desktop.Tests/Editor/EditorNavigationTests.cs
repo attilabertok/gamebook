@@ -11,6 +11,7 @@ namespace Gamebook.Desktop.Tests.Editor;
 
 public sealed class EditorNavigationTests
 {
+    [Trait("Category", "Unit")]
     [Fact]
     public void IsDirty_compares_the_current_draft_to_its_snapshot()
     {
@@ -26,6 +27,7 @@ public sealed class EditorNavigationTests
         editor.IsDirty.Should().BeFalse();
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Tree_selection_saves_a_dirty_draft_before_loading_the_target()
     {
@@ -51,6 +53,7 @@ public sealed class EditorNavigationTests
         confirmation.Calls.Should().Be(1);
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Tree_selection_keeps_the_dirty_draft_when_its_save_fails()
     {
@@ -79,6 +82,7 @@ public sealed class EditorNavigationTests
         editor.IsDirty.Should().BeTrue();
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Tree_selection_discards_the_dirty_draft_before_loading_the_target()
     {
@@ -105,6 +109,7 @@ public sealed class EditorNavigationTests
         store.SavedEntries.Should().BeEmpty();
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Tree_selection_rejects_late_edits_until_a_delayed_load_completes()
     {
@@ -138,6 +143,7 @@ public sealed class EditorNavigationTests
         editor.IsDirty.Should().BeFalse();
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Tree_selection_cancels_without_replacing_the_dirty_draft()
     {
@@ -164,6 +170,7 @@ public sealed class EditorNavigationTests
         store.SavedEntries.Should().BeEmpty();
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task New_entry_discards_the_dirty_draft_only_after_confirmation()
     {
@@ -192,6 +199,7 @@ public sealed class EditorNavigationTests
         editor.Prose.Should().Be(string.Empty);
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task New_entry_saves_the_dirty_draft_before_creating_a_new_entry()
     {
@@ -220,6 +228,7 @@ public sealed class EditorNavigationTests
         store.SavedEntries.Should().ContainSingle().Which.Paragraphs.Select(paragraph => paragraph.Text).Should().Equal(["Updated."]);
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task New_entry_keeps_the_dirty_draft_when_its_save_fails()
     {
@@ -251,6 +260,7 @@ public sealed class EditorNavigationTests
         editor.IsDirty.Should().BeTrue();
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task New_entry_cancels_without_replacing_the_dirty_draft()
     {
@@ -283,6 +293,7 @@ public sealed class EditorNavigationTests
         store.SavedEntries.Should().BeEmpty();
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Reload_saves_the_dirty_draft_before_reloading()
     {
@@ -312,6 +323,7 @@ public sealed class EditorNavigationTests
         store.SavedEntries.Should().ContainSingle().Which.Paragraphs.Select(paragraph => paragraph.Text).Should().Equal(["Updated."]);
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Reload_keeps_the_dirty_draft_when_its_save_fails()
     {
@@ -344,6 +356,7 @@ public sealed class EditorNavigationTests
         editor.IsDirty.Should().BeTrue();
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Reload_discard_resets_an_unselected_new_entry_draft()
     {
@@ -372,6 +385,7 @@ public sealed class EditorNavigationTests
         store.SavedEntries.Should().BeEmpty();
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Reload_cancels_without_replacing_the_dirty_draft()
     {
@@ -401,6 +415,7 @@ public sealed class EditorNavigationTests
         editor.IsDirty.Should().BeTrue();
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Close_saves_the_dirty_draft_before_closing()
     {
@@ -423,6 +438,7 @@ public sealed class EditorNavigationTests
         store.SavedEntries.Should().ContainSingle().Which.Paragraphs.Select(paragraph => paragraph.Text).Should().Equal(["Updated."]);
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Close_keeps_the_dirty_draft_when_its_save_fails()
     {
@@ -448,6 +464,7 @@ public sealed class EditorNavigationTests
         editor.IsDirty.Should().BeTrue();
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Close_discards_the_dirty_draft_after_confirmation()
     {
@@ -467,6 +484,7 @@ public sealed class EditorNavigationTests
         editor.IsDirty.Should().BeTrue();
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Close_cancels_without_discarding_the_dirty_draft()
     {
@@ -486,6 +504,7 @@ public sealed class EditorNavigationTests
         editor.IsDirty.Should().BeTrue();
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task NavigateToAsync_does_not_record_a_selection_superseded_by_a_newer_selection()
     {
@@ -517,6 +536,7 @@ public sealed class EditorNavigationTests
         navigation.CanGoBack.Should().BeFalse();
     }
 
+    [Trait("Category", "Acceptance")]
     [Fact]
     public async Task Back_and_Forward_track_editor_entries_and_clear_forward_after_branching()
     {

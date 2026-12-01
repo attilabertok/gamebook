@@ -18,6 +18,7 @@ using Gamebook.UI.Operations;
 namespace Gamebook.Desktop.Tests;
 
 [Collection(nameof(AvaloniaTestCollection))]
+[Trait("Category", "Component")]
 public sealed class ReaderSessionTests
 {
     [AvaloniaFact]

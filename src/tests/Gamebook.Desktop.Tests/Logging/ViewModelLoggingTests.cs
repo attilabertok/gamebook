@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Desktop.Tests.Logging;
 
+[Trait("Category", "Component")]
 public sealed class ViewModelLoggingTests
 {
     [Fact]

@@ -20,6 +20,7 @@ namespace Gamebook.Desktop.Tests.Editor;
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class ValidationResultsViewModelTests
 {
+    [Trait("Category", "Unit")]
     [Fact]
     public void Results_expose_structured_issue_details_and_only_open_related_entries()
     {
@@ -54,6 +55,7 @@ public sealed class ValidationResultsViewModelTests
         results.SelectedEntryId.Should().Be(relatedEntry);
     }
 
+    [Trait("Category", "Component")]
     [Fact]
     public async Task ValidateGamebookAsync_requests_and_persists_a_start_before_presenting_results()
     {
@@ -82,6 +84,7 @@ public sealed class ValidationResultsViewModelTests
                 && result.EntryId == ending.Id);
     }
 
+    [Trait("Category", "Acceptance")]
     [AvaloniaFact]
     public async Task Validate_button_opens_a_related_result_through_the_dirty_navigation_guard()
     {

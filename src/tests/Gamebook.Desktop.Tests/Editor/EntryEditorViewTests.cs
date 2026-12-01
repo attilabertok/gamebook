@@ -18,6 +18,7 @@ using EditorWindow = Gamebook.Editor.MainWindow;
 namespace Gamebook.Desktop.Tests.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
+[Trait("Category", "Component")]
 public sealed class EntryEditorViewTests
 {
     [AvaloniaFact]

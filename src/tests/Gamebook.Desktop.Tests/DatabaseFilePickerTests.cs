@@ -6,6 +6,7 @@ using Gamebook.UI;
 
 namespace Gamebook.Desktop.Tests;
 
+[Trait("Category", "Component")]
 public sealed class DatabaseFilePickerTests
 {
     public enum FolderLookup

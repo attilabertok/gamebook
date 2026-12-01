@@ -22,6 +22,7 @@ namespace Gamebook.Desktop.Tests.FeatureFlags;
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class FeatureFlagCompositionTests
 {
+    [Trait("Category", "Acceptance")]
     [AvaloniaFact]
     public async Task Reader_keeps_its_startup_snapshot_when_opening_another_book()
     {
@@ -48,6 +49,7 @@ public sealed class FeatureFlagCompositionTests
         (await IsExampleEnabledAsync(replacement.ServiceProvider!)).Should().BeTrue();
     }
 
+    [Trait("Category", "Acceptance")]
     [AvaloniaFact]
     public async Task Editor_keeps_its_startup_snapshot_when_opening_another_book()
     {
@@ -75,6 +77,7 @@ public sealed class FeatureFlagCompositionTests
         (await IsExampleEnabledAsync(replacement.ServiceProvider!)).Should().BeTrue();
     }
 
+    [Trait("Category", "Acceptance")]
     [AvaloniaTheory]
     [InlineData(ApplicationKind.Reader)]
     [InlineData(ApplicationKind.Editor)]
@@ -119,6 +122,7 @@ public sealed class FeatureFlagCompositionTests
         (await IsExampleEnabledAsync(switcher.ActiveRoot)).Should().BeTrue();
     }
 
+    [Trait("Category", "Component")]
     [Fact]
     public async Task Production_providers_leave_unregistered_features_disabled()
     {

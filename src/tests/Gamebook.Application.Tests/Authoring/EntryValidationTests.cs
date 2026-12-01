@@ -9,6 +9,7 @@ using static Gamebook.Application.Tests.Authoring.AuthoringTestData;
 
 namespace Gamebook.Application.Tests.Authoring;
 
+[Trait("Category", "Unit")]
 public sealed class EntryValidationTests
 {
     public static TheoryData<SaveEntryCommand, string> BlankMetadataCommands =>
