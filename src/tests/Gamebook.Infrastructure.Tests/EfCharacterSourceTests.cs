@@ -9,9 +9,9 @@ namespace Gamebook.Infrastructure.Tests;
 public sealed class EfCharacterSourceTests
 {
     [Fact]
-    public async Task LoadCharacters_returns_seeded_characters_ordered_by_name()
+    public async Task Should_ReturnCharactersInNameOrderWithTheirStoredColours()
     {
-        using var database = new SqliteTestDatabase(nameof(LoadCharacters_returns_seeded_characters_ordered_by_name));
+        using var database = new SqliteTestDatabase(nameof(Should_ReturnCharactersInNameOrderWithTheirStoredColours));
 
         await using (var context = database.CreateContext())
         {
@@ -32,7 +32,7 @@ public sealed class EfCharacterSourceTests
     }
 
     [Fact]
-    public async Task LoadCharacters_maps_database_failure()
+    public async Task Should_ReturnDatabaseFailure_When_TheBookDirectoryIsMissing()
     {
         var missingDirectory = Path.Combine(
             AppContext.BaseDirectory,

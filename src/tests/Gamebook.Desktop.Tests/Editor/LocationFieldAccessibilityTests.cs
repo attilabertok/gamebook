@@ -15,7 +15,7 @@ namespace Gamebook.Desktop.Tests.Editor;
 public sealed class LocationFieldAccessibilityTests
 {
     [AvaloniaFact]
-    public void Target_picker_fields_have_nonempty_distinct_accessible_names()
+    public void Should_ExposeDistinctAccessibleNamesForTargetPickerFields()
     {
         var dialog = new TargetPickerDialog();
         var names = dialog.GetLogicalDescendants().OfType<TextBox>().Select(AutomationProperties.GetName).ToArray();
@@ -26,7 +26,7 @@ public sealed class LocationFieldAccessibilityTests
     }
 
     [AvaloniaFact]
-    public void Character_form_fields_have_nonempty_distinct_accessible_names()
+    public void Should_ExposeDistinctAccessibleNamesForCharacterFields()
     {
         var view = new CharactersView();
         var names = view.GetLogicalDescendants().OfType<TextBox>().Select(AutomationProperties.GetName).ToArray();
@@ -39,7 +39,7 @@ public sealed class LocationFieldAccessibilityTests
     [InlineData("ActBox", "Act")]
     [InlineData("ChapterBox", "Chapter")]
     [InlineData("SceneBox", "Scene")]
-    public void Editable_location_input_exposes_its_field_name(string controlName, string accessibleName)
+    public void Should_ExposeTheLocationFieldNameOnTheEditableInput(string controlName, string accessibleName)
     {
         var fixture = new EditorFixture();
         var theme = new FluentTheme();
