@@ -2,8 +2,9 @@
 
 ## Status
 
-Approved conversational design; implementation plan follows spec review and
-user review.
+Approved and implemented in bounded slices. See the [inventory, adoption decisions and verification](../../reviews/2026-11-26-test-conventions-review.md).
+
+Run a suite with `dotnet test Gamebook.slnx --filter Category=Unit`, substituting `Component` or `Acceptance` for the other boundaries. New theories can combine the seeded Gamebook fixture with explicit examples using `[GamebookInlineAutoData(...)]`. The shipped integration is `AutoFixture.Xunit3` 4.19.0. Domain identifier guard checks use `AutoFixture.Idioms` 4.18.1.
 
 ## Context
 
@@ -78,14 +79,15 @@ public partial class ReaderControllerTests
 // ReaderControllerTests.Dispatch.cs
 public partial class ReaderControllerTests
 {
-    // Tests for dispatch behavior.
+    public class Dispatch
+    {
+        // Tests for dispatch behavior.
+    }
 }
 ```
 
 The main file contains shared setup only. Method-focused files use the same
-partial test class and a stable subject/method suffix. Do not introduce nested
-test classes. Split only when a class has enough setup or methods that the
-separation improves navigation; small classes can remain single-file.
+partial test class and a stable subject/method suffix.
 
 ## Naming and assertions
 

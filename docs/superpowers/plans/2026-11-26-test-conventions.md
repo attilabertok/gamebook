@@ -10,6 +10,10 @@
 
 ---
 
+## Execution record
+
+Completed the bounded migration on 2026-12-01. The frozen full-suite run supplies the pre-migration counts for each group. The migrated groups shared a full verification build and were also rerun through their nine individual filters. The review records the package substitutions, Windows mutex fixture repair, deferred naming work and final counts. [Verification and slice dispositions](../../reviews/2026-11-26-test-conventions-review.md#verification)
+
 ## File map
 
 - Create: `docs/reviews/2026-11-26-test-conventions-review.md` — complete project/file inventory, taxonomy, naming/fixture findings, package decision, exceptions, and migration backlog.
@@ -28,13 +32,13 @@
 - Chunk 1 must not modify source files, `.csproj` files, package manifests, or
   shared test helpers.
 
-- [ ] **Step 1: Freeze the audit-only boundary**
+- [x] **Step 1: Freeze the audit-only boundary**
 
   Record in the review report that the baseline inventory does not alter
   production or test source. Every proposed rename, split, package change, or
   fixture conversion is recorded for a later migration slice.
 
-- [ ] **Step 2: Enumerate test projects and source files**
+- [x] **Step 2: Enumerate test projects and source files**
 
   From `D:\dev\gamebook`, run:
 
@@ -57,7 +61,7 @@
   source file under them. If the count differs, stop and investigate rather
   than silently updating the expected baseline.
 
-- [ ] **Step 3: Inventory project references and test runtime setup**
+- [x] **Step 3: Inventory project references and test runtime setup**
 
   Run and capture the following for every project:
 
@@ -75,7 +79,7 @@
   database/filesystem fixtures, and project-specific build props. Record
   whether each current project is a coherent boundary or mixes test types.
 
-- [ ] **Step 4: Classify every test file by exercised boundary**
+- [x] **Step 4: Classify every test file by exercised boundary**
 
   Add a report row for every test file with:
 
@@ -91,7 +95,7 @@
   Do not create empty projects. Preserve current project placement when the
   existing boundary is coherent.
 
-- [ ] **Step 5: Inventory current convention usage**
+- [x] **Step 5: Inventory current convention usage**
 
   Record current use of:
 
@@ -106,7 +110,7 @@
   data; do not mark explicit setup as a violation merely because it is not
   randomized.
 
-- [ ] **Step 6: Reconcile the manifest and report rows**
+- [x] **Step 6: Reconcile the manifest and report rows**
 
   Compare the sorted `.cs` paths in the committed manifest with the report's
   file rows. Every source file, including shared-support files, must appear
@@ -119,7 +123,7 @@
   record any source changes made after the initial inventory as a separate
   report entry.
 
-- [ ] **Step 7: Commit the baseline audit**
+- [x] **Step 7: Commit the baseline audit**
 
   ```powershell
   git add docs/reviews/2026-11-26-test-conventions-review.md docs/reviews/2026-11-26-test-conventions-source-manifest.txt
@@ -140,7 +144,7 @@
 - Create: method-focused partial files for `ReaderControllerTests` only if the
   baseline audit shows the class benefits from splitting.
 
-- [ ] **Step 1: Verify the AutoFixture xUnit package before changing tests**
+- [x] **Step 1: Verify the AutoFixture xUnit package before changing tests**
 
   Add the centrally managed package version:
 
@@ -160,7 +164,7 @@
   AutoFixture xUnit integration package/version, update the central version,
   and rerun restore before continuing.
 
-- [ ] **Step 2: Add shared pilot customizations**
+- [x] **Step 2: Add shared pilot customizations**
 
   Add `AutoFixture.Xunit3` to `GameBook.Testing.Common` as well, because the
   shared attributes compile there. Create separate repository attributes:
@@ -174,7 +178,7 @@
   The attributes must not randomize values that encode the behavior under
   test.
 
-- [ ] **Step 3: Convert one pure Domain test as the first pilot**
+- [x] **Step 3: Convert one pure Domain test as the first pilot**
 
   In `CharacterMentionParserTests`, rename existing methods to
   `Should_...` names and convert only setup that remains behavior-neutral to
@@ -188,7 +192,7 @@
   Expected: all existing parser behavior remains covered and the renamed
   methods are discovered.
 
-- [ ] **Step 4: Convert one dependency-injected Application test**
+- [x] **Step 4: Convert one dependency-injected Application test**
 
   In `ReaderControllerTests`, rename all existing methods. Use the custom
   AutoData attribute only where generated SUT/dependencies preserve the test's
@@ -206,7 +210,7 @@
   Expected: all controller behavior tests pass, renamed methods are discovered,
   and no cancellation/effect-order assertions are weakened.
 
-- [ ] **Step 5: Evaluate the pilot**
+- [x] **Step 5: Evaluate the pilot**
 
   Record in the review report whether the pilot:
 
@@ -219,7 +223,7 @@
   Adopt the attribute pattern for later slices only if all criteria pass.
   Record explicit exceptions where hand-authored setup is clearer.
 
-- [ ] **Step 6: Evaluate AutoFixture.Conventions separately**
+- [x] **Step 6: Evaluate AutoFixture.Conventions separately**
 
   Add `AutoFixture.Conventions` version `4.18.1` centrally and only to the
   pilot/shared test project if the package restores for the repository's
@@ -229,7 +233,7 @@
   record a declined adoption with evidence; do not make it a mandatory
   dependency.
 
-- [ ] **Step 7: Run the full suite after the pilot**
+- [x] **Step 7: Run the full suite after the pilot**
 
   ```powershell
   dotnet test .\Gamebook.slnx
@@ -238,7 +242,7 @@
   Expected: all existing projects pass, including tests outside the pilot.
   Record the result in the review report before committing.
 
-- [ ] **Step 8: Commit the pilot slice**
+- [x] **Step 8: Commit the pilot slice**
 
   ```powershell
   git add Directory.Packages.props src/tests/Gamebook.Domain.Tests src/tests/Gamebook.Application.Tests src/tests/GameBook.Testing.Common docs/reviews/2026-11-26-test-conventions-review.md
@@ -253,7 +257,7 @@
   least two migration slices.
 - Modify: `docs/reviews/2026-11-26-test-conventions-review.md`
 
-- [ ] **Step 1: Turn the audit into an ordered migration backlog**
+- [x] **Step 1: Turn the audit into an ordered migration backlog**
 
   Add a table of slices with:
 
@@ -271,7 +275,7 @@
   Order by actual dependencies and migration risk, not by file name. Keep
   shared-support changes before consumers that depend on them.
 
-- [ ] **Step 2: Capture a pre-migration test baseline for each slice**
+- [x] **Step 2: Capture a pre-migration test baseline for each slice**
 
   Before editing a slice, run its focused project tests and record:
 
@@ -284,7 +288,7 @@
   Do not begin a slice with a pre-existing unexplained failure; record it as a
   blocker in the review report.
 
-- [ ] **Step 3: Migrate one bounded project or feature slice**
+- [x] **Step 3: Migrate one bounded project or feature slice**
 
   For the selected backlog slice:
 
@@ -301,7 +305,7 @@
   - reuse FluentAssertions and shared custom assertions;
   - use Bogus only for arbitrary data, not behavior-defining examples.
 
-- [ ] **Step 4: Verify the migrated slice**
+- [x] **Step 4: Verify the migrated slice**
 
   Run the focused command recorded in the backlog, then compare the result
   with the pre-migration baseline:
@@ -317,7 +321,7 @@
   unrelated source changes appear. Record both test results, counts, and
   durations before accepting the slice.
 
-- [ ] **Step 5: Commit each accepted migration slice**
+- [x] **Step 5: Commit each accepted migration slice**
 
   ```powershell
   git add <affected-test-projects-and-files> docs/reviews/2026-11-26-test-conventions-review.md
@@ -327,7 +331,7 @@
   Do not combine unrelated project taxonomy moves, fixture conversions, and
   assertion rewrites into one commit.
 
-- [ ] **Step 6: Reconcile the backlog after each slice**
+- [x] **Step 6: Reconcile the backlog after each slice**
 
   Mark the slice `complete`, `blocked`, or `deferred` in the review report.
   Update dependencies and remaining file rows. A blocked slice must include
@@ -339,7 +343,7 @@
 - Modify: `docs/reviews/2026-11-26-test-conventions-review.md`
 - Modify: `docs/feature-ledger.md`
 
-- [ ] **Step 1: Verify all migrated projects and the full solution**
+- [x] **Step 1: Verify all migrated projects and the full solution**
 
   First rerun the focused command for every completed slice from the backlog,
   then run:
@@ -356,7 +360,7 @@
   test methods are discovered, no whitespace errors exist, and no production
   behavior changes are present.
 
-- [ ] **Step 2: Reconcile final inventory**
+- [x] **Step 2: Reconcile final inventory**
 
   Confirm every baseline source file has exactly one final classification and
   migration disposition, and reconcile the ordered backlog so every slice is
@@ -368,7 +372,7 @@
   with the final report rows; every manifest source path must appear exactly
   once, with no report-only source path.
 
-- [ ] **Step 3: Verify scope and changed-file boundaries**
+- [x] **Step 3: Verify scope and changed-file boundaries**
 
   Compare the changed-file list from each slice's recorded baseline commit:
 
@@ -382,14 +386,14 @@
   source changed, no empty test project was added, and no unrelated migration
   or out-of-scope file was introduced.
 
-- [ ] **Step 4: Record final acceptance evidence**
+- [x] **Step 4: Record final acceptance evidence**
 
   Add focused and full-suite commands/results, test counts, package decisions,
   completed/blocked/deferred slices, naming exceptions, explicit fixture
   exceptions, scope comparison evidence, and unresolved follow-up work to the
   review report.
 
-- [ ] **Step 5: Complete the ledger only after acceptance**
+- [x] **Step 5: Complete the ledger only after acceptance**
 
   Change GBT-003 from `Planned` to `Complete` in `docs/feature-ledger.md` only
   after the final inventory and source-manifest reconciliation, ordered
@@ -399,7 +403,7 @@
   Link the review report and this plan. If any slice remains blocked, keep the
   task `Planned` or mark it `Blocked` with the reason instead.
 
-- [ ] **Step 6: Commit final evidence**
+- [x] **Step 6: Commit final evidence**
 
   ```powershell
   git add docs/reviews/2026-11-26-test-conventions-review.md docs/feature-ledger.md

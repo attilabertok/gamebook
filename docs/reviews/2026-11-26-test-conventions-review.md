@@ -1,8 +1,47 @@
 # Test conventions review
 
+## Verification
+
+The bounded migration covered every Domain and Application test, the SQLite character-source suite, the headless accessibility suite and one Windows mutex regression. All 121 migrated or new test methods use `Should_ExpectedAction[_When_InitialCondition]`. The four new cases exercise null guards on different identifier constructors.
+
+| Slice | Disposition | Passed cases before → after |
+| --- | --- | --- |
+| S0, T0 | Complete. Built the shared fixture and exercised both attributes and the original Avalonia host through their consumers. | See P1, P2, T2a |
+| P1, P2 | Complete. Migrated mention parsing and controller dispatch. | 2 → 2 and 8 → 8 |
+| D1, D2 | Complete. Split value-object and reducer scenarios by subject or transition. | 58 → 62 and 14 → 14 |
+| A1, A2, A3 | Complete. Migrated authoring calculations, authoring operations and reader effects. | 33 → 33, 19 → 19 and 1 → 1 |
+| I1, T2a | Complete. Preserved the SQLite and headless test fixtures. | 2 → 2 and 5 → 5 |
+| I4 | Further naming changes deferred. The mutex regression passed with the real Windows lock. Revisit the remaining preferences, history and logging cases with their next store change. | 1 → 1 for the repair |
+| T1, I3, I2 | Naming deferred. Migrate one policy or store when its behavior changes. Keep explicit values, historical schemas and transaction boundaries. | Covered by the full suite |
+| T3, T4, T5, T2, T6 | Naming deferred. Split by composition root, operation or control when touching the corresponding suite. Preserve timing, dispatcher and diagnostic expectations. | Covered by the full suite |
+| T7, T8 | Naming deferred. Group by feature when extending a user workflow. Keep the existing host, file lifecycle and interaction checks. | Covered by the full suite |
+
+The ordered backlog below maps all 22 slices to files. Category filters cover the deferred suites as well. The original 149 C# paths reconcile in manifest order. The final tree has 171 C# paths and the same five projects. Of the 24 new paths, three hold shared AutoData support, nine hold Application method groups and the renamed effect-runner suite, ten hold Domain subjects, reducer groups and the guard theory, and two declare assembly categories. The retired paths are `ResultOptionTests.cs` and `ReaderControllerTestsEffectRunner.cs`. Domain and Infrastructure keep their existing assembly identities, and Desktop retains its headless registration and collection.
+
+The baseline solution at `3bff86c` passed 802 cases. The focused package pilot passed 22. Its first full run passed 805 of 806 and exposed the mutex fixture issue documented below. After the repair, the focused run passed 147 of 147 (78 Domain, 61 Application, 3 Infrastructure, 5 Desktop). The ensuing full run passed 806 of 806 (78 Domain, 61 Application, 168 Infrastructure, 499 Desktop). The per-slice counts above come from comparing baseline results with the migrated cases. Related migrations shared an integrated verification build. The initial focused and integrated runs recorded zero skips.
+
+On 2026-12-01 the final non-incremental solution build finished with zero warnings and errors. The three filtered runs and a separate unfiltered run passed. Comparing the case-sensitive, fully qualified TRX display names including theory arguments found every case exactly once across the three filters.
+
+All nine documented class filters also ran separately and passed their migrated counts above. TRX elapsed times were 2.4 s for P1, 2.5 s for P2, 2.2 s each for D1 and D2, 2.1 s for A1, 2.2 s for A2, 2.4 s for A3, 5.2 s for I1 and 4.4 s for T2a. Both support slices were exercised through these consumers. The full baseline took up to 160 s per assembly and the final full run took about 160 s for the slowest assembly.
+
+| Filter | Domain | Application | Infrastructure | Desktop | Passed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `Category=Unit` | 78 | 34 | 0 | 48 | 160 |
+| `Category=Component` | 0 | 27 | 168 | 338 | 533 |
+| `Category=Acceptance` | 0 | 0 | 0 | 113 | 113 |
+| Full solution | 78 | 61 | 168 | 499 | **806** |
+
+Compared with `3bff86c`, the implementation commits touch only test sources and projects, the test package manifest and documentation. Run these checks from the repository root.
+
+```powershell
+dotnet build Gamebook.slnx --no-incremental -m:2 -warnaserror
+./src/tests/Invoke-BoundedTests.ps1 -Filter 'Category=Component' -TimeoutSeconds 420
+./src/tests/Invoke-BoundedTests.ps1 -TimeoutSeconds 420
+```
+
 ## Baseline and reconciliation
 
-The inventory is frozen at `3bff86cfcfe4d501f12906f64d67d7e977d7771d` on 2026-11-30 UTC. Chunk 1 changes only the review and [source manifest](2026-11-26-test-conventions-source-manifest.txt). All test, production, project and fixture changes belong to subsequent slices. The approved [design](../superpowers/specs/2026-11-26-test-conventions-design.md) and [plan](../superpowers/plans/2026-11-26-test-conventions.md) govern placement and verification.
+The [source manifest](2026-11-26-test-conventions-source-manifest.txt) is frozen at `3bff86cfcfe4d501f12906f64d67d7e977d7771d` on 2026-11-30 UTC. Commit `f74a16a` records the baseline, original task and ledger status. The approved [design](../superpowers/specs/2026-11-26-test-conventions-design.md) and [plan](../superpowers/plans/2026-11-26-test-conventions.md) govern placement and verification.
 
 The manifest contains the 149 tracked C# files and five project files rooted at `src/tests`, using repository-relative forward-slash paths. The 149 inventory rows below cover 106 files containing tests and 43 support files. Counts refer to test method declarations. Runner discovery expands data rows and must be captured separately at migration time. Exclusions are generated `bin/` and `obj/` outputs, build props, scripts and IDE settings. Build props are reviewed separately because they affect all five projects.
 
@@ -27,7 +66,7 @@ All projects target `net10.0` with implicit usings enabled. The four runner proj
 | Gamebook.Infrastructure.Tests | Infrastructure, Application, Domain | Direct EF Core SQLite and SQLitePCLRaw bundle. This is a coherent component host. SqliteTestDatabase uses a unique per-test directory, enforces foreign keys and disables pooling. TemporaryDatabaseDirectory owns per-test files. Both clear pools on disposal. Keep the existing friend assembly name. |
 | Gamebook.Desktop.Tests | Desktop, UI, Editor, Application, Domain | References Common, Avalonia.Headless and Avalonia.Headless.XUnit. Hosts pure policies, component tests and user-visible flows. Properties/AvaloniaTestApplication registers the assembly builder, which uses Skia, Inter and headless drawing options. AvaloniaTestCollection disables parallelization for its collection. Both app assemblies grant this exact host internal access. Group flows by feature in this host. A physical split would require revalidating assembly registration, friend access, resource resolution, isolation and discovery. |
 
-Use the class filters in the backlog to select unit, component or feature suites today. For mixed Desktop files, the inventory records the broadest meaningful behavior in the file. A later per-method xUnit trait can distinguish the individual policies inside a workflow file. Apply a class trait only when every method exercises that boundary.
+Use `Category=Unit`, `Category=Component` or `Category=Acceptance` to run a boundary across projects. The baseline inventory records the broadest behavior in each file. Where a workflow class also covers isolated policies or one control, method traits distinguish those cases. For example, the reader start-picker suite exercises search state (unit), dialog keyboard input (component), and dismissing the initial picker from the reader window (acceptance).
 
 ## Baseline conventions
 
@@ -37,41 +76,92 @@ Use the class filters in the backlog to select unit, component or feature suites
 - 68 files import AutoFixture directly, 43 mention GamebookFixture, 23 mention EditorFixture and 13 mention ReaderFixture. Six use `new Fixture()` directly. Only GamebookFixture imports Bogus. It seeds a per-instance Faker with 20261117, registers strings, IDs, colours, names, entries and null logger specimens. No baseline file uses AutoData, InlineAutoData or AutoFixture.Conventions. Ordinary constructor fakes and the test data builders remain appropriate for precise graph topology, transaction state, UI layout and deliberately timed operations.
 - Reader and editor support families each own their configured ports and gates. A similarly named fake in another project can have different recording or cancellation behavior. Keep the original local fixtures until a shared contract has been demonstrated across consumers.
 
+## Package and fixture decisions
+
+The exact NuGet requirement `AutoFixture.Xunit3 [4.18.1]` failed with NU1102. A bare 4.18.1 reference resolved upwards with NU1603. Pinning the first stable integration, 4.19.0, restored cleanly with AutoFixture 4.18.1 and xUnit v3 3.2.2. Both Gamebook theory attributes create a fresh `GamebookFixture` per row. Its seeded Faker and type registrations are also available to tests using a fixture directly.
+
+The parser pilot supplies literal multiword names, escapes and an email as grammar examples. The fixture supplies incidental text and a replacement name. The controller pilot freezes a recording source before constructing the controller, so the load assertion observes the injected instance. Both theories passed in an isolated compatibility probe. The migrated parser and eight dispatch cases also passed in the repository. Explicit gates and fake failures remain visible in cancellation and concurrency tests.
+
+NuGet returned NU1101 for `AutoFixture.Conventions`. Adopt the AutoFixture team's `AutoFixture.Idioms` 4.18.1 specifically for repeated constructor guard contracts. Its guard assertion passed for ActId, ChapterId, SceneId and EntryCode and failed on an intentionally unguarded control, identifying the constructor, declaring type and missing null check for parameter `Value`. Only the four production-type checks belong in the permanent Domain suite. Use explicit examples for grammar, invalid non-null values, equality and persistence.
+
+## Ordered migration backlog
+
+The slice IDs in the source rows define baseline membership. Each row describes the work, its prerequisites and a rollback boundary. The [verification record](#verification) gives the final disposition for each slice.
+
+| Slice | Target and scope | Declarations | Prerequisite | Change and rollback boundary |
+| --- | --- | ---: | --- | --- |
+| S0 | Common helper library | 0 | Manifest reconciled | Verify package restore and xUnit v3 API compatibility, then reuse the existing seeded domain and null logger registrations in both pilot attributes. Retain the six existing assertion extension pairs. Roll back attribute and reference changes together if discovery or diagnostics regress. |
+| P1 | Domain unit · character mentions | 2 | S0 | Rename both behaviors and pilot generated incidental parameters. Preserve grammar, distinct multiword names, escapes, case and email. Roll back fixture conversion independently of names. |
+| P2 | Application component · reader dispatch | 8 | S0, P1 | Share the fake instance with the injected controller in the straightforward start case. Use the same public partial type for the DispatchAsync part. Keep explicit fake delays, exact exceptions, history and token checks. Restore the original constructor setup if failure messages lose context. |
+| D1 | Domain unit · value types and parsers | 41 | P1 | Migrate the six files in this group by subject. Preserve the explicit rows for malformed values, exact format and default structs. Keep anonymous data only when it reduces setup. Roll back one subject at a time. |
+| D2 | Domain unit · reader reducer | 14 | D1 | Group Update scenarios under a setup-only main if split. Preserve every intermediate state, history and emitted effect. Restore one transition group if ordering changes. |
+| A1 | Application unit · authoring calculations | 30 | P1 | Migrate parser, index and validation classes independently. Keep graph topology, grammar and issue order explicit. Roll back by class. |
+| A3 | Application unit · effect runner | 1 | P2 | Rename the misleading ReaderControllerTestsEffectRunner class/file to match ReaderEffectRunner. Retain the same source, returned message and cancellation token. Track the changed discovery name. |
+| A2 | Application component · authoring service and local stores | 18 | A1 | Group public authoring operations by method. Preserve shared graph builders, fake-store command recording, failures and start-entry protection. Revert one operation group at a time. |
+| I1 | Infrastructure component · EF character source | 2 | Audit | First real persistence slice. Retain the file-backed SQLite fixture and factory, exact name ordering and provider error. Restore only this class on a discovery or provider regression. |
+| T0 | Desktop support · headless registration and fixtures | 0 | Audit | Retain assembly attribute, serialized collection, fonts, drawing options and reader/editor fixture ownership. Run T2a as the consumer check. |
+| T2a | Desktop component · location field accessibility | 3 | T0 | First UI slice. Keep headless controls, explicit accessible names and field distinctions. Restore this class if resource loading, discovery or accessibility differs. |
+| T1 | Desktop unit · isolated policies and state projections | 31 | T0, P1 | Migrate one policy per change. Keep exact colours, gestures, caret offsets and event counts. Generate incidental IDs only. Roll back per policy. |
+| I3 | Infrastructure component · EF loads/writes/schema | 40 | I1 | Group EF store load/write/seed operations. Preserve database constraints, native provider and competing seed operations. Roll back by store operation. |
+| I2 | Infrastructure component · creator, upgrade and schema validator | 49 | I1 | Extract test-bearing validator main by public method. Preserve temp paths, historical databases, WAL, failpoints and verified recovery siblings. Roll back by operation, keeping both validator partials coherent. |
+| I4 | Infrastructure component · preferences, recent history and logging host | 33 | I1 | Migrate one store or logging fixture per change. Preserve replace/lock, concurrent save and shutdown semantics. Revert by store/host. |
+| T3 | Desktop component · composition roots, picker and recent-book coordinator | 23 | T0, I1 | Keep each app’s startup graph, DB location and platform picker options explicit. Preserve the shared picker assertions. Revert by root or adapter. |
+| T4 | Desktop component · reader operations, feedback and lifetime | 77 | T0, P2 | Migrate one class or method group at a time. Preserve asynchronous gates, cancellation propagation, rollback and disposal order. Revert the affected operation group and its local fake together. |
+| T5 | Desktop component · editor model and services | 67 | T0, A2 | Separate refresh/select/save paths in larger suites. Preserve named drafts, stale results and dialog decisions. Roll back by workflow and local fake. |
+| T2 | Desktop component · remaining headless presentation | 55 | T2a | Migrate one control suite at a time using the existing host. Preserve resource loading, keyboard, pointer, layout, rendering and dispatcher checks. Revert the affected control suite. |
+| T6 | Desktop component · diagnostics and flags | 39 | T0 | Migrate by logging surface or feature gate. Preserve meaningful templates, payloads, scope lifetime and enabled/disabled actions. Revert per independent surface. |
+| T7 | Desktop acceptance · selection, upgrade, startup and flags | 40 | T3, I2 | Keep within the DatabaseSelectionWorkflowTests partial family when applicable. Preserve physical database lifecycle, selection decisions, backups, feature snapshot and activation. Revert per selection scenario. |
+| T8 | Desktop acceptance · reader/editor interactions | 61 | T2, T4, T5 | Group by user-visible feature in the existing headless host. Keep action, resulting state and visible outcome together. Revert each feature independently. |
+
+### Focused commands and discovery
+
+The following PowerShell builds each focused command from the source rows, so class filters include all test-bearing files in a slice. Use the same filter before and after the migration, or include both old and new names for class renames. A3 includes both runner class names. For a method-focused partial, filtering by the containing class continues to select all methods, including nested groups. The Desktop acceptance groups that share a partial class run the whole class together.
+
+```powershell
+$reviewPath = 'docs/reviews/2026-11-26-test-conventions-review.md'
+function Test-ConventionSlice([string] $slice, [switch] $List) {
+    if ($slice -eq 'S0') {
+        dotnet build src/tests/GameBook.Testing.Common
+        if ($LASTEXITCODE -eq 0) { Test-ConventionSlice P1 -List:$List }
+        if ($LASTEXITCODE -eq 0) { Test-ConventionSlice P2 -List:$List }
+        return
+    }
+    if ($slice -eq 'T0') { Test-ConventionSlice T2a -List:$List; return }
+    $pattern = '^\| `src/tests/(?<project>[^/]+)/(?<file>[^`]+)\.cs` \| (unit|component|acceptance) \| .*? \| ' + [regex]::Escape($slice) + ' ·'
+    $members = @(Select-String -Path $reviewPath -Pattern $pattern |
+        ForEach-Object { $_.Matches[0] })
+    if ($members.Count -eq 0) { throw "No test files found for $slice" }
+    $project = $members[0].Groups['project'].Value
+    $subjects = @($members | ForEach-Object {
+        [IO.Path]::GetFileName($_.Groups['file'].Value).Split('.')[0]
+    })
+    if ($slice -eq 'A3') { $subjects += 'ReaderEffectRunnerTests' }
+    if ($slice -eq 'D1') {
+        $subjects += 'ChoiceTests','ParagraphTests','EntryTests','EntryCodeTests',
+            'OptionTests','ResultTests','IdentifierConstructorTests'
+    }
+    $filter = ($subjects | Sort-Object -Unique | ForEach-Object {
+        "FullyQualifiedName~.$_." + "|FullyQualifiedName~.$_+"
+    }) -join '|'
+    $options = @('--filter', $filter)
+    if ($List) { $options += '--list-tests' }
+    dotnet test "src/tests/$project/$project.csproj" @options
+}
+Test-ConventionSlice P1 -List
+Test-ConventionSlice P1
+```
+
+Record the pre-edit commit, discovered case count and skipped tests, focused pass/fail/skip counts, duration and whitespace check. Compare the same checks after migration, then run `dotnet test Gamebook.slnx` before accepting the slice. Independently validate the AutoFixture.Conventions constructor/specimen example and judge its failure output before keeping a dependency.
+
+### Audit verification
+
+Comparing the manifest with `git ls-tree -r --name-only 3bff86c src/tests` restricted to C# and project files yielded 154 matching paths. The 149 C# paths match the source inventory rows in order. The five project boundaries appear in the project table above.
+
 ## Source inventory
 
+The pilot full-suite run exposed one reliability issue in I4. On Windows the mutex contention test failed at its five-second owner-start assertion (6.977 seconds total), before measuring contention. The fixture used the shared thread pool and the production mutex name. It now scopes the name to the test directory, starts a dedicated owner, and signals when the contender is ready. It still exercises the production one-second wait and two-second upper bound, then uses the same mutex instance to reacquire access after the owner has finished. Cleanup releases both gates and joins the owner.
+
 The project in each path is also its proposed target. Every source has one classification. For a test row, the method count also gives the number to rename on migration. Support rows require zero test renames. The evidence column records direct usage: FA = FluentAssertions import, AF = AutoFixture import, BG = Bogus import, GF = GamebookFixture, EF = EditorFixture, RF = ReaderFixture, raw = bare Fixture construction, CA = shared assertion call, XA = xUnit assertion, P = existing partial and H = headless test attribute. A dash means none of those conventions occur directly in that file. Keep the file together unless its disposition names a split. The risk reflects moving or converting this fixture/behavior: low for isolated deterministic inputs, medium for coordinated state or control wiring, high for timing, process, window, storage or multi-step recovery.
-
-### GameBook.Testing.Common
-
-| Source | Classification | Methods | Evidence | Subject and dependencies | Slice, risk and disposition |
-| --- | --- | ---: | --- | --- | --- |
-| `src/tests/GameBook.Testing.Common/CustomAssertions/DatabaseFilePickerResultAssertions.cs` | shared-support | 0 | FA | Picker result → selected local path | S0 · Low. Keep union-case check and path diagnostics. |
-| `src/tests/GameBook.Testing.Common/CustomAssertions/FilePickerFileTypeCollectionAssertions.cs` | shared-support | 0 | FA | Avalonia file type collection → glob patterns | S0 · Low. Keep pattern equivalence helper for both picker options. |
-| `src/tests/GameBook.Testing.Common/CustomAssertions/FilePickerOpenOptionsAssertions.cs` | shared-support | 0 | FA | Open options → file type filters | S0 · Low. Keep picker option assertion delegating to pattern checks. |
-| `src/tests/GameBook.Testing.Common/CustomAssertions/FilePickerSaveOptionsAssertions.cs` | shared-support | 0 | FA | Save options → patterns and default extension | S0 · Low. Preserve both assertions used by the picker. |
-| `src/tests/GameBook.Testing.Common/CustomAssertions/ReadingFrameAssertions.cs` | shared-support | 0 | FA | Domain frame → trail, transcript and choices | S0 · Low. Keep diagnostics for each projection. |
-| `src/tests/GameBook.Testing.Common/CustomAssertions/ReadingFrameStackAssertions.cs` | shared-support | 0 | FA | Immutable frame stack → ordered trails | S0 · Low. Keep history order in failure messages. |
-| `src/tests/GameBook.Testing.Common/Extensions/FilePickerFileTypeCollectionExtensions.cs` | shared-support | 0 | — | Avalonia picker types → assertion entry point | S0 · Low. Keep the typed Should overload. |
-| `src/tests/GameBook.Testing.Common/Extensions/FilePickerOpenOptionsExtensions.cs` | shared-support | 0 | — | Open options → typed assertion entry point | S0 · Low. Keep overload selection. |
-| `src/tests/GameBook.Testing.Common/Extensions/FilePickerSaveOptionsExtensions.cs` | shared-support | 0 | — | Save options → typed assertion entry point | S0 · Low. Keep overload selection. |
-| `src/tests/GameBook.Testing.Common/Extensions/ReadingFrameExtensions.cs` | shared-support | 0 | — | Domain reading frame → typed assertion entry point | S0 · Low. Keep overload selection. |
-| `src/tests/GameBook.Testing.Common/Extensions/ReadingFrameStackExtensions.cs` | shared-support | 0 | — | Immutable reading-frame stack → typed assertion entry point | S0 · Low. Keep overload selection. |
-| `src/tests/GameBook.Testing.Common/Extensions/x.cs` | shared-support | 0 | — | Picker result → DatabaseFilePickerResultExtensions | S0 · Low. Rename file after its declared type when touching picker assertions. |
-| `src/tests/GameBook.Testing.Common/GamebookFixture.cs` | shared-support | 0 | AF, BG, GF | AutoFixture + seeded Bogus + domain registrations and logger factory | S0 · Medium. Reuse per-instance registrations for the pilot. Guard independent, repeatable generation. |
-| `src/tests/GameBook.Testing.Common/Logging/NullLoggerSpecimenBuilder.cs` | shared-support | 0 | AF | AutoFixture kernel → generic null loggers | S0 · Medium. Preserve NoSpecimen fallback for other requests. |
-
-### Gamebook.Domain.Tests
-
-| Source | Classification | Methods | Evidence | Subject and dependencies | Slice, risk and disposition |
-| --- | --- | ---: | --- | --- | --- |
-| `src/tests/Gamebook.Domain.Tests/CharacterMentionParserTests.cs` | unit | 2 | FA, AF, GF | Parser → explicit mention, escapes, email, case-insensitive rename | P1 · Low. Generate incidental values only. Make the multiword and escaping examples explicit. |
-| `src/tests/Gamebook.Domain.Tests/CharacterTests.cs` | unit | 5 | FA | CharacterName creation and Character equality | D1 · Low. Keep trimming, invalid names and equality pairs literal. |
-| `src/tests/Gamebook.Domain.Tests/EntryIdTests.cs` | unit | 14 | FA | Typed IDs, structural entry identity and immutable entry construction | D1 · Medium. Separate identity and entry invariants by subject or method. Keep default arrays explicit. |
-| `src/tests/Gamebook.Domain.Tests/NameColorTests.cs` | unit | 4 | FA | Hex parser, RGB channels and canonical formatting | D1 · Low. Keep exact valid/invalid hex and channel values. |
-| `src/tests/Gamebook.Domain.Tests/ReaderReducerTests.cs` | unit | 14 | FA | Pure messages → state, history and emitted effects | D2 · Medium. Separate Reduce cases by navigation or load behavior. Preserve explicit trails and failed history. |
-| `src/tests/Gamebook.Domain.Tests/ResultOptionTests.cs` | unit | 6 | FA | Result and Option branches, uninitialized values | D1 · Low. Keep success/error delegates and expected exceptions explicit. |
-| `src/tests/Gamebook.Domain.Tests/SpeakerTagParserTests.cs` | unit | 10 | FA | Paragraph grammar → story line, rendering and distinct names | D1 · Low. Keep tags, whitespace, escaping and malformed strings literal. |
-| `src/tests/Gamebook.Domain.Tests/UnitTests.cs` | unit | 2 | FA | Unit value equality and hash code | D1 · Low. Retain default/value/object comparisons. |
 
 ### Gamebook.Application.Tests
 
@@ -89,28 +179,6 @@ The project in each path is also its proposed target. Every source has one class
 | `src/tests/Gamebook.Application.Tests/FakeEntrySource.cs` | shared-support | 0 | — | Reader port → delayed/failing loads, recorded IDs and tokens | P2 · High. Preserve release signals, rollback and cancellation control. |
 | `src/tests/Gamebook.Application.Tests/ReaderControllerTests.cs` | component | 8 | FA, CA | Controller → reducer, effect runner and gated in-memory source | P2 · High. Move DispatchAsync cases to one partial. Preserve fake identity, exception identity, load order and token assertions. |
 | `src/tests/Gamebook.Application.Tests/ReaderControllerTestsEffectRunner.cs` | unit | 1 | FA | ReaderEffectRunner → LoadEntry, fake port and EntryLoaded | A3 · Low. Give the file and class the tested subject's name. Preserve the exact token round trip. |
-
-### Gamebook.Infrastructure.Tests
-
-| Source | Classification | Methods | Evidence | Subject and dependencies | Slice, risk and disposition |
-| --- | --- | ---: | --- | --- | --- |
-| `src/tests/Gamebook.Infrastructure.Tests/Authoring/EfGamebookStoreTests.cs` | component | 17 | FA | EF store → SQLite tables, ordered entries and save interceptors | I3 · High. Split CRUD and character operations. Keep transaction, foreign-key conflict and cancellation fixtures. |
-| `src/tests/Gamebook.Infrastructure.Tests/EfCharacterSourceTests.cs` | component | 2 | FA | EF character source → real SQLite and a failing context | I1 · Medium. Keep seeded sort keys and failure checks. Use as first persistence slice. |
-| `src/tests/Gamebook.Infrastructure.Tests/EfEntrySourceTests.cs` | component | 8 | FA | EF reader → SQLite, migrations and concurrent seeding | I3 · High. Split load/seed behaviors. Keep Unicode, ordering and concurrent connections. |
-| `src/tests/Gamebook.Infrastructure.Tests/Logging/ApplicationLogHostTests.cs` | component | 3 | FA, AF | Microsoft DI → Serilog sink, book providers and migrations | I4 · Medium. Keep flush/disposal and ambient trace scopes explicit. |
-| `src/tests/Gamebook.Infrastructure.Tests/Persistence/DatabaseSelectionPreferenceStoreTests.cs` | component | 19 | FA | Preference store → fake and physical filesystems, locks and atomic replacement | I4 · High. Split load/save/replace. Preserve OS conditions and release gates. |
-| `src/tests/Gamebook.Infrastructure.Tests/Persistence/GamebookDatabaseCreatorTests.cs` | component | 8 | FA | Database creation → temporary paths, SQLite migration and cleanup | I2 · High. Keep invalid destinations, private artifacts, cancellation and cleanup faults. |
-| `src/tests/Gamebook.Infrastructure.Tests/Persistence/GamebookDatabaseUpgradeServiceTests.cs` | component | 17 | FA, AF, raw, XA | Historical SQLite → migrations, sibling backup, WAL and locking | I2 · High. Split backup/rejection/upgrade cases. Preserve on-disk schema snapshots and concurrency. |
-| `src/tests/Gamebook.Infrastructure.Tests/Persistence/GamebookDatabaseValidatorTests.Classification.cs` | component | 11 | FA, AF, raw, P | Real schemas → upgrade classification and validation by path | I2 · High. Keep historical cutoffs and verify no writes. Preserve shared partial helpers. |
-| `src/tests/Gamebook.Infrastructure.Tests/Persistence/GamebookDatabaseValidatorTests.cs` | component | 13 | FA, P | Reader/editor validation → seeded, missing and malformed SQLite schemas | I2 · High. Extract validation methods to focused partials before changing setup. |
-| `src/tests/Gamebook.Infrastructure.Tests/Persistence/RecentBookStoreTests.cs` | component | 11 | FA, AF | History JSON → filesystem and exclusive-access behavior | I4 · High. Keep damaged/locked files and parallel update coordination. |
-| `src/tests/Gamebook.Infrastructure.Tests/Persistence/TemporaryDatabaseDirectory.cs` | shared-support | 0 | — | Per-test temporary filesystem directory and SQLite cleanup | I2 · Medium. Retain exclusive path ownership through disposal. |
-| `src/tests/Gamebook.Infrastructure.Tests/PersistenceTestData.cs` | shared-support | 0 | — | Recognizable identities, persistence entities and result helpers | I3 · Low. Keep readable IDs for reconstructed rows and constraints. |
-| `src/tests/Gamebook.Infrastructure.Tests/SchemaTests.cs` | component | 4 | FA | SQLite schema → foreign keys, unique constraints and case collation | I3 · High. Preserve SQL provider and exception types. |
-| `src/tests/Gamebook.Infrastructure.Tests/SqliteTestDatabase.cs` | shared-support | 0 | — | File-backed SQLite, EF options and isolated per-test path | I1 · High. Keep initialization and disposal with the provider that owns the file. |
-| `src/tests/Gamebook.Infrastructure.Tests/StartEntryStoreTests.cs` | component | 10 | FA | Start-entry store → SQLite configuration and concurrent seeding | I3 · High. Keep missing starts, invalid references and competing operations distinct. |
-| `src/tests/Gamebook.Infrastructure.Tests/StorageCancellationDefaultsTests.cs` | component | 1 | FA | Four EF-backed ports → empty SQLite database | I3 · Medium. Keep omitted token in every call to cover the public defaults. |
-| `src/tests/Gamebook.Infrastructure.Tests/TestDbContextFactory.cs` | shared-support | 0 | — | EF options → per-call GamebookDbContext | I1 · Medium. Keep scope and lifetime explicit. |
 
 ### Gamebook.Desktop.Tests
 
@@ -214,3 +282,57 @@ The project in each path is also its proposed target. Every source has one class
 | `src/tests/Gamebook.Desktop.Tests/UiOperationRunnerTests.cs` | component | 6 | FA, AF, GF | UI runner → callback, error presenter and failure hook | T4 · Medium. Keep call order, cancellation and hook exceptions. |
 | `src/tests/Gamebook.Desktop.Tests/ViewModelBaseTests.cs` | component | 3 | FA | Observable view-model base → notification and recording logger | T6 · Low. Keep property-event ordering and editor type contract. |
 | `src/tests/Gamebook.Desktop.Tests/WindowOperationLifetimeTests.cs` | component | 8 | FA | Window lifetime → tracked operations, concurrent provider disposal and shutdown | T4 · High. Keep explicit ownership, cancellation and async disposal gates. |
+
+### Gamebook.Domain.Tests
+
+| Source | Classification | Methods | Evidence | Subject and dependencies | Slice, risk and disposition |
+| --- | --- | ---: | --- | --- | --- |
+| `src/tests/Gamebook.Domain.Tests/CharacterMentionParserTests.cs` | unit | 2 | FA, AF, GF | Parser → explicit mention, escapes, email, case-insensitive rename | P1 · Low. Generate incidental values only. Make the multiword and escaping examples explicit. |
+| `src/tests/Gamebook.Domain.Tests/CharacterTests.cs` | unit | 5 | FA | CharacterName creation and Character equality | D1 · Low. Keep trimming, invalid names and equality pairs literal. |
+| `src/tests/Gamebook.Domain.Tests/EntryIdTests.cs` | unit | 14 | FA | Typed IDs, structural entry identity and immutable entry construction | D1 · Medium. Separate identity and entry invariants by subject or method. Keep default arrays explicit. |
+| `src/tests/Gamebook.Domain.Tests/NameColorTests.cs` | unit | 4 | FA | Hex parser, RGB channels and canonical formatting | D1 · Low. Keep exact valid/invalid hex and channel values. |
+| `src/tests/Gamebook.Domain.Tests/ReaderReducerTests.cs` | unit | 14 | FA | Pure messages → state, history and emitted effects | D2 · Medium. Separate Update cases by navigation or load behavior. Preserve explicit trails and failed history. |
+| `src/tests/Gamebook.Domain.Tests/ResultOptionTests.cs` | unit | 6 | FA | Result and Option branches, uninitialized values | D1 · Low. Keep success/error delegates and expected exceptions explicit. |
+| `src/tests/Gamebook.Domain.Tests/SpeakerTagParserTests.cs` | unit | 10 | FA | Paragraph grammar → story line, rendering and distinct names | D1 · Low. Keep tags, whitespace, escaping and malformed strings literal. |
+| `src/tests/Gamebook.Domain.Tests/UnitTests.cs` | unit | 2 | FA | Unit value equality and hash code | D1 · Low. Retain default/value/object comparisons. |
+
+### Gamebook.Infrastructure.Tests
+
+| Source | Classification | Methods | Evidence | Subject and dependencies | Slice, risk and disposition |
+| --- | --- | ---: | --- | --- | --- |
+| `src/tests/Gamebook.Infrastructure.Tests/Authoring/EfGamebookStoreTests.cs` | component | 17 | FA | EF store → SQLite tables, ordered entries and save interceptors | I3 · High. Split CRUD and character operations. Keep transaction, foreign-key conflict and cancellation fixtures. |
+| `src/tests/Gamebook.Infrastructure.Tests/EfCharacterSourceTests.cs` | component | 2 | FA | EF character source → real SQLite and a failing context | I1 · Medium. Keep seeded sort keys and failure checks. Use as first persistence slice. |
+| `src/tests/Gamebook.Infrastructure.Tests/EfEntrySourceTests.cs` | component | 8 | FA | EF reader → SQLite, migrations and concurrent seeding | I3 · High. Split load/seed behaviors. Keep Unicode, ordering and concurrent connections. |
+| `src/tests/Gamebook.Infrastructure.Tests/Logging/ApplicationLogHostTests.cs` | component | 3 | FA, AF | Microsoft DI → Serilog sink, book providers and migrations | I4 · Medium. Keep flush/disposal and ambient trace scopes explicit. |
+| `src/tests/Gamebook.Infrastructure.Tests/Persistence/DatabaseSelectionPreferenceStoreTests.cs` | component | 19 | FA | Preference store → fake and physical filesystems, locks and atomic replacement | I4 · High. Split load/save/replace. Preserve OS conditions and release gates. |
+| `src/tests/Gamebook.Infrastructure.Tests/Persistence/GamebookDatabaseCreatorTests.cs` | component | 8 | FA | Database creation → temporary paths, SQLite migration and cleanup | I2 · High. Keep invalid destinations, private artifacts, cancellation and cleanup faults. |
+| `src/tests/Gamebook.Infrastructure.Tests/Persistence/GamebookDatabaseUpgradeServiceTests.cs` | component | 17 | FA, AF, raw, XA | Historical SQLite → migrations, sibling backup, WAL and locking | I2 · High. Split backup/rejection/upgrade cases. Preserve on-disk schema snapshots and concurrency. |
+| `src/tests/Gamebook.Infrastructure.Tests/Persistence/GamebookDatabaseValidatorTests.Classification.cs` | component | 11 | FA, AF, raw, P | Real schemas → upgrade classification and validation by path | I2 · High. Keep historical cutoffs and verify no writes. Preserve shared partial helpers. |
+| `src/tests/Gamebook.Infrastructure.Tests/Persistence/GamebookDatabaseValidatorTests.cs` | component | 13 | FA, P | Reader/editor validation → seeded, missing and malformed SQLite schemas | I2 · High. Extract validation methods to focused partials before changing setup. |
+| `src/tests/Gamebook.Infrastructure.Tests/Persistence/RecentBookStoreTests.cs` | component | 11 | FA, AF | History JSON → filesystem and exclusive-access behavior | I4 · High. Keep damaged/locked files and parallel update coordination. |
+| `src/tests/Gamebook.Infrastructure.Tests/Persistence/TemporaryDatabaseDirectory.cs` | shared-support | 0 | — | Per-test temporary filesystem directory and SQLite cleanup | I2 · Medium. Retain exclusive path ownership through disposal. |
+| `src/tests/Gamebook.Infrastructure.Tests/PersistenceTestData.cs` | shared-support | 0 | — | Recognizable identities, persistence entities and result helpers | I3 · Low. Keep readable IDs for reconstructed rows and constraints. |
+| `src/tests/Gamebook.Infrastructure.Tests/SchemaTests.cs` | component | 4 | FA | SQLite schema → foreign keys, unique constraints and case collation | I3 · High. Preserve SQL provider and exception types. |
+| `src/tests/Gamebook.Infrastructure.Tests/SqliteTestDatabase.cs` | shared-support | 0 | — | File-backed SQLite, EF options and isolated per-test path | I1 · High. Keep initialization and disposal with the provider that owns the file. |
+| `src/tests/Gamebook.Infrastructure.Tests/StartEntryStoreTests.cs` | component | 10 | FA | Start-entry store → SQLite configuration and concurrent seeding | I3 · High. Keep missing starts, invalid references and competing operations distinct. |
+| `src/tests/Gamebook.Infrastructure.Tests/StorageCancellationDefaultsTests.cs` | component | 1 | FA | Four EF-backed ports → empty SQLite database | I3 · Medium. Keep omitted token in every call to cover the public defaults. |
+| `src/tests/Gamebook.Infrastructure.Tests/TestDbContextFactory.cs` | shared-support | 0 | — | EF options → per-call GamebookDbContext | I1 · Medium. Keep scope and lifetime explicit. |
+
+### GameBook.Testing.Common
+
+| Source | Classification | Methods | Evidence | Subject and dependencies | Slice, risk and disposition |
+| --- | --- | ---: | --- | --- | --- |
+| `src/tests/GameBook.Testing.Common/CustomAssertions/DatabaseFilePickerResultAssertions.cs` | shared-support | 0 | FA | Picker result → selected local path | S0 · Low. Keep union-case check and path diagnostics. |
+| `src/tests/GameBook.Testing.Common/CustomAssertions/FilePickerFileTypeCollectionAssertions.cs` | shared-support | 0 | FA | Avalonia file type collection → glob patterns | S0 · Low. Keep pattern equivalence helper for both picker options. |
+| `src/tests/GameBook.Testing.Common/CustomAssertions/FilePickerOpenOptionsAssertions.cs` | shared-support | 0 | FA | Open options → file type filters | S0 · Low. Keep picker option assertion delegating to pattern checks. |
+| `src/tests/GameBook.Testing.Common/CustomAssertions/FilePickerSaveOptionsAssertions.cs` | shared-support | 0 | FA | Save options → patterns and default extension | S0 · Low. Preserve both assertions used by the picker. |
+| `src/tests/GameBook.Testing.Common/CustomAssertions/ReadingFrameAssertions.cs` | shared-support | 0 | FA | Domain frame → trail, transcript and choices | S0 · Low. Keep diagnostics for each projection. |
+| `src/tests/GameBook.Testing.Common/CustomAssertions/ReadingFrameStackAssertions.cs` | shared-support | 0 | FA | Immutable frame stack → ordered trails | S0 · Low. Keep history order in failure messages. |
+| `src/tests/GameBook.Testing.Common/Extensions/FilePickerFileTypeCollectionExtensions.cs` | shared-support | 0 | — | Avalonia picker types → assertion entry point | S0 · Low. Keep the typed Should overload. |
+| `src/tests/GameBook.Testing.Common/Extensions/FilePickerOpenOptionsExtensions.cs` | shared-support | 0 | — | Open options → typed assertion entry point | S0 · Low. Keep overload selection. |
+| `src/tests/GameBook.Testing.Common/Extensions/FilePickerSaveOptionsExtensions.cs` | shared-support | 0 | — | Save options → typed assertion entry point | S0 · Low. Keep overload selection. |
+| `src/tests/GameBook.Testing.Common/Extensions/ReadingFrameExtensions.cs` | shared-support | 0 | — | Domain reading frame → typed assertion entry point | S0 · Low. Keep overload selection. |
+| `src/tests/GameBook.Testing.Common/Extensions/ReadingFrameStackExtensions.cs` | shared-support | 0 | — | Immutable reading-frame stack → typed assertion entry point | S0 · Low. Keep overload selection. |
+| `src/tests/GameBook.Testing.Common/Extensions/x.cs` | shared-support | 0 | — | Picker result → DatabaseFilePickerResultExtensions | S0 · Low. Rename file after its declared type when touching picker assertions. |
+| `src/tests/GameBook.Testing.Common/GamebookFixture.cs` | shared-support | 0 | AF, BG, GF | AutoFixture + seeded Bogus + domain registrations and logger factory | S0 · Medium. Reuse per-instance registrations for the pilot. Guard independent, repeatable generation. |
+| `src/tests/GameBook.Testing.Common/Logging/NullLoggerSpecimenBuilder.cs` | shared-support | 0 | AF | AutoFixture kernel → generic null loggers | S0 · Medium. Preserve NoSpecimen fallback for other requests. |

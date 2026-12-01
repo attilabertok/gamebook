@@ -25,7 +25,12 @@ For bounded local verification (PowerShell 7, 512 MB per owned process, 180 seco
 ```powershell
 pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1
 pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1 -Target src/tests/Gamebook.Desktop.Tests -Filter FullyQualifiedName~ReaderViewport
+pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1 -Filter 'Category=Unit'
 ```
+
+Choose `Unit` for isolated logic, `Component` for checks that cross a subsystem boundary (including SQLite and headless controls), or `Acceptance` for user workflows. Domain and Infrastructure supply the category at assembly level. In Application and Desktop, add `[Trait("Category", "...")]` to the test class, or to individual methods when a class mixes boundaries.
+
+Name new tests `Should_ExpectedAction[_When_InitialCondition]`. Use `[GamebookAutoData]` or `[GamebookInlineAutoData(...)]` with `[Theory]` to generate incidental data or construct the subject. Keep grammar, ordering, and error inputs explicit when they determine the outcome. See the [test conventions and examples](docs/superpowers/specs/2026-11-26-test-conventions-design.md).
 
 The runner rejects filters that execute no tests. Shared UI responsibilities and reader UX evidence are described in [shared UI architecture](docs/shared-ui-architecture.md) and [reader validation](docs/reader-ux-validation.md).
 
