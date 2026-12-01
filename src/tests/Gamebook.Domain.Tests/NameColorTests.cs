@@ -8,7 +8,7 @@ public sealed class NameColorTests
     [InlineData("#ffb300")]
     [InlineData("FFB300")]
     [InlineData("  #FFB300 ")]
-    public void TryParse_AcceptsValidHexAndNormalizes(string input)
+    public void Should_NormalizeValidSixDigitHexToUppercaseWithAHashPrefix(string input)
     {
         var hex = NameColor.TryParse(input).Match(color => color.Hex, () => "none");
 
@@ -16,7 +16,7 @@ public sealed class NameColorTests
     }
 
     [Fact]
-    public void TryParse_ExpandsShortHex()
+    public void Should_ExpandThreeDigitHexToSixDigits()
     {
         NameColor.TryParse("#fb0").Match(color => color.Hex, () => "none").Should().Be("#FFBB00");
     }
@@ -28,13 +28,13 @@ public sealed class NameColorTests
     [InlineData("#1234567")]
     [InlineData("")]
     [InlineData(null)]
-    public void TryParse_RejectsInvalidInput(string? input)
+    public void Should_ReturnNone_When_TheHexTextIsInvalid(string? input)
     {
         NameColor.TryParse(input).Match(_ => true, () => false).Should().BeFalse();
     }
 
     [Fact]
-    public void FromRgb_ExposesChannelsAndHex()
+    public void Should_ExposeTheDefaultRgbChannelsAndTheirCanonicalHex()
     {
         var color = NameColor.FromRgb(255, 179, 0);
 

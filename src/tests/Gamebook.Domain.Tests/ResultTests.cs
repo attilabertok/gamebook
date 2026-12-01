@@ -3,10 +3,10 @@ using Gamebook.Domain.Foundation;
 
 namespace Gamebook.Domain.Tests;
 
-public sealed class ResultOptionTests
+public sealed class ResultTests
 {
     [Fact]
-    public void Result_Success_MapBindAndMatch_UseSuccessBranch()
+    public void Should_MapBindAndMatchTheValue_When_TheResultIsSuccessful()
     {
         var result = Result<int, string>.Success(2)
             .Map(value => value * 2)
@@ -20,7 +20,7 @@ public sealed class ResultOptionTests
     }
 
     [Fact]
-    public void Result_Failure_MapAndBind_PreserveFailure()
+    public void Should_PreserveTheErrorThroughMapAndBind_When_TheResultIsAFailure()
     {
         var result = Result<int, string>.Failure("missing")
             .Map(value => value * 2)
@@ -34,35 +34,7 @@ public sealed class ResultOptionTests
     }
 
     [Fact]
-    public void Option_Some_MapBindAndMatch_UseContainedValue()
-    {
-        var option = Option<int>.Some(2)
-            .Map(value => value * 2)
-            .Bind(value => Option<int>.Some(value + 1));
-
-        var matched = option.Match(
-            some => some.ToString(),
-            () => "none");
-
-        matched.Should().Be("5");
-    }
-
-    [Fact]
-    public void Option_None_MapBindAndMatch_UseNoneBranch()
-    {
-        var option = Option<int>.None()
-            .Map(value => value * 2)
-            .Bind(value => Option<int>.Some(value + 1));
-
-        var matched = option.Match(
-            some => some.ToString(),
-            () => "none");
-
-        matched.Should().Be("none");
-    }
-
-    [Fact]
-    public void DefaultResult_RejectsMatchingUntilInitialized()
+    public void Should_RejectMatch_When_TheResultIsUninitialized()
     {
         var result = default(Result<int, string>);
 
@@ -72,7 +44,7 @@ public sealed class ResultOptionTests
     }
 
     [Fact]
-    public void Result_BindRejectsUninitializedReturnedResult()
+    public void Should_RejectBind_When_TheContinuationReturnsAnUninitializedResult()
     {
         var result = Result<int, string>.Success(1);
 

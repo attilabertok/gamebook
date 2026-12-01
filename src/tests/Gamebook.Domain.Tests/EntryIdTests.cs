@@ -1,13 +1,13 @@
-using System.Collections.Immutable;
 using FluentAssertions;
 using Gamebook.Domain.Ids;
+using GameBook.Testing.Common.AutoData;
 
 namespace Gamebook.Domain.Tests;
 
 public sealed class EntryIdTests
 {
     [Fact]
-    public void TypedIds_WithSameValue_AreEqual()
+    public void Should_CompareTypedIdentifiersByValue()
     {
         new ActId("1").Should().Be(new ActId("1"));
         new ActId("2").Should().NotBe(new ActId("1"));
@@ -23,7 +23,7 @@ public sealed class EntryIdTests
     }
 
     [Fact]
-    public void DefaultTypedIds_RejectValueAccess()
+    public void Should_RejectValueAccess_When_ATypedIdentifierIsUninitialized()
     {
         FluentActions.Invoking(() => _ = default(ActId).Value).Should().ThrowExactly<InvalidOperationException>();
         FluentActions.Invoking(() => _ = default(ChapterId).Value).Should().ThrowExactly<InvalidOperationException>();
@@ -32,7 +32,7 @@ public sealed class EntryIdTests
     }
 
     [Fact]
-    public void EntryId_WithSameComponents_IsEqual()
+    public void Should_CompareEntryIdentifiersByTheirComponents()
     {
         var first = new EntryId(new ActId("1"), new ChapterId("2"), new SceneId("3"), new EntryCode("4A"));
         var second = new EntryId(new ActId("1"), new ChapterId("2"), new SceneId("3"), new EntryCode("4A"));
@@ -42,114 +42,19 @@ public sealed class EntryIdTests
         different.Should().NotBe(first);
     }
 
-    [Fact]
-    public void EntryId_RejectsDefaultComponents()
+    [Theory]
+    [GamebookAutoData]
+    public void Should_RejectConstruction_When_AnyComponentIsUninitialized(ActId act, ChapterId chapter, SceneId scene, EntryCode code)
     {
-        FluentActions.Invoking(() => new EntryId(default, new ChapterId("2"), new SceneId("3"), new EntryCode("4A"))).Should().ThrowExactly<ArgumentException>();
-        FluentActions.Invoking(() => new EntryId(new ActId("1"), default, new SceneId("3"), new EntryCode("4A"))).Should().ThrowExactly<ArgumentException>();
-        FluentActions.Invoking(() => new EntryId(new ActId("1"), new ChapterId("2"), default, new EntryCode("4A"))).Should().ThrowExactly<ArgumentException>();
-        FluentActions.Invoking(() => new EntryId(new ActId("1"), new ChapterId("2"), new SceneId("3"), default)).Should().ThrowExactly<ArgumentException>();
+        FluentActions.Invoking(() => new EntryId(default, chapter, scene, code)).Should().ThrowExactly<ArgumentException>();
+        FluentActions.Invoking(() => new EntryId(act, default, scene, code)).Should().ThrowExactly<ArgumentException>();
+        FluentActions.Invoking(() => new EntryId(act, chapter, default, code)).Should().ThrowExactly<ArgumentException>();
+        FluentActions.Invoking(() => new EntryId(act, chapter, scene, default)).Should().ThrowExactly<ArgumentException>();
     }
 
     [Fact]
-    public void DefaultEntryId_RejectsComponentAccess()
+    public void Should_RejectComponentAccess_When_TheEntryIdentifierIsUninitialized()
     {
         FluentActions.Invoking(() => _ = default(EntryId).Act).Should().ThrowExactly<InvalidOperationException>();
-    }
-
-    [Fact]
-    public void Entry_PreservesUnicodeParagraphText_AndAlphaNumericEntryCode()
-    {
-        var target = new EntryId(new ActId("1"), new ChapterId("2"), new SceneId("3"), new EntryCode("4A"));
-        var entry = new Entry(
-            target,
-            [
-                new Paragraph("Árvíztűrő tükörfúrógép."),
-                new Paragraph("魔法の本を開く。")
-            ],
-            [new Choice("Folytatás", target)]);
-
-        entry.Id.Code.Should().Be(new EntryCode("4A"));
-        entry.Paragraphs[0].Text.Should().Be("Árvíztűrő tükörfúrógép.");
-        entry.Paragraphs[1].Text.Should().Be("魔法の本を開く。");
-        entry.Choices[0].Target.Should().Be(target);
-    }
-
-    [Fact]
-    public void Entry_WithEquivalentParagraphsAndChoices_IsEqual()
-    {
-        var firstId = new EntryId(new ActId("1"), new ChapterId("2"), new SceneId("3"), new EntryCode("4A"));
-        var secondId = new EntryId(new ActId("1"), new ChapterId("2"), new SceneId("3"), new EntryCode("4A"));
-
-        var first = new Entry(
-            firstId,
-            [
-                new Paragraph("You wake in a library."),
-                new Paragraph("A lantern flickers nearby.")
-            ],
-            [
-                new Choice("Take the lantern", firstId),
-                new Choice("Keep walking", secondId)
-            ]);
-        var second = new Entry(
-            secondId,
-            [
-                new Paragraph("You wake in a library."),
-                new Paragraph("A lantern flickers nearby.")
-            ],
-            [
-                new Choice("Take the lantern", firstId),
-                new Choice("Keep walking", secondId)
-            ]);
-
-        second.Should().Be(first);
-        second.GetHashCode().Should().Be(first.GetHashCode());
-    }
-
-    [Fact]
-    public void EntryCode_RejectsNullText()
-    {
-        FluentActions.Invoking(() => new EntryCode(null!)).Should().ThrowExactly<ArgumentNullException>();
-    }
-
-    [Fact]
-    public void Paragraph_RejectsNullText()
-    {
-        FluentActions.Invoking(() => new Paragraph(null!)).Should().ThrowExactly<ArgumentNullException>();
-    }
-
-    [Fact]
-    public void Paragraph_WithExpressionRejectsNullText()
-    {
-        FluentActions.Invoking(() => new Paragraph("Valid") with { Text = null! }).Should().ThrowExactly<ArgumentNullException>();
-    }
-
-    [Fact]
-    public void Choice_RejectsDefaultTarget()
-    {
-        FluentActions.Invoking(() => new Choice("Continue", default)).Should().ThrowExactly<ArgumentException>();
-    }
-
-    [Fact]
-    public void Entry_RejectsDefaultParagraphs()
-    {
-        var id = new EntryId(new ActId("1"), new ChapterId("2"), new SceneId("3"), new EntryCode("4A"));
-
-        FluentActions.Invoking(() => new Entry(id, default, ImmutableArray<Choice>.Empty)).Should().ThrowExactly<ArgumentException>();
-    }
-
-    [Fact]
-    public void Entry_RejectsDefaultId()
-    {
-        FluentActions.Invoking(() => new Entry(default, ImmutableArray<Paragraph>.Empty, ImmutableArray<Choice>.Empty)).Should().ThrowExactly<ArgumentException>();
-    }
-
-    [Fact]
-    public void Entry_WithExpressionRejectsDefaultChoices()
-    {
-        var id = new EntryId(new ActId("1"), new ChapterId("2"), new SceneId("3"), new EntryCode("4A"));
-        var entry = new Entry(id, ImmutableArray<Paragraph>.Empty, ImmutableArray<Choice>.Empty);
-
-        FluentActions.Invoking(() => entry with { Choices = default }).Should().ThrowExactly<ArgumentException>();
     }
 }

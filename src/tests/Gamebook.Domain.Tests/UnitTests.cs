@@ -6,7 +6,7 @@ namespace Gamebook.Domain.Tests;
 public sealed class UnitTests
 {
     [Fact]
-    public void UnitValue_InstancesCompareEqual_AndHaveStableHashCode()
+    public void Should_CompareEqualAndHashEquallyAcrossUnitValues()
     {
         var first = Unit.Value;
         var second = Unit.Value;
@@ -18,7 +18,7 @@ public sealed class UnitTests
     }
 
     [Fact]
-    public void Unit_EqualsObject_ReturnsTrueForUnitInstance()
+    public void Should_CompareEqualOnlyToBoxedUnitValues()
     {
         var unit = Unit.Value;
         object otherUnit = Unit.Value;

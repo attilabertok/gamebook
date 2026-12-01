@@ -5,19 +5,19 @@ namespace Gamebook.Domain.Tests;
 public sealed class SpeakerTagParserTests
 {
     [Fact]
-    public void Parse_ReadsSpeakerAndText()
+    public void Should_SeparateTheSpeakerFromTaggedText()
     {
         SpeakerTagParser.Parse("[Ann]: Hello").Should().Equal(new StoryLine("Ann", "Hello"));
     }
 
     [Fact]
-    public void Parse_AcceptsTagWithoutSpace()
+    public void Should_RecognizeTheSpeaker_When_TextImmediatelyFollowsTheColon()
     {
         SpeakerTagParser.Parse("[Ann]:Hello").Should().Equal(new StoryLine("Ann", "Hello"));
     }
 
     [Fact]
-    public void Parse_LeavesNarrationWithoutSpeaker()
+    public void Should_PreserveUntaggedNarrationWithoutASpeaker()
     {
         SpeakerTagParser.Parse("Narration").Should().Equal(new StoryLine(null, "Narration"));
     }
@@ -27,7 +27,7 @@ public sealed class SpeakerTagParserTests
     [InlineData(" [Ann]: hi")]
     [InlineData("Say [Ann]: hi")]
     [InlineData("[]: hi")]
-    public void Parse_IgnoresNonTags(string text)
+    public void Should_KeepTheWholeLineAsNarration_When_TheTagIsMalformedOrMisplaced(string text)
     {
         SpeakerTagParser.Parse(text).Should().Equal(new StoryLine(null, text));
     }
@@ -35,7 +35,7 @@ public sealed class SpeakerTagParserTests
     [Theory]
     [InlineData("[Ann]: a\n[Bob]: b\nplain")]
     [InlineData("[Ann]: a\r\n[Bob]: b\r\nplain")]
-    public void Parse_ParsesEachPhysicalLine(string text)
+    public void Should_ParseEachLine_When_TaggedDialogueAndNarrationShareAParagraph(string text)
     {
         SpeakerTagParser.Parse(text).Should().Equal(
             new StoryLine("Ann", "a"),
@@ -44,14 +44,14 @@ public sealed class SpeakerTagParserTests
     }
 
     [Fact]
-    public void Parse_KeepsEmptyLines()
+    public void Should_KeepEmptyLines()
     {
         SpeakerTagParser.Parse(string.Empty).Should().Equal(new StoryLine(null, string.Empty));
         SpeakerTagParser.Parse("a\n\nb").Should().HaveCount(3);
     }
 
     [Fact]
-    public void Rename_RewritesMatchingTagsCaseInsensitively()
+    public void Should_RenameAndCountMatchingSpeakerTagsRegardlessOfCase()
     {
         var (text, count) = SpeakerTagParser.Rename("[Ann]: a\n[Bob]: b\n[ann]: c", "Ann", "Anna");
 
@@ -60,7 +60,7 @@ public sealed class SpeakerTagParserTests
     }
 
     [Fact]
-    public void Rename_DoesNotTouchMidLineTags()
+    public void Should_PreserveTextAndReportZeroRenames_When_ATagIsMidLine()
     {
         var (text, count) = SpeakerTagParser.Rename("x [Ann]: a", "Ann", "Anna");
 
@@ -69,13 +69,13 @@ public sealed class SpeakerTagParserTests
     }
 
     [Fact]
-    public void CountLines_CountsTaggedLines()
+    public void Should_CountLinesForTheRequestedSpeakerRegardlessOfCase()
     {
         SpeakerTagParser.CountLines("[Ann]: a\n[Bob]: b\n[ANN]: c", "ann").Should().Be(2);
     }
 
     [Fact]
-    public void SpeakerNames_ReturnsDistinctNames()
+    public void Should_ListDistinctSpeakersInOrderOfFirstAppearance()
     {
         SpeakerTagParser.SpeakerNames("[Ann]: a\n[Bob]: b\n[ann]: c\nplain").Should().Equal("Ann", "Bob");
     }

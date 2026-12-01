@@ -1,13 +1,12 @@
 using FluentAssertions;
 using Gamebook.Domain.Errors;
-using Gamebook.Domain.Foundation;
 
 namespace Gamebook.Domain.Tests;
 
 public sealed class CharacterTests
 {
     [Fact]
-    public void Create_TrimsName()
+    public void Should_TrimWhitespace_When_CreatingACharacterName()
     {
         Name("  Ann ").ToString().Should().Be("Ann");
     }
@@ -20,20 +19,20 @@ public sealed class CharacterTests
     [InlineData("A]b")]
     [InlineData("A\nb")]
     [InlineData("A\rb")]
-    public void Create_RejectsInvalidNames(string? text)
+    public void Should_ReturnAnInvalidNameError_When_TextIsBlankOrContainsReservedCharacters(string? text)
     {
         CharacterName.Create(text).Match(_ => false, error => error is InvalidCharacterName).Should().BeTrue();
     }
 
     [Fact]
-    public void Create_RejectsNamesLongerThan100Characters()
+    public void Should_AcceptAtMostOneHundredCharacters()
     {
         CharacterName.Create(new string('a', 101)).Match(_ => false, _ => true).Should().BeTrue();
         CharacterName.Create(new string('a', 100)).Match(_ => true, _ => false).Should().BeTrue();
     }
 
     [Fact]
-    public void Equality_IsCaseInsensitive()
+    public void Should_CompareAndHashNamesWithoutRegardToCase()
     {
         Name("Ann").Should().Be(Name("ANN"));
         Name("Ann").GetHashCode().Should().Be(Name("aNn").GetHashCode());
@@ -41,7 +40,7 @@ public sealed class CharacterTests
     }
 
     [Fact]
-    public void Character_HasValueEquality()
+    public void Should_CompareCharactersByNameAndColor()
     {
         new Character(Name("Ann"), NameColor.Default).Should().Be(new Character(Name("ann"), NameColor.Default));
         new Character(Name("Ann"), NameColor.Default).Should().NotBe(new Character(Name("Ann"), NameColor.FromRgb(1, 2, 3)));
