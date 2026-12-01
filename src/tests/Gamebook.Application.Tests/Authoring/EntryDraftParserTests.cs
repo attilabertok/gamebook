@@ -8,7 +8,7 @@ namespace Gamebook.Application.Tests.Authoring;
 public sealed class EntryDraftParserTests
 {
     [Fact]
-    public void ParseParagraphs_EmptyInput_ReturnsNoParagraphs()
+    public void Should_ReturnNoParagraphs_When_InputIsEmpty()
     {
         var paragraphs = EntryDraftParser.ParseParagraphs(string.Empty);
 
@@ -16,7 +16,7 @@ public sealed class EntryDraftParserTests
     }
 
     [Fact]
-    public void ParseParagraphs_OneParagraph_ReturnsSingleParagraph()
+    public void Should_ReturnOneParagraph_When_InputContainsASingleParagraph()
     {
         var paragraphs = EntryDraftParser.ParseParagraphs("You wake in a library.");
 
@@ -24,7 +24,7 @@ public sealed class EntryDraftParserTests
     }
 
     [Fact]
-    public void ParseParagraphs_RepeatedBlankSeparators_DoNotCreateEmptyParagraphs()
+    public void Should_IgnoreRepeatedBlankSeparators()
     {
         var paragraphs = EntryDraftParser.ParseParagraphs("First paragraph.\n\n \n\t\nSecond paragraph.");
 
@@ -32,7 +32,7 @@ public sealed class EntryDraftParserTests
     }
 
     [Fact]
-    public void ParseParagraphs_LfLineEndings_PreserveParagraphContent()
+    public void Should_PreserveLineFeedsWithinParagraphs()
     {
         var paragraphs = EntryDraftParser.ParseParagraphs("First line\nstill first paragraph\n\nSecond paragraph");
 
@@ -40,7 +40,7 @@ public sealed class EntryDraftParserTests
     }
 
     [Fact]
-    public void ParseParagraphs_CrlfLineEndings_AreNormalized()
+    public void Should_NormalizeCarriageReturnLineFeedPairs()
     {
         var paragraphs = EntryDraftParser.ParseParagraphs("First line\r\nstill first paragraph\r\n\r\nSecond paragraph");
 
@@ -48,7 +48,7 @@ public sealed class EntryDraftParserTests
     }
 
     [Fact]
-    public void ParseParagraphs_UnicodeText_IsPreserved()
+    public void Should_PreserveUnicodeParagraphText()
     {
         var paragraphs = EntryDraftParser.ParseParagraphs("Árvíztűrő tükörfúrógép.\n\n魔法の本を開く。");
 
@@ -56,7 +56,7 @@ public sealed class EntryDraftParserTests
     }
 
     [Fact]
-    public void ParseParagraphs_LeadingAndTrailingSeparators_AreIgnored()
+    public void Should_IgnoreLeadingAndTrailingSeparators()
     {
         var paragraphs = EntryDraftParser.ParseParagraphs("\n \nFirst paragraph.\n\nSecond paragraph.\n\t\n");
 
@@ -64,7 +64,7 @@ public sealed class EntryDraftParserTests
     }
 
     [Fact]
-    public void FormatParagraphs_NormalizesToStableCanonicalText()
+    public void Should_ProduceStableTextForSubsequentParsing()
     {
         var parsed = EntryDraftParser.ParseParagraphs("\r\nFirst line\r\nstill first paragraph\r\n\r\n \r\nSecond paragraph\r\n\r\n");
 

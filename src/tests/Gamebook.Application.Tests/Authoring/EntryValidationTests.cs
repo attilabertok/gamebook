@@ -21,7 +21,7 @@ public sealed class EntryValidationTests
         };
 
     [Fact]
-    public void ValidateAndBuild_ValidDraft_BecomesImmutableEntry()
+    public void Should_BuildAnImmutableEntry_When_TheDraftIsValid()
     {
         var command = CreateCommand(
             code: "4A",
@@ -41,7 +41,7 @@ public sealed class EntryValidationTests
 
     [Theory]
     [MemberData(nameof(BlankMetadataCommands))]
-    public void ValidateAndBuild_BlankMetadata_FailsValidation(SaveEntryCommand command, string fieldName)
+    public void Should_IdentifyTheBlankMetadataField(SaveEntryCommand command, string fieldName)
     {
         var error = AssertFailure(EntryValidation.ValidateAndBuild(command));
 
@@ -51,7 +51,7 @@ public sealed class EntryValidationTests
     }
 
     [Fact]
-    public void ValidateAndBuild_accumulates_metadata_and_choice_errors_on_an_incomplete_draft()
+    public void Should_CollectAllMetadataAndChoiceErrors_When_TheDraftIsIncomplete()
     {
         var identity = new EntryDraftIdentity(string.Empty, " ", string.Empty, " ");
         var command = new SaveEntryCommand(identity, string.Empty, [new SaveChoiceCommand(string.Empty, null)]);
@@ -68,7 +68,7 @@ public sealed class EntryValidationTests
     }
 
     [Fact]
-    public void ValidateAndBuild_BlankChoiceText_FailsValidation()
+    public void Should_IdentifyTheChoiceWithBlankText()
     {
         var command = CreateCommand(
             choices: [new SaveChoiceCommand(" \t ", CreateEntryId("4B"))]);
@@ -81,7 +81,7 @@ public sealed class EntryValidationTests
     }
 
     [Fact]
-    public void ValidateAndBuild_MissingTarget_FailsValidation()
+    public void Should_IdentifyTheChoiceWithAMissingTarget()
     {
         var command = CreateCommand(
             choices: [new SaveChoiceCommand("Open the trapdoor", null)]);
@@ -94,7 +94,7 @@ public sealed class EntryValidationTests
     }
 
     [Fact]
-    public void ValidateAndBuild_DefaultTargetValue_FailsValidation()
+    public void Should_RejectAnUninitializedChoiceTarget()
     {
         var command = CreateCommand(
             choices: [new SaveChoiceCommand("Open the trapdoor", default(EntryId))]);
@@ -107,7 +107,7 @@ public sealed class EntryValidationTests
     }
 
     [Fact]
-    public void ValidateAndBuild_AllowsZeroChoices()
+    public void Should_AllowAnEntryWithoutChoices()
     {
         var entry = AssertSuccess(EntryValidation.ValidateAndBuild(CreateCommand()));
 
@@ -115,7 +115,7 @@ public sealed class EntryValidationTests
     }
 
     [Fact]
-    public void ValidateAndBuild_AllowsZeroParagraphsForPlaceholders()
+    public void Should_AllowAPlaceholderWithoutParagraphs()
     {
         var entry = AssertSuccess(EntryValidation.ValidateAndBuild(CreateCommand(text: string.Empty)));
 
@@ -124,7 +124,7 @@ public sealed class EntryValidationTests
     }
 
     [Fact]
-    public void ValidateAndBuild_SelfTarget_IsAllowed()
+    public void Should_AllowAChoiceToTargetItsOwnEntry()
     {
         var command = CreateCommand(
             code: "4A",
@@ -136,7 +136,7 @@ public sealed class EntryValidationTests
     }
 
     [Fact]
-    public void ValidateAndBuild_PreservesChoiceOrder()
+    public void Should_PreserveChoiceOrder()
     {
         var command = CreateCommand(
             choices:
