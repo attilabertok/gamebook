@@ -49,7 +49,7 @@ Seq transport diagnostics use a fixed safe debug message. No Seq availability ch
 
 ## Verification
 
-Run `dotnet build Gamebook.slnx --no-restore --disable-build-servers`, then `pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1`. The runner limits each owned process to 512 MB and the run to 180 seconds. Focused tests live in `src/tests/Gamebook.Desktop.Tests/Logging` and use AutoFixture/Bogus with recording loggers and sinks; no network service is required.
+Run `dotnet build Gamebook.slnx --no-restore --disable-build-servers`, then `pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1`. The runner limits each owned process to 512 MB and the run to 180 seconds. Focused tests live in `src/tests/Gamebook.Desktop.Tests.Component/Logging` and use AutoFixture/Bogus with recording loggers and sinks; no network service is required.
 
 Verified on 2026-11-18:
 

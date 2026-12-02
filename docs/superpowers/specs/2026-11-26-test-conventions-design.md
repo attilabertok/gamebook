@@ -60,10 +60,12 @@ Classify tests by the boundary they exercise:
 - **Acceptance:** feature-oriented flows spanning user-visible behavior and
   multiple application boundaries.
 
-Keep the existing project when its current boundary is coherent. Create or
-split a project only when the inventory identifies a real boundary and a
-useful set of tests. Avoid empty project shells and preserve existing runtime
-configuration.
+Place Application tests in the Unit or Component project. Place Desktop tests
+in the Unit, Component or Acceptance project. Split classes that exercise
+multiple levels at the test-method boundary. Keep shared fixtures in test-only
+support code. Each runnable project supplies its own assembly category. Domain
+and Infrastructure already contain one level each. The [project map](../../../README.md#build-and-test)
+lists the runnable projects.
 
 ## File and class organization
 

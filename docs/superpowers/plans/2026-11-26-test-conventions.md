@@ -14,6 +14,8 @@
 
 Completed the bounded migration on 2026-12-01. The frozen full-suite run supplies the pre-migration counts for each group. The migrated groups shared a full verification build and were also rerun through their nine individual filters. The review records the package substitutions, Windows mutex fixture repair, deferred naming work and final counts. [Verification and slice dispositions](../../reviews/2026-11-26-test-conventions-review.md#verification)
 
+The project-placement correction splits the two mixed projects at commit `eef4fc0`. Application has unit and component assemblies. Desktop has unit, component and acceptance assemblies. Verify each qualified case name and its theory arguments against the original category run, and verify that its new assembly matches that category. [Physical project split](../../reviews/2026-11-26-test-conventions-review.md#physical-project-split)
+
 ## File map
 
 - Create: `docs/reviews/2026-11-26-test-conventions-review.md` — complete project/file inventory, taxonomy, naming/fixture findings, package decision, exceptions, and migration backlog.

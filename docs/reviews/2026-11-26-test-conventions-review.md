@@ -1,5 +1,20 @@
 # Test conventions review
 
+## Physical project split
+
+Commit `1332788` replaces the two mixed projects from `eef4fc0` with five runnable projects under `src/tests`. The unfiltered run discovered and passed the following cases.
+
+| Application or host | Unit | Component | Acceptance |
+| --- | ---: | ---: | ---: |
+| Application | 34 | 27 | |
+| Desktop | 48 | 338 | 113 |
+
+The ten Desktop files with mixed traits were split by method. The method names, namespaces and theory rows provide the identity for comparing results across assemblies. Desktop component and acceptance each register the Avalonia headless host and test collection. Their shared window, storage and dialog fixtures live in `Gamebook.Desktop.Testing.Common`. The two Application projects compile the same two fixture sources from `Gamebook.Application.Tests.Shared`. Each runner declares a single assembly category and can be run directly. [Project map and commands](../../README.md#build-and-test)
+
+The solution built with `dotnet build Gamebook.slnx --no-incremental -m:2 -warnaserror` with zero warnings and errors. The bounded full run passed all 806 cases across seven assemblies, including the 78 Domain and 168 Infrastructure cases. Comparing case-sensitive TRX display names, including theory arguments, against the pre-split category runs matched every case to its expected assembly exactly once. None were skipped.
+
+On 2026-12-02, `src/tests/Verify-LegacyProjectArtifacts.ps1` rebuilt the solution with a stale generated source file present and passed all 806 cases again. Running the README's reader viewport command directly against `Gamebook.Desktop.Tests.Acceptance` passed all four cases.
+
 ## Verification
 
 The bounded migration covered every Domain and Application test, the SQLite character-source suite, the headless accessibility suite and one Windows mutex regression. All 121 migrated or new test methods use `Should_ExpectedAction[_When_InitialCondition]`. The four new cases exercise null guards on different identifier constructors.
@@ -16,7 +31,7 @@ The bounded migration covered every Domain and Application test, the SQLite char
 | T3, T4, T5, T2, T6 | Naming deferred. Split by composition root, operation or control when touching the corresponding suite. Preserve timing, dispatcher and diagnostic expectations. | Covered by the full suite |
 | T7, T8 | Naming deferred. Group by feature when extending a user workflow. Keep the existing host, file lifecycle and interaction checks. | Covered by the full suite |
 
-The ordered backlog below maps all 22 slices to files. Category filters cover the deferred suites as well. The original 149 C# paths reconcile in manifest order. The final tree has 171 C# paths and the same five projects. Of the 24 new paths, three hold shared AutoData support, nine hold Application method groups and the renamed effect-runner suite, ten hold Domain subjects, reducer groups and the guard theory, and two declare assembly categories. The retired paths are `ResultOptionTests.cs` and `ReaderControllerTestsEffectRunner.cs`. Domain and Infrastructure keep their existing assembly identities, and Desktop retains its headless registration and collection.
+The ordered backlog below maps all 22 slices to files. Category filters cover the deferred suites as well. The original 149 C# paths reconcile in manifest order. Before the physical split, commit `eef4fc0` had 171 C# paths across five projects. Of the 24 new paths, three hold shared AutoData support, nine hold Application method groups and the renamed effect-runner suite, ten hold Domain subjects, reducer groups and the guard theory, and two declare assembly categories. The retired paths are `ResultOptionTests.cs` and `ReaderControllerTestsEffectRunner.cs`. Domain and Infrastructure keep their existing assembly identities, and Desktop retains its headless registration and collection.
 
 The baseline solution at `3bff86c` passed 802 cases. The focused package pilot passed 22. Its first full run passed 805 of 806 and exposed the mutex fixture issue documented below. After the repair, the focused run passed 147 of 147 (78 Domain, 61 Application, 3 Infrastructure, 5 Desktop). The ensuing full run passed 806 of 806 (78 Domain, 61 Application, 168 Infrastructure, 499 Desktop). The per-slice counts above come from comparing baseline results with the migrated cases. Related migrations shared an integrated verification build. The initial focused and integrated runs recorded zero skips.
 
@@ -54,7 +69,7 @@ The manifest contains the 149 tracked C# files and five project files rooted at 
 | Gamebook.Desktop.Tests | 98 | 396 | 9 | 50 | 19 | 20 |
 | **Total** | **149** | **634** | **22** | **65** | **19** | **43** |
 
-## Project and runtime boundaries
+## Project and runtime boundaries at the audit baseline
 
 All projects target `net10.0` with implicit usings enabled. The four runner projects each reference xunit.v3 3.2.2, xunit.runner.visualstudio 3.1.5, Microsoft.NET.Test.Sdk 18.8.1, coverlet.collector 10.0.1 and StyleCop.Analyzers 1.2.0-beta.556. Each imports Xunit globally. Common is a helper library. Central versions live in the root `Directory.Packages.props`. The nearer `src/tests/Directory.Build.props` supplies AutoFixture 4.18.1, Bogus 35.6.5, FluentAssertions 7.2.2 and the FluentAssertions/xUnit analyzers. It supplies the StyleCop settings and project-specific base paths under `src/tests/bin` and `src/tests/obj`, excluding in-project bin/obj from compilation.
 
@@ -66,7 +81,7 @@ All projects target `net10.0` with implicit usings enabled. The four runner proj
 | Gamebook.Infrastructure.Tests | Infrastructure, Application, Domain | Direct EF Core SQLite and SQLitePCLRaw bundle. This is a coherent component host. SqliteTestDatabase uses a unique per-test directory, enforces foreign keys and disables pooling. TemporaryDatabaseDirectory owns per-test files. Both clear pools on disposal. Keep the existing friend assembly name. |
 | Gamebook.Desktop.Tests | Desktop, UI, Editor, Application, Domain | References Common, Avalonia.Headless and Avalonia.Headless.XUnit. Hosts pure policies, component tests and user-visible flows. Properties/AvaloniaTestApplication registers the assembly builder, which uses Skia, Inter and headless drawing options. AvaloniaTestCollection disables parallelization for its collection. Both app assemblies grant this exact host internal access. Group flows by feature in this host. A physical split would require revalidating assembly registration, friend access, resource resolution, isolation and discovery. |
 
-Use `Category=Unit`, `Category=Component` or `Category=Acceptance` to run a boundary across projects. The baseline inventory records the broadest behavior in each file. Where a workflow class also covers isolated policies or one control, method traits distinguish those cases. For example, the reader start-picker suite exercises search state (unit), dialog keyboard input (component), and dismissing the initial picker from the reader window (acceptance).
+Use `Category=Unit`, `Category=Component` or `Category=Acceptance` to run a boundary across projects. The baseline inventory records the broadest behavior in each file. Where a workflow class also covers isolated policies or one control, the corresponding test methods now live in different projects. For example, the reader start-picker suite exercises search state (unit), dialog keyboard input (component), and dismissing the initial picker from the reader window (acceptance).
 
 ## Baseline conventions
 
@@ -143,9 +158,9 @@ function Test-ConventionSlice([string] $slice, [switch] $List) {
     $filter = ($subjects | Sort-Object -Unique | ForEach-Object {
         "FullyQualifiedName~.$_." + "|FullyQualifiedName~.$_+"
     }) -join '|'
-    $options = @('--filter', $filter)
+    $options = @('--filter', "FullyQualifiedName~$project.&($filter)")
     if ($List) { $options += '--list-tests' }
-    dotnet test "src/tests/$project/$project.csproj" @options
+    dotnet test Gamebook.slnx @options
 }
 Test-ConventionSlice P1 -List
 Test-ConventionSlice P1
@@ -161,7 +176,7 @@ Comparing the manifest with `git ls-tree -r --name-only 3bff86c src/tests` restr
 
 The pilot full-suite run exposed one reliability issue in I4. On Windows the mutex contention test failed at its five-second owner-start assertion (6.977 seconds total), before measuring contention. The fixture used the shared thread pool and the production mutex name. It now scopes the name to the test directory, starts a dedicated owner, and signals when the contender is ready. It still exercises the production one-second wait and two-second upper bound, then uses the same mutex instance to reacquire access after the owner has finished. Cleanup releases both gates and joins the owner.
 
-The project in each path is also its proposed target. Every source has one classification. For a test row, the method count also gives the number to rename on migration. Support rows require zero test renames. The evidence column records direct usage: FA = FluentAssertions import, AF = AutoFixture import, BG = Bogus import, GF = GamebookFixture, EF = EditorFixture, RF = ReaderFixture, raw = bare Fixture construction, CA = shared assertion call, XA = xUnit assertion, P = existing partial and H = headless test attribute. A dash means none of those conventions occur directly in that file. Keep the file together unless its disposition names a split. The risk reflects moving or converting this fixture/behavior: low for isolated deterministic inputs, medium for coordinated state or control wiring, high for timing, process, window, storage or multi-step recovery.
+The source paths below identify files at the audit baseline. See the [current project map](../../README.md#build-and-test) for their destinations. Every source has one classification. For a test row, the method count also gives the number to rename on migration. Support rows require zero test renames. The evidence column records direct usage: FA = FluentAssertions import, AF = AutoFixture import, BG = Bogus import, GF = GamebookFixture, EF = EditorFixture, RF = ReaderFixture, raw = bare Fixture construction, CA = shared assertion call, XA = xUnit assertion, P = existing partial and H = headless test attribute. A dash means none of those conventions occur directly in that file. Keep the file together unless its disposition names a split. The risk reflects moving or converting this fixture/behavior: low for isolated deterministic inputs, medium for coordinated state or control wiring, high for timing, process, window, storage or multi-step recovery.
 
 ### Gamebook.Application.Tests
 

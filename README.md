@@ -20,15 +20,23 @@ dotnet build Gamebook.slnx
 dotnet test Gamebook.slnx
 ```
 
-For bounded local verification (PowerShell 7, 512 MB per owned process, 180 seconds):
+The PowerShell 7 runner defaults to 512 MB per owned process and a 180-second timeout. Allow extra time for the full solution.
 
 ```powershell
-pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1
-pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1 -Target src/tests/Gamebook.Desktop.Tests -Filter FullyQualifiedName~ReaderViewport
+pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1 -TimeoutSeconds 420
+pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1 -Target src/tests/Gamebook.Desktop.Tests.Acceptance -Filter FullyQualifiedName~ReaderViewport
 pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1 -Filter 'Category=Unit'
 ```
 
-Choose `Unit` for isolated logic, `Component` for checks that cross a subsystem boundary (including SQLite and headless controls), or `Acceptance` for user workflows. Domain and Infrastructure supply the category at assembly level. In Application and Desktop, add `[Trait("Category", "...")]` to the test class, or to individual methods when a class mixes boundaries.
+Choose the project under `src/tests` by the behavior you want to test.
+
+| Level | Projects | What belongs there |
+| --- | --- | --- |
+| Unit | `Gamebook.Domain.Tests`, `Gamebook.Application.Tests.Unit`, `Gamebook.Desktop.Tests.Unit` | Pure logic, isolated policies and view-model state |
+| Component | `Gamebook.Infrastructure.Tests`, `Gamebook.Application.Tests.Component`, `Gamebook.Desktop.Tests.Component` | SQLite storage, application services with their collaborators, and individual headless controls |
+| Acceptance | `Gamebook.Desktop.Tests.Acceptance` | User workflows such as selecting a book or following a choice |
+
+Run one project directly with `dotnet test src/tests/Gamebook.Application.Tests.Unit`. To run a level across the solution, use the `Category` filter. Each test assembly declares its level once. Desktop component and acceptance projects each register their Avalonia headless host.
 
 Name new tests `Should_ExpectedAction[_When_InitialCondition]`. Use `[GamebookAutoData]` or `[GamebookInlineAutoData(...)]` with `[Theory]` to generate incidental data or construct the subject. Keep grammar, ordering, and error inputs explicit when they determine the outcome. See the [test conventions and examples](docs/superpowers/specs/2026-11-26-test-conventions-design.md).
 
@@ -87,7 +95,7 @@ dotnet run --project .\src\Gamebook.Editor
 Remove-Item Env:\GAMEBOOK_FEATURE_BOOK_METADATA
 ```
 
-Follow these steps when adding a temporary feature. The [worked example](src/tests/Gamebook.Desktop.Tests/FeatureFlags/FeatureFlagGatingTests.cs) shows the same flag controlling a button, keyboard shortcut, and navigation action.
+Follow these steps when adding a temporary feature. The [worked example](src/tests/Gamebook.Desktop.Tests.Component/FeatureFlags/FeatureFlagGatingTests.cs) shows the same flag controlling a button, keyboard shortcut, and navigation action.
 
 1. Add an uppercase snake-case name to `FeatureFlagRegistry.Definitions`. Record its owner, purpose, and removal condition beside the registration. [Feature registry](src/Gamebook.UI/FeatureFlags/FeatureFlagRegistry.cs)
 2. Inject `Microsoft.FeatureManagement.IVariantFeatureManager` and await `IsEnabledAsync(name, cancellationToken)` when initializing the feature. Use the result for visibility, command availability, and the action invoked by shortcuts and direct navigation. Check it before side effects or dialogs. Both apps register the Microsoft manager against the same startup definitions throughout a session. [Microsoft feature management reference](https://learn.microsoft.com/en-us/azure/azure-app-configuration/feature-management-dotnet-reference)
