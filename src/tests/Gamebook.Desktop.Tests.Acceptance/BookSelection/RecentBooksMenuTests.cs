@@ -14,7 +14,7 @@ using Gamebook.Desktop.Services;
 using Gamebook.Domain;
 using Gamebook.Editor.Services;
 using Gamebook.Infrastructure.Persistence;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Gamebook.UI;
 using EditorModel = Gamebook.Editor.ViewModels.MainWindowViewModel;
 using EditorWindow = Gamebook.Editor.MainWindow;

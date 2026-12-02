@@ -1,7 +1,7 @@
 using System.Reflection;
 using Avalonia.Platform.Storage;
 using FluentAssertions;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Gamebook.UI;
 
 namespace Gamebook.Desktop.Tests;

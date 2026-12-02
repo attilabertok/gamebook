@@ -1,8 +1,8 @@
 ﻿using System.Collections.Immutable;
 using Gamebook.Domain;
-using GameBook.Testing.Common.CustomAssertions;
+using Gamebook.Testing.Common.CustomAssertions;
 
-namespace GameBook.Testing.Common;
+namespace Gamebook.Testing.Common;
 
 public static class ReadingFrameStackExtensions
 {

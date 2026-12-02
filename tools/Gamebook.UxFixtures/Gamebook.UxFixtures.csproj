@@ -7,6 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Gamebook.Infrastructure/Gamebook.Infrastructure.csproj" />
-    <ProjectReference Include="../../src/tests/GameBook.Testing.Common/GameBook.Testing.Common.csproj" />
+    <ProjectReference Include="../../src/tests/Gamebook.Testing.Common/Gamebook.Testing.Common.csproj" />
   </ItemGroup>
 </Project>

@@ -6,7 +6,7 @@ using FluentAssertions;
 using Gamebook.Desktop.Services;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Gamebook.UI;
 using EditorWindow = Gamebook.Editor.MainWindow;
 

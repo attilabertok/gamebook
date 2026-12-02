@@ -4,7 +4,7 @@ using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 
 namespace Gamebook.Desktop.Tests.Editor;
 

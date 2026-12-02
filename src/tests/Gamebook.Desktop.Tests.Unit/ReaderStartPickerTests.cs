@@ -4,7 +4,7 @@ using FluentAssertions;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamebook.Desktop.Tests;

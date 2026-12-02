@@ -8,7 +8,7 @@ using Avalonia.Media;
 using FluentAssertions;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Gamebook.UI;
 using Gamebook.UI.Story;
 

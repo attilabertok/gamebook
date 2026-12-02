@@ -5,7 +5,7 @@ using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using FluentAssertions;
 using Gamebook.Domain;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 
 namespace Gamebook.Desktop.Tests;
 

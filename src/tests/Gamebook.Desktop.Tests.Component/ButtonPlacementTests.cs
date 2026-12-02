@@ -14,7 +14,7 @@ using Gamebook.Domain;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Gamebook.UI;
 using Gamebook.UI.Dialogs;
 

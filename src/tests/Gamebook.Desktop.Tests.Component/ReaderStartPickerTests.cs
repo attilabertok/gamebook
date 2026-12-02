@@ -12,7 +12,7 @@ using Gamebook.Desktop.Views;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Gamebook.UI.Dialogs;
 using Microsoft.Extensions.Logging.Abstractions;
 

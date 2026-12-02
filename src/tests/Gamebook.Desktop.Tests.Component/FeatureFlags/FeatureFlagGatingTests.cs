@@ -8,7 +8,7 @@ using Avalonia.Media;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using FluentAssertions;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Gamebook.UI;
 using Gamebook.UI.FeatureFlags;
 using Gamebook.UI.Operations;

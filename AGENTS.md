@@ -4,7 +4,7 @@
 
 Gamebook is a .NET 10 solution with Avalonia reader and editor applications. Production projects live under `src/`: `Gamebook.Domain` contains domain types and the pure reader reducer; `Gamebook.Application` coordinates use cases; `Gamebook.Infrastructure` provides EF Core/SQLite persistence. `Gamebook.Desktop` and `Gamebook.Editor` compose the applications, and `Gamebook.UI` contains shared UI helpers. Shared logging lives in `Common/`.
 
-Tests live in `src/tests/`, with reusable assertions in `GameBook.Testing.Common`. Avalonia views use `.axaml` files beside their code. Design specifications and backlog items live in `docs/`. Build output paths are controlled by `Directory.Build.props` files; keep generated `bin/` and `obj/` content out of commits.
+Tests live in `src/tests/`, with reusable assertions in `Gamebook.Testing.Common`. Avalonia views use `.axaml` files beside their code. Design specifications and backlog items live in `docs/`. Build output paths are controlled by `Directory.Build.props` files; keep generated `bin/` and `obj/` content out of commits.
 
 ## Build, Test, and Development Commands
 

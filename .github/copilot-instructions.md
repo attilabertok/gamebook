@@ -24,7 +24,7 @@ powershell -ExecutionPolicy Bypass -File .\src\tests\Verify-LegacyProjectArtifac
 
 ## Architecture
 
-Layered solution: `Domain` ← `Application` ← `Infrastructure` (EF Core + SQLite); `Desktop` (reader) and `Editor` are Avalonia apps that compose Application + Infrastructure + `UI` (shared view-model/UI helpers). `Common` is referenced by Domain and UI. Tests live under `src\tests\` and share helpers (FluentAssertions custom assertions, extensions) in `GameBook.Testing.Common`.
+Layered solution: `Domain` ← `Application` ← `Infrastructure` (EF Core + SQLite); `Desktop` (reader) and `Editor` are Avalonia apps that compose Application + Infrastructure + `UI` (shared view-model/UI helpers). `Common` is referenced by Domain and UI. Tests live under `src\tests\` and share helpers (FluentAssertions custom assertions, extensions) in `Gamebook.Testing.Common`.
 
 The reader is an Elm-style loop:
 - `ReaderReducer.Update(state, message)` in Domain is pure and returns `(ReaderState, Option<ReaderEffect>)`. Messages: `StartReading`, `FollowEntry`, `GoBack`, `GoForward`, `Restart`, `EntryLoaded`.

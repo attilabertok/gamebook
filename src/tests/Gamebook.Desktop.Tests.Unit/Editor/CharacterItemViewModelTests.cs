@@ -5,7 +5,7 @@ using AutoFixture;
 using FluentAssertions;
 using Gamebook.Domain;
 using Gamebook.Editor.ViewModels;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 
 namespace Gamebook.Desktop.Tests.Editor;
 

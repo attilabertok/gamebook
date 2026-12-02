@@ -2,7 +2,7 @@
 using FluentAssertions;
 using FluentAssertions.Primitives;
 
-namespace GameBook.Testing.Common.CustomAssertions;
+namespace Gamebook.Testing.Common.CustomAssertions;
 
 public class FilePickerSaveOptionsAssertions(FilePickerSaveOptions instance)
     : ReferenceTypeAssertions<FilePickerSaveOptions, FilePickerSaveOptionsAssertions>(instance)

@@ -2,8 +2,8 @@ using AutoFixture.Xunit3;
 using FluentAssertions;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Messages;
-using GameBook.Testing.Common;
-using GameBook.Testing.Common.AutoData;
+using Gamebook.Testing.Common;
+using Gamebook.Testing.Common.AutoData;
 
 namespace Gamebook.Application.Tests;
 

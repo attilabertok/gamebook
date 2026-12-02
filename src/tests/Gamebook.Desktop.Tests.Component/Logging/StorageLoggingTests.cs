@@ -8,7 +8,7 @@ using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Gamebook.Infrastructure.Persistence;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

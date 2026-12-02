@@ -15,7 +15,7 @@ using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Infrastructure.Persistence;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Gamebook.UI;
 using Gamebook.UI.Dialogs;
 using Microsoft.Extensions.Logging.Abstractions;

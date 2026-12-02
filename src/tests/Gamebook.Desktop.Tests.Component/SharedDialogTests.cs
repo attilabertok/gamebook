@@ -10,7 +10,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using FluentAssertions;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Gamebook.UI.Dialogs;
 
 namespace Gamebook.Desktop.Tests;

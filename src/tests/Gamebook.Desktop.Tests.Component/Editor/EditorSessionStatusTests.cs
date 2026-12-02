@@ -6,7 +6,7 @@ using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Editor;
 using Gamebook.Editor.ViewModels;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Gamebook.Desktop.Tests.Editor;

@@ -2,7 +2,7 @@ using FluentAssertions;
 using Gamebook.Application.Authoring;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;
-using GameBook.Testing.Common.AutoData;
+using Gamebook.Testing.Common.AutoData;
 
 namespace Gamebook.Application.Tests.Authoring;
 

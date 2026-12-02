@@ -11,7 +11,7 @@ using FluentAssertions;
 using Gamebook.Desktop.Services;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Gamebook.UI.Dialogs;
 using Gamebook.UI.Operations;
 

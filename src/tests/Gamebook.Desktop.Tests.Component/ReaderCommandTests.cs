@@ -4,7 +4,7 @@ using Gamebook.Desktop.Services;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Gamebook.UI.Dialogs;
 using Gamebook.UI.Operations;
 

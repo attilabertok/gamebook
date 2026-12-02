@@ -1,8 +1,8 @@
 using AutoFixture;
 using Bogus;
-using GameBook.Testing.Common.AutoData;
+using Gamebook.Testing.Common.AutoData;
 
-namespace GameBook.Testing.Common;
+namespace Gamebook.Testing.Common;
 
 public class GamebookFixture : Fixture
 {

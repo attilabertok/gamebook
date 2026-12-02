@@ -11,7 +11,7 @@ using FluentAssertions;
 using Gamebook.Desktop.Services;
 using Gamebook.Desktop.Views;
 using Gamebook.Domain;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 
 namespace Gamebook.Desktop.Tests;
 

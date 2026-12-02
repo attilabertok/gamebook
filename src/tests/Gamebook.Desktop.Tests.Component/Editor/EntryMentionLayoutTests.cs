@@ -15,7 +15,7 @@ using FluentAssertions;
 using Gamebook.Domain;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Gamebook.UI;
 
 namespace Gamebook.Desktop.Tests.Editor;

@@ -3,7 +3,7 @@ using FluentAssertions;
 using FluentAssertions.Collections;
 using Gamebook.Domain;
 
-namespace GameBook.Testing.Common.CustomAssertions;
+namespace Gamebook.Testing.Common.CustomAssertions;
 
 public sealed class ReadingFrameStackAssertions(ImmutableStack<ReadingFrame> instance) : GenericCollectionAssertions<
     ImmutableStack<ReadingFrame>,

@@ -12,7 +12,7 @@ using FluentAssertions;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Gamebook.UI.Dialogs;
 
 namespace Gamebook.Desktop.Tests.Editor;

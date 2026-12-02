@@ -1,6 +1,6 @@
 using AutoFixture.Idioms;
 using Gamebook.Domain.Ids;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 
 namespace Gamebook.Domain.Tests.Ids;
 

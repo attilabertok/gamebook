@@ -5,7 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using FluentAssertions;
 using Gamebook.Domain;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Gamebook.UI;
 
 namespace Gamebook.Desktop.Tests.Editor;

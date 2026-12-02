@@ -4,7 +4,7 @@ using Gamebook.Domain;
 using Gamebook.Domain.Effects;
 using Gamebook.Domain.Ids;
 using Gamebook.Domain.Messages;
-using GameBook.Testing.Common.AutoData;
+using Gamebook.Testing.Common.AutoData;
 
 namespace Gamebook.Application.Tests;
 

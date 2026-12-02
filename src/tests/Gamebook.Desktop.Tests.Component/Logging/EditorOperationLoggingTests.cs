@@ -7,7 +7,7 @@ using Gamebook.Domain;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Desktop.Tests.Logging;

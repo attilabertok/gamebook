@@ -2,7 +2,7 @@ using System.Reflection;
 using AutoFixture;
 using FluentAssertions;
 using Gamebook.Infrastructure.Logging;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Gamebook.UI.FeatureFlags;
 using Gamebook.UI.Operations;
 using Microsoft.Extensions.Logging;

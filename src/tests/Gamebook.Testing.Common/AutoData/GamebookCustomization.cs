@@ -2,11 +2,11 @@ using AutoFixture;
 using Bogus;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;
-using GameBook.Testing.Common.Logging;
+using Gamebook.Testing.Common.Logging;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace GameBook.Testing.Common.AutoData;
+namespace Gamebook.Testing.Common.AutoData;
 
 internal sealed class GamebookCustomization(Faker data) : ICustomization
 {

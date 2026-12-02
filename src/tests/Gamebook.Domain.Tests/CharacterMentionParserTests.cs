@@ -1,6 +1,6 @@
 using FluentAssertions;
 using Gamebook.Domain;
-using GameBook.Testing.Common.AutoData;
+using Gamebook.Testing.Common.AutoData;
 
 namespace Gamebook.Domain.Tests;
 

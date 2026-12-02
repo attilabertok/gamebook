@@ -3,7 +3,7 @@ using Avalonia.Media;
 using FluentAssertions;
 using Gamebook.Domain;
 using Gamebook.Editor.ViewModels;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Gamebook.UI.Palettes;
 
 namespace Gamebook.Desktop.Tests.Editor;

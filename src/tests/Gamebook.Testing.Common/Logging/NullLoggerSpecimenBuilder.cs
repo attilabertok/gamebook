@@ -2,7 +2,7 @@ using AutoFixture.Kernel;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace GameBook.Testing.Common.Logging;
+namespace Gamebook.Testing.Common.Logging;
 
 internal sealed class NullLoggerSpecimenBuilder : ISpecimenBuilder
 {

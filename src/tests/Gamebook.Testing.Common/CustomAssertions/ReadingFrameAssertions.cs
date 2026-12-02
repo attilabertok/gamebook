@@ -2,7 +2,7 @@
 using FluentAssertions.Primitives;
 using Gamebook.Domain;
 
-namespace GameBook.Testing.Common.CustomAssertions;
+namespace Gamebook.Testing.Common.CustomAssertions;
 
 public sealed class ReadingFrameAssertions(ReadingFrame instance)
     : ReferenceTypeAssertions<ReadingFrame, ReadingFrameAssertions>(instance)

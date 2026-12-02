@@ -5,7 +5,7 @@
     <PackageReference Include="AutoFixture.Xunit3" />
     <ProjectReference Include="..\..\Gamebook.Application\Gamebook.Application.csproj" />
     <ProjectReference Include="..\..\Gamebook.Domain\Gamebook.Domain.csproj" />
-    <ProjectReference Include="..\GameBook.Testing.Common\GameBook.Testing.Common.csproj" />
+    <ProjectReference Include="..\Gamebook.Testing.Common\Gamebook.Testing.Common.csproj" />
     <ProjectReference Include="..\Gamebook.Application.Testing.Common\Gamebook.Application.Testing.Common.csproj" />
   </ItemGroup>
 </Project>

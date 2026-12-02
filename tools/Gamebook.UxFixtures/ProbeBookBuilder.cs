@@ -4,7 +4,7 @@ using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Gamebook.Infrastructure.Persistence;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Microsoft.Data.Sqlite;
 
 namespace Gamebook.UxFixtures;

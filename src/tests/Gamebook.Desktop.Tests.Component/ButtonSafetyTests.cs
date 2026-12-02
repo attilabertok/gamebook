@@ -9,7 +9,7 @@ using Avalonia.Themes.Fluent;
 using FluentAssertions;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.Views;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Gamebook.UI.Dialogs;
 using ConfirmationDialog = Gamebook.UI.Dialogs.ConfirmationDialog;
 

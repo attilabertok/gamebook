@@ -2,7 +2,7 @@ using System.Diagnostics;
 using AutoFixture;
 using FluentAssertions;
 using Gamebook.Desktop.Services;
-using GameBook.Testing.Common;
+using Gamebook.Testing.Common;
 using Gamebook.UI.Operations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

@@ -24,6 +24,6 @@
     <Project Path="src/tests/Gamebook.Desktop.Testing.Common/Gamebook.Desktop.Testing.Common.csproj" />
     <Project Path="src/tests/Gamebook.Domain.Tests/Gamebook.Domain.Tests.csproj" />
     <Project Path="src/tests/Gamebook.Infrastructure.Tests/Gamebook.Infrastructure.Tests.csproj" />
-    <Project Path="src/tests/GameBook.Testing.Common/GameBook.Testing.Common.csproj" />
+    <Project Path="src/tests/Gamebook.Testing.Common/Gamebook.Testing.Common.csproj" />
   </Folder>
 </Solution>
