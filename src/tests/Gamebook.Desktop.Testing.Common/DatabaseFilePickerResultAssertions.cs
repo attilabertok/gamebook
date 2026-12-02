@@ -2,7 +2,7 @@
 using FluentAssertions.Primitives;
 using Gamebook.UI;
 
-namespace Gamebook.Testing.Common.CustomAssertions;
+namespace Gamebook.Desktop.Tests;
 
 public class DatabaseFilePickerResultAssertions(DatabaseFilePickerResult instance) :
     ReferenceTypeAssertions<DatabaseFilePickerResult, DatabaseFilePickerResultAssertions>(instance)

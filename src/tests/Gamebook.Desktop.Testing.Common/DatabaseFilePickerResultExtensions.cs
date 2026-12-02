@@ -1,7 +1,6 @@
-﻿using Gamebook.Testing.Common.CustomAssertions;
-using Gamebook.UI;
+﻿using Gamebook.UI;
 
-namespace Gamebook.Testing.Common;
+namespace Gamebook.Desktop.Tests;
 
 public static class DatabaseFilePickerResultExtensions
 {

@@ -8,12 +8,10 @@
 
     <ItemGroup>
       <ProjectReference Include="..\..\Gamebook.Domain\Gamebook.Domain.csproj" />
-      <ProjectReference Include="..\..\Gamebook.UI\Gamebook.UI.csproj" />
     </ItemGroup>
 
     <ItemGroup>
       <PackageReference Include="AutoFixture.Xunit3" />
-      <PackageReference Include="Avalonia.Headless" />
       <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     </ItemGroup>
 
