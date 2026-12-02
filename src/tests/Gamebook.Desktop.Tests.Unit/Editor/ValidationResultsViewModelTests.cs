@@ -7,7 +7,7 @@ namespace Gamebook.Desktop.Tests.Editor;
 public sealed class ValidationResultsViewModelTests
 {
     [Fact]
-    public void Results_expose_structured_issue_details_and_only_open_related_entries()
+    public void Should_ShowIssueDetailsAndEnableNavigationOnlyForRelatedEntries()
     {
         var relatedEntry = EditorTestSupport.CreateEntryId("Act I", "Chapter 2", "Library", "4A");
         var results = new ValidationResultsViewModel(

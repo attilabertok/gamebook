@@ -15,6 +15,12 @@ The solution built with `dotnet build Gamebook.slnx --no-incremental -m:2 -warna
 
 On 2026-12-02, `src/tests/Verify-LegacyProjectArtifacts.ps1` rebuilt the solution with a stale generated source file present and passed all 806 cases again. Running the README's reader viewport command directly against `Gamebook.Desktop.Tests.Acceptance` passed all four cases.
 
+## Unit test method names
+
+At `195bf54`, all 58 Domain and 31 Application unit methods followed `Should_ExpectedAction[_When_InitialCondition]`. All 36 Desktop unit methods still used older names. The rename covered 12 files, including five methods moved out of mixed Desktop classes. For example, `Hex_updates_channels_and_picker_color` became `Should_UpdateChannelsAndPickerColor_When_HexChanges`.
+
+The `Category=Unit` runs before and after the rename each passed 160 cases. Comparing their TRX results matched every case by assembly, class, method rename and theory arguments. All 125 distinct unit method names passed the naming check.
+
 ## Verification
 
 The bounded migration covered every Domain and Application test, the SQLite character-source suite, the headless accessibility suite and one Windows mutex regression. All 121 migrated or new test methods use `Should_ExpectedAction[_When_InitialCondition]`. The four new cases exercise null guards on different identifier constructors.
@@ -27,7 +33,8 @@ The bounded migration covered every Domain and Application test, the SQLite char
 | A1, A2, A3 | Complete. Migrated authoring calculations, authoring operations and reader effects. | 33 → 33, 19 → 19 and 1 → 1 |
 | I1, T2a | Complete. Preserved the SQLite and headless test fixtures. | 2 → 2 and 5 → 5 |
 | I4 | Further naming changes deferred. The mutex regression passed with the real Windows lock. Revisit the remaining preferences, history and logging cases with their next store change. | 1 → 1 for the repair |
-| T1, I3, I2 | Naming deferred. Migrate one policy or store when its behavior changes. Keep explicit values, historical schemas and transaction boundaries. | Covered by the full suite |
+| T1 | Unit method naming complete, including the unit cases from the former mixed Desktop classes. | 48 → 48 across the Desktop unit project |
+| I3, I2 | Naming deferred. Migrate one store when its behavior changes. Keep explicit values, historical schemas and transaction boundaries. | Covered by the full suite |
 | T3, T4, T5, T2, T6 | Naming deferred. Split by composition root, operation or control when touching the corresponding suite. Preserve timing, dispatcher and diagnostic expectations. | Covered by the full suite |
 | T7, T8 | Naming deferred. Group by feature when extending a user workflow. Keep the existing host, file lifecycle and interaction checks. | Covered by the full suite |
 

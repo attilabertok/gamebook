@@ -10,7 +10,7 @@ namespace Gamebook.Desktop.Tests.Editor;
 public sealed class ColourContrastTests
 {
     [Fact]
-    public void Matching_text_and_background_produce_an_advisory()
+    public void Should_WarnAboutContrast_When_TextMatchesTheBackground()
     {
         var fixture = new GamebookFixture();
         var colour = fixture.Create<NameColor>();
@@ -20,7 +20,7 @@ public sealed class ColourContrastTests
     }
 
     [Fact]
-    public void Black_text_on_white_has_no_advisory()
+    public void Should_OmitTheContrastWarning_When_TextIsBlackOnWhite()
     {
         var black = NameColor.FromRgb(byte.MinValue, byte.MinValue, byte.MinValue);
 

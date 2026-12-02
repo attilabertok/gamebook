@@ -5,7 +5,7 @@ namespace Gamebook.Desktop.Tests.Editor;
 public sealed class EditorNavigationTests
 {
     [Fact]
-    public void IsDirty_compares_the_current_draft_to_its_snapshot()
+    public void Should_ReportADirtyDraftOnlyWhileItDiffersFromItsSnapshot()
     {
         var editor = EditorTestSupport.CreateEditor(new FakeGamebookStore());
 

@@ -11,7 +11,7 @@ namespace Gamebook.Desktop.Tests.Editor;
 public sealed class NamedColorSelectionTests
 {
     [Fact]
-    public void Palette_has_sorted_unique_RGB_values_and_keeps_alternative_names_together()
+    public void Should_SortPaletteNamesAndGroupAliasesByRgbValue()
     {
         var choices = NamedColors.All;
 
@@ -23,7 +23,7 @@ public sealed class NamedColorSelectionTests
     }
 
     [Fact]
-    public void Selecting_a_named_colour_synchronises_all_editors_and_raises_one_colour_change()
+    public void Should_SynchronizeEditorsAndRaiseOneColorChange_When_SelectingANamedColor()
     {
         var fixture = CreateFixture();
         var editor = fixture.Create<ColorEditorViewModel>();
@@ -42,7 +42,7 @@ public sealed class NamedColorSelectionTests
     }
 
     [Fact]
-    public void Hex_channels_and_picker_resolve_named_colours_and_custom_values_clear_the_selection()
+    public void Should_SelectTheMatchingNamedColorOrClearTheSelectionForACustomColor()
     {
         var fixture = CreateFixture();
         var editor = fixture.Create<ColorEditorViewModel>();
@@ -61,7 +61,7 @@ public sealed class NamedColorSelectionTests
     }
 
     [Fact]
-    public void Choosing_the_last_valid_named_colour_repairs_invalid_hex_without_a_duplicate_colour_change()
+    public void Should_RepairInvalidHexWithoutRaisingColorChanged_When_ReselectingTheLastValidColor()
     {
         var fixture = CreateFixture();
         var editor = fixture.Create<ColorEditorViewModel>();
@@ -91,7 +91,7 @@ public sealed class NamedColorSelectionTests
     }
 
     [Fact]
-    public void Selection_feedback_preserves_valid_short_hex_and_ignores_empty_selection()
+    public void Should_PreserveShortHexAndIgnoreEmptySelection_When_SelectionIsReportedBack()
     {
         var editor = CreateFixture().Create<ColorEditorViewModel>();
         const string shortRedHex = "#f00";
@@ -108,7 +108,7 @@ public sealed class NamedColorSelectionTests
     }
 
     [Fact]
-    public void Resetting_colour_resynchronises_the_named_selection_without_a_colour_change_event()
+    public void Should_RestoreTheNamedSelectionWithoutRaisingColorChanged_When_ResettingTheColor()
     {
         var fixture = CreateFixture();
         var editor = fixture.Create<ColorEditorViewModel>();

@@ -10,7 +10,7 @@ namespace Gamebook.Desktop.Tests.Editor;
 public sealed class TargetPickerSelectionTests
 {
     [Fact]
-    public void Filtering_out_the_selected_target_disables_confirmation()
+    public void Should_DisableConfirmation_When_TheFilterHidesTheSelectedTarget()
     {
         var fixture = new GamebookFixture();
         var model = new TargetPickerViewModel(fixture.CreateMany<EntryId>());

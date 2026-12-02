@@ -9,7 +9,7 @@ namespace Gamebook.Desktop.Tests.Editor;
 public sealed class MentionCompletionTests
 {
     [Fact]
-    public void Completion_inserts_a_multiword_reference_without_changing_surrounding_text()
+    public void Should_ReplaceOnlyTheMentionQuery_When_InsertingAMultiwordName()
     {
         var fixture = new GamebookFixture();
         var query = fixture.Data.Name.FirstName();
@@ -28,7 +28,7 @@ public sealed class MentionCompletionTests
     }
 
     [Fact]
-    public void A_completion_cannot_replace_an_old_query_after_the_caret_moves()
+    public void Should_RejectStaleMentionCompletion_When_TheCaretMoves()
     {
         var fixture = new GamebookFixture();
         var name = fixture.Create<CharacterName>().Value;
@@ -40,7 +40,7 @@ public sealed class MentionCompletionTests
     }
 
     [Fact]
-    public void Composition_and_active_selections_suppress_completion()
+    public void Should_SuppressMentionCompletion_When_TextCompositionOrSelectionIsActive()
     {
         var fixture = new GamebookFixture();
         var text = "@" + fixture.Create<CharacterName>().Value;
@@ -52,7 +52,7 @@ public sealed class MentionCompletionTests
     }
 
     [Fact]
-    public void Existing_tokens_and_email_addresses_do_not_trigger_completion()
+    public void Should_IgnoreExistingMentionTokensAndEmailAddresses()
     {
         var fixture = new GamebookFixture();
         var name = fixture.Create<CharacterName>().Value;

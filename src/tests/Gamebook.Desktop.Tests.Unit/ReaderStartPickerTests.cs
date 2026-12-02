@@ -12,7 +12,7 @@ namespace Gamebook.Desktop.Tests;
 public sealed class ReaderStartPickerTests
 {
     [Fact]
-    public void Search_filters_loaded_identities_case_insensitively_and_clears_a_hidden_selection()
+    public void Should_FilterEntriesIgnoringCaseAndClearASelectionHiddenBySearch()
     {
         var fixture = new GamebookFixture();
         var identities = fixture.CreateMany<EntryId>().ToImmutableArray();
@@ -29,7 +29,7 @@ public sealed class ReaderStartPickerTests
     }
 
     [Fact]
-    public void Empty_books_and_nonmatching_queries_explain_why_start_is_unavailable()
+    public void Should_ExplainWhyReadingCannotStart_When_TheBookIsEmptyOrSearchFindsNoEntries()
     {
         var fixture = new GamebookFixture();
         var empty = EntryPickerViewModel.Create([], Option<EntryId>.None(), NullLogger<EntryPickerViewModel>.Instance);
@@ -44,7 +44,7 @@ public sealed class ReaderStartPickerTests
     }
 
     [Fact]
-    public void Missing_configured_start_falls_back_to_the_first_loaded_identity()
+    public void Should_SelectTheFirstEntry_When_TheConfiguredStartIsMissing()
     {
         var fixture = new GamebookFixture();
         var identities = fixture.CreateMany<EntryId>().ToImmutableArray();

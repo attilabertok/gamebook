@@ -12,7 +12,7 @@ namespace Gamebook.Desktop.Tests.Editor;
 public sealed class CharacterItemViewModelTests(ITestOutputHelper output)
 {
     [Fact]
-    public void EditName_normalizes_null_and_notifies_only_when_the_value_changes()
+    public void Should_NormalizeANullEditNameAndNotifyOnlyOnChange()
     {
         var fixture = CreateFixture();
         var item = fixture.Create<CharacterItemViewModel>();
@@ -47,7 +47,7 @@ public sealed class CharacterItemViewModelTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void Editing_and_reverting_color_updates_pending_state_and_dependents()
+    public void Should_UpdatePendingColorAndDependentProperties_When_EditingAndReverting()
     {
         var fixture = CreateFixture();
         var item = fixture.Create<CharacterItemViewModel>();
@@ -79,7 +79,7 @@ public sealed class CharacterItemViewModelTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void Invalid_hex_and_mark_persisted_preserve_notifications_and_pending_state()
+    public void Should_DisableApplyForInvalidHexAndClearPendingColorAfterMarkingItPersisted()
     {
         var fixture = CreateFixture();
         var item = fixture.Create<CharacterItemViewModel>();

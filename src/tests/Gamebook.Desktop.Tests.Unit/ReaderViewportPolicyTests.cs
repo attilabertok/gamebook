@@ -14,7 +14,7 @@ namespace Gamebook.Desktop.Tests;
 public sealed class ReaderViewportPolicyTests
 {
     [Fact]
-    public void Viewport_history_distinguishes_converging_paths_and_repeated_entry_occurrences()
+    public void Should_KeepSeparateViewportSnapshots_When_PathsConvergeOrRevisitAnEntry()
     {
         var fixture = new GamebookFixture();
         var opening = fixture.Create<Entry>();
@@ -41,7 +41,7 @@ public sealed class ReaderViewportPolicyTests
     [InlineData(ReaderActionKind.Start)]
     [InlineData(ReaderActionKind.FollowChoice)]
     [InlineData(ReaderActionKind.Restart)]
-    public void New_passages_and_restart_reveal_the_current_occurrence(ReaderActionKind action)
+    public void Should_RevealTheCurrentPassage_When_StartingFollowingAChoiceOrRestarting(ReaderActionKind action)
     {
         var transition = Transition(action, UiOperationOutcome.Completed);
         ReaderViewportPolicy.Decide(transition).Intent.Should().Be(ReaderViewportIntent.RevealCurrentPassage);
@@ -50,7 +50,7 @@ public sealed class ReaderViewportPolicyTests
     [Theory]
     [InlineData(UiOperationOutcome.Failed)]
     [InlineData(UiOperationOutcome.Cancelled)]
-    public void Unsuccessful_navigation_keeps_the_viewport(UiOperationOutcome outcome)
+    public void Should_KeepTheViewport_When_NavigationFailsOrIsCancelled(UiOperationOutcome outcome)
     {
         ReaderViewportPolicy.Decide(Transition(ReaderActionKind.FollowChoice, outcome))
             .Intent.Should().Be(ReaderViewportIntent.Keep);
@@ -59,7 +59,7 @@ public sealed class ReaderViewportPolicyTests
     [Theory]
     [InlineData(ReaderActionKind.Back)]
     [InlineData(ReaderActionKind.Forward)]
-    public void History_restores_a_saved_offset_or_reveals_the_current_passage(ReaderActionKind action)
+    public void Should_RestoreTheSavedOffsetOrRevealThePassage_When_NavigatingHistory(ReaderActionKind action)
     {
         var fixture = new GamebookFixture();
         var snapshot = new ReaderViewportSnapshot(new Vector(0, fixture.Data.Random.Double(1, 1000)), Option<int>.None());
@@ -71,7 +71,7 @@ public sealed class ReaderViewportPolicyTests
     }
 
     [Fact]
-    public void Projection_counts_occurrences_in_a_cycle_instead_of_matching_entry_ids()
+    public void Should_LocateTheCurrentPassageByOccurrence_When_APathRevisitsAnEntry()
     {
         var fixture = new GamebookFixture();
         var first = fixture.Create<Entry>();

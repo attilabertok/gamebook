@@ -11,7 +11,7 @@ namespace Gamebook.Desktop.Tests.Editor;
 public sealed class EditorCommandTests
 {
     [Fact]
-    public void Recording_transitions_keeps_the_origin_without_duplicating_shared_entries()
+    public void Should_KeepTheOriginWithoutRepeatingSharedEndpoints_When_RecordingTransitions()
     {
         var fixture = new GamebookFixture();
         var first = fixture.Create<EntryId>();
@@ -28,7 +28,7 @@ public sealed class EditorCommandTests
     }
 
     [Fact]
-    public void History_updates_are_immutable_and_a_new_branch_discards_forward_entries()
+    public void Should_DiscardForwardEntriesAndPreserveEarlierHistory_When_RecordingANewBranch()
     {
         var fixture = new GamebookFixture();
         var first = fixture.Create<EntryId>();

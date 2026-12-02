@@ -8,7 +8,7 @@ namespace Gamebook.Desktop.Tests.Editor;
 public sealed class ColorEditorViewModelTests
 {
     [Fact]
-    public void Hex_updates_channels_and_picker_color()
+    public void Should_UpdateChannelsAndPickerColor_When_HexChanges()
     {
         var editor = new ColorEditorViewModel(NameColor.Default);
 
@@ -23,7 +23,7 @@ public sealed class ColorEditorViewModelTests
     }
 
     [Fact]
-    public void Channel_updates_hex_and_picker_color()
+    public void Should_UpdateHexAndPickerColor_When_AChannelChanges()
     {
         var editor = new ColorEditorViewModel(NameColor.FromRgb(0, 0, 0));
 
@@ -34,7 +34,7 @@ public sealed class ColorEditorViewModelTests
     }
 
     [Fact]
-    public void Picker_color_updates_hex_and_channels()
+    public void Should_UpdateHexAndChannels_When_PickerColorChanges()
     {
         var editor = new ColorEditorViewModel(NameColor.Default);
 
@@ -45,7 +45,7 @@ public sealed class ColorEditorViewModelTests
     }
 
     [Fact]
-    public void Invalid_hex_keeps_the_last_valid_color_and_sets_an_error()
+    public void Should_KeepTheLastValidColorAndReportAnError_When_HexIsInvalid()
     {
         var editor = new ColorEditorViewModel(NameColor.FromRgb(1, 2, 3));
 
@@ -64,7 +64,7 @@ public sealed class ColorEditorViewModelTests
     [Theory]
     [InlineData(-1)]
     [InlineData(256)]
-    public void Channel_outside_range_is_rejected(int value)
+    public void Should_RejectChannelValuesOutsideTheByteRange(int value)
     {
         var editor = new ColorEditorViewModel(NameColor.FromRgb(5, 6, 7));
         var changed = new List<string?>();
@@ -78,7 +78,7 @@ public sealed class ColorEditorViewModelTests
     }
 
     [Fact]
-    public void Changing_the_color_raises_each_synchronised_property_once_and_ColorChanged_once()
+    public void Should_NotifyEachSynchronizedPropertyAndRaiseColorChangedOnce_When_TheColorChanges()
     {
         var editor = new ColorEditorViewModel(NameColor.FromRgb(0, 0, 0));
         var changed = new List<string?>();
@@ -103,7 +103,7 @@ public sealed class ColorEditorViewModelTests
     }
 
     [Fact]
-    public void SetColor_updates_everything_without_raising_ColorChanged()
+    public void Should_UpdateHexWithoutRaisingColorChanged_When_SetColorIsCalled()
     {
         var editor = new ColorEditorViewModel(NameColor.Default);
         var raised = 0;

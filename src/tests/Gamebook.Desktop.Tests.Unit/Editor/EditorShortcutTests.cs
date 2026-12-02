@@ -15,7 +15,7 @@ public sealed class EditorShortcutTests
     [InlineData(Key.Right, KeyModifiers.Alt, EditorWorkspace.Characters, SaveAvailability.Unavailable, true)]
     [InlineData(Key.O, KeyModifiers.Control, EditorWorkspace.Characters, SaveAvailability.Unavailable, true)]
     [InlineData(Key.Delete, KeyModifiers.None, EditorWorkspace.Entries, SaveAvailability.Available, false)]
-    public void Shortcuts_respect_workspace_and_save_availability(Key key, KeyModifiers modifiers, EditorWorkspace workspace, SaveAvailability saveAvailability, bool expected)
+    public void Should_ResolveOnlyShortcutsAvailableInTheCurrentWorkspaceAndSaveState(Key key, KeyModifiers modifiers, EditorWorkspace workspace, SaveAvailability saveAvailability, bool expected)
     {
         EditorShortcuts.Resolve(key, modifiers, workspace, saveAvailability).Match(_ => true, () => false).Should().Be(expected);
     }
