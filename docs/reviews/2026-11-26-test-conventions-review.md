@@ -21,6 +21,14 @@ At `195bf54`, all 58 Domain and 31 Application unit methods followed `Should_Exp
 
 The `Category=Unit` runs before and after the rename each passed 160 cases. Comparing their TRX results matched every case by assembly, class, method rename and theory arguments. All 125 distinct unit method names passed the naming check.
 
+## Domain and Infrastructure levels
+
+Commit `681798d` renamed `Gamebook.Domain.Tests` to `Gamebook.Domain.Tests.Unit` and `Gamebook.Infrastructure.Tests` to `Gamebook.Infrastructure.Tests.Component`, so every runnable project names its level. Both now import `TestProject.props`. Namespaces are unchanged. The Domain project sets `RootNamespace` to `Gamebook.Domain.Tests`. Otherwise the generated test entry point declares a `Gamebook.Domain.Tests.Unit` namespace, which hides `Gamebook.Domain.Foundation.Unit` in `UnitTests`.
+
+Commit `1018c6b` moved the preference-store methods that reach no disk, OS mutex or environment at run time into `Gamebook.Infrastructure.Tests.Unit`. That is nine methods and 12 cases, each renamed to the unit convention. Five already ran against in-memory or unreadable filesystem doubles. Three validate the path, or time out acquiring access, before the store calls its filesystem. The unit class defaults to the in-memory double, so they no longer construct the physical one. The mutex-name check calls a pure function. The 156 remaining component cases read and write real files, take the Windows mutex, lock a physical file or use SQLite. Both projects share `FixedPreferencePath` and `TrackingExclusiveAccess` through `Gamebook.Infrastructure.Testing.Common`.
+
+The solution built with `-warnaserror` with zero warnings and errors. Comparing case-sensitive TRX display names with the runs before the rename matched all 246 Domain and Infrastructure cases exactly once: 78 Domain unit, 12 Infrastructure unit and 156 Infrastructure component. Only the nine renamed methods were mapped. `Category=Unit` passed 172 cases, and all 134 distinct unit method names passed the naming check. `src/tests/Verify-LegacyProjectArtifacts.ps1` then rebuilt the solution with a stale generated source present and passed all 806 cases across eight assemblies.
+
 ## Verification
 
 The bounded migration covered every Domain and Application test, the SQLite character-source suite, the headless accessibility suite and one Windows mutex regression. All 121 migrated or new test methods use `Should_ExpectedAction[_When_InitialCondition]`. The four new cases exercise null guards on different identifier constructors.

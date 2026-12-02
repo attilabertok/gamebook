@@ -53,19 +53,21 @@ mass churn.
 
 Classify tests by the boundary they exercise:
 
-- **Unit:** pure Domain/Application logic isolated from persistence, UI, and
-  filesystem/environment boundaries.
+- **Unit:** logic isolated from persistence, UI, and filesystem/environment
+  boundaries, including Infrastructure policies exercised only through test
+  doubles.
 - **Component:** persistence, dependency-injection composition, Avalonia
   headless controls, filesystem, database, or multi-class boundary tests.
 - **Acceptance:** feature-oriented flows spanning user-visible behavior and
   multiple application boundaries.
 
-Place Application tests in the Unit or Component project. Place Desktop tests
-in the Unit, Component or Acceptance project. Split classes that exercise
-multiple levels at the test-method boundary. Keep shared fixtures in test-only
-support code. Each runnable project supplies its own assembly category. Domain
-and Infrastructure already contain one level each. The [project map](../../../README.md#build-and-test)
-lists the runnable projects.
+Place Domain tests in the Unit project. Place Application and Infrastructure
+tests in the Unit or Component project. Place Desktop tests in the Unit,
+Component or Acceptance project. Split classes that exercise multiple levels
+at the test-method boundary. Keep shared fixtures in test-only support code.
+Each runnable project names its level and supplies its own assembly category.
+The [project map](../../../README.md#build-and-test) lists the runnable
+projects.
 
 ## File and class organization
 
