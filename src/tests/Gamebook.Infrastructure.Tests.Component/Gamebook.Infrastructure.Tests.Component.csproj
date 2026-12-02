@@ -7,5 +7,6 @@
     <ProjectReference Include="..\..\Gamebook.Infrastructure\Gamebook.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Gamebook.Application\Gamebook.Application.csproj" />
     <ProjectReference Include="..\..\Gamebook.Domain\Gamebook.Domain.csproj" />
+    <ProjectReference Include="..\Gamebook.Infrastructure.Testing.Common\Gamebook.Infrastructure.Testing.Common.csproj" />
   </ItemGroup>
 </Project>

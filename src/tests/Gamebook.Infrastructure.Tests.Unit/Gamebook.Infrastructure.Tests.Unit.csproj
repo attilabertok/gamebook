@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\TestProject.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Gamebook.Infrastructure\Gamebook.Infrastructure.csproj" />
+    <ProjectReference Include="..\Gamebook.Infrastructure.Testing.Common\Gamebook.Infrastructure.Testing.Common.csproj" />
+  </ItemGroup>
+</Project>

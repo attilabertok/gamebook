@@ -32,7 +32,7 @@ Choose the project under `src/tests` by the behavior you want to test.
 
 | Level | Projects | What belongs there |
 | --- | --- | --- |
-| Unit | `Gamebook.Domain.Tests.Unit`, `Gamebook.Application.Tests.Unit`, `Gamebook.Desktop.Tests.Unit` | Pure logic, isolated policies and view-model state |
+| Unit | `Gamebook.Domain.Tests.Unit`, `Gamebook.Application.Tests.Unit`, `Gamebook.Infrastructure.Tests.Unit`, `Gamebook.Desktop.Tests.Unit` | Pure logic, isolated policies and view-model state |
 | Component | `Gamebook.Infrastructure.Tests.Component`, `Gamebook.Application.Tests.Component`, `Gamebook.Desktop.Tests.Component` | SQLite storage, application services with their collaborators, and individual headless controls |
 | Acceptance | `Gamebook.Desktop.Tests.Acceptance` | User workflows such as selecting a book or following a choice |
 
