@@ -3,6 +3,8 @@
 Non-essential review findings intentionally deferred to keep current work
 focused. Remove an item when it is completed.
 
+For planned features and their status, see the [feature ledger](feature-ledger.md).
+
 ## Persistence
 
 - Add a dynamically selected JSON gamebook persistence provider alongside

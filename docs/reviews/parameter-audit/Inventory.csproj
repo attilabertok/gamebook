@@ -8,5 +8,7 @@
   <ItemGroup>
     <Reference Include="Microsoft.CodeAnalysis" HintPath="$(RoslynTargetsPath)/bincore/Microsoft.CodeAnalysis.dll" />
     <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(RoslynTargetsPath)/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
+    <!-- Dated audit record: keep its code as reviewed rather than restyling it. -->
+    <PackageReference Remove="StyleCop.Analyzers" />
   </ItemGroup>
 </Project>
