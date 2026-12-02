@@ -6,10 +6,6 @@
     <ProjectReference Include="..\..\Gamebook.Application\Gamebook.Application.csproj" />
     <ProjectReference Include="..\..\Gamebook.Domain\Gamebook.Domain.csproj" />
     <ProjectReference Include="..\GameBook.Testing.Common\GameBook.Testing.Common.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Include="..\Gamebook.Application.Tests.Shared\Authoring\AuthoringTestData.cs" Link="Authoring\AuthoringTestData.cs" />
-    <Compile Include="..\Gamebook.Application.Tests.Shared\FakeEntrySource.cs" Link="FakeEntrySource.cs" />
+    <ProjectReference Include="..\Gamebook.Application.Testing.Common\Gamebook.Application.Testing.Common.csproj" />
   </ItemGroup>
 </Project>

@@ -17,6 +17,7 @@
   <Folder Name="/src/tests/">
     <Project Path="src/tests/Gamebook.Application.Tests.Unit/Gamebook.Application.Tests.Unit.csproj" />
     <Project Path="src/tests/Gamebook.Application.Tests.Component/Gamebook.Application.Tests.Component.csproj" />
+    <Project Path="src/tests/Gamebook.Application.Testing.Common/Gamebook.Application.Testing.Common.csproj" />
     <Project Path="src/tests/Gamebook.Desktop.Tests.Unit/Gamebook.Desktop.Tests.Unit.csproj" />
     <Project Path="src/tests/Gamebook.Desktop.Tests.Component/Gamebook.Desktop.Tests.Component.csproj" />
     <Project Path="src/tests/Gamebook.Desktop.Tests.Acceptance/Gamebook.Desktop.Tests.Acceptance.csproj" />
