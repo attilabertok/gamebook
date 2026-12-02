@@ -20,7 +20,7 @@ foreach (var project in XDocument.Load("Gamebook.slnx").Descendants("Project"))
     var directory = Path.GetDirectoryName(path)!;
     var parsed = CSharpCommandLineParser.Default.Parse(File.ReadAllLines(Path.Combine(scratch, name + ".args")), directory, null);
     var sourcePaths = parsed.SourceFiles.Select(f => f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-    var output = Path.Combine(root, directory.Contains(Path.Combine("src", "tests")) ? "src/tests/obj" : "obj", name, "Debug", "net10.0", "generated");
+    var output = Path.Combine(root, "obj", name, "Debug", "net10.0", "generated");
     if (Directory.Exists(output)) sourcePaths.UnionWith(Directory.GetFiles(output, "*.cs", SearchOption.AllDirectories));
     var trees = sourcePaths.Select(p => CSharpSyntaxTree.ParseText(File.ReadAllText(p), parsed.ParseOptions, p)).ToArray();
     var refs = parsed.MetadataReferences.Select(r =>
