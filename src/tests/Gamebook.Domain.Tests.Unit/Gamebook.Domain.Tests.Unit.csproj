@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\TestProject.props" />
+
+  <PropertyGroup>
+    <!-- Generated test entry points must not declare a Unit namespace that hides Gamebook.Domain.Foundation.Unit. -->
+    <RootNamespace>Gamebook.Domain.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AutoFixture.Idioms" />
+    <PackageReference Include="AutoFixture.Xunit3" />
+    <ProjectReference Include="..\..\Gamebook.Domain\Gamebook.Domain.csproj" />
+    <ProjectReference Include="..\Gamebook.Testing.Common\Gamebook.Testing.Common.csproj" />
+  </ItemGroup>
+</Project>

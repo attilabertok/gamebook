@@ -1,0 +1,11 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\TestProject.props" />
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
+    <ProjectReference Include="..\..\Gamebook.Infrastructure\Gamebook.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Gamebook.Application\Gamebook.Application.csproj" />
+    <ProjectReference Include="..\..\Gamebook.Domain\Gamebook.Domain.csproj" />
+  </ItemGroup>
+</Project>

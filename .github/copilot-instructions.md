@@ -7,7 +7,7 @@
 ```powershell
 dotnet build Gamebook.slnx
 dotnet test Gamebook.slnx
-dotnet test src\tests\Gamebook.Domain.Tests --filter "FullyQualifiedName~ReaderReducerTests"   # single class/test (xUnit v3)
+dotnet test src\tests\Gamebook.Domain.Tests.Unit --filter "FullyQualifiedName~ReaderReducerTests"   # single class/test (xUnit v3)
 dotnet run --project .\src\Gamebook.Desktop\Gamebook.Desktop.csproj   # reader
 dotnet run --project .\src\Gamebook.Editor\Gamebook.Editor.csproj     # editor
 powershell -ExecutionPolicy Bypass -File .\src\tests\Verify-LegacyProjectArtifacts.ps1

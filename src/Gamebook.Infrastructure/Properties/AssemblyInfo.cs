@@ -1,3 +1,3 @@
 using System.Runtime.CompilerServices;
 
-[assembly: InternalsVisibleTo("Gamebook.Infrastructure.Tests")]
+[assembly: InternalsVisibleTo("Gamebook.Infrastructure.Tests.Component")]

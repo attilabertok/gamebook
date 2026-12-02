@@ -22,8 +22,8 @@
     <Project Path="src/tests/Gamebook.Desktop.Tests.Component/Gamebook.Desktop.Tests.Component.csproj" />
     <Project Path="src/tests/Gamebook.Desktop.Tests.Acceptance/Gamebook.Desktop.Tests.Acceptance.csproj" />
     <Project Path="src/tests/Gamebook.Desktop.Testing.Common/Gamebook.Desktop.Testing.Common.csproj" />
-    <Project Path="src/tests/Gamebook.Domain.Tests/Gamebook.Domain.Tests.csproj" />
-    <Project Path="src/tests/Gamebook.Infrastructure.Tests/Gamebook.Infrastructure.Tests.csproj" />
+    <Project Path="src/tests/Gamebook.Domain.Tests.Unit/Gamebook.Domain.Tests.Unit.csproj" />
+    <Project Path="src/tests/Gamebook.Infrastructure.Tests.Component/Gamebook.Infrastructure.Tests.Component.csproj" />
     <Project Path="src/tests/Gamebook.Testing.Common/Gamebook.Testing.Common.csproj" />
   </Folder>
 </Solution>
