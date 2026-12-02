@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\TestProject.props" />
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless.XUnit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Gamebook.Desktop\Gamebook.Desktop.csproj" />
+    <ProjectReference Include="..\..\Gamebook.Editor\Gamebook.Editor.csproj" />
+    <ProjectReference Include="..\..\Gamebook.UI\Gamebook.UI.csproj" />
+    <ProjectReference Include="..\..\Gamebook.Application\Gamebook.Application.csproj" />
+    <ProjectReference Include="..\..\Gamebook.Domain\Gamebook.Domain.csproj" />
+    <ProjectReference Include="..\GameBook.Testing.Common\GameBook.Testing.Common.csproj" />
+    <ProjectReference Include="..\Gamebook.Desktop.Testing.Common\Gamebook.Desktop.Testing.Common.csproj" />
+  </ItemGroup>
+</Project>

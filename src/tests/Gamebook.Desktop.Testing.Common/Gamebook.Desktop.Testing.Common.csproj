@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="xunit.v3.assert" />
+    <PackageReference Include="xunit.v3.extensibility.core" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Gamebook.Desktop\Gamebook.Desktop.csproj" />
+    <ProjectReference Include="..\..\Gamebook.Editor\Gamebook.Editor.csproj" />
+    <ProjectReference Include="..\GameBook.Testing.Common\GameBook.Testing.Common.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Gamebook.Desktop.Tests.Unit" />
+    <InternalsVisibleTo Include="Gamebook.Desktop.Tests.Component" />
+    <InternalsVisibleTo Include="Gamebook.Desktop.Tests.Acceptance" />
+  </ItemGroup>
+</Project>

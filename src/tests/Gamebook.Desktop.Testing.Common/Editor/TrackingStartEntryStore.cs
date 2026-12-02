@@ -1,0 +1,31 @@
+using Gamebook.Application;
+using Gamebook.Domain.Errors;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
+
+namespace Gamebook.Desktop.Tests.Editor;
+
+internal sealed class TrackingStartEntryStore : IGamebookStartEntryStore
+{
+    private Option<EntryId> configuredStart = Option<EntryId>.None();
+
+    public List<EntryId> SavedStarts { get; } = [];
+
+    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(configuredStart));
+
+    public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(
+        Option<EntryId> startEntryId,
+        CancellationToken cancellationToken = default)
+    {
+        configuredStart = startEntryId;
+        _ = startEntryId.Match(
+            onSome: entryId =>
+            {
+                SavedStarts.Add(entryId);
+                return true;
+            },
+            onNone: static () => false);
+        return Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(startEntryId));
+    }
+}
