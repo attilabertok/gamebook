@@ -4,7 +4,7 @@ using Gamebook.UI.FeatureFlags;
 using Microsoft.Extensions.Logging;
 using Microsoft.FeatureManagement;
 
-namespace Gamebook.Desktop;
+namespace Gamebook.Desktop.Startup;
 
 internal sealed partial class DesktopComposition
 {

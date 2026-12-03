@@ -3,7 +3,7 @@ using Avalonia.Markup.Xaml;
 using Gamebook.Desktop.Reading;
 using Gamebook.UI;
 
-namespace Gamebook.Desktop;
+namespace Gamebook.Desktop.Startup;
 
 public partial class App : Avalonia.Application
 {

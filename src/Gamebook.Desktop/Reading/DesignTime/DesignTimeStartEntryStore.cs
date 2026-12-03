@@ -2,7 +2,7 @@ using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 
-namespace Gamebook.Desktop;
+namespace Gamebook.Desktop.Reading.DesignTime;
 
 internal sealed class DesignTimeStartEntryStore : IGamebookStartEntryStore
 {

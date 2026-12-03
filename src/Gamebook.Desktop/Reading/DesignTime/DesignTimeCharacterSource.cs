@@ -1,7 +1,7 @@
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 
-namespace Gamebook.Desktop;
+namespace Gamebook.Desktop.Reading.DesignTime;
 
 internal sealed class DesignTimeCharacterSource : ICharacterSource
 {

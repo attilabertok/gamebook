@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Gamebook.Desktop.Startup;
 using Gamebook.Desktop.Testing.Common.FeatureFlags;
 using Gamebook.Editor;
 using Gamebook.UI.FeatureFlags;

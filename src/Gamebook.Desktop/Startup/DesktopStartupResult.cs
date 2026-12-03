@@ -1,7 +1,7 @@
 ﻿using Gamebook.UI;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Gamebook.Desktop;
+namespace Gamebook.Desktop.Startup;
 
 internal abstract record DesktopStartupResult<TWindow>
 {

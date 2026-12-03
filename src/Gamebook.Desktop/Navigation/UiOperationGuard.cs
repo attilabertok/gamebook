@@ -1,7 +1,8 @@
+using Gamebook.Desktop.Dialogs;
 using Gamebook.UI.Operations;
 using Microsoft.Extensions.Logging;
 
-namespace Gamebook.Desktop;
+namespace Gamebook.Desktop.Navigation;
 
 public sealed partial class UiOperationGuard(IErrorDialogService errorDialogService, ILoggerFactory? loggerFactory = null)
 {

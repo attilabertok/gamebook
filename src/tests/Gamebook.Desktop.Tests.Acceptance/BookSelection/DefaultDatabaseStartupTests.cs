@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using FluentAssertions;
+using Gamebook.Desktop.Startup;
 using Gamebook.Editor;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;

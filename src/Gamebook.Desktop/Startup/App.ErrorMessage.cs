@@ -1,4 +1,4 @@
-﻿namespace Gamebook.Desktop;
+﻿namespace Gamebook.Desktop.Startup;
 
 public partial class App
 {

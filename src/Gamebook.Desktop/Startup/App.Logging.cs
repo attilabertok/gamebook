@@ -1,9 +1,11 @@
+using Avalonia;
 using GameBook.Common.Logging;
+using Gamebook.Infrastructure.Logging;
 using Gamebook.UI.Operations;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace Gamebook.Desktop;
+namespace Gamebook.Desktop.Startup;
 
 public partial class App
 {
@@ -19,6 +21,10 @@ public partial class App
         this.composition = composition;
         this.applicationLogger = applicationLogger;
     }
+
+    internal static void Run(string[] args) =>
+        ApplicationLogHost.Run(ApplicationKind.Reader, typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown", host =>
+            BuildAvaloniaApp(() => new App(new DesktopComposition(host), host.LoggerFactory.CreateLogger<App>())).StartWithClassicDesktopLifetime(args));
 
     private static InvalidOperationException DescribeStartupFailure(InvalidOperationException exception) =>
         OperationFailureLogging.MarkExpected(exception, "StartupServicesFailed");

@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using FluentAssertions;
+using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.Testing.Common;
 using Gamebook.Testing.Common;
 using Gamebook.UI;

@@ -1,4 +1,4 @@
-namespace Gamebook.Desktop;
+namespace Gamebook.Desktop.Dialogs;
 
 public interface IErrorDialogService
 {

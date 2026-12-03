@@ -1,4 +1,5 @@
 using Gamebook.Desktop.BookSelection;
+using Gamebook.Desktop.Dialogs;
 using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.StartingEntry;
@@ -9,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.FeatureManagement;
 
-namespace Gamebook.Desktop;
+namespace Gamebook.Desktop.Startup;
 
 internal sealed partial class DesktopComposition
 {

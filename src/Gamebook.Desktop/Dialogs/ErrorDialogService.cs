@@ -1,6 +1,6 @@
 using Gamebook.UI.Dialogs;
 
-namespace Gamebook.Desktop;
+namespace Gamebook.Desktop.Dialogs;
 
 internal sealed class ErrorDialogService(IWindowFactory? factory = null, IDialogHost? host = null) : IErrorDialogService
 {

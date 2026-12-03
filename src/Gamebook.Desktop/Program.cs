@@ -1,23 +1,13 @@
 ﻿using Avalonia;
+using Gamebook.Desktop.Startup;
 
 namespace Gamebook.Desktop;
 
-internal partial class Program
+internal static class Program
 {
-    // Initialization code. Don't use any Avalonia, third-party APIs or any
-    // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
-    // yet and stuff might break.
     [STAThread]
-    public static void Main(string[] args) => RunWithLogging(args);
+    public static void Main(string[] args) => App.Run(args);
 
-    // Avalonia configuration, don't remove; also used by visual designer.
-    public static AppBuilder BuildAvaloniaApp() => BuildAvaloniaApp(static () => new App());
-
-    private static AppBuilder BuildAvaloniaApp(Func<App> createApp)
-        => ConfigureAvaloniaLogging(AppBuilder.Configure(createApp)
-            .UsePlatformDetect()
-#if DEBUG
-            .WithDeveloperTools()
-#endif
-            .WithInterFont());
+    // The Avalonia designer discovers this method on the entry point type.
+    public static AppBuilder BuildAvaloniaApp() => App.BuildAvaloniaApp(static () => new App());
 }

@@ -2,6 +2,7 @@ using Avalonia.Headless.XUnit;
 using FluentAssertions;
 using Gamebook.Application;
 using Gamebook.Desktop.Reading;
+using Gamebook.Desktop.Startup;
 using Gamebook.Desktop.Testing.Common;
 using Gamebook.Desktop.Testing.Common.FeatureFlags;
 using Gamebook.Editor;

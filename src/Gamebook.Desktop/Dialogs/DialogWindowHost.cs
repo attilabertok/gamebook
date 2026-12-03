@@ -1,7 +1,7 @@
 using Gamebook.UI.Dialogs;
 using SharedModalDialogOperation = Gamebook.UI.ModalDialogOperation;
 
-namespace Gamebook.Desktop;
+namespace Gamebook.Desktop.Dialogs;
 
 internal static class DialogWindowHost
 {

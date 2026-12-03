@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using FluentAssertions;
+using Gamebook.Desktop.Dialogs;
 using Gamebook.UI;
 
 namespace Gamebook.Desktop.Tests.Component;

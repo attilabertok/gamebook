@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Gamebook.Application;
+using Gamebook.Desktop.Startup;
 using Gamebook.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;

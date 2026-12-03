@@ -11,6 +11,7 @@ using Avalonia.VisualTree;
 using FluentAssertions;
 using Gamebook.Application;
 using Gamebook.Desktop.BookSelection;
+using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.StartingEntry;
 using Gamebook.Desktop.StoryPresentation;

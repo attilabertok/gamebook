@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using Gamebook.UI.Operations;
 
-namespace Gamebook.Desktop;
+namespace Gamebook.Desktop.Navigation;
 
 public sealed partial class UiOperationGuard
 {
