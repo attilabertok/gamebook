@@ -2,8 +2,9 @@ using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Editor.Services;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Characters;
+using Gamebook.Editor.Dialogs;
+using Gamebook.Editor.Entries;
 
 namespace Gamebook.Desktop.Testing.Common.Editor;
 

@@ -6,8 +6,12 @@ using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Entries;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Entries;
-using Gamebook.Editor.Services;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.BookSelection;
+using Gamebook.Editor.Dialogs;
+using Gamebook.Editor.Drafts;
+using Gamebook.Editor.Entries;
+using Gamebook.Editor.Navigation;
+using Gamebook.Editor.Workspace;
 using Gamebook.UI.Dialogs;
 using IEditorWindowOperationLifetime = Gamebook.UI.IWindowOperationLifetime;
 
@@ -128,12 +132,12 @@ public sealed class EditorDeleteWorkflowTests
         var dialog = new WorkflowDialogService();
         var lifetime = new RecordingWindowOperationLifetime();
         var navigation = new EditorNavigationService(editor, draftConfirmation);
-        var window = new Gamebook.Editor.MainWindow(
+        var window = new MainWindow(
             viewModel,
             dialog,
-            new Gamebook.Editor.UiOperationGuard(dialog),
+            new UiOperationGuard(dialog),
             lifetime,
-            Gamebook.Editor.EditorDatabaseSelectionWorkflow.CreateWindowFactory(new(), new()),
+            EditorDatabaseSelectionWorkflow.CreateWindowFactory(new(), new()),
             draftConfirmation,
             navigation);
 
@@ -150,7 +154,7 @@ public sealed class EditorDeleteWorkflowTests
             window);
     }
 
-    private static void ClickDelete(Gamebook.Editor.MainWindow window)
+    private static void ClickDelete(MainWindow window)
     {
         window.FindControl<Button>("DeleteEntryButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
@@ -163,7 +167,7 @@ public sealed class EditorDeleteWorkflowTests
         WorkflowDialogService Dialog,
         RecordingWindowOperationLifetime Lifetime,
         FakeDraftConfirmationService DraftConfirmation,
-        Gamebook.Editor.MainWindow Window);
+        MainWindow Window);
 
     private sealed class FakeDraftConfirmationService(UnsavedChangesDecision decision)
         : IEditorDraftConfirmationService

@@ -4,7 +4,8 @@ using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using FluentAssertions;
 using Gamebook.Desktop.Startup;
-using Gamebook.Editor;
+using Gamebook.Editor.Startup;
+using Gamebook.Editor.Workspace;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
 using Microsoft.Data.Sqlite;
@@ -109,7 +110,7 @@ public sealed class DefaultDatabaseStartupTests
         await book.CreateAsync();
 
         var startup = EditorComposition.CreateOpenedDatabaseStartupResult(book.DatabasePath)
-            .Should().BeOfType<EditorStartupResult<Gamebook.Editor.MainWindow>.Ready>().Which;
+            .Should().BeOfType<EditorStartupResult<MainWindow>.Ready>().Which;
         await using var host = startup.ServiceProviderHost;
 
         startup.Window.Should().NotBeNull();

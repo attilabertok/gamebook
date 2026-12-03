@@ -5,7 +5,8 @@ using Gamebook.Application.Authoring.Errors;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Entries;
+using Gamebook.Editor.Workspace;
 using Xunit.Sdk;
 
 namespace Gamebook.Desktop.Tests.Component.Editor;

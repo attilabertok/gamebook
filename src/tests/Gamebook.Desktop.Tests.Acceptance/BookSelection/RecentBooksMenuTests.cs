@@ -14,12 +14,13 @@ using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.Testing.Common;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Entries;
-using Gamebook.Editor.Services;
+using Gamebook.Editor.Dialogs;
+using Gamebook.Editor.Drafts;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Testing.Common;
 using Gamebook.UI;
-using EditorModel = Gamebook.Editor.ViewModels.MainWindowViewModel;
-using EditorWindow = Gamebook.Editor.MainWindow;
+using EditorModel = Gamebook.Editor.Workspace.MainWindowViewModel;
+using EditorWindow = Gamebook.Editor.Workspace.MainWindow;
 
 namespace Gamebook.Desktop.Tests.Acceptance.BookSelection;
 

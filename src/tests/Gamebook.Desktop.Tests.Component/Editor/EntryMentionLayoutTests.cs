@@ -13,8 +13,9 @@ using Avalonia.VisualTree;
 using FluentAssertions;
 using Gamebook.Domain.Characters;
 using Gamebook.Domain.Entries;
-using Gamebook.Editor.ViewModels;
-using Gamebook.Editor.Views;
+using Gamebook.Editor.Navigation;
+using Gamebook.Editor.Playtesting;
+using Gamebook.Editor.Preview;
 using Gamebook.Testing.Common;
 using Gamebook.UI;
 

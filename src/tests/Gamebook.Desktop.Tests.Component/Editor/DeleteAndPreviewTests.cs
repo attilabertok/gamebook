@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Gamebook.Application.Authoring.Entries;
 using Gamebook.Desktop.Testing.Common.Editor;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Workspace;
 
 namespace Gamebook.Desktop.Tests.Component.Editor;
 

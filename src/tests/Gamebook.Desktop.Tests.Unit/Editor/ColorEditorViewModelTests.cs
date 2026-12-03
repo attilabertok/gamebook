@@ -1,4 +1,4 @@
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Characters.Colors;
 using Gamebook.Testing.Common;
 
 namespace Gamebook.Desktop.Tests.Unit.Editor;

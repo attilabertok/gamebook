@@ -2,8 +2,8 @@ using AutoFixture;
 using FluentAssertions;
 using Gamebook.Desktop.BookSelection;
 using Gamebook.Desktop.Testing.Common;
-using Gamebook.Editor;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.BookSelection;
+using Gamebook.Editor.Drafts;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
 

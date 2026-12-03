@@ -3,7 +3,9 @@ using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.BookValidation;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Entries;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Entries;
+using Gamebook.Editor.TargetSelection;
+using Gamebook.Editor.Workspace;
 
 namespace Gamebook.Desktop.Tests.Component.Editor;
 

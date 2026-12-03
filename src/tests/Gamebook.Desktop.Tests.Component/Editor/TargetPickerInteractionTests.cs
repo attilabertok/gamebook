@@ -10,8 +10,7 @@ using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using FluentAssertions;
 using Gamebook.Domain.Entries;
-using Gamebook.Editor.ViewModels;
-using Gamebook.Editor.Views;
+using Gamebook.Editor.TargetSelection;
 using Gamebook.Testing.Common;
 using Gamebook.UI.Dialogs;
 

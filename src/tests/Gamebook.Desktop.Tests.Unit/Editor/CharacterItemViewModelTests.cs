@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Gamebook.Domain.Characters;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Characters;
 using Gamebook.Testing.Common;
 
 namespace Gamebook.Desktop.Tests.Unit.Editor;

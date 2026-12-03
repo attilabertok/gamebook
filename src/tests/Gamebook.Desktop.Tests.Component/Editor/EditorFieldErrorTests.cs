@@ -4,7 +4,7 @@ using Gamebook.Application.Authoring.Entries;
 using Gamebook.Application.Authoring.Entries.ValidationIssues;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Entries;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Entries;
 
 namespace Gamebook.Desktop.Tests.Component.Editor;
 

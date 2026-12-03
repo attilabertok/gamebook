@@ -4,8 +4,10 @@ using Gamebook.Application.Authoring.Errors;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Editor;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Drafts;
+using Gamebook.Editor.Entries;
+using Gamebook.Editor.Startup;
+using Gamebook.Editor.Workspace;
 using Gamebook.Testing.Common;
 using Microsoft.Extensions.DependencyInjection;
 

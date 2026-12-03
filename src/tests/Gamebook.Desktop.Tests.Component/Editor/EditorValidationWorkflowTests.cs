@@ -1,8 +1,8 @@
 using AutoFixture;
 using FluentAssertions;
 using Gamebook.Application.Authoring.BookValidation;
-using Gamebook.Editor.Services;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Drafts;
+using Gamebook.Editor.Validation;
 using Gamebook.Testing.Common;
 
 namespace Gamebook.Desktop.Tests.Component.Editor;

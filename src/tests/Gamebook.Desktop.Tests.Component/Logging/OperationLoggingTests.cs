@@ -21,7 +21,7 @@ public sealed class OperationLoggingTests
         using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Debug).AddProvider(new RunnerLogProvider(logger)));
         using var services = new ServiceCollection().AddSingleton<ILoggerFactory>(factory).BuildServiceProvider();
         var reader = ActivatorUtilities.CreateInstance<UiOperationGuard>(services, new FakeErrorDialogService([]));
-        var editor = ActivatorUtilities.CreateInstance<Gamebook.Editor.UiOperationGuard>(services, new RecordingDialogService());
+        var editor = ActivatorUtilities.CreateInstance<Gamebook.Editor.Workspace.UiOperationGuard>(services, new RecordingDialogService());
         var token = TestContext.Current.CancellationToken;
         var received = new List<CancellationToken>();
 

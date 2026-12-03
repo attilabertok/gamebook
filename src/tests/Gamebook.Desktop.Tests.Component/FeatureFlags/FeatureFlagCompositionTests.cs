@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Gamebook.Desktop.Startup;
 using Gamebook.Desktop.Testing.Common.FeatureFlags;
-using Gamebook.Editor;
+using Gamebook.Editor.Startup;
 using Gamebook.UI.FeatureFlags;
 
 namespace Gamebook.Desktop.Tests.Component.FeatureFlags;

@@ -2,8 +2,12 @@ using AutoFixture;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Entries;
 using Gamebook.Application.StartingEntry;
-using Gamebook.Editor.Services;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.BookSelection;
+using Gamebook.Editor.Characters;
+using Gamebook.Editor.Dialogs;
+using Gamebook.Editor.Entries;
+using Gamebook.Editor.Playtesting;
+using Gamebook.Editor.Workspace;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Testing.Common;
 
@@ -16,7 +20,7 @@ internal sealed class EditorFixture : GamebookFixture
         Store = store ?? new FakeGamebookStore();
         var fixture = (IFixture)this;
         fixture.Inject<RecentBookHistory>(null!);
-        fixture.Register(() => Gamebook.Editor.EditorDatabaseSelectionWorkflow.CreateWindowFactory(new(), new(), fixture.Create<RecentBookHistory>()));
+        fixture.Register(() => EditorDatabaseSelectionWorkflow.CreateWindowFactory(new(), new(), fixture.Create<RecentBookHistory>()));
         fixture.Inject(Store);
         fixture.Inject<IGamebookStore>(Store);
         fixture.Inject<IGamebookStartEntryStore>(new FakeStartEntryStore());

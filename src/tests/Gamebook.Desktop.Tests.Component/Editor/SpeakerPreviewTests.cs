@@ -5,7 +5,8 @@ using FluentAssertions;
 using Gamebook.Application.Authoring;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Characters;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Entries;
+using Gamebook.Editor.Preview;
 using Gamebook.UI;
 
 namespace Gamebook.Desktop.Tests.Component.Editor;
@@ -57,7 +58,7 @@ public sealed class SpeakerPreviewTests
     [AvaloniaFact]
     public void Preview_block_renders_the_speaker_run_with_its_color()
     {
-        var block = Gamebook.Editor.Views.PreviewParagraphRenderer.Create(
+        var block = PreviewParagraphRenderer.Create(
         [
             new PreviewLine("Ann", "Hello.", NameColor.FromRgb(1, 2, 3)),
             new PreviewLine("Zed", "Who?", null),

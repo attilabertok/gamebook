@@ -1,6 +1,6 @@
 using FluentAssertions;
 using Gamebook.Domain.Characters;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Characters.Colors;
 
 namespace Gamebook.Desktop.Tests.Unit.Editor;
 

@@ -1,0 +1,36 @@
+using GameBook.Common.Logging;
+using Gamebook.UI.Operations;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Gamebook.Editor.Startup;
+
+public partial class App
+{
+    private readonly ILogger<App> applicationLogger;
+
+    public App()
+        : this(EditorComposition.Default, NullLogger<App>.Instance)
+    {
+    }
+
+    internal App(EditorComposition composition, ILogger<App> applicationLogger)
+    {
+        this.composition = composition;
+        this.applicationLogger = applicationLogger;
+    }
+
+    private static InvalidOperationException DescribeStartupFailure(InvalidOperationException exception) =>
+        OperationFailureLogging.MarkExpected(exception, "StartupServicesFailed");
+
+    private void LogBookActivated(string databasePath) => BookActivated(LogIdentifier.Fingerprint(Path.GetFullPath(databasePath)));
+
+    [LoggerMessage(EventId = 1001, Level = LogLevel.Information, Message = "Application window ready")]
+    private partial void LogWindowReady();
+
+    [LoggerMessage(EventId = 1002, Level = LogLevel.Information, Message = "Book activated: {BookId}")]
+    private partial void BookActivated(string bookId);
+
+    [LoggerMessage(EventId = 1003, Level = LogLevel.Error, Message = "Application resources could not be released during shutdown")]
+    private partial void LogShutdownFailure(Exception exception);
+}

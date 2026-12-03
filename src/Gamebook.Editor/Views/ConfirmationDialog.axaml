@@ -1,5 +1,0 @@
-<dialogs:ConfirmationDialog xmlns="https://github.com/avaloniaui"
-                            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                            xmlns:dialogs="clr-namespace:Gamebook.UI.Dialogs;assembly=Gamebook.UI"
-                            x:Class="Gamebook.Editor.Views.ConfirmationDialog"
-                            SizeToContent="WidthAndHeight" />

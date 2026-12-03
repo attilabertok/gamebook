@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using FluentAssertions;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Characters;
 using Gamebook.UI;
 using Microsoft.Extensions.Logging;
 

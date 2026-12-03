@@ -5,8 +5,7 @@ using Gamebook.Application.Authoring.Entries;
 using Gamebook.Application.StartingEntry;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Entries;
-using Gamebook.Editor.Services;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Entries;
 using Gamebook.Testing.Common;
 using Microsoft.Extensions.Logging;
 

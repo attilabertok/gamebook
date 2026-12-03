@@ -1,5 +1,5 @@
 using Gamebook.Domain.Characters;
-using Gamebook.Editor.Services;
+using Gamebook.Editor.Dialogs;
 
 namespace Gamebook.Desktop.Testing.Common.Editor;
 

@@ -3,7 +3,8 @@ using FluentAssertions;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Characters;
 using Gamebook.Domain.Entries;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Drafts;
+using Gamebook.Editor.Workspace;
 
 namespace Gamebook.Desktop.Tests.Acceptance.Editor;
 

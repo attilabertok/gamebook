@@ -8,9 +8,10 @@ using FluentAssertions;
 using Gamebook.Desktop.Testing.Common;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Characters;
-using Gamebook.Editor;
-using Gamebook.Editor.Services;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.BookSelection;
+using Gamebook.Editor.Dialogs;
+using Gamebook.Editor.Drafts;
+using Gamebook.Editor.Workspace;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
 
@@ -45,7 +46,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         fixture.Store.Characters.Add(fixture.Create<Character>());
         var model = fixture.Create<MainWindowViewModel>();
         using var lifetime = new WindowOperationLifetime();
-        var window = new Gamebook.Editor.MainWindow(model, dialogs, new Gamebook.Editor.UiOperationGuard(dialogs), lifetime, _ => workflow, new EditorDraftConfirmationService());
+        var window = new MainWindow(model, dialogs, new UiOperationGuard(dialogs), lifetime, _ => workflow, new EditorDraftConfirmationService());
         var activated = new List<string>();
         window.SetDatabaseSwitcher((path, _) =>
         {

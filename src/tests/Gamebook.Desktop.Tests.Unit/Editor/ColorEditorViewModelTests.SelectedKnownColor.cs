@@ -2,7 +2,7 @@ using AutoFixture;
 using Avalonia.Media;
 using FluentAssertions;
 using Gamebook.Domain.Characters;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Characters.Colors;
 using Gamebook.UI.Palettes;
 
 namespace Gamebook.Desktop.Tests.Unit.Editor;

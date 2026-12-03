@@ -13,9 +13,9 @@ using Gamebook.Application.Authoring;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Characters;
 using Gamebook.Domain.Entries;
-using Gamebook.Editor.Services;
-using Gamebook.Editor.ViewModels;
-using Gamebook.Editor.Views;
+using Gamebook.Editor.Characters;
+using Gamebook.Editor.Navigation;
+using Gamebook.Editor.Workspace;
 
 namespace Gamebook.Desktop.Tests.Acceptance.Editor;
 

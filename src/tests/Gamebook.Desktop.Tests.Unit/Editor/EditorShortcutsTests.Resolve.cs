@@ -1,6 +1,7 @@
 using Avalonia.Input;
 using FluentAssertions;
-using Gamebook.Editor.Services;
+using Gamebook.Editor.Drafts;
+using Gamebook.Editor.Workspace;
 
 namespace Gamebook.Desktop.Tests.Unit.Editor;
 

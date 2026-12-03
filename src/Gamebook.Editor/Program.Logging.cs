@@ -1,4 +1,5 @@
 using Avalonia;
+using Gamebook.Editor.Startup;
 using Gamebook.Infrastructure.Logging;
 using Microsoft.Extensions.Logging;
 

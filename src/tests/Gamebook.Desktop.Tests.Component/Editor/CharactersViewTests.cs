@@ -8,7 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
 using Gamebook.Desktop.Testing.Common.Editor;
-using Gamebook.Editor.Views;
+using Gamebook.Editor.Characters;
 
 namespace Gamebook.Desktop.Tests.Component.Editor;
 

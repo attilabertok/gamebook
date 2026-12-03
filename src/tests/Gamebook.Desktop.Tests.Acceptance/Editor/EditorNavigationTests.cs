@@ -3,8 +3,9 @@ using Gamebook.Application.Authoring.Errors;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Editor.Services;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Drafts;
+using Gamebook.Editor.Navigation;
+using Gamebook.Editor.Workspace;
 
 namespace Gamebook.Desktop.Tests.Acceptance.Editor;
 

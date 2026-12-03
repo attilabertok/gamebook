@@ -1,4 +1,5 @@
 ﻿using Avalonia;
+using Gamebook.Editor.Startup;
 
 namespace Gamebook.Editor;
 

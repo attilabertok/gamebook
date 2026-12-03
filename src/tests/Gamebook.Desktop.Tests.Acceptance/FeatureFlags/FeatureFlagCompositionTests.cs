@@ -5,7 +5,7 @@ using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.Startup;
 using Gamebook.Desktop.Testing.Common;
 using Gamebook.Desktop.Testing.Common.FeatureFlags;
-using Gamebook.Editor;
+using Gamebook.Editor.Startup;
 using Gamebook.Infrastructure.Logging;
 using Gamebook.UI;
 using Gamebook.UI.FeatureFlags;
@@ -57,12 +57,12 @@ public sealed class FeatureFlagCompositionTests
 
         setting = "false";
         var selectedEntry = await directory.CreateSelectedBookAsync(TestContext.Current.CancellationToken);
-        var replacement = composition.OpenBook(directory.SelectedBookPath).Should().BeOfType<EditorStartupResult<Gamebook.Editor.MainWindow>.Ready>().Which;
+        var replacement = composition.OpenBook(directory.SelectedBookPath).Should().BeOfType<EditorStartupResult<Gamebook.Editor.Workspace.MainWindow>.Ready>().Which;
         await using var replacementHost = replacement.ServiceProviderHost;
 
         var window = replacement.Window!;
         await window.PrepareForDatabaseReplacementAsync(TestContext.Current.CancellationToken);
-        var editor = window.DataContext.Should().BeOfType<Gamebook.Editor.ViewModels.MainWindowViewModel>().Which;
+        var editor = window.DataContext.Should().BeOfType<Gamebook.Editor.Workspace.MainWindowViewModel>().Which;
         var loadedEntry = editor.SearchResults.Should().ContainSingle().Which;
         loadedEntry.Id.Should().Be(selectedEntry.Id);
         loadedEntry.SearchContent.Should().Be(selectedEntry.Paragraphs.Single().Text);
@@ -86,7 +86,7 @@ public sealed class FeatureFlagCompositionTests
             var startup = composition.StartDefaultBook(directory.Path).Should().BeOfType<EditorStartupResult<Avalonia.Controls.Window>.Ready>().Which;
             active = startup.ServiceProvider;
             host = startup.ServiceProviderHost;
-            open = path => (composition.OpenBook(path) as EditorStartupResult<Gamebook.Editor.MainWindow>.Ready)?.ServiceProvider;
+            open = path => (composition.OpenBook(path) as EditorStartupResult<Gamebook.Editor.Workspace.MainWindow>.Ready)?.ServiceProvider;
         }
         else
         {

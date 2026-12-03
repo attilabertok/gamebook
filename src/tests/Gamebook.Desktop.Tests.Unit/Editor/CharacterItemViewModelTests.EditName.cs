@@ -3,7 +3,7 @@ using System.Reflection;
 using System.Text.Json;
 using AutoFixture;
 using FluentAssertions;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Characters;
 
 namespace Gamebook.Desktop.Tests.Unit.Editor;
 

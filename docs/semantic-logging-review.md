@@ -68,7 +68,7 @@ Both launchers create one `ApplicationLogHost` per process. It owns the Serilog 
 
 | Boundary | How to use and interpret its events |
 | --- | --- |
-| Editor entry writes | The editor registers `LoggingEntryWriter` for `IEntryWriter`. Events 4001–4003 retain their IDs and templates. Update Seq filters on their old view-model category to `Gamebook.Editor.Services.LoggingEntryWriter`. Saves and deletes report durable outcomes. |
+| Editor entry writes | The editor registers `LoggingEntryWriter` for `IEntryWriter`. Events 4001–4003 retain their IDs and templates. Update Seq filters on their old view-model category to `Gamebook.Editor.Entries.LoggingEntryWriter`. Saves and deletes report durable outcomes. |
 | EF storage | Both composition roots register wrappers around the EF queries and writes. The wrapper translating a provider exception emits one error with its original cause and returns the existing typed failure. Expected unique-key conflicts and cancellation keep their existing behavior. |
 | Operation scopes | Named helpers build property dictionaries for guarded UI callbacks, reader actions and the database initializer. Nested UI work shares the caller's trace. Each initializer call emits its start and completion with the same operation ID. |
 | Payloads and enrichment | Serilog adds application, session and book context. The sink projects the numeric event ID from its structured value and sanitizes exceptions before transport. Entry text, character objects and book paths stay out of Seq. Current outcome events need only scalar fields. |

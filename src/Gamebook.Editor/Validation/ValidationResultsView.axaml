@@ -1,0 +1,82 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        d:DesignWidth="900"
+        d:DesignHeight="520"
+        x:Class="Gamebook.Editor.Validation.ValidationResultsView"
+        x:CompileBindings="False"
+        Title="Gamebook validation"
+        WindowStartupLocation="CenterOwner">
+    <Grid Margin="16"
+          RowDefinitions="Auto,*,Auto"
+          RowSpacing="12">
+        <StackPanel Spacing="4">
+            <TextBlock Text="{Binding BookDisplayName}" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding ScopeDescription}" />
+            <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" />
+            <ComboBox ItemsSource="{Binding SeverityFilters}" SelectedItem="{Binding SelectedSeverity}" AutomationProperties.Name="Filter by severity" />
+        </StackPanel>
+
+        <Grid Grid.Row="1"
+              RowDefinitions="Auto,*"
+              RowSpacing="6">
+            <Grid ColumnDefinitions="Auto,Auto,3*,2*,Auto"
+                  ColumnSpacing="12">
+                <TextBlock Grid.Column="0" Text="Severity" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="1" Text="Code" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="2" Text="Message" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="3" Text="Entry" FontWeight="SemiBold" />
+            </Grid>
+
+            <ListBox Grid.Row="1"
+                     x:Name="ResultsList"
+                     ItemsSource="{Binding FilteredResults}"
+                     SelectedItem="{Binding SelectedResult}"
+                     DoubleTapped="ResultsList_DoubleTapped">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid ColumnDefinitions="Auto,Auto,3*,2*,Auto"
+                              ColumnSpacing="12"
+                              Margin="0,4">
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding Severity}"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding Code}"
+                                       VerticalAlignment="Center"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding Message}"
+                                       VerticalAlignment="Center"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="3"
+                                       Text="{Binding EntryDisplayText}"
+                                       VerticalAlignment="Center"
+                                       TextWrapping="Wrap" />
+                            <Button Grid.Column="4"
+                                    Content="Open"
+                                    IsEnabled="{Binding CanOpenEntry}"
+                                    Tag="{Binding}"
+                                    Click="OpenButton_Click" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Grid>
+
+        <StackPanel Grid.Row="2"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8">
+            <Button Content="Open selected"
+                    IsEnabled="{Binding CanOpenSelectedEntry}"
+                    Click="OpenSelectedButton_Click" />
+            <Button Content="Close"
+                    IsCancel="True"
+                    IsDefault="True"
+                    Click="CloseButton_Click" />
+        </StackPanel>
+    </Grid>
+</Window>

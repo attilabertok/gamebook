@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Gamebook.Desktop.BookSelection;
-using Gamebook.Editor;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.BookSelection;
+using Gamebook.Editor.Drafts;
 using Gamebook.Infrastructure;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Infrastructure.Persistence.Errors.Validation;

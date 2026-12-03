@@ -1,0 +1,93 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="using:Gamebook.UI.Icons"
+             x:Class="Gamebook.Editor.Entries.EntryEditorView"
+             x:CompileBindings="False">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding ErrorMessage}" Foreground="IndianRed" TextWrapping="Wrap" Margin="0,8,0,0" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="8" Margin="0,0,12,12">
+                <TextBlock Text="{Binding IdentityDisplay}" IsVisible="{Binding IsExistingEntry}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <StackPanel IsVisible="{Binding !IsExistingEntry}" Spacing="8">
+                    <TextBlock Text="Choose existing locations or type new names. A new chapter or scene appears after its first entry is saved." TextWrapping="Wrap" />
+                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                        <TextBlock Text="Act:" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1">
+                            <AutoCompleteBox x:Name="ActBox" TemplateApplied="LocationField_TemplateApplied" Text="{Binding Act}" ItemsSource="{Binding AvailableActs}" FilterMode="Contains" AutomationProperties.Name="Act" />
+                            <TextBlock Text="{Binding ActError}" Foreground="IndianRed" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="1" Text="Chapter:" VerticalAlignment="Center" />
+                        <StackPanel Grid.Row="1" Grid.Column="1">
+                            <AutoCompleteBox x:Name="ChapterBox" TemplateApplied="LocationField_TemplateApplied" Text="{Binding Chapter}" ItemsSource="{Binding AvailableChapters}" FilterMode="Contains" AutomationProperties.Name="Chapter" />
+                            <TextBlock Text="{Binding ChapterError}" Foreground="IndianRed" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="2" Text="Scene:" VerticalAlignment="Center" />
+                        <StackPanel Grid.Row="2" Grid.Column="1">
+                            <AutoCompleteBox x:Name="SceneBox" TemplateApplied="LocationField_TemplateApplied" Text="{Binding Scene}" ItemsSource="{Binding AvailableScenes}" FilterMode="Contains" AutomationProperties.Name="Scene" />
+                            <TextBlock Text="{Binding SceneError}" Foreground="IndianRed" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="3" Text="Entry code:" VerticalAlignment="Center" />
+                        <StackPanel Grid.Row="3" Grid.Column="1">
+                            <TextBox x:Name="CodeBox" Text="{Binding Code}" AutomationProperties.Name="Entry code" />
+                            <TextBlock Text="{Binding CodeError}" Foreground="IndianRed" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                    <TextBlock Text="Story text" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Button Content="?" AutomationProperties.Name="Story text help" ToolTip.Tip="Story text help" Click="ProseHelpButton_Click" />
+                </StackPanel>
+                <Button AutomationProperties.Name="Insert character reference (@)" ToolTip.Tip="Insert character reference (@)" Click="InsertMentionButton_Click" HorizontalAlignment="Left">
+                    <icons:IconLabel Symbol="Mention" Label="Mention character" />
+                </Button>
+                <TextBox x:Name="ProseBox" Text="{Binding Prose}" AcceptsReturn="True" TextWrapping="Wrap" TextChanged="ProseBox_TextChanged"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         MinLines="6" AutomationProperties.Name="Story text" />
+                <Border x:Name="MentionSuggestions" IsVisible="False" BorderThickness="1" Padding="8">
+                    <StackPanel>
+                        <TextBlock Text="Choose character — Enter/Tab inserts, Escape dismisses" TextWrapping="Wrap" />
+                        <ListBox x:Name="MentionList" AutomationProperties.Name="Character suggestions" MaxHeight="{Binding #ProseBox.Bounds.Height}" DoubleTapped="MentionList_DoubleTapped" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="Choices" FontWeight="SemiBold" Margin="0,8,0,0" />
+                <ItemsControl ItemsSource="{Binding Choices}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderThickness="1" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" CornerRadius="4" Padding="8" Margin="0,0,0,8">
+                                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="6">
+                                    <StackPanel>
+                                        <TextBox x:Name="ChoiceTextBox" Text="{Binding Text}" PlaceholderText="Choice text" TextWrapping="Wrap" AcceptsReturn="True" AutomationProperties.Name="Choice text" />
+                                        <TextBlock Text="{Binding TextError}" IsVisible="{Binding TextError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="IndianRed" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1">
+                                        <WrapPanel ItemSpacing="6" LineSpacing="4">
+                                            <Button x:Name="ChoiceTargetButton" Tag="{Binding}" Click="ChooseTargetButton_Click" ToolTip.Tip="{Binding TargetDisplayText}">
+                                                <TextBlock Text="{Binding TargetDisplayText}" TextWrapping="Wrap" />
+                                            </Button>
+                                            <Button Content="Open target" Tag="{Binding}" IsEnabled="{Binding HasTarget}" Click="OpenTargetButton_Click" />
+                                        </WrapPanel>
+                                        <TextBlock Text="{Binding TargetError}" IsVisible="{Binding TargetError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="IndianRed" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Spacing="4">
+                                        <Button Tag="{Binding}" IsEnabled="{Binding CanMoveUp}" Click="MoveChoiceUpButton_Click" AutomationProperties.Name="Move choice up" ToolTip.Tip="Move choice up">
+                                            <icons:SymbolIcon Symbol="MoveUp" />
+                                        </Button>
+                                        <Button Tag="{Binding}" IsEnabled="{Binding CanMoveDown}" Click="MoveChoiceDownButton_Click" AutomationProperties.Name="Move choice down" ToolTip.Tip="Move choice down">
+                                            <icons:SymbolIcon Symbol="MoveDown" />
+                                        </Button>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Top" Tag="{Binding}" Click="RemoveChoiceButton_Click" AutomationProperties.Name="Remove choice" ToolTip.Tip="Remove choice">
+                                        <icons:SymbolIcon Symbol="Remove" />
+                                    </Button>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button AutomationProperties.Name="Add choice" HorizontalAlignment="Left" Click="AddChoiceButton_Click">
+                    <icons:IconLabel Symbol="Add" Label="Add choice" />
+                </Button>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

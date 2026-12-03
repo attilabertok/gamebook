@@ -4,7 +4,7 @@ using Gamebook.Application.Authoring;
 using Gamebook.Application.StartingEntry;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Editor;
+using Gamebook.Editor.Startup;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Testing.Common;
 using Microsoft.Data.Sqlite;

@@ -11,10 +11,10 @@ using Avalonia.VisualTree;
 using FluentAssertions;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Entries;
-using Gamebook.Editor.Services;
-using Gamebook.Editor.ViewModels;
-using Gamebook.Editor.Views;
-using EditorWindow = Gamebook.Editor.MainWindow;
+using Gamebook.Editor.Dialogs;
+using Gamebook.Editor.Entries;
+using Gamebook.Editor.Workspace;
+using EditorWindow = Gamebook.Editor.Workspace.MainWindow;
 
 namespace Gamebook.Desktop.Tests.Component.Editor;
 

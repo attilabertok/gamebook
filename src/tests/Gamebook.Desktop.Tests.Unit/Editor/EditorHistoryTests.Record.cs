@@ -1,7 +1,7 @@
 using AutoFixture;
 using FluentAssertions;
 using Gamebook.Domain.Entries;
-using Gamebook.Editor.Services;
+using Gamebook.Editor.Navigation;
 using Gamebook.Testing.Common;
 
 namespace Gamebook.Desktop.Tests.Unit.Editor;

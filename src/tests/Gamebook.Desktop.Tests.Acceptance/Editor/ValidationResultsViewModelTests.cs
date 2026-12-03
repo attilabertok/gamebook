@@ -7,8 +7,14 @@ using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.BookValidation;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Entries;
-using Gamebook.Editor.Services;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.BookSelection;
+using Gamebook.Editor.Dialogs;
+using Gamebook.Editor.Drafts;
+using Gamebook.Editor.Entries;
+using Gamebook.Editor.Navigation;
+using Gamebook.Editor.TargetSelection;
+using Gamebook.Editor.Validation;
+using Gamebook.Editor.Workspace;
 using IEditorWindowOperationLifetime = Gamebook.UI.IWindowOperationLifetime;
 
 namespace Gamebook.Desktop.Tests.Acceptance.Editor;
@@ -30,12 +36,12 @@ public sealed class ValidationResultsViewModelTests
         var lifetime = new RecordingWindowOperationLifetime();
         var confirmation = new FakeDraftConfirmationService(UnsavedChangesDecision.Discard);
         var navigation = new EditorNavigationService(editor, confirmation);
-        var window = new Gamebook.Editor.MainWindow(
+        var window = new MainWindow(
             viewModel,
             dialogs,
-            new Gamebook.Editor.UiOperationGuard(dialogs),
+            new UiOperationGuard(dialogs),
             lifetime,
-            Gamebook.Editor.EditorDatabaseSelectionWorkflow.CreateWindowFactory(new(), new()),
+            EditorDatabaseSelectionWorkflow.CreateWindowFactory(new(), new()),
             confirmation,
             navigation);
         await viewModel.SelectEntryAsync(source.Id, TestContext.Current.CancellationToken);

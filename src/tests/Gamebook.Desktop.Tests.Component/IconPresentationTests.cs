@@ -11,8 +11,7 @@ using Avalonia.Themes.Fluent;
 using Avalonia.VisualTree;
 using FluentAssertions;
 using Gamebook.Desktop.Testing.Common.Editor;
-using Gamebook.Editor.ViewModels;
-using Gamebook.Editor.Views;
+using Gamebook.Editor.Entries;
 using Gamebook.Testing.Common;
 using Gamebook.UI.Icons;
 

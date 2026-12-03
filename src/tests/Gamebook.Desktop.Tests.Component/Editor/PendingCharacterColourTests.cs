@@ -4,8 +4,9 @@ using FluentAssertions;
 using Gamebook.Application.Authoring.Characters;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Characters;
-using Gamebook.Editor.Services;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Characters;
+using Gamebook.Editor.Dialogs;
+using Gamebook.Editor.Drafts;
 
 namespace Gamebook.Desktop.Tests.Component.Editor;
 

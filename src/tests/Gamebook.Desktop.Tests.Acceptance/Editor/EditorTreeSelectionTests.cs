@@ -5,10 +5,10 @@ using Avalonia.Headless.XUnit;
 using FluentAssertions;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Entries;
-using Gamebook.Editor.Services;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Drafts;
+using Gamebook.Editor.Workspace;
 using Gamebook.UI;
-using EditorWindow = Gamebook.Editor.MainWindow;
+using EditorWindow = Gamebook.Editor.Workspace.MainWindow;
 
 namespace Gamebook.Desktop.Tests.Acceptance.Editor;
 

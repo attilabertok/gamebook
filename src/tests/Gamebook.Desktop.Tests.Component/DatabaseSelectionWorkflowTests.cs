@@ -2,8 +2,11 @@ using AutoFixture;
 using FluentAssertions;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Entries;
-using Gamebook.Editor.Services;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.BookSelection;
+using Gamebook.Editor.Drafts;
+using Gamebook.Editor.Entries;
+using Gamebook.Editor.Navigation;
+using Gamebook.Editor.Workspace;
 
 namespace Gamebook.Desktop.Tests.Component;
 

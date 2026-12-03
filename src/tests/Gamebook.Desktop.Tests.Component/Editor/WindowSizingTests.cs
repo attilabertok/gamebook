@@ -5,11 +5,11 @@ using Avalonia.Headless.XUnit;
 using FluentAssertions;
 using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.Testing.Common.Editor;
-using Gamebook.Editor.Services;
+using Gamebook.Editor.Dialogs;
 using Gamebook.Testing.Common;
 using Gamebook.UI;
-using EditorWindow = Gamebook.Editor.MainWindow;
-using MainWindowViewModel = Gamebook.Editor.ViewModels.MainWindowViewModel;
+using EditorWindow = Gamebook.Editor.Workspace.MainWindow;
+using MainWindowViewModel = Gamebook.Editor.Workspace.MainWindowViewModel;
 
 namespace Gamebook.Desktop.Tests.Component.Editor;
 

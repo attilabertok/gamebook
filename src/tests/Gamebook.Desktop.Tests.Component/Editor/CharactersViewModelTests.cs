@@ -5,8 +5,8 @@ using Gamebook.Application.Authoring;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Characters;
 using Gamebook.Domain.Entries;
-using Gamebook.Editor.Services;
-using Gamebook.Editor.ViewModels;
+using Gamebook.Editor.Characters;
+using Gamebook.Editor.Dialogs;
 
 namespace Gamebook.Desktop.Tests.Component.Editor;
 

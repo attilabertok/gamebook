@@ -2,6 +2,7 @@ using System.Reflection;
 using AutoFixture;
 using FluentAssertions;
 using Gamebook.Desktop.Reading;
+using Gamebook.Editor.Entries;
 using Gamebook.Infrastructure.Logging;
 using Gamebook.Testing.Common;
 using Gamebook.UI.FeatureFlags;
@@ -156,7 +157,7 @@ public sealed class LoggingPolicyTests
         var assemblies = new[]
         {
             typeof(UiOperationRunner).Assembly,
-            typeof(Gamebook.Editor.ViewModels.EntryEditorViewModel).Assembly,
+            typeof(EntryEditorViewModel).Assembly,
             typeof(MainWindowViewModel).Assembly,
             typeof(ApplicationLogHost).Assembly,
         };

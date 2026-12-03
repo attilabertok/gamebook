@@ -6,10 +6,12 @@ using Gamebook.Application.Authoring.Entries;
 using Gamebook.Application.BookSwitching;
 using Gamebook.Desktop.Testing.Common;
 using Gamebook.Domain.Entries;
-using Gamebook.Editor;
-using Gamebook.Editor.Services;
-using Gamebook.Editor.ViewModels;
-using Gamebook.Editor.Views;
+using Gamebook.Editor.Dialogs;
+using Gamebook.Editor.Drafts;
+using Gamebook.Editor.Entries;
+using Gamebook.Editor.Preview;
+using Gamebook.Editor.TargetSelection;
+using Gamebook.Editor.Workspace;
 using EditorServiceProviderHost = Gamebook.UI.ServiceProviderHost;
 using EditorWindowOperationLifetime = Gamebook.UI.WindowOperationLifetime;
 
@@ -540,7 +542,7 @@ public sealed class EditorWindowOperationLifetimeTests
     public async Task UiOperationGuard_does_not_show_an_error_dialog_after_shutdown()
     {
         var dialogService = new RecordingDialogService();
-        var guard = new Gamebook.Editor.UiOperationGuard(dialogService);
+        var guard = new UiOperationGuard(dialogService);
         using var shutdown = new CancellationTokenSource();
 
         var completed = await guard.RunAsync(
