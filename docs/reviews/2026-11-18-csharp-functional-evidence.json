@@ -1,0 +1,51 @@
+{
+  "reviewedCommit": "e42c813",
+  "configuration": "Debug",
+  "targetFramework": "net10.0",
+  "sdk": "11.0.100-rc.3.26522.148",
+  "probePeakPrivateMemoryMB": 32,
+  "notes": [
+    "Synthetic isolated probe; real SQLite with a fresh EnsureCreated schema.",
+    "Viewport results are five-run medians after warm-up; history construction is outside the measured region.",
+    "Promotion failure is injected into the real generic coordinator; no native window failure was induced."
+  ],
+  "results": {
+    "UnicodeIdentity": {
+      "DomainNamesEqual": true,
+      "FirstAdded": true,
+      "SecondAdded": true,
+      "StoredCount": 2,
+      "BothNamesResolveSameColor": true,
+      "RewrittenReferences": 2,
+      "OtherCatalogueRowStillExists": true
+    },
+    "PromotionFailure": {
+      "ActiveStillOld": true,
+      "OldDisposed": true,
+      "CandidateDisposed": true
+    },
+    "AddNameRace": {
+      "AddSucceeded": true,
+      "NewInputWasNonempty": true,
+      "NewInputRetained": false,
+      "CurrentInputEmpty": true
+    },
+    "ViewportPruning": [
+      {
+        "Frames": 200,
+        "MedianMilliseconds": 80.0796,
+        "MedianAllocatedBytes": 24496
+      },
+      {
+        "Frames": 400,
+        "MedianMilliseconds": 233.8433,
+        "MedianAllocatedBytes": 48496
+      },
+      {
+        "Frames": 800,
+        "MedianMilliseconds": 944.7701,
+        "MedianAllocatedBytes": 96496
+      }
+    ]
+  }
+}
