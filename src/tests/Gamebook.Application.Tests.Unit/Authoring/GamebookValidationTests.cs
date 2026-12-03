@@ -4,7 +4,7 @@ using Gamebook.Domain.Ids;
 
 namespace Gamebook.Application.Tests.Authoring;
 
-public sealed partial class GamebookValidationTests
+public partial class GamebookValidationTests
 {
     private static string[] EntryCodes(ImmutableHashSet<EntryId> entryIds) =>
     [

@@ -7,7 +7,7 @@ using Gamebook.Domain.Messages;
 
 namespace Gamebook.Domain.Tests;
 
-public sealed partial class ReaderReducerTests
+public partial class ReaderReducerTests
 {
     private static ReaderState StartWith(Entry entry)
     {

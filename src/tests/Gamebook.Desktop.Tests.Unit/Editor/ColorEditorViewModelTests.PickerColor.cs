@@ -1,0 +1,23 @@
+using Avalonia.Media;
+using FluentAssertions;
+using Gamebook.Domain;
+using Gamebook.Editor.ViewModels;
+
+namespace Gamebook.Desktop.Tests.Editor;
+
+public partial class ColorEditorViewModelTests
+{
+    public sealed class PickerColor : ColorEditorViewModelTests
+    {
+        [Fact]
+        public void Should_UpdateHexAndChannels_When_PickerColorChanges()
+        {
+            var editor = new ColorEditorViewModel(NameColor.Default);
+
+            editor.PickerColor = Color.FromRgb(1, 2, 3);
+
+            editor.Hex.Should().Be("#010203");
+            (editor.R, editor.G, editor.B).Should().Be((1, 2, 3));
+        }
+    }
+}

@@ -5,9 +5,9 @@ using static Gamebook.Application.Tests.Authoring.AuthoringTestData;
 
 namespace Gamebook.Application.Tests.Authoring;
 
-public sealed partial class GamebookValidationTests
+public partial class GamebookValidationTests
 {
-    public sealed class Validate
+    public sealed class Validate : GamebookValidationTests
     {
         [Fact]
         public void Should_WarnOncePerUnknownSpeakerIgnoringCaseWithinEachEntry()

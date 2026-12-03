@@ -4,9 +4,9 @@ using static Gamebook.Application.Tests.Authoring.AuthoringTestData;
 
 namespace Gamebook.Application.Tests.Authoring;
 
-public sealed partial class GamebookValidationTests
+public partial class GamebookValidationTests
 {
-    public sealed class ReachableFrom
+    public sealed class ReachableFrom : GamebookValidationTests
     {
         [Fact]
         public void Should_ReturnEveryConnectedEntry()
