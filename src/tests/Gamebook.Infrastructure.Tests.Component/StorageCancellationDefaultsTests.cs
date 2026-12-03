@@ -3,7 +3,9 @@ using FluentAssertions;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Reading;
 using Gamebook.Application.StartingEntry;
-using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.Authoring;
+using Gamebook.Infrastructure.Reading;
+using Gamebook.Infrastructure.StartingEntry;
 using Microsoft.EntityFrameworkCore;
 
 namespace Gamebook.Infrastructure.Tests.Component;

@@ -1,7 +1,8 @@
 using System.Text.Json;
 using AutoFixture;
 using FluentAssertions;
-using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.BookPreferences;
+using Gamebook.Infrastructure.BookPreferences.RecentBooks;
 
 namespace Gamebook.Infrastructure.Tests.Component.Persistence;
 

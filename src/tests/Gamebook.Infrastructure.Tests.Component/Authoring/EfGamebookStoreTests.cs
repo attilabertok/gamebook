@@ -6,6 +6,7 @@ using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain.Characters;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
+using Gamebook.Infrastructure.Authoring;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;

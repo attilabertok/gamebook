@@ -2,8 +2,11 @@ using System.Collections.Immutable;
 using FluentAssertions;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Errors;
+using Gamebook.Infrastructure.BookFiles.Startup;
+using Gamebook.Infrastructure.BookFiles.Upgrades;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Infrastructure.Persistence.Entities;
+using Gamebook.Infrastructure.Reading;
 using Microsoft.EntityFrameworkCore;
 
 namespace Gamebook.Infrastructure.Tests.Component;

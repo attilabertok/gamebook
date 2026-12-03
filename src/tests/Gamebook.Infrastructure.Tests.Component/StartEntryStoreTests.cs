@@ -2,7 +2,10 @@ using FluentAssertions;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
+using Gamebook.Infrastructure.BookFiles.Startup;
+using Gamebook.Infrastructure.BookFiles.Upgrades;
 using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.StartingEntry;
 using Microsoft.EntityFrameworkCore;
 
 namespace Gamebook.Infrastructure.Tests.Component;

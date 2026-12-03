@@ -1,6 +1,7 @@
 using Gamebook.Domain.Foundation;
-using Gamebook.Infrastructure;
-using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.BookFiles.Upgrades;
+using Gamebook.Infrastructure.BookFiles.Validation;
+using Gamebook.Infrastructure.BookPreferences.RecentBooks;
 using Gamebook.UI;
 
 namespace Gamebook.Desktop.BookSelection;

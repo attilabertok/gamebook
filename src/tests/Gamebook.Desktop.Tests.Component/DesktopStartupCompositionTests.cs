@@ -3,6 +3,7 @@ using Gamebook.Application.Reading;
 using Gamebook.Application.StartingEntry;
 using Gamebook.Desktop.Startup;
 using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.Reading;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

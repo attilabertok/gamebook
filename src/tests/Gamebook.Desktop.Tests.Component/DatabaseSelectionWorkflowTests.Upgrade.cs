@@ -1,8 +1,7 @@
 using FluentAssertions;
 using Gamebook.Desktop.Testing.Common;
-using Gamebook.Infrastructure;
-using Gamebook.Infrastructure.Persistence;
-using Gamebook.Infrastructure.Persistence.Errors.Validation;
+using Gamebook.Infrastructure.BookFiles.Validation;
+using Gamebook.Infrastructure.BookFiles.Validation.Errors;
 
 namespace Gamebook.Desktop.Tests.Component;
 

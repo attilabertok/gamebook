@@ -1,5 +1,6 @@
 using Avalonia.Platform.Storage;
-using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.BookFiles.Upgrades;
+using Gamebook.Infrastructure.BookPreferences.RecentBooks;
 using Gamebook.UI;
 
 namespace Gamebook.Desktop.BookSelection;

@@ -1,7 +1,8 @@
 using FluentAssertions;
+using Gamebook.Infrastructure.BookFiles.Validation;
+using Gamebook.Infrastructure.BookFiles.Validation.Errors;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Infrastructure.Persistence.Entities;
-using Gamebook.Infrastructure.Persistence.Errors.Validation;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using SQLitePCL;

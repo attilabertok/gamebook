@@ -16,7 +16,7 @@ using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Entries;
 using Gamebook.Editor.Dialogs;
 using Gamebook.Editor.Drafts;
-using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.BookPreferences.RecentBooks;
 using Gamebook.Testing.Common;
 using Gamebook.UI;
 using EditorModel = Gamebook.Editor.Workspace.MainWindowViewModel;

@@ -18,7 +18,7 @@ using Gamebook.Desktop.StoryPresentation;
 using Gamebook.Desktop.Testing.Common;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.BookFiles.Upgrades;
 using Gamebook.Testing.Common;
 using Gamebook.UI;
 using Gamebook.UI.Dialogs;

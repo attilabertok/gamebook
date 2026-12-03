@@ -3,9 +3,10 @@ using Gamebook.Desktop.BookSelection;
 using Gamebook.Desktop.Testing.Common;
 using Gamebook.Editor.BookSelection;
 using Gamebook.Editor.Drafts;
-using Gamebook.Infrastructure;
-using Gamebook.Infrastructure.Persistence;
-using Gamebook.Infrastructure.Persistence.Errors.Validation;
+using Gamebook.Infrastructure.BookFiles.Creation;
+using Gamebook.Infrastructure.BookFiles.Upgrades;
+using Gamebook.Infrastructure.BookFiles.Validation;
+using Gamebook.Infrastructure.BookFiles.Validation.Errors;
 
 namespace Gamebook.Desktop.Tests.Acceptance.BookSelection;
 

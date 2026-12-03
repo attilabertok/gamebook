@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using FluentAssertions;
-using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.BookPreferences;
 using Gamebook.Infrastructure.Testing.Common.Persistence;
 
 namespace Gamebook.Infrastructure.Tests.Component.Persistence;

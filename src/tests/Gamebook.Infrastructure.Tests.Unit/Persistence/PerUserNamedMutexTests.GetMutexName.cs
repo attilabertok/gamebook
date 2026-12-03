@@ -1,5 +1,5 @@
 using FluentAssertions;
-using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.BookPreferences;
 
 namespace Gamebook.Infrastructure.Tests.Unit.Persistence;
 

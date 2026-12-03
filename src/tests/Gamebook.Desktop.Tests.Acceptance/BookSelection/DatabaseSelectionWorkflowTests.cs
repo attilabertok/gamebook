@@ -2,9 +2,9 @@ using FluentAssertions;
 using Gamebook.Desktop.BookSelection;
 using Gamebook.Editor.BookSelection;
 using Gamebook.Editor.Drafts;
-using Gamebook.Infrastructure;
-using Gamebook.Infrastructure.Persistence;
-using Gamebook.Infrastructure.Persistence.Errors.Validation;
+using Gamebook.Infrastructure.BookFiles.Creation;
+using Gamebook.Infrastructure.BookFiles.Validation;
+using Gamebook.Infrastructure.BookFiles.Validation.Errors;
 using Gamebook.UI;
 
 namespace Gamebook.Desktop.Tests.Acceptance.BookSelection;

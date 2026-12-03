@@ -12,7 +12,8 @@ using Gamebook.Editor.BookSelection;
 using Gamebook.Editor.Dialogs;
 using Gamebook.Editor.Drafts;
 using Gamebook.Editor.Workspace;
-using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.BookFiles.Creation;
+using Gamebook.Infrastructure.BookFiles.Upgrades;
 using Gamebook.UI;
 
 namespace Gamebook.Desktop.Tests.Acceptance.BookSelection;

@@ -7,7 +7,7 @@ using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.Reading;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.BookPreferences.RecentBooks;
 using Gamebook.Testing.Common;
 using Gamebook.UI;
 using Gamebook.UI.Dialogs;

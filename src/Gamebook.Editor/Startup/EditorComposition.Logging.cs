@@ -1,5 +1,5 @@
+using Gamebook.Infrastructure.BookPreferences.RecentBooks;
 using Gamebook.Infrastructure.Logging;
-using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI.FeatureFlags;
 using Microsoft.Extensions.Logging;
 using Microsoft.FeatureManagement;

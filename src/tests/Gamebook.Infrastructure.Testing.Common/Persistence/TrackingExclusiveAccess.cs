@@ -1,3 +1,5 @@
+using Gamebook.Infrastructure.BookPreferences;
+
 namespace Gamebook.Infrastructure.Testing.Common.Persistence;
 
 internal sealed class TrackingExclusiveAccess : IDatabaseSelectionPreferenceStoreExclusiveAccess

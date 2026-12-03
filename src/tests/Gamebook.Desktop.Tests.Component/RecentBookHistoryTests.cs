@@ -1,7 +1,7 @@
 using AutoFixture;
 using FluentAssertions;
 using Gamebook.Desktop.Tests.Component.Logging;
-using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.BookPreferences.RecentBooks;
 using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Desktop.Tests.Component;

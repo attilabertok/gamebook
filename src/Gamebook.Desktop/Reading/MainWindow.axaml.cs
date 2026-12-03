@@ -11,7 +11,7 @@ using Gamebook.Desktop.StartingEntry;
 using Gamebook.Desktop.Viewport;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.BookFiles.Upgrades;
 using Gamebook.UI;
 using Gamebook.UI.Dialogs;
 using Gamebook.UI.Operations;

@@ -8,7 +8,7 @@ using Gamebook.Editor.Dialogs;
 using Gamebook.Editor.Entries;
 using Gamebook.Editor.Playtesting;
 using Gamebook.Editor.Workspace;
-using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.BookPreferences.RecentBooks;
 using Gamebook.Testing.Common;
 
 namespace Gamebook.Desktop.Testing.Common.Editor;

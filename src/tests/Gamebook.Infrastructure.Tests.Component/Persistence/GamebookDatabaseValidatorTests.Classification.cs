@@ -1,7 +1,7 @@
 using AutoFixture;
 using FluentAssertions;
-using Gamebook.Infrastructure.Persistence;
-using Gamebook.Infrastructure.Persistence.Errors.Validation;
+using Gamebook.Infrastructure.BookFiles.Validation;
+using Gamebook.Infrastructure.BookFiles.Validation.Errors;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
