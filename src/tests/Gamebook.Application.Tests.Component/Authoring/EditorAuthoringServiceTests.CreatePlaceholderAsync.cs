@@ -1,6 +1,6 @@
 using FluentAssertions;
 using Gamebook.Application.Authoring;
-using Gamebook.Application.Authoring.Errors;
+using Gamebook.Application.Authoring.Entries;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;
 using static Gamebook.Application.Testing.Common.Authoring.AuthoringTestData;

@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using FluentAssertions;
 using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.BookValidation;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;

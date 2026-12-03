@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using FluentAssertions;
-using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Characters;
+using Gamebook.Application.Authoring.Entries;
 using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;

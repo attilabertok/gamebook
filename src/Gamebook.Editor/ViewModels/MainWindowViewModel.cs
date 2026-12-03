@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.BookValidation;
 using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;

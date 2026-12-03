@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Gamebook.Application.Authoring.Entries;
 using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
 using Gamebook.Domain.Errors;

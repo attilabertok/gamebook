@@ -1,6 +1,6 @@
 using AutoFixture;
 using FluentAssertions;
-using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Characters;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;

@@ -3,7 +3,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using FluentAssertions;
 using Gamebook.Application.Authoring;
-using Gamebook.Application.Authoring.Errors;
+using Gamebook.Application.Authoring.Entries;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;

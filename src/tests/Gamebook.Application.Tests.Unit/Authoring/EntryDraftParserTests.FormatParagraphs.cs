@@ -1,5 +1,5 @@
 using FluentAssertions;
-using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Entries;
 
 namespace Gamebook.Application.Tests.Unit.Authoring;
 

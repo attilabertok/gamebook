@@ -1,7 +1,7 @@
 using AutoFixture;
 using Avalonia.Controls;
 using FluentAssertions;
-using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Characters;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain;
 using Gamebook.Editor.Services;

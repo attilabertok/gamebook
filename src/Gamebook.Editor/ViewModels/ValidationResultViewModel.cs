@@ -1,4 +1,4 @@
-﻿using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.BookValidation;
 using Gamebook.Domain.Ids;
 
 namespace Gamebook.Editor.ViewModels;

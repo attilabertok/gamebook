@@ -1,5 +1,5 @@
 using System.Collections.Immutable;
-using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Characters;
 
 namespace Gamebook.Editor.ViewModels;
 

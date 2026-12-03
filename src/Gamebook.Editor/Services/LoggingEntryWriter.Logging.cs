@@ -1,4 +1,5 @@
 using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Entries;
 using Gamebook.Application.Authoring.Errors;
 using GameBook.Common.Logging;
 using Gamebook.Domain;

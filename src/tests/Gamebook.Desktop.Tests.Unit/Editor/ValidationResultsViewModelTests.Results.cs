@@ -1,5 +1,5 @@
 using FluentAssertions;
-using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.BookValidation;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Editor.ViewModels;
 

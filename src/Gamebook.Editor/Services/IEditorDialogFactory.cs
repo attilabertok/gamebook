@@ -1,5 +1,5 @@
 using Avalonia.Controls;
-using Gamebook.Application.Authoring.Errors;
+using Gamebook.Application.Authoring.Entries;
 using Gamebook.Editor.Views;
 using Gamebook.UI.Dialogs;
 using ConfirmationDialog = Gamebook.Editor.Views.ConfirmationDialog;

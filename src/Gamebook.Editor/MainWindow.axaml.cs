@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Gamebook.Application.Authoring.Entries;
 using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;

@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Gamebook.Application.Authoring;
+using Gamebook.Application.Authoring.Entries;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;

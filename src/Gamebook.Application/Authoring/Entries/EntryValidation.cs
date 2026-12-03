@@ -1,0 +1,84 @@
+using Gamebook.Application.Authoring.Entries.ValidationIssues;
+using Gamebook.Application.Authoring.Errors;
+using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Ids;
+
+namespace Gamebook.Application.Authoring.Entries;
+
+public static class EntryValidation
+{
+    public static Result<Entry, EditorError> ValidateAndBuild(SaveEntryCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var issues = ImmutableArray.CreateBuilder<EntryValidationIssue>();
+
+        AddBlankMetadataIssueIfNeeded(command.Identity.Act, nameof(command.Identity.Act), issues);
+        AddBlankMetadataIssueIfNeeded(command.Identity.Chapter, nameof(command.Identity.Chapter), issues);
+        AddBlankMetadataIssueIfNeeded(command.Identity.Scene, nameof(command.Identity.Scene), issues);
+        AddBlankMetadataIssueIfNeeded(command.Identity.Code, nameof(command.Identity.Code), issues);
+
+        for (var index = 0; index < command.Choices.Length; index++)
+        {
+            var choice = command.Choices[index];
+
+            if (string.IsNullOrWhiteSpace(choice.Text))
+            {
+                issues.Add(new BlankChoiceText(index));
+            }
+
+            if (!HasInitializedEntryId(choice.Target))
+            {
+                issues.Add(new MissingChoiceTarget(index));
+            }
+        }
+
+        if (issues.Count > 0)
+        {
+            return Result<Entry, EditorError>.Failure(new InvalidEntryDraft(issues.ToImmutable()));
+        }
+
+        var entry = new Entry(
+            new EntryId(
+                new ActId(command.Identity.Act),
+                new ChapterId(command.Identity.Chapter),
+                new SceneId(command.Identity.Scene),
+                new EntryCode(command.Identity.Code)),
+            EntryDraftParser.ParseParagraphs(command.Text),
+            [
+                .. command.Choices
+                    .Select(choice => new Choice(choice.Text, choice.Target!.Value))
+            ]);
+
+        return Result<Entry, EditorError>.Success(entry);
+    }
+
+    private static void AddBlankMetadataIssueIfNeeded(
+        string value,
+        string fieldName,
+        ImmutableArray<EntryValidationIssue>.Builder issues)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            issues.Add(new BlankEntryMetadata(fieldName));
+        }
+    }
+
+    private static bool HasInitializedEntryId(EntryId? target)
+    {
+        if (target is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            _ = target.Value.Act;
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+}
