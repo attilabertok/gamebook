@@ -1,6 +1,7 @@
 using System.Reflection;
 using AutoFixture;
 using FluentAssertions;
+using Gamebook.Desktop.Reading;
 using Gamebook.Infrastructure.Logging;
 using Gamebook.Testing.Common;
 using Gamebook.UI.FeatureFlags;
@@ -156,7 +157,7 @@ public sealed class LoggingPolicyTests
         {
             typeof(UiOperationRunner).Assembly,
             typeof(Gamebook.Editor.ViewModels.EntryEditorViewModel).Assembly,
-            typeof(ViewModels.MainWindowViewModel).Assembly,
+            typeof(MainWindowViewModel).Assembly,
             typeof(ApplicationLogHost).Assembly,
         };
         var events = assemblies.SelectMany(assembly => assembly.GetTypes()).SelectMany(type =>

@@ -1,3 +1,4 @@
+using Gamebook.Desktop.Navigation;
 using Gamebook.UI.Dialogs;
 
 namespace Gamebook.Desktop.Testing.Common;

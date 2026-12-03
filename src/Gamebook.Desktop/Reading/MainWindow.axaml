@@ -1,0 +1,120 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:story="using:Gamebook.Desktop.StoryPresentation"
+        xmlns:ui="using:Gamebook.UI"
+        xmlns:icons="using:Gamebook.UI.Icons"
+        mc:Ignorable="d"
+        d:DesignWidth="960"
+        d:DesignHeight="720"
+        x:Class="Gamebook.Desktop.Reading.MainWindow"
+        x:Name="RootWindow"
+        x:CompileBindings="False"
+        Title="{Binding Session.WindowTitle, ElementName=RootWindow}">
+    <DockPanel Margin="16" LastChildFill="True">
+        <Menu DockPanel.Dock="Top" Margin="0,0,0,8">
+            <MenuItem Header="_File">
+                <MenuItem Header="Open book…" AutomationProperties.Name="Open book…" InputGesture="Ctrl+O"
+                          Command="{Binding Commands.OpenBook, ElementName=RootWindow}" />
+                <ui:RecentBooksMenuItem x:Name="RecentBooksMenu" Header="Recent books"
+                                        IsEnabled="{Binding Actions.CanOpenBook, ElementName=RootWindow}" />
+            </MenuItem>
+        </Menu>
+        <WrapPanel x:Name="ReaderToolbar" DockPanel.Dock="Top"
+                   ItemSpacing="16"
+                   LineSpacing="8"
+                   Margin="0,0,0,16">
+            <WrapPanel x:Name="ReaderNavigationCommands" ItemSpacing="8" LineSpacing="8">
+                <Button AutomationProperties.Name="Back"
+                        ToolTip.Tip="Back (Alt+Left)"
+                        Command="{Binding Commands.Back, ElementName=RootWindow}">
+                    <icons:SymbolIcon Symbol="Back" />
+                </Button>
+                <Button AutomationProperties.Name="Forward"
+                        ToolTip.Tip="Forward (Alt+Right)"
+                        Command="{Binding Commands.Forward, ElementName=RootWindow}">
+                    <icons:SymbolIcon Symbol="Forward" />
+                </Button>
+            </WrapPanel>
+            <Button x:Name="RestartStoryButton" AutomationProperties.Name="Restart story"
+                    ToolTip.Tip="Restart story (Ctrl+R)"
+                    Command="{Binding Commands.Restart, ElementName=RootWindow}">
+                <icons:IconLabel Symbol="Revert" Label="Restart story" />
+            </Button>
+        </WrapPanel>
+
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" Spacing="8">
+            <TextBlock x:Name="ReaderWorkingText"
+                       Text="{Binding Actions.Feedback.WorkingMessage, ElementName=RootWindow}"
+                       IsVisible="{Binding Actions.Feedback.IsWorking, ElementName=RootWindow}"
+                       TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite" />
+            <ProgressBar IsIndeterminate="True"
+                         IsVisible="{Binding Actions.Feedback.IsWorking, ElementName=RootWindow}"
+                         AutomationProperties.Name="Reader operation in progress" />
+            <TextBlock x:Name="ReaderRecoveryText"
+                       Text="{Binding Actions.Feedback.FailureMessage, ElementName=RootWindow}"
+                       IsVisible="{Binding Actions.Feedback.HasFailure, ElementName=RootWindow}"
+                       TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite" />
+            <SelectableTextBlock x:Name="BookPathText"
+                             Text="{Binding Session.DatabasePath, ElementName=RootWindow}"
+                             TextTrimming="CharacterEllipsis"
+                             ToolTip.Tip="{Binding Session.DatabasePath, ElementName=RootWindow}"
+                             AutomationProperties.Name="Active book path" />
+        </StackPanel>
+
+        <ScrollViewer x:Name="ReadingScrollViewer"
+                      Focusable="True"
+                      AutomationProperties.Name="Story reading area"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="12">
+                <Button x:Name="ChooseStartingEntryButton"
+                        Content="Choose starting entry…"
+                        IsVisible="{Binding !HasStarted}"
+                        IsEnabled="{Binding Actions.CanStart, ElementName=RootWindow}"
+                        Click="ChooseStartingEntry_Click" />
+                <ItemsControl x:Name="StoryItemsControl" ItemsSource="{Binding Story}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <story:StoryTextBlock Item="{Binding}"
+                                                  Classes.choice="{Binding IsChoice}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                    <ItemsControl.Styles>
+                        <Style Selector="story|StoryTextBlock.choice">
+                            <Setter Property="FontStyle" Value="Italic" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                            <Setter Property="Margin" Value="12,0,0,0" />
+                        </Style>
+                    </ItemsControl.Styles>
+                </ItemsControl>
+
+                <Border x:Name="CurrentPassageFeedbackAnchor" />
+                <TextBlock x:Name="EndingText"
+                           Text="The story ends here."
+                           IsVisible="{Binding IsEnding}"
+                           FontStyle="Italic"
+                           Opacity="0.75" />
+
+                <ItemsControl x:Name="CurrentChoicesControl"
+                              ItemsSource="{Binding CurrentChoices}"
+                              IsEnabled="{Binding Actions.CanChoose, ElementName=RootWindow}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <ui:ChoiceButton Tag="{Binding}"
+                                             ChoiceText="{Binding Text}"
+                                             Palette="{Binding $parent[Window].DataContext.Palette}"
+                                             HorizontalAlignment="Stretch"
+                                             HorizontalContentAlignment="Left"
+                                             Margin="0,0,0,8"
+                                             Click="ChoiceButton_Click" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

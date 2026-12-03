@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using AutoFixture;
 using FluentAssertions;
-using Gamebook.Desktop.Services;
+using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.Testing.Common;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Testing.Common;

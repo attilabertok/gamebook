@@ -8,9 +8,9 @@ using Avalonia.LogicalTree;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using FluentAssertions;
-using Gamebook.Desktop.Services;
+using Gamebook.Desktop.Navigation;
+using Gamebook.Desktop.StartingEntry;
 using Gamebook.Desktop.Testing.Common;
-using Gamebook.Desktop.Views;
 using Gamebook.Domain;
 using Gamebook.Testing.Common;
 

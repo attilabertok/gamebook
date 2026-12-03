@@ -1,6 +1,7 @@
 using Avalonia;
 using FluentAssertions;
-using Gamebook.Desktop.Services;
+using Gamebook.Desktop.Navigation;
+using Gamebook.Desktop.Viewport;
 using Gamebook.Domain.Foundation;
 using Gamebook.Testing.Common;
 using Gamebook.UI.Operations;

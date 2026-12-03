@@ -3,13 +3,13 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using FluentAssertions;
-using Gamebook.Desktop.Services;
+using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Editor.Services;
-using Gamebook.Editor.ViewModels;
 using Gamebook.Testing.Common;
 using Gamebook.UI;
 using EditorWindow = Gamebook.Editor.MainWindow;
+using MainWindowViewModel = Gamebook.Editor.ViewModels.MainWindowViewModel;
 
 namespace Gamebook.Desktop.Tests.Component.Editor;
 

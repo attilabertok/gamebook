@@ -1,8 +1,9 @@
 using AutoFixture;
 using FluentAssertions;
-using Gamebook.Desktop.Services;
+using Gamebook.Desktop.BookSelection;
+using Gamebook.Desktop.Navigation;
+using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.Testing.Common;
-using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Testing.Common;

@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Themes.Fluent;
 using FluentAssertions;
+using Gamebook.Desktop.Navigation;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.Views;
 using Gamebook.Testing.Common;

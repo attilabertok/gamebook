@@ -1,7 +1,7 @@
 using AutoFixture;
 using Avalonia;
 using FluentAssertions;
-using Gamebook.Desktop.Services;
+using Gamebook.Desktop.Viewport;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Testing.Common;

@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using AutoFixture;
 using FluentAssertions;
-using Gamebook.Desktop.ViewModels;
+using Gamebook.Desktop.StartingEntry;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Gamebook.Testing.Common;

@@ -1,4 +1,7 @@
-using Gamebook.Desktop.ViewModels;
+using Gamebook.Desktop.BookSelection;
+using Gamebook.Desktop.Navigation;
+using Gamebook.Desktop.Reading;
+using Gamebook.Desktop.StartingEntry;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
 using Microsoft.Data.Sqlite;

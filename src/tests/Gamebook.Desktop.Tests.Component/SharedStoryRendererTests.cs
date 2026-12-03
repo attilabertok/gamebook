@@ -6,7 +6,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using FluentAssertions;
-using Gamebook.Desktop.ViewModels;
+using Gamebook.Desktop.StoryPresentation;
 using Gamebook.Domain;
 using Gamebook.Testing.Common;
 using Gamebook.UI;

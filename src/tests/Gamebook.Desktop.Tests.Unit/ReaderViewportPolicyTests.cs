@@ -1,4 +1,5 @@
-using Gamebook.Desktop.Services;
+using Gamebook.Desktop.Navigation;
+using Gamebook.Desktop.Viewport;
 using Gamebook.Domain.Foundation;
 using Gamebook.UI.Operations;
 

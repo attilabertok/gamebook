@@ -1,6 +1,6 @@
 using AutoFixture;
 using FluentAssertions;
-using Gamebook.Desktop.ViewModels;
+using Gamebook.Desktop.StoryPresentation;
 using Gamebook.Domain;
 using Gamebook.Testing.Common;
 using Gamebook.UI;

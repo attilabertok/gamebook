@@ -11,12 +11,14 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
 using Gamebook.Application;
+using Gamebook.Desktop.StoryPresentation;
 using Gamebook.Desktop.Testing.Common;
 using Gamebook.Domain;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
 using Gamebook.Testing.Common;
 using Gamebook.UI;
+using MainWindowViewModel = Gamebook.Desktop.Reading.MainWindowViewModel;
 
 namespace Gamebook.Desktop.Tests.Acceptance.Choices;
 
@@ -56,7 +58,7 @@ public sealed class ChoiceMentionTests
             window.Width = 640;
             window.Height = 480;
             window.Show();
-            var model = window.DataContext.Should().BeOfType<ViewModels.MainWindowViewModel>().Which;
+            var model = window.DataContext.Should().BeOfType<MainWindowViewModel>().Which;
             model.CurrentChoices.Should().Equal(opening.Choices);
             ReadAndActivateChoice(window);
             var transcript = window.GetVisualDescendants().OfType<StoryTextBlock>().Single(block => block.Item!.IsChoice);

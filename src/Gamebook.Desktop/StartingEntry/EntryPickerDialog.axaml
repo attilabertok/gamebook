@@ -1,0 +1,46 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Gamebook.Desktop.StartingEntry.EntryPickerDialog"
+        x:CompileBindings="False"
+        Title="Choose starting entry"
+        SizeToContent="WidthAndHeight"
+        WindowStartupLocation="CenterOwner">
+    <Grid Margin="16" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="12">
+        <TextBlock Text="Choose where to start reading." TextWrapping="Wrap" />
+        <TextBox x:Name="SearchBox"
+                 Grid.Row="1"
+                 Text="{Binding SearchText, Mode=TwoWay}"
+                 PlaceholderText="Search act, chapter, scene or entry"
+                 AutomationProperties.Name="Search starting entries" />
+        <ListBox x:Name="EntryOptionsList"
+                 Grid.Row="2"
+                 ItemsSource="{Binding FilteredOptions}"
+                 SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 AutomationProperties.Name="Starting entry results">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding DisplayText}" TextWrapping="Wrap" />
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <StackPanel Grid.Row="3" Spacing="8">
+            <TextBlock Text="{Binding EmptyMessage}"
+                       IsVisible="{Binding HasNoMatches}"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="Your selection becomes this book's configured starting entry."
+                       TextWrapping="Wrap" />
+        </StackPanel>
+        <WrapPanel Grid.Row="4"
+                   HorizontalAlignment="Right"
+                   ItemSpacing="8"
+                   LineSpacing="8">
+            <Button x:Name="StartReadingButton"
+                    Content="Start reading"
+                    IsDefault="True"
+                    IsEnabled="{Binding CanConfirm}"
+                    Click="StartButton_Click" />
+            <Button Content="Cancel" IsCancel="True" Click="CancelButton_Click" />
+        </WrapPanel>
+    </Grid>
+</Window>

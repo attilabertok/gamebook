@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Gamebook.Desktop.BookSelection;
 using Gamebook.Editor;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure;

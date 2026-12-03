@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using FluentAssertions;
 using Gamebook.Application;
+using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.Testing.Common;
 using Gamebook.Desktop.Testing.Common.FeatureFlags;
 using Gamebook.Editor;
@@ -9,6 +10,7 @@ using Gamebook.UI;
 using Gamebook.UI.FeatureFlags;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.FeatureManagement;
+using MainWindow = Gamebook.Desktop.Reading.MainWindow;
 
 namespace Gamebook.Desktop.Tests.Acceptance.FeatureFlags;
 
@@ -33,7 +35,7 @@ public sealed class FeatureFlagCompositionTests
 
         var window = replacement.Window!;
         await window.PrepareForDatabaseReplacementAsync(TestContext.Current.CancellationToken);
-        var reader = window.DataContext.Should().BeOfType<ViewModels.MainWindowViewModel>().Which;
+        var reader = window.DataContext.Should().BeOfType<MainWindowViewModel>().Which;
         reader.CurrentReadingFrame.Trail.Should().ContainSingle().Which.Id.Should().Be(selectedEntry.Id);
         reader.Transcript.Should().Equal(selectedEntry.Paragraphs);
         replacement.ServiceProvider.Should().NotBeSameAs(startup.ServiceProvider);

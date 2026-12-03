@@ -1,7 +1,8 @@
 using AutoFixture;
 using AutoFixture.Kernel;
 using Gamebook.Application;
-using Gamebook.Desktop.ViewModels;
+using Gamebook.Desktop.Navigation;
+using Gamebook.Desktop.Reading;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
