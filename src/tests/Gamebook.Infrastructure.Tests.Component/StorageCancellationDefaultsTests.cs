@@ -1,7 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using FluentAssertions;
-using Gamebook.Application;
 using Gamebook.Application.Authoring;
+using Gamebook.Application.Reading;
+using Gamebook.Application.StartingEntry;
 using Gamebook.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 

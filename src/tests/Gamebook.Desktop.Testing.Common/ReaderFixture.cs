@@ -1,6 +1,7 @@
 using AutoFixture;
 using AutoFixture.Kernel;
-using Gamebook.Application;
+using Gamebook.Application.Reading;
+using Gamebook.Application.StartingEntry;
 using Gamebook.Desktop.Dialogs;
 using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.Reading;

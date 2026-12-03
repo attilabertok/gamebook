@@ -1,4 +1,4 @@
-namespace Gamebook.Application;
+namespace Gamebook.Application.BookSwitching;
 
 public interface ISessionRootLifecycle<in TRoot>
 {

@@ -1,7 +1,7 @@
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 
-namespace Gamebook.Application;
+namespace Gamebook.Application.Reading;
 
 public interface ICharacterSource
 {

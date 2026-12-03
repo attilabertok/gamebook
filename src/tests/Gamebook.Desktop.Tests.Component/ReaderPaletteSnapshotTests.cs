@@ -3,7 +3,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using FluentAssertions;
-using Gamebook.Application;
+using Gamebook.Application.Reading;
 using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.StoryPresentation;
 using Gamebook.Desktop.Testing.Common;

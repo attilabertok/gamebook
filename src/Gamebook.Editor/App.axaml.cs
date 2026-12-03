@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using Gamebook.Application;
+using Gamebook.Application.BookSwitching;
 using Gamebook.UI;
 
 namespace Gamebook.Editor;

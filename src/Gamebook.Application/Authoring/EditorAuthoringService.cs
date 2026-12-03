@@ -2,6 +2,7 @@ using Gamebook.Application.Authoring.BookValidation;
 using Gamebook.Application.Authoring.Characters;
 using Gamebook.Application.Authoring.Entries;
 using Gamebook.Application.Authoring.Errors;
+using Gamebook.Application.StartingEntry;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;

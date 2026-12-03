@@ -1,7 +1,7 @@
 using AutoFixture;
 using FluentAssertions;
-using Gamebook.Application;
 using Gamebook.Application.Authoring;
+using Gamebook.Application.StartingEntry;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;

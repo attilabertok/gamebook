@@ -1,7 +1,7 @@
 using Gamebook.Domain.Effects;
 using Gamebook.Domain.Messages;
 
-namespace Gamebook.Application;
+namespace Gamebook.Application.Reading;
 
 public sealed partial class ReaderEffectRunner(IEntrySource entrySource)
 {

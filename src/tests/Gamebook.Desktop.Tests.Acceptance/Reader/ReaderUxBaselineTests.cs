@@ -9,7 +9,7 @@ using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
-using Gamebook.Application;
+using Gamebook.Application.Reading;
 using Gamebook.Desktop.BookSelection;
 using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.Reading;

@@ -1,4 +1,4 @@
-using Gamebook.Application;
+using Gamebook.Application.BookSwitching;
 
 namespace Gamebook.Desktop.Testing.Common;
 

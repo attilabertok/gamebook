@@ -1,5 +1,5 @@
 using System.Collections.Immutable;
-using Gamebook.Application;
+using Gamebook.Application.Reading;
 using Gamebook.Domain;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;

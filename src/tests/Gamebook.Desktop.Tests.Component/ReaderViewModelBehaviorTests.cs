@@ -1,7 +1,8 @@
 using System.Collections.Immutable;
 using AutoFixture;
 using FluentAssertions;
-using Gamebook.Application;
+using Gamebook.Application.Reading;
+using Gamebook.Application.StartingEntry;
 using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.StartingEntry;

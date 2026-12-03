@@ -1,3 +1,5 @@
+using Gamebook.Application.Reading;
+using Gamebook.Application.StartingEntry;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;

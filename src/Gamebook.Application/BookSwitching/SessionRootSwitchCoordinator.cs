@@ -1,4 +1,4 @@
-namespace Gamebook.Application;
+namespace Gamebook.Application.BookSwitching;
 
 public sealed class SessionRootSwitchCoordinator<TRoot>(TRoot activeRoot, ISessionRootLifecycle<TRoot> lifecycle)
     where TRoot : notnull

@@ -2,6 +2,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Gamebook.Application.Reading;
 using Gamebook.Desktop.BookSelection;
 using Gamebook.Desktop.Dialogs;
 using Gamebook.Desktop.Navigation;

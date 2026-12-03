@@ -1,6 +1,6 @@
 using Avalonia.Headless.XUnit;
 using FluentAssertions;
-using Gamebook.Application;
+using Gamebook.Application.BookSwitching;
 using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.Startup;
 using Gamebook.Desktop.Testing.Common;

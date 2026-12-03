@@ -2,7 +2,7 @@ using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 
-namespace Gamebook.Application;
+namespace Gamebook.Application.Reading;
 
 public interface IEntrySource
 {

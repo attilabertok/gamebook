@@ -1,5 +1,6 @@
 using AutoFixture.Xunit3;
 using FluentAssertions;
+using Gamebook.Application.Reading;
 using Gamebook.Application.Testing.Common;
 using Gamebook.Domain;
 using Gamebook.Domain.Effects;

@@ -1,4 +1,4 @@
-using Gamebook.Application;
+using Gamebook.Application.StartingEntry;
 using Gamebook.Domain;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;

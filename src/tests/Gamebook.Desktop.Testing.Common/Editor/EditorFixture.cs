@@ -1,7 +1,7 @@
 using AutoFixture;
-using Gamebook.Application;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Entries;
+using Gamebook.Application.StartingEntry;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;

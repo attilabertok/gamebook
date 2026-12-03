@@ -1,8 +1,8 @@
 using AutoFixture;
 using FluentAssertions;
-using Gamebook.Application;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Entries;
+using Gamebook.Application.StartingEntry;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;
