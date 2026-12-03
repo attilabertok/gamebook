@@ -1,11 +1,12 @@
 using AutoFixture.Xunit3;
 using FluentAssertions;
+using Gamebook.Application.Testing.Common;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Messages;
 using Gamebook.Testing.Common;
 using Gamebook.Testing.Common.AutoData;
 
-namespace Gamebook.Application.Tests;
+namespace Gamebook.Application.Tests.Component;
 
 public sealed partial class ReaderControllerTests
 {

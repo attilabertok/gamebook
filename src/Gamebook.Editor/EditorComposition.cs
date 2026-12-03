@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Gamebook.Application;
 using Gamebook.Application.Authoring;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
@@ -44,8 +43,8 @@ public sealed partial class EditorComposition
     public static Window CreateStartupFailureWindow(string message)
     {
         ArgumentNullException.ThrowIfNull(message);
-        var window = new Gamebook.UI.Dialogs.WindowFactory().Create<Gamebook.UI.Dialogs.MessageDialog>();
-        window.Configure(new Gamebook.UI.Dialogs.MessageRequest(
+        var window = new UI.Dialogs.WindowFactory().Create<UI.Dialogs.MessageDialog>();
+        window.Configure(new UI.Dialogs.MessageRequest(
             "Gamebook Editor",
             $"The editor could not start.{Environment.NewLine}{message}",
             "Close"));
@@ -149,8 +148,8 @@ public sealed partial class EditorComposition
         services.AddTransient<EditorNavigationService>();
         services.AddTransient<IDialogService, DialogService>();
         services.AddSingleton<IEditorDialogFactory, EditorDialogFactory>();
-        services.AddSingleton<Gamebook.UI.Dialogs.IWindowFactory, Gamebook.UI.Dialogs.WindowFactory>();
-        services.AddSingleton<Gamebook.UI.Dialogs.IDialogHost, Gamebook.UI.Dialogs.DialogHost>();
+        services.AddSingleton<UI.Dialogs.IWindowFactory, UI.Dialogs.WindowFactory>();
+        services.AddSingleton<UI.Dialogs.IDialogHost, UI.Dialogs.DialogHost>();
         services.AddTransient<IEditorDraftConfirmationService, EditorDraftConfirmationService>();
         services.AddTransient<UiOperationGuard>();
         services.AddSingleton<IWindowOperationLifetime, WindowOperationLifetime>();

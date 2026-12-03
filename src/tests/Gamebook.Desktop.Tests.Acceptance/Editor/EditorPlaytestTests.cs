@@ -1,11 +1,12 @@
 using AutoFixture;
 using FluentAssertions;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.ViewModels;
 using Gamebook.UI;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Acceptance.Editor;
 
 public sealed class EditorPlaytestTests
 {

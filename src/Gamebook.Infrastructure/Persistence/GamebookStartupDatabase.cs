@@ -1,3 +1,6 @@
+using Gamebook.Infrastructure.Persistence.Errors;
+using Gamebook.Infrastructure.Persistence.Errors.Creation;
+
 namespace Gamebook.Infrastructure.Persistence;
 
 public sealed class GamebookStartupDatabase(

@@ -2,13 +2,14 @@ using System.Collections.Immutable;
 using FluentAssertions;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Errors;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.ViewModels;
 using Xunit.Sdk;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Component.Editor;
 
 public sealed class EntryEditorViewModelTests
 {

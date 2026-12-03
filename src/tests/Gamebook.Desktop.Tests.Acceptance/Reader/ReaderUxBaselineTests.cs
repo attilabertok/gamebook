@@ -4,13 +4,13 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Input.Raw;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
 using Gamebook.Application;
+using Gamebook.Desktop.Testing.Common;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
@@ -20,7 +20,7 @@ using Gamebook.UI;
 using Gamebook.UI.Dialogs;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Acceptance.Reader;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class ReaderUxBaselineTests
@@ -43,11 +43,11 @@ public sealed class ReaderUxBaselineTests
         var fixture = new GamebookFixture();
         var ending = fixture.Create<Entry>();
         var opening = new Entry(
-            fixture.Create<Gamebook.Domain.Ids.EntryId>(),
+            fixture.Create<Domain.Ids.EntryId>(),
             [new Paragraph(fixture.Data.Lorem.Paragraphs(ManyChoices))],
             [.. Enumerable.Range(0, ManyChoices).Select(_ => new Choice(fixture.Data.Lorem.Sentences(fixture.RepeatCount), ending.Id))]);
         var source = new FakeEntrySource(opening, ending);
-        var store = new FakeStartEntryStore(Option<Gamebook.Domain.Ids.EntryId>.Some(opening.Id));
+        var store = new FakeStartEntryStore(Option<Domain.Ids.EntryId>.Some(opening.Id));
         using var lifetime = new WindowOperationLifetime();
         var model = new MainWindowViewModel(
             new ReaderController(source),

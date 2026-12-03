@@ -2,7 +2,8 @@ using System.Collections.Immutable;
 using AutoFixture;
 using FluentAssertions;
 using Gamebook.Application;
-using Gamebook.Desktop.Tests.Logging;
+using Gamebook.Desktop.Testing.Common;
+using Gamebook.Desktop.Tests.Component.Logging;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
@@ -10,7 +11,7 @@ using Gamebook.Domain.Ids;
 using Gamebook.UI;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 public sealed class ReaderViewModelBehaviorTests
 {
@@ -339,8 +340,8 @@ public sealed class ReaderViewModelBehaviorTests
         var viewModel = CreateViewModel(source);
         using var commandFixture = new ReaderFixture();
         commandFixture.Inject(viewModel);
-        using var actions = commandFixture.Freeze<Gamebook.Desktop.Services.ReaderActions>();
-        using var commands = commandFixture.Create<Gamebook.Desktop.Services.ReaderCommands>();
+        using var actions = commandFixture.Freeze<Services.ReaderActions>();
+        using var commands = commandFixture.Create<Services.ReaderCommands>();
 
         await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
         await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);
@@ -378,8 +379,8 @@ public sealed class ReaderViewModelBehaviorTests
         var viewModel = CreateViewModel(source);
         using var commandFixture = new ReaderFixture();
         commandFixture.Inject(viewModel);
-        using var actions = commandFixture.Freeze<Gamebook.Desktop.Services.ReaderActions>();
-        using var commands = commandFixture.Create<Gamebook.Desktop.Services.ReaderCommands>();
+        using var actions = commandFixture.Freeze<Services.ReaderActions>();
+        using var commands = commandFixture.Create<Services.ReaderCommands>();
         using var shutdown = new CancellationTokenSource();
         var notifications = new List<string>();
 
@@ -443,8 +444,8 @@ public sealed class ReaderViewModelBehaviorTests
         var viewModel = CreateViewModel(source);
         using var commandFixture = new ReaderFixture();
         commandFixture.Inject(viewModel);
-        using var actions = commandFixture.Freeze<Gamebook.Desktop.Services.ReaderActions>();
-        using var commands = commandFixture.Create<Gamebook.Desktop.Services.ReaderCommands>();
+        using var actions = commandFixture.Freeze<Services.ReaderActions>();
+        using var commands = commandFixture.Create<Services.ReaderCommands>();
 
         await viewModel.InitializeAsync(opening.Id, TestContext.Current.CancellationToken);
         await viewModel.FollowChoiceAsync(viewModel.CurrentChoices[0], TestContext.Current.CancellationToken);

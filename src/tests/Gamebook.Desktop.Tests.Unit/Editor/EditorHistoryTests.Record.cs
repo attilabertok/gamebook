@@ -4,7 +4,7 @@ using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;
 using Gamebook.Testing.Common;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Unit.Editor;
 
 public partial class EditorHistoryTests
 {

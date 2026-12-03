@@ -4,7 +4,7 @@ using Gamebook.Domain;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Testing.Common;
 
 internal sealed class FakeCharacterSource : ICharacterSource
 {

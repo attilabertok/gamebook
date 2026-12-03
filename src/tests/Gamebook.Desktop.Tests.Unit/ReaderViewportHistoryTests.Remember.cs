@@ -6,7 +6,7 @@ using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Testing.Common;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Unit;
 
 public partial class ReaderViewportHistoryTests
 {

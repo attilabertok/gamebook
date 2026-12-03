@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Gamebook.Infrastructure.Persistence.Errors.Validation;
 using Microsoft.Data.Sqlite;
 using Microsoft.Win32.SafeHandles;
 using SQLitePCL;

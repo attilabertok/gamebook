@@ -1,6 +1,7 @@
 using FluentAssertions;
+using Gamebook.Desktop.Testing.Common.Editor;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Unit.Editor;
 
 public partial class EntryEditorViewModelTests
 {

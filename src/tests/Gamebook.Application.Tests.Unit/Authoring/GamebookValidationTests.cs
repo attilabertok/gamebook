@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;
 
-namespace Gamebook.Application.Tests.Authoring;
+namespace Gamebook.Application.Tests.Unit.Authoring;
 
 public partial class GamebookValidationTests
 {

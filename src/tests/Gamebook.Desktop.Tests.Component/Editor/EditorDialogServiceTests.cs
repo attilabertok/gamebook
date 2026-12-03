@@ -13,7 +13,7 @@ using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
 using Gamebook.Testing.Common;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Component.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class EditorDialogServiceTests

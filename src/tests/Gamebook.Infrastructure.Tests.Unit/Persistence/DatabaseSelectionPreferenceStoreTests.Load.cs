@@ -1,6 +1,6 @@
 using FluentAssertions;
 
-namespace Gamebook.Infrastructure.Tests.Persistence;
+namespace Gamebook.Infrastructure.Tests.Unit.Persistence;
 
 public partial class DatabaseSelectionPreferenceStoreTests
 {

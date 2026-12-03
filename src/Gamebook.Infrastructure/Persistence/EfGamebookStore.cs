@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Data.Common;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
@@ -6,6 +7,7 @@ using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamebook.Infrastructure.Persistence;
 
@@ -16,6 +18,12 @@ public sealed partial class EfGamebookStore : IGamebookStore
     public EfGamebookStore(IDbContextFactory<GamebookDbContext> dbContextFactory, ILogger<EfGamebookStore>? logger = null)
         : this(new EfAuthoringPersistence(dbContextFactory), logger)
     {
+    }
+
+    internal EfGamebookStore(EfAuthoringPersistence storage, ILogger<EfGamebookStore>? logger)
+    {
+        this.storage = storage;
+        this.logger = logger ?? NullLogger<EfGamebookStore>.Instance;
     }
 
     public Task<Result<Entry, EditorError>> LoadEntry(EntryId id, CancellationToken cancellationToken = default) =>
@@ -58,4 +66,10 @@ public sealed partial class EfGamebookStore : IGamebookStore
 
     public Task<Result<int, EditorError>> CountCharacterLines(CharacterName name, CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.CountCharacterLines(name, cancellationToken), TranslateFailure);
+
+    private EditorError TranslateFailure(DbException exception, string operation)
+    {
+        LogDatabaseFailure(exception, operation, DatabaseDiagnosticCode.From(exception));
+        return new EditorDatabaseFailure(exception.GetBaseException().Message);
+    }
 }

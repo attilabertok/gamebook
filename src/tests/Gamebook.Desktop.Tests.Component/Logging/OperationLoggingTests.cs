@@ -2,13 +2,15 @@ using System.Diagnostics;
 using AutoFixture;
 using FluentAssertions;
 using Gamebook.Desktop.Services;
+using Gamebook.Desktop.Testing.Common;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Testing.Common;
 using Gamebook.UI.Operations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace Gamebook.Desktop.Tests.Logging;
+namespace Gamebook.Desktop.Tests.Component.Logging;
 
 public sealed class OperationLoggingTests
 {
@@ -19,7 +21,7 @@ public sealed class OperationLoggingTests
         using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Debug).AddProvider(new RunnerLogProvider(logger)));
         using var services = new ServiceCollection().AddSingleton<ILoggerFactory>(factory).BuildServiceProvider();
         var reader = ActivatorUtilities.CreateInstance<UiOperationGuard>(services, new FakeErrorDialogService([]));
-        var editor = ActivatorUtilities.CreateInstance<Gamebook.Editor.UiOperationGuard>(services, new Editor.RecordingDialogService());
+        var editor = ActivatorUtilities.CreateInstance<Gamebook.Editor.UiOperationGuard>(services, new RecordingDialogService());
         var token = TestContext.Current.CancellationToken;
         var received = new List<CancellationToken>();
 

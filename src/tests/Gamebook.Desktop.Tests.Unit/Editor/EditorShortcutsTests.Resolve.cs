@@ -2,7 +2,7 @@ using Avalonia.Input;
 using FluentAssertions;
 using Gamebook.Editor.Services;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Unit.Editor;
 
 public partial class EditorShortcutsTests
 {

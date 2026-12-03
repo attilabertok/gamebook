@@ -1,10 +1,8 @@
-using Gamebook.Infrastructure.Persistence;
-
-namespace Gamebook.Infrastructure.Tests.Persistence;
+namespace Gamebook.Infrastructure.Testing.Common.Persistence;
 
 internal sealed class TrackingExclusiveAccess : IDatabaseSelectionPreferenceStoreExclusiveAccess
 {
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private int concurrentExecutions;
 
     public int MaximumConcurrentExecutions { get; private set; }

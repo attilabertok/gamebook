@@ -4,9 +4,9 @@ using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Xunit.Sdk;
-using static Gamebook.Application.Tests.Authoring.AuthoringTestData;
+using static Gamebook.Application.Testing.Common.Authoring.AuthoringTestData;
 
-namespace Gamebook.Application.Tests.Authoring;
+namespace Gamebook.Application.Tests.Unit.Authoring;
 
 public partial class EntryValidationTests
 {
@@ -19,12 +19,12 @@ public partial class EntryValidationTests
             { CreateCommand(code: " "), "Code" },
         };
 
-    protected static Entry AssertSuccess(Result<Entry, EditorError> result) =>
+    private static Entry AssertSuccess(Result<Entry, EditorError> result) =>
         result.Match(
             onSuccess: static entry => entry,
             onFailure: error => throw new XunitException($"Expected success but got {error}."));
 
-    protected static InvalidEntryDraft AssertFailure(Result<Entry, EditorError> result) =>
+    private static InvalidEntryDraft AssertFailure(Result<Entry, EditorError> result) =>
         result.Match(
             onSuccess: static _ => throw new XunitException("Expected validation failure."),
             onFailure: error => error.Should().BeOfType<InvalidEntryDraft>().Which);

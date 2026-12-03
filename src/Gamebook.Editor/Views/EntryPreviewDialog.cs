@@ -5,7 +5,6 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Gamebook.Domain.Ids;
-using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.UI;
 
@@ -13,7 +12,7 @@ namespace Gamebook.Editor.Views;
 
 public sealed class EntryPreviewDialog : Window
 {
-    public async Task<Gamebook.Domain.Foundation.Option<EditorNavigationIntent>> ShowNavigationAsync(
+    public async Task<Domain.Foundation.Option<EditorNavigationIntent>> ShowNavigationAsync(
         Window owner,
         EntryPreview preview,
         CancellationToken cancellationToken = default)
@@ -90,8 +89,8 @@ public sealed class EntryPreviewDialog : Window
             () => Dispatcher.UIThread.Post(dialog.Close),
             cancellationToken);
         return intent is { } navigation
-            ? Gamebook.Domain.Foundation.Option<EditorNavigationIntent>.Some(navigation)
-            : Gamebook.Domain.Foundation.Option<EditorNavigationIntent>.None();
+            ? Domain.Foundation.Option<EditorNavigationIntent>.Some(navigation)
+            : Domain.Foundation.Option<EditorNavigationIntent>.None();
     }
 
     private static IEnumerable<ImmutableArray<PreviewLine>> GetParagraphLines(EntryPreview preview) =>

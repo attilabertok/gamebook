@@ -2,7 +2,7 @@
 using FluentAssertions;
 using FluentAssertions.Collections;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Testing.Common;
 
 public class FilePickerFileTypeCollectionAssertions(IEnumerable<FilePickerFileType> instance)
     : GenericCollectionAssertions<FilePickerFileType>(instance)

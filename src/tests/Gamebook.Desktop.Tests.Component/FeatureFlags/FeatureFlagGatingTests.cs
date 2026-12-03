@@ -8,13 +8,14 @@ using Avalonia.Media;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using FluentAssertions;
+using Gamebook.Desktop.Testing.Common;
 using Gamebook.Testing.Common;
 using Gamebook.UI;
 using Gamebook.UI.FeatureFlags;
 using Gamebook.UI.Operations;
 using Microsoft.FeatureManagement;
 
-namespace Gamebook.Desktop.Tests.FeatureFlags;
+namespace Gamebook.Desktop.Tests.Component.FeatureFlags;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class FeatureFlagGatingTests

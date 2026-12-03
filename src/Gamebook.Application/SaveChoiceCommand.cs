@@ -2,7 +2,7 @@
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 
-namespace Gamebook.Application.Authoring;
+namespace Gamebook.Application;
 
 public sealed record SaveChoiceCommand
 {

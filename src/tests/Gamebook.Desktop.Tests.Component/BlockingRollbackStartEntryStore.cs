@@ -4,7 +4,7 @@ using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 internal sealed class BlockingRollbackStartEntryStore(
     EntryId previousStart,

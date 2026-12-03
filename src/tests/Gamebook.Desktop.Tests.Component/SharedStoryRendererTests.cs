@@ -12,7 +12,7 @@ using Gamebook.Testing.Common;
 using Gamebook.UI;
 using Gamebook.UI.Story;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class SharedStoryRendererTests

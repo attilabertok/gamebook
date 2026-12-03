@@ -1,12 +1,13 @@
 using AutoFixture.Xunit3;
 using FluentAssertions;
+using Gamebook.Application.Testing.Common;
 using Gamebook.Domain;
 using Gamebook.Domain.Effects;
 using Gamebook.Domain.Ids;
 using Gamebook.Domain.Messages;
 using Gamebook.Testing.Common.AutoData;
 
-namespace Gamebook.Application.Tests;
+namespace Gamebook.Application.Tests.Unit;
 
 public partial class ReaderEffectRunnerTests
 {

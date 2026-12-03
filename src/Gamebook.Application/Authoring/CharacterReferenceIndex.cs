@@ -1,5 +1,3 @@
-using Gamebook.Domain;
-
 namespace Gamebook.Application.Authoring;
 
 public sealed record CharacterReferenceIndex(ImmutableArray<CharacterReference> References)

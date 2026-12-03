@@ -10,7 +10,7 @@ using Gamebook.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
-namespace Gamebook.Infrastructure.Tests.Authoring;
+namespace Gamebook.Infrastructure.Tests.Component.Authoring;
 
 public sealed class EfGamebookStoreTests
 {

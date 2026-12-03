@@ -5,6 +5,7 @@ using FluentAssertions;
 using Gamebook.Application;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Errors;
+using Gamebook.Desktop.Testing.Common;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor;
@@ -14,7 +15,7 @@ using Gamebook.Editor.Views;
 using EditorServiceProviderHost = Gamebook.UI.ServiceProviderHost;
 using EditorWindowOperationLifetime = Gamebook.UI.WindowOperationLifetime;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Component.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class EditorWindowOperationLifetimeTests
@@ -268,7 +269,7 @@ public sealed class EditorWindowOperationLifetimeTests
     {
         using var lifetime = new EditorWindowOperationLifetime();
         var owner = new Window();
-        var dialog = new ConfirmationDialog(new Gamebook.UI.Dialogs.ConfirmationRequest("Delete entry", "Delete this entry?", "Delete", "Cancel"));
+        var dialog = new ConfirmationDialog(new UI.Dialogs.ConfirmationRequest("Delete entry", "Delete this entry?", "Delete", "Cancel"));
 
         owner.Show();
         var confirmationOperation = lifetime.TrackAsync(ct => dialog.ShowDialogAsync(owner, ct));

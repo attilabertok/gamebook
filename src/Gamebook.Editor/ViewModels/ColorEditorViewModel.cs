@@ -93,7 +93,7 @@ public sealed class ColorEditorViewModel : INotifyPropertyChanged
         set => SetChannel(value, color.B, static (c, v) => c with { B = v });
     }
 
-    public Avalonia.Media.Color PickerColor
+    public Color PickerColor
     {
         get => Avalonia.Media.Color.FromRgb(color.R, color.G, color.B);
         set => ApplyColor(NameColor.FromRgb(value.R, value.G, value.B), ColorChangeNotification.Raise, HexTextUpdate.Replace);

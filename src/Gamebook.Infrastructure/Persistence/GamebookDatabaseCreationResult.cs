@@ -1,4 +1,7 @@
-﻿namespace Gamebook.Infrastructure.Persistence;
+﻿using Gamebook.Infrastructure.Persistence.Errors;
+using Gamebook.Infrastructure.Persistence.Errors.Creation;
+
+namespace Gamebook.Infrastructure.Persistence;
 
 public abstract record GamebookDatabaseCreationResult
 {

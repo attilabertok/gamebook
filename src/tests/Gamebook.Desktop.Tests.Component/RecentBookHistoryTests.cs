@@ -1,10 +1,10 @@
 using AutoFixture;
 using FluentAssertions;
-using Gamebook.Desktop.Tests.Logging;
+using Gamebook.Desktop.Tests.Component.Logging;
 using Gamebook.Infrastructure.Persistence;
 using Microsoft.Extensions.Logging;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 public sealed class RecentBookHistoryTests
 {

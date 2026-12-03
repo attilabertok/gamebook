@@ -8,7 +8,7 @@ using Gamebook.Domain;
 using Gamebook.Testing.Common;
 using Gamebook.UI;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Component.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class CharacterTextRendererTests

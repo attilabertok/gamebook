@@ -39,13 +39,13 @@ public sealed partial class GamebookDatabaseUpgradeService
     {
         var directory = Path.GetDirectoryName(Path.GetFullPath(source.DatabasePath))!;
         var privatePath = Path.Combine(directory, $".{Guid.NewGuid():N}.tmp");
-        using (File.Open(privatePath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        await using (File.Open(privatePath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         {
         }
 
         try
         {
-            using (var destination = ExistingConnection(privatePath, SqliteOpenMode.ReadWrite))
+            await using (var destination = ExistingConnection(privatePath, SqliteOpenMode.ReadWrite))
             {
                 destination.Open();
                 backup(owner, destination);
@@ -56,7 +56,7 @@ public sealed partial class GamebookDatabaseUpgradeService
             }
 
             // Once the online copy returns, finish verifying and publishing it even if cancellation arrived.
-            using (var snapshot = ExistingConnection(privatePath, SqliteOpenMode.ReadOnly))
+            await using (var snapshot = ExistingConnection(privatePath, SqliteOpenMode.ReadOnly))
             {
                 snapshot.Open();
                 var state = await GamebookDatabaseValidator.ClassifyForUpgradeAsync(snapshot, privatePath, CancellationToken.None);
@@ -68,7 +68,7 @@ public sealed partial class GamebookDatabaseUpgradeService
                 }
             }
 
-            using (var file = File.Open(privatePath, FileMode.Open, FileAccess.Write, FileShare.Read))
+            await using (var file = File.Open(privatePath, FileMode.Open, FileAccess.Write, FileShare.Read))
             {
                 file.Flush(flushToDisk: true);
             }

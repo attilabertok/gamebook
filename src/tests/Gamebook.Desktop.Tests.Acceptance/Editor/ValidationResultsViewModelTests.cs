@@ -4,12 +4,13 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using FluentAssertions;
 using Gamebook.Application.Authoring;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using IEditorWindowOperationLifetime = Gamebook.UI.IWindowOperationLifetime;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Acceptance.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class ValidationResultsViewModelTests

@@ -3,7 +3,7 @@ using FluentAssertions;
 using Gamebook.Testing.Common;
 using Gamebook.UI.Operations;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 public sealed class UiOperationRunnerTests
 {

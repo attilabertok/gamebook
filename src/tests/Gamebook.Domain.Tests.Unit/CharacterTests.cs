@@ -1,5 +1,3 @@
 namespace Gamebook.Domain.Tests;
 
-public partial class CharacterTests
-{
-}
+public partial class CharacterTests;

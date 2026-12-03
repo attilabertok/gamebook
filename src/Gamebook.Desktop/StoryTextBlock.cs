@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Media;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.UI.Story;

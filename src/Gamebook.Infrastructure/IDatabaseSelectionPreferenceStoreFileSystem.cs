@@ -1,4 +1,4 @@
-﻿namespace Gamebook.Infrastructure.Persistence;
+﻿namespace Gamebook.Infrastructure;
 
 internal interface IDatabaseSelectionPreferenceStoreFileSystem
 {

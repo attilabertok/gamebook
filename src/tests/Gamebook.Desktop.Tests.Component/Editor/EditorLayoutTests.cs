@@ -8,17 +8,16 @@ using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using FluentAssertions;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain;
-using Gamebook.Editor;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
 using Gamebook.UI;
 using EditorWindow = Gamebook.Editor.MainWindow;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Component.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class EditorLayoutTests(ITestOutputHelper output)
@@ -37,7 +36,7 @@ public sealed class EditorLayoutTests(ITestOutputHelper output)
         using var lifetime = new WindowOperationLifetime();
         fixture.Inject<IWindowOperationLifetime>(lifetime);
         fixture.Inject<IEditorDraftConfirmationService>(fixture.Create<EditorDraftConfirmationService>());
-        fixture.Customize<EditorWindow>(composer => composer.FromFactory(new AutoFixture.Kernel.MethodInvoker(new GreedyConstructorQuery())).OmitAutoProperties());
+        fixture.Customize<EditorWindow>(composer => composer.FromFactory(new MethodInvoker(new GreedyConstructorQuery())).OmitAutoProperties());
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
         var window = fixture.Create<EditorWindow>();

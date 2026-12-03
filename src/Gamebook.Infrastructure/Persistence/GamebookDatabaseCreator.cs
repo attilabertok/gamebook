@@ -1,4 +1,6 @@
 using Gamebook.Infrastructure.Persistence.Entities;
+using Gamebook.Infrastructure.Persistence.Errors;
+using Gamebook.Infrastructure.Persistence.Errors.Creation;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;

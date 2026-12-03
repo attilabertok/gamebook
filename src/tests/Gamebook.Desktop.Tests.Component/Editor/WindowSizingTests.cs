@@ -4,13 +4,14 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using FluentAssertions;
 using Gamebook.Desktop.Services;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Testing.Common;
 using Gamebook.UI;
 using EditorWindow = Gamebook.Editor.MainWindow;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Component.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class WindowSizingTests

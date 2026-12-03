@@ -11,7 +11,7 @@ using Serilog;
 using Serilog.Core;
 using Serilog.Events;
 
-namespace Gamebook.Infrastructure.Tests.Logging;
+namespace Gamebook.Infrastructure.Tests.Component.Logging;
 
 public sealed class ApplicationLogHostTests
 {

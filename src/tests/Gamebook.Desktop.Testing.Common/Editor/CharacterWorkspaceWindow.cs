@@ -3,7 +3,7 @@ using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using IEditorWindowOperationLifetime = Gamebook.UI.IWindowOperationLifetime;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Testing.Common.Editor;
 
 internal static class CharacterWorkspaceWindow
 {

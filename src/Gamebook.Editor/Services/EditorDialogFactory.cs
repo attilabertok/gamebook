@@ -7,9 +7,9 @@ using ConfirmationDialog = Gamebook.Editor.Views.ConfirmationDialog;
 
 namespace Gamebook.Editor.Services;
 
-public class EditorDialogFactory(Gamebook.UI.Dialogs.IWindowFactory? factory = null) : IEditorDialogFactory
+public class EditorDialogFactory(IWindowFactory? factory = null) : IEditorDialogFactory
 {
-    private readonly Gamebook.UI.Dialogs.IWindowFactory factory = factory ?? new Gamebook.UI.Dialogs.WindowFactory();
+    private readonly IWindowFactory factory = factory ?? new WindowFactory();
 
     public virtual T Create<T>()
         where T : Window, new()

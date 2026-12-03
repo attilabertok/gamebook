@@ -9,11 +9,12 @@ using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using FluentAssertions;
 using Gamebook.Desktop.Services;
+using Gamebook.Desktop.Testing.Common;
 using Gamebook.Desktop.Views;
 using Gamebook.Domain;
 using Gamebook.Testing.Common;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Acceptance.Reader;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class ReaderStartPickerTests

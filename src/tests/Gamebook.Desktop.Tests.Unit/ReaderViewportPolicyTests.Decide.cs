@@ -5,7 +5,7 @@ using Gamebook.Domain.Foundation;
 using Gamebook.Testing.Common;
 using Gamebook.UI.Operations;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Unit;
 
 public partial class ReaderViewportPolicyTests
 {

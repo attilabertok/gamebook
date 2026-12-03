@@ -1,8 +1,9 @@
 using FluentAssertions;
 using Gamebook.Application.Authoring;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Editor.ViewModels;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Unit.Editor;
 
 public partial class ValidationResultsViewModelTests
 {

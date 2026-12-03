@@ -1,5 +1,3 @@
-using System.Collections.Immutable;
-
 namespace Gamebook.Desktop.ViewModels;
 
 internal static class EntryPickerSearch

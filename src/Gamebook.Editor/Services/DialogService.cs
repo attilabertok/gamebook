@@ -114,12 +114,12 @@ public sealed class DialogService : IDialogService
             intent => intent is EditorNavigationIntent.EditEntry edit ? (EntryId?)edit.Target : null,
             () => null);
 
-    public Task<Gamebook.Domain.Foundation.Option<EditorNavigationIntent>> ShowPreviewNavigationAsync(Window? owner, EntryPreview preview, CancellationToken cancellationToken = default)
+    public Task<Domain.Foundation.Option<EditorNavigationIntent>> ShowPreviewNavigationAsync(Window? owner, EntryPreview preview, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(preview);
 
         return owner is null || !owner.IsVisible
-            ? Task.FromResult(Gamebook.Domain.Foundation.Option<EditorNavigationIntent>.None())
+            ? Task.FromResult(Domain.Foundation.Option<EditorNavigationIntent>.None())
             : factory.Create<EntryPreviewDialog>().ShowNavigationAsync(owner, preview, cancellationToken);
     }
 
@@ -128,10 +128,10 @@ public sealed class DialogService : IDialogService
             ? factory.Create<PlaytestDialog>().ShowAsync(owner, playtest, cancellationToken)
             : Task.FromResult<EntryId?>(null);
 
-    public Task<Gamebook.Domain.Foundation.Option<EditorNavigationIntent>> ShowPlaytestNavigationAsync(Window? owner, PlaytestViewModel playtest, CancellationToken cancellationToken = default) =>
+    public Task<Domain.Foundation.Option<EditorNavigationIntent>> ShowPlaytestNavigationAsync(Window? owner, PlaytestViewModel playtest, CancellationToken cancellationToken = default) =>
         owner is { IsVisible: true }
             ? factory.Create<PlaytestDialog>().ShowNavigationAsync(owner, playtest, cancellationToken)
-            : Task.FromResult(Gamebook.Domain.Foundation.Option<EditorNavigationIntent>.None());
+            : Task.FromResult(Domain.Foundation.Option<EditorNavigationIntent>.None());
 
     public Task<TargetPickerDialogResult?> SelectTargetAsync(Window? owner, TargetPickerViewModel picker, CancellationToken cancellationToken = default)
     {

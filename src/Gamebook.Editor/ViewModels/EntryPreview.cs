@@ -7,5 +7,5 @@ public sealed record EntryPreview(
     ImmutableArray<PreviewChoice> Choices,
     ImmutableArray<ImmutableArray<PreviewLine>> Lines)
 {
-    public Gamebook.UI.CharacterPalette Palette { get; init; } = Gamebook.UI.CharacterPalette.Empty;
+    public UI.CharacterPalette Palette { get; init; } = UI.CharacterPalette.Empty;
 }

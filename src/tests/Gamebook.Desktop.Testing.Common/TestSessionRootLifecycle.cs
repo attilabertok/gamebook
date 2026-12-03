@@ -1,6 +1,6 @@
 using Gamebook.Application;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Testing.Common;
 
 internal sealed class TestSessionRootLifecycle<TRoot>(
     Func<TRoot, CancellationToken, Task> prepare,

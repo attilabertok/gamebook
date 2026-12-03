@@ -1,9 +1,11 @@
+using System.Data.Common;
 using Gamebook.Application;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamebook.Infrastructure.Persistence;
 
@@ -16,9 +18,21 @@ public sealed partial class EfGamebookStartEntryStore : IGamebookStartEntryStore
     {
     }
 
+    internal EfGamebookStartEntryStore(EfStartEntryPersistence storage, ILogger<EfGamebookStartEntryStore>? logger)
+    {
+        this.storage = storage;
+        this.logger = logger ?? NullLogger<EfGamebookStartEntryStore>.Instance;
+    }
+
     public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.LoadStartEntry(cancellationToken), TranslateFailure);
 
     public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.SaveStartEntry(startEntryId, cancellationToken), TranslateFailure, DatabaseOperation.InnerCause);
+
+    private ReaderError TranslateFailure(DbException exception, string operation)
+    {
+        LogDatabaseFailure(exception, operation, DatabaseDiagnosticCode.From(exception));
+        return new DatabaseFailure(exception.GetBaseException().Message);
+    }
 }

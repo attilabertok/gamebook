@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Themes.Fluent;
@@ -13,7 +12,7 @@ using FluentAssertions;
 using Gamebook.Testing.Common;
 using Gamebook.UI.Dialogs;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class SharedDialogTests

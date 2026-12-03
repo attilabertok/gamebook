@@ -1,10 +1,11 @@
 using AutoFixture;
 using FluentAssertions;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 public sealed partial class DatabaseSelectionWorkflowTests
 {
@@ -13,7 +14,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
     [InlineData(UnsavedChangesDecision.Discard, 0)]
     public async Task Database_replacement_authorization_honors_the_draft_decision(UnsavedChangesDecision decision, int expectedWrites)
     {
-        var fixture = new Editor.EditorFixture();
+        var fixture = new EditorFixture();
         var viewModel = fixture.Create<MainWindowViewModel>();
         var draft = fixture.Create<Entry>();
         var confirmation = new ReplacementConfirmation(decision);

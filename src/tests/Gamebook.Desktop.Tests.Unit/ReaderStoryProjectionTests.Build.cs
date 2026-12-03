@@ -5,7 +5,7 @@ using Gamebook.Domain;
 using Gamebook.Testing.Common;
 using Gamebook.UI;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Unit;
 
 public partial class ReaderStoryProjectionTests
 {

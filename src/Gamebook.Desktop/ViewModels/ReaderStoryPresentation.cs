@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Gamebook.Domain.Foundation;
 
 namespace Gamebook.Desktop.ViewModels;

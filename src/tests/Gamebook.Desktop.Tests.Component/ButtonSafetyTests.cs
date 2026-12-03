@@ -13,7 +13,7 @@ using Gamebook.Testing.Common;
 using Gamebook.UI.Dialogs;
 using ConfirmationDialog = Gamebook.UI.Dialogs.ConfirmationDialog;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class ButtonSafetyTests

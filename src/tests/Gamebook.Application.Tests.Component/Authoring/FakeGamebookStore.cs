@@ -5,7 +5,7 @@ using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 
-namespace Gamebook.Application.Tests.Authoring;
+namespace Gamebook.Application.Tests.Component.Authoring;
 
 internal sealed class FakeGamebookStore(List<string>? operationLog = null) : IGamebookStore
 {

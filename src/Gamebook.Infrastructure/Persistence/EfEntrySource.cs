@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Data.Common;
 using Gamebook.Application;
 using Gamebook.Domain;
 using Gamebook.Domain.Errors;
@@ -6,6 +7,7 @@ using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamebook.Infrastructure.Persistence;
 
@@ -18,9 +20,21 @@ public sealed partial class EfEntrySource : IEntrySource
     {
     }
 
+    internal EfEntrySource(EfEntryQueries storage, ILogger<EfEntrySource>? logger)
+    {
+        this.storage = storage;
+        this.logger = logger ?? NullLogger<EfEntrySource>.Instance;
+    }
+
     public Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.LoadEntry(id, cancellationToken), TranslateFailure);
 
     public Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.GetEntryIds(cancellationToken), TranslateFailure);
+
+    private ReaderError TranslateFailure(DbException exception, string operation)
+    {
+        LogDatabaseFailure(exception, operation, DatabaseDiagnosticCode.From(exception));
+        return new DatabaseFailure(exception.GetBaseException().Message);
+    }
 }

@@ -2,7 +2,7 @@ using AutoFixture;
 using FluentAssertions;
 using Gamebook.Application;
 using Gamebook.Application.Authoring;
-using Gamebook.Desktop.Tests.Editor;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;
@@ -10,7 +10,7 @@ using Gamebook.Editor.ViewModels;
 using Gamebook.Testing.Common;
 using Microsoft.Extensions.Logging;
 
-namespace Gamebook.Desktop.Tests.Logging;
+namespace Gamebook.Desktop.Tests.Component.Logging;
 
 public sealed class EditorOperationLoggingTests
 {
@@ -76,7 +76,7 @@ public sealed class EditorOperationLoggingTests
     {
         var fixture = new GamebookFixture();
         fixture.Inject<IGamebookStore>(new FakeGamebookStore());
-        fixture.Inject<IGamebookStartEntryStore>(new Gamebook.Desktop.Tests.Editor.FakeStartEntryStore());
+        fixture.Inject<IGamebookStartEntryStore>(new FakeStartEntryStore());
         fixture.Register<IEntryWriter>(() => fixture.Create<LoggingEntryWriter>());
         fixture.Customize<EntryEditorViewModel>(composer => composer.OmitAutoProperties());
         return fixture;

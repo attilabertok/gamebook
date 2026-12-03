@@ -4,7 +4,7 @@ using Gamebook.Application.Authoring;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;
 
-namespace Gamebook.Application.Tests.Authoring;
+namespace Gamebook.Application.Testing.Common.Authoring;
 
 internal static class AuthoringTestData
 {

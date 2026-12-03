@@ -14,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace Gamebook.Desktop.Tests.Logging;
+namespace Gamebook.Desktop.Tests.Component.Logging;
 
 public sealed class StorageLoggingTests
 {

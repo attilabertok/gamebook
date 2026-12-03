@@ -4,18 +4,18 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Input.Raw;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using FluentAssertions;
 using Gamebook.Desktop.Services;
+using Gamebook.Desktop.Testing.Common;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
 using Gamebook.Testing.Common;
 using Gamebook.UI.Dialogs;
 using Gamebook.UI.Operations;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class ReaderSessionTests

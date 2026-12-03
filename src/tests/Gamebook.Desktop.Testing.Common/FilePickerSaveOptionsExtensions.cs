@@ -1,6 +1,6 @@
 ﻿using Avalonia.Platform.Storage;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Testing.Common;
 
 public static class FilePickerSaveOptionsExtensions
 {

@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using SQLitePCL;
 
-namespace Gamebook.Infrastructure.Tests;
+namespace Gamebook.Infrastructure.Tests.Component;
 
 internal sealed class SqliteTestDatabase : IDisposable
 {

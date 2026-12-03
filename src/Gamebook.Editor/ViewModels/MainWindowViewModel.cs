@@ -267,7 +267,7 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
     {
         var entries = await gamebookStore.LoadEntries(cancellationToken);
         var characters = await authoringService.LoadCharactersAsync(cancellationToken);
-        return entries.Bind(saved => characters.Map(cast => new PlaytestViewModel(saved, new Gamebook.UI.CharacterPalette(cast))));
+        return entries.Bind(saved => characters.Map(cast => new PlaytestViewModel(saved, new UI.CharacterPalette(cast))));
     }
 
     public async Task<ValidationResultsViewModel?> ValidateGamebookAsync(

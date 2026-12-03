@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Gamebook.Infrastructure.Persistence.Errors.Validation;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 

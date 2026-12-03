@@ -369,14 +369,14 @@ public partial class MainWindow : Window
     private async void PreviewButton_Click(object? sender, RoutedEventArgs e) =>
         await RunAuthoringActionAsync(ct => authoringActions.PreviewAsync(this, ct));
 
-    private async Task RunAuthoringActionAsync(Func<CancellationToken, Task<Gamebook.Domain.Foundation.Option<EditorNavigationIntent>>> action)
+    private async Task RunAuthoringActionAsync(Func<CancellationToken, Task<Domain.Foundation.Option<EditorNavigationIntent>>> action)
     {
         if (!CanEditEntry())
         {
             return;
         }
 
-        var navigation = Gamebook.Domain.Foundation.Option<EditorNavigationIntent>.None();
+        var navigation = Domain.Foundation.Option<EditorNavigationIntent>.None();
         try
         {
             using (viewModel.EntryEditor.DisableEditing())

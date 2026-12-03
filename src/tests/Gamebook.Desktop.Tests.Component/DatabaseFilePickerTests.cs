@@ -1,10 +1,11 @@
 using System.Reflection;
 using Avalonia.Platform.Storage;
 using FluentAssertions;
+using Gamebook.Desktop.Testing.Common;
 using Gamebook.Testing.Common;
 using Gamebook.UI;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 public sealed class DatabaseFilePickerTests
 {
@@ -235,7 +236,7 @@ public sealed class DatabaseFilePickerTests
 
         public static TestStorageProvider Unavailable()
         {
-            var provider = DispatchProxy.Create<IStorageProvider, TestStorageProvider>();
+            var provider = Create<IStorageProvider, TestStorageProvider>();
             var testProvider = (TestStorageProvider)(object)provider;
             testProvider.Provider = provider;
             return testProvider;

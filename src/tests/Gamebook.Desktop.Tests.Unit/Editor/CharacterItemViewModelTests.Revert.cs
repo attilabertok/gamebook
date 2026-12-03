@@ -2,7 +2,7 @@ using AutoFixture;
 using FluentAssertions;
 using Gamebook.Editor.ViewModels;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Unit.Editor;
 
 public partial class CharacterItemViewModelTests
 {

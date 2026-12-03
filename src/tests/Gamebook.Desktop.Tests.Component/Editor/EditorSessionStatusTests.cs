@@ -1,7 +1,7 @@
 using AutoFixture;
 using FluentAssertions;
-using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Errors;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Editor;
@@ -9,7 +9,7 @@ using Gamebook.Editor.ViewModels;
 using Gamebook.Testing.Common;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Component.Editor;
 
 public sealed class EditorSessionStatusTests
 {

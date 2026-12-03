@@ -1,10 +1,12 @@
 using FluentAssertions;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Infrastructure.Persistence.Entities;
+using Gamebook.Infrastructure.Persistence.Errors;
+using Gamebook.Infrastructure.Persistence.Errors.Creation;
 using Microsoft.EntityFrameworkCore;
 using SQLitePCL;
 
-namespace Gamebook.Infrastructure.Tests.Persistence;
+namespace Gamebook.Infrastructure.Tests.Component.Persistence;
 
 public sealed class GamebookDatabaseCreatorTests
 {

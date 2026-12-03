@@ -16,7 +16,7 @@ using Gamebook.Testing.Common;
 using Gamebook.UI.Dialogs;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class ReaderStartPickerTests

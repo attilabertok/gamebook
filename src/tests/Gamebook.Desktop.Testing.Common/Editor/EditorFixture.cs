@@ -6,7 +6,7 @@ using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Testing.Common;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Testing.Common.Editor;
 
 internal sealed class EditorFixture : GamebookFixture
 {

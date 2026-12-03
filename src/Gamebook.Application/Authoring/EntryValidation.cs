@@ -1,4 +1,5 @@
 using Gamebook.Application.Authoring.Errors;
+using Gamebook.Application.Authoring.ValidationIssues;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 

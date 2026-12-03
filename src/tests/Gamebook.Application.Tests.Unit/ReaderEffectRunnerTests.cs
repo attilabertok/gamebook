@@ -1,5 +1,3 @@
-namespace Gamebook.Application.Tests;
+namespace Gamebook.Application.Tests.Unit;
 
-public partial class ReaderEffectRunnerTests
-{
-}
+public partial class ReaderEffectRunnerTests;

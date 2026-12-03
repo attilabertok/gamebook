@@ -4,5 +4,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Gamebook.Infrastructure\Gamebook.Infrastructure.csproj" />
     <ProjectReference Include="..\Gamebook.Infrastructure.Testing.Common\Gamebook.Infrastructure.Testing.Common.csproj" />
+    <ProjectReference Include="..\Gamebook.Testing.Common\Gamebook.Testing.Common.csproj" />
   </ItemGroup>
 </Project>

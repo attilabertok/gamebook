@@ -4,7 +4,7 @@ using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Gamebook.Infrastructure.Persistence.Entities;
 
-namespace Gamebook.Infrastructure.Tests;
+namespace Gamebook.Infrastructure.Tests.Component;
 
 internal static class PersistenceTestData
 {

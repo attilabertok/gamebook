@@ -1,8 +1,9 @@
 using FluentAssertions;
+using Gamebook.Desktop.Testing.Common.FeatureFlags;
 using Gamebook.Editor;
 using Gamebook.UI.FeatureFlags;
 
-namespace Gamebook.Desktop.Tests.FeatureFlags;
+namespace Gamebook.Desktop.Tests.Component.FeatureFlags;
 
 public sealed class FeatureFlagCompositionTests
 {

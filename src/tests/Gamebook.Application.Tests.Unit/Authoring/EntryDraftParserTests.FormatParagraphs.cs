@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Gamebook.Application.Authoring;
 
-namespace Gamebook.Application.Tests.Authoring;
+namespace Gamebook.Application.Tests.Unit.Authoring;
 
 public partial class EntryDraftParserTests
 {

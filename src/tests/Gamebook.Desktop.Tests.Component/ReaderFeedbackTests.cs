@@ -1,13 +1,14 @@
 using AutoFixture;
 using FluentAssertions;
 using Gamebook.Desktop.Services;
+using Gamebook.Desktop.Testing.Common;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Testing.Common;
 using Gamebook.UI.Operations;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 public sealed class ReaderFeedbackTests
 {

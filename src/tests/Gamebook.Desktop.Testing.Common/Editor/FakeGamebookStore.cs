@@ -5,7 +5,7 @@ using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Testing.Common.Editor;
 
 internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
 {

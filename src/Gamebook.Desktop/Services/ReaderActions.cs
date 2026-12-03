@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using Gamebook.Desktop.ViewModels;
-using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Gamebook.UI;

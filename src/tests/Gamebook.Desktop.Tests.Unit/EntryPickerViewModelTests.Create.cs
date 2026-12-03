@@ -7,7 +7,7 @@ using Gamebook.Domain.Ids;
 using Gamebook.Testing.Common;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Unit;
 
 public partial class EntryPickerViewModelTests
 {

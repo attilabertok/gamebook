@@ -1,4 +1,4 @@
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Testing.Common;
 
 internal sealed class FakeErrorDialogService(List<string> errors) : IErrorDialogService
 {

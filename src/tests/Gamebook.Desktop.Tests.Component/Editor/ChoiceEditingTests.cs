@@ -1,15 +1,13 @@
-using System.Collections.Immutable;
 using Avalonia.Headless.XUnit;
 using FluentAssertions;
 using Gamebook.Application.Authoring;
-using Gamebook.Domain;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
-using Gamebook.Infrastructure.Persistence;
 using IEditorWindowOperationLifetime = Gamebook.UI.IWindowOperationLifetime;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Component.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class ChoiceEditingTests

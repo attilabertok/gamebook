@@ -1,3 +1,3 @@
-namespace Gamebook.Infrastructure.Tests.Persistence;
+namespace Gamebook.Infrastructure.Tests.Unit.Persistence;
 
 public partial class PerUserNamedMutexTests;

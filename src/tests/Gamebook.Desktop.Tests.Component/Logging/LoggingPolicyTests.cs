@@ -10,7 +10,7 @@ using Serilog;
 using Serilog.Core;
 using Serilog.Events;
 
-namespace Gamebook.Desktop.Tests.Logging;
+namespace Gamebook.Desktop.Tests.Component.Logging;
 
 public sealed class LoggingPolicyTests
 {
@@ -156,7 +156,7 @@ public sealed class LoggingPolicyTests
         {
             typeof(UiOperationRunner).Assembly,
             typeof(Gamebook.Editor.ViewModels.EntryEditorViewModel).Assembly,
-            typeof(Gamebook.Desktop.ViewModels.MainWindowViewModel).Assembly,
+            typeof(ViewModels.MainWindowViewModel).Assembly,
             typeof(ApplicationLogHost).Assembly,
         };
         var events = assemblies.SelectMany(assembly => assembly.GetTypes()).SelectMany(type =>

@@ -10,12 +10,13 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using FluentAssertions;
 using Gamebook.Application.Authoring;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Acceptance.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class CharactersViewTests

@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using FluentAssertions;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Testing.Common;
 
 internal static class WindowsFileLinks
 {

@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 
-namespace Gamebook.Desktop.Tests.Logging;
+namespace Gamebook.Desktop.Tests.Component.Logging;
 
 internal sealed record RecordedLog(
     LogLevel Level,

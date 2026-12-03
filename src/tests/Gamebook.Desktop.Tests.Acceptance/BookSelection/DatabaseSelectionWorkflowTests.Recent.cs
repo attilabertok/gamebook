@@ -1,11 +1,12 @@
 using AutoFixture;
 using FluentAssertions;
+using Gamebook.Desktop.Testing.Common;
 using Gamebook.Editor;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Acceptance.BookSelection;
 
 public sealed partial class DatabaseSelectionWorkflowTests
 {

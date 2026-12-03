@@ -4,7 +4,6 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Gamebook.Domain.Ids;
-using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.UI;
 using Gamebook.UI.Icons;
@@ -81,15 +80,15 @@ public sealed class PlaytestDialog : Window
             intent => intent is EditorNavigationIntent.EditEntry edit ? (EntryId?)edit.Target : null,
             () => null);
 
-    public async Task<Gamebook.Domain.Foundation.Option<EditorNavigationIntent>> ShowNavigationAsync(Window owner, PlaytestViewModel viewModel, CancellationToken cancellationToken = default)
+    public async Task<Domain.Foundation.Option<EditorNavigationIntent>> ShowNavigationAsync(Window owner, PlaytestViewModel viewModel, CancellationToken cancellationToken = default)
     {
         model = viewModel;
         operationToken = cancellationToken;
         Render();
         var intent = await ModalDialogOperation.AwaitResultAsync(ShowDialog<EditorNavigationIntent?>(owner), () => Dispatcher.UIThread.Post(Close), cancellationToken);
         return intent is { } navigation
-            ? Gamebook.Domain.Foundation.Option<EditorNavigationIntent>.Some(navigation)
-            : Gamebook.Domain.Foundation.Option<EditorNavigationIntent>.None();
+            ? Domain.Foundation.Option<EditorNavigationIntent>.Some(navigation)
+            : Domain.Foundation.Option<EditorNavigationIntent>.None();
     }
 
     private static Button CreateNavigationButton(IconSymbol symbol, string name)

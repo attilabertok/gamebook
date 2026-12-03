@@ -1,4 +1,5 @@
 using Gamebook.Infrastructure.Persistence.Entities;
+using Gamebook.Infrastructure.Persistence.Errors.Validation;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 

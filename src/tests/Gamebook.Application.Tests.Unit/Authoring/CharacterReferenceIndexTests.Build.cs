@@ -4,7 +4,7 @@ using Gamebook.Domain;
 using Gamebook.Domain.Ids;
 using Gamebook.Testing.Common.AutoData;
 
-namespace Gamebook.Application.Tests.Authoring;
+namespace Gamebook.Application.Tests.Unit.Authoring;
 
 public partial class CharacterReferenceIndexTests
 {

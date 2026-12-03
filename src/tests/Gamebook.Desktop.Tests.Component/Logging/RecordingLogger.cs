@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
 
-namespace Gamebook.Desktop.Tests.Logging;
+namespace Gamebook.Desktop.Tests.Component.Logging;
 
 internal sealed class RecordingLogger<T>(LogLevel minimumLevel = LogLevel.Trace) : ILogger<T>
 {

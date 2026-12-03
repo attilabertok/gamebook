@@ -1,11 +1,12 @@
 using FluentAssertions;
 using Gamebook.Application.Authoring.Errors;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Acceptance.Editor;
 
 public sealed class EditorNavigationTests
 {

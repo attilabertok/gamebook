@@ -5,7 +5,7 @@ using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Testing.Common;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Component.Editor;
 
 public sealed class EditorValidationWorkflowTests
 {

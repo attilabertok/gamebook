@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Gamebook.UI;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 public sealed class WindowOperationLifetimeTests
 {

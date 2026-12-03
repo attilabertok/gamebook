@@ -1,6 +1,4 @@
-using Gamebook.Infrastructure.Persistence;
-
-namespace Gamebook.Infrastructure.Tests.Persistence;
+namespace Gamebook.Infrastructure.Testing.Common.Persistence;
 
 internal sealed class FixedPreferencePath(string preferencePath) : IDatabaseSelectionPreferenceStorePath
 {

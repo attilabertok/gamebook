@@ -1,5 +1,3 @@
-using Gamebook.Domain;
-
 namespace Gamebook.Desktop.ViewModels;
 
 internal static class ReaderRecoveryPolicy

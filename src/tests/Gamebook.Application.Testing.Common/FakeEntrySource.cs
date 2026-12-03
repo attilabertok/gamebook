@@ -5,7 +5,7 @@ using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 
-namespace Gamebook.Application.Tests;
+namespace Gamebook.Application.Testing.Common;
 
 public sealed class FakeEntrySource : IEntrySource
 {

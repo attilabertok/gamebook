@@ -5,7 +5,7 @@ using Gamebook.Domain;
 using Gamebook.Editor.ViewModels;
 using Gamebook.UI.Palettes;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Unit.Editor;
 
 public partial class ColorEditorViewModelTests
 {

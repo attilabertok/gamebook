@@ -7,9 +7,10 @@ using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Editor.Views;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Component.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class CharactersViewTests

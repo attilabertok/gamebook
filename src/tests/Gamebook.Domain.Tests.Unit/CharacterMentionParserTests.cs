@@ -1,5 +1,3 @@
 namespace Gamebook.Domain.Tests;
 
-public partial class CharacterMentionParserTests
-{
-}
+public partial class CharacterMentionParserTests;

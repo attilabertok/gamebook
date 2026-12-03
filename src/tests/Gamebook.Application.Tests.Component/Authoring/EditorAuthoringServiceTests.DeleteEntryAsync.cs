@@ -5,9 +5,9 @@ using Gamebook.Application.Authoring.Errors;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
-using static Gamebook.Application.Tests.Authoring.AuthoringTestData;
+using static Gamebook.Application.Testing.Common.Authoring.AuthoringTestData;
 
-namespace Gamebook.Application.Tests.Authoring;
+namespace Gamebook.Application.Tests.Component.Authoring;
 
 public sealed partial class EditorAuthoringServiceTests
 {

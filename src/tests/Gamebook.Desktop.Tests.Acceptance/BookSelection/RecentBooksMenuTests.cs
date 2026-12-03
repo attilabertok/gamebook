@@ -11,6 +11,8 @@ using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using FluentAssertions;
 using Gamebook.Desktop.Services;
+using Gamebook.Desktop.Testing.Common;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain;
 using Gamebook.Editor.Services;
 using Gamebook.Infrastructure.Persistence;
@@ -19,7 +21,7 @@ using Gamebook.UI;
 using EditorModel = Gamebook.Editor.ViewModels.MainWindowViewModel;
 using EditorWindow = Gamebook.Editor.MainWindow;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Acceptance.BookSelection;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class RecentBooksMenuTests
@@ -76,7 +78,7 @@ public sealed class RecentBooksMenuTests
     [AvaloniaFact]
     public async Task Editor_file_menu_retains_open_and_new_and_disables_recent_books_while_editing_is_locked()
     {
-        var fixture = new Editor.EditorFixture();
+        var fixture = new EditorFixture();
         var model = fixture.Create<EditorModel>();
         var window = new EditorWindow(model, fixture.Create<IDialogService>());
         var theme = new FluentTheme();
@@ -118,7 +120,7 @@ public sealed class RecentBooksMenuTests
         reader.Inject(new RecentBookHistory(readerStore));
         var readerWindow = reader.CreateWindow();
         var editorErrors = new MenuDialogs();
-        var editor = new Editor.EditorFixture(dialogs: editorErrors);
+        var editor = new EditorFixture(dialogs: editorErrors);
         var model = editor.Create<EditorModel>();
         using var lifetime = new WindowOperationLifetime();
         editor.Inject(model);

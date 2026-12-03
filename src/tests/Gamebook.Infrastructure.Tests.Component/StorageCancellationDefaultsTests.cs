@@ -5,7 +5,7 @@ using Gamebook.Application.Authoring;
 using Gamebook.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Gamebook.Infrastructure.Tests;
+namespace Gamebook.Infrastructure.Tests.Component;
 
 public sealed class StorageCancellationDefaultsTests
 {

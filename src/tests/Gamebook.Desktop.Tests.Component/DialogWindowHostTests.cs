@@ -4,7 +4,7 @@ using Avalonia.Threading;
 using FluentAssertions;
 using Gamebook.UI;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class DialogWindowHostTests
@@ -121,7 +121,7 @@ public sealed class DialogWindowHostTests
     {
         var uiThreadId = Environment.CurrentManagedThreadId;
         var owner = new Window();
-        var dialog = new Gamebook.UI.Dialogs.ConfirmationDialog();
+        var dialog = new UI.Dialogs.ConfirmationDialog();
         int? closedThreadId = null;
         dialog.Closed += (_, _) => closedThreadId = Environment.CurrentManagedThreadId;
         using var shutdown = new CancellationTokenSource();
@@ -129,7 +129,7 @@ public sealed class DialogWindowHostTests
         try
         {
             owner.Show();
-            var confirmation = new Gamebook.UI.Dialogs.DialogHost().ShowConfirmationAsync(dialog, owner, shutdown.Token);
+            var confirmation = new UI.Dialogs.DialogHost().ShowConfirmationAsync(dialog, owner, shutdown.Token);
             Dispatcher.UIThread.RunJobs();
 
             dialog.IsVisible.Should().BeTrue();

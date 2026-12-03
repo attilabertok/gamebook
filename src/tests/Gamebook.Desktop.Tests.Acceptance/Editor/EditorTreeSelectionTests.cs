@@ -3,13 +3,14 @@ using AutoFixture.Kernel;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using FluentAssertions;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.UI;
 using EditorWindow = Gamebook.Editor.MainWindow;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Acceptance.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class EditorTreeSelectionTests
@@ -25,7 +26,7 @@ public sealed class EditorTreeSelectionTests
         using var lifetime = new WindowOperationLifetime();
         fixture.Inject<IWindowOperationLifetime>(lifetime);
         fixture.Inject<IEditorDraftConfirmationService>(fixture.Create<EditorDraftConfirmationService>());
-        fixture.Customize<EditorWindow>(composer => composer.FromFactory(new AutoFixture.Kernel.MethodInvoker(new GreedyConstructorQuery())).OmitAutoProperties());
+        fixture.Customize<EditorWindow>(composer => composer.FromFactory(new MethodInvoker(new GreedyConstructorQuery())).OmitAutoProperties());
         var window = fixture.Create<EditorWindow>();
         try
         {

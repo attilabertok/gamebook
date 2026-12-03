@@ -1,10 +1,10 @@
 using FluentAssertions;
-using Gamebook.Desktop.Tests.Logging;
+using Gamebook.Desktop.Tests.Component.Logging;
 using Gamebook.UI.FeatureFlags;
 using Microsoft.Extensions.Logging;
 using Microsoft.FeatureManagement;
 
-namespace Gamebook.Desktop.Tests.FeatureFlags;
+namespace Gamebook.Desktop.Tests.Component.FeatureFlags;
 
 public sealed class EnvironmentFeatureDefinitionProviderTests
 {

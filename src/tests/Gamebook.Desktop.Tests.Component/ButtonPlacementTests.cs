@@ -4,12 +4,13 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
-using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using FluentAssertions;
+using Gamebook.Desktop.Testing.Common;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.ViewModels;
@@ -18,7 +19,7 @@ using Gamebook.Testing.Common;
 using Gamebook.UI;
 using Gamebook.UI.Dialogs;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class ButtonPlacementTests
@@ -65,7 +66,7 @@ public sealed class ButtonPlacementTests
     [InlineData(960, 640)]
     public async Task Playtest_uses_navigation_header_and_edit_close_footer(int width, int height)
     {
-        var fixture = new Editor.EditorFixture();
+        var fixture = new EditorFixture();
         fixture.Inject(new ActId(fixture.Data.Lorem.Paragraphs(fixture.RepeatCount)));
         var entry = fixture.Create<Entry>();
         fixture.Inject<IEnumerable<Entry>>([entry]);
@@ -104,7 +105,7 @@ public sealed class ButtonPlacementTests
     [AvaloniaFact]
     public async Task Character_deletion_has_a_separate_character_level_section()
     {
-        var fixture = new Editor.EditorFixture();
+        var fixture = new EditorFixture();
         fixture.Store.Characters.Add(fixture.Create<Character>());
         var model = fixture.Create<CharactersViewModel>();
         await model.RefreshAsync(TestContext.Current.CancellationToken);

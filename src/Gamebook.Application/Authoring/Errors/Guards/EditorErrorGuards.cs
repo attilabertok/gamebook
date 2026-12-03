@@ -1,3 +1,4 @@
+using Gamebook.Application.Authoring.ValidationIssues;
 using Gamebook.Domain.Ids;
 
 namespace Gamebook.Application.Authoring.Errors.Guards;

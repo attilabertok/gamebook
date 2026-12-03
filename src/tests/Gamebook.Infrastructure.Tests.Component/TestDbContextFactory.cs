@@ -1,7 +1,7 @@
 using Gamebook.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Gamebook.Infrastructure.Tests;
+namespace Gamebook.Infrastructure.Tests.Component;
 
 internal sealed class TestDbContextFactory(DbContextOptions<GamebookDbContext> options) : IDbContextFactory<GamebookDbContext>
 {

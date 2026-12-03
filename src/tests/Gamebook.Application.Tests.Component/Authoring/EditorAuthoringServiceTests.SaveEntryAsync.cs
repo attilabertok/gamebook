@@ -1,9 +1,9 @@
 using FluentAssertions;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Errors;
-using static Gamebook.Application.Tests.Authoring.AuthoringTestData;
+using static Gamebook.Application.Testing.Common.Authoring.AuthoringTestData;
 
-namespace Gamebook.Application.Tests.Authoring;
+namespace Gamebook.Application.Tests.Component.Authoring;
 
 public sealed partial class EditorAuthoringServiceTests
 {

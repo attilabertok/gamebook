@@ -5,20 +5,20 @@ using Avalonia.Controls.Documents;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Input.Raw;
 using Avalonia.Media;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
 using Gamebook.Application;
+using Gamebook.Desktop.Testing.Common;
 using Gamebook.Domain;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
 using Gamebook.Testing.Common;
 using Gamebook.UI;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Acceptance.Choices;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class ChoiceMentionTests

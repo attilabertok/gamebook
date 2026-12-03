@@ -1,3 +1,5 @@
+using Gamebook.Infrastructure.Persistence.Errors.Validation;
+
 namespace Gamebook.Infrastructure.Persistence;
 
 public sealed record GamebookDatabaseUpgradeFailed(

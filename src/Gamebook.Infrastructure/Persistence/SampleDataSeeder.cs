@@ -10,7 +10,6 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
     private const string SampleAct = "Act 1";
     private const string SampleChapter = "Chapter 1";
     private const string SampleScene = "Scene 1";
-    private readonly IDbContextFactory<GamebookDbContext> dbContextFactory = dbContextFactory;
 
     public void Seed()
     {
@@ -26,7 +25,7 @@ public sealed class SampleDataSeeder(IDbContextFactory<GamebookDbContext> dbCont
         SeedCore(writeContext);
     }
 
-    public async Task Seed(CancellationToken cancellationToken = default)
+    public async Task Seed(CancellationToken cancellationToken)
     {
         await using (var readContext = await dbContextFactory.CreateDbContextAsync(cancellationToken))
         {

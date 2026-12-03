@@ -1,4 +1,7 @@
-﻿namespace Gamebook.Infrastructure.Persistence;
+﻿using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.Persistence.Errors.Validation;
+
+namespace Gamebook.Infrastructure;
 
 public abstract record GamebookDatabaseValidationResult
 {

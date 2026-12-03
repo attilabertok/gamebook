@@ -4,14 +4,14 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using FluentAssertions;
 using Gamebook.Application;
+using Gamebook.Desktop.Testing.Common;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Ids;
 using Gamebook.Testing.Common;
-using Gamebook.UI;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class ReaderPaletteSnapshotTests
@@ -22,7 +22,7 @@ public sealed class ReaderPaletteSnapshotTests
         var fixture = new GamebookFixture();
         var character = fixture.Create<Character>();
         var savedCharacters = new[] { character };
-        var characters = new FakeCharacterSource(() => Result<System.Collections.Immutable.ImmutableArray<Character>, Gamebook.Domain.Errors.ReaderError>.Success([.. savedCharacters]));
+        var characters = new FakeCharacterSource(() => Result<System.Collections.Immutable.ImmutableArray<Character>, Domain.Errors.ReaderError>.Success([.. savedCharacters]));
         var entry = new Entry(fixture.Create<EntryId>(), [new Paragraph($"@[{character.Name.Value}]")], []);
         using var reader = new ReaderFixture(entry);
         reader.Inject<ICharacterSource>(characters);

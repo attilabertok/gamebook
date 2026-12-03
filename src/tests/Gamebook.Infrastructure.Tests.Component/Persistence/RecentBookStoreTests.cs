@@ -3,7 +3,7 @@ using AutoFixture;
 using FluentAssertions;
 using Gamebook.Infrastructure.Persistence;
 
-namespace Gamebook.Infrastructure.Tests.Persistence;
+namespace Gamebook.Infrastructure.Tests.Component.Persistence;
 
 public sealed class RecentBookStoreTests : IDisposable
 {

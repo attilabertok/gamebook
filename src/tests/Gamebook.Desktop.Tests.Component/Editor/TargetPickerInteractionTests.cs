@@ -15,7 +15,7 @@ using Gamebook.Editor.Views;
 using Gamebook.Testing.Common;
 using Gamebook.UI.Dialogs;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Component.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class TargetPickerInteractionTests

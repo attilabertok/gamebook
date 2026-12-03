@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
-using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Errors;
+using Gamebook.Application.Authoring.ValidationIssues;
 using Gamebook.Domain.Foundation;
 
 namespace Gamebook.Editor.ViewModels;

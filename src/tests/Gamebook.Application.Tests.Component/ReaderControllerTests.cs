@@ -1,7 +1,7 @@
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;
 
-namespace Gamebook.Application.Tests;
+namespace Gamebook.Application.Tests.Component;
 
 public sealed partial class ReaderControllerTests
 {

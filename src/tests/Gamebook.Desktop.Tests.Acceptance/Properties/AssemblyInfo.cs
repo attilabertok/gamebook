@@ -1,5 +1,4 @@
 using Avalonia.Headless;
-using Gamebook.Desktop.Tests;
+using Gamebook.Desktop.Testing.Common;
 
 [assembly: AvaloniaTestApplication(typeof(AvaloniaTestApplicationBuilder))]
-[assembly: Xunit.Trait("Category", "Acceptance")]

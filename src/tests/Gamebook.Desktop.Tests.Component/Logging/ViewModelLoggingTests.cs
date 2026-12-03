@@ -4,7 +4,7 @@ using Gamebook.Testing.Common;
 using Gamebook.UI;
 using Microsoft.Extensions.Logging;
 
-namespace Gamebook.Desktop.Tests.Logging;
+namespace Gamebook.Desktop.Tests.Component.Logging;
 
 public sealed class ViewModelLoggingTests
 {

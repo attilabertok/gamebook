@@ -9,13 +9,13 @@ using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
-using Gamebook.Desktop.Services;
+using Gamebook.Desktop.Testing.Common;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
 using Gamebook.Testing.Common;
 using Gamebook.UI;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Acceptance.Reader;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class ReaderViewportInteractionTests

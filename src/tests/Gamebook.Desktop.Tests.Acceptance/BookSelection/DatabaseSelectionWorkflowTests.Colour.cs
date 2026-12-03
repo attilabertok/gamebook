@@ -5,6 +5,8 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using FluentAssertions;
+using Gamebook.Desktop.Testing.Common;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain;
 using Gamebook.Editor;
 using Gamebook.Editor.Services;
@@ -12,7 +14,7 @@ using Gamebook.Editor.ViewModels;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Acceptance.BookSelection;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed partial class DatabaseSelectionWorkflowTests
@@ -38,7 +40,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         var picker = new EditorPicker(selection == BookSelection.ActiveAlias ? alias : book.CandidatePath, newPath);
         var workflow = new EditorDatabaseSelectionWorkflow(picker, new GamebookDatabaseUpgradeService(), new GamebookDatabaseCreator());
         var dialogs = new DeclineColourDiscard();
-        var fixture = new Editor.EditorFixture(dialogs: dialogs);
+        var fixture = new EditorFixture(dialogs: dialogs);
         fixture.Inject(new EditorSessionContext(book.ActivePath));
         fixture.Store.Characters.Add(fixture.Create<Character>());
         var model = fixture.Create<MainWindowViewModel>();

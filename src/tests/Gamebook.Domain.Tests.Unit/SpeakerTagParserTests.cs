@@ -1,5 +1,3 @@
 namespace Gamebook.Domain.Tests;
 
-public partial class SpeakerTagParserTests
-{
-}
+public partial class SpeakerTagParserTests;

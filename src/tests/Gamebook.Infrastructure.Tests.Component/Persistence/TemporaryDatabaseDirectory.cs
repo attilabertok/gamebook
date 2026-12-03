@@ -1,4 +1,4 @@
-namespace Gamebook.Infrastructure.Tests.Persistence;
+namespace Gamebook.Infrastructure.Tests.Component.Persistence;
 
 internal sealed class TemporaryDatabaseDirectory : IDisposable
 {

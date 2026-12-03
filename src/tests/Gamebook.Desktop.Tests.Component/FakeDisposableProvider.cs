@@ -1,4 +1,4 @@
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 internal sealed class FakeDisposableProvider(List<string> events) : IDisposable, IAsyncDisposable
 {

@@ -2,6 +2,7 @@ using AutoFixture;
 using FluentAssertions;
 using Gamebook.Infrastructure.Logging;
 using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.Persistence.Errors.Validation;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -11,7 +12,7 @@ using Serilog;
 using Serilog.Core;
 using Serilog.Events;
 
-namespace Gamebook.Infrastructure.Tests.Persistence;
+namespace Gamebook.Infrastructure.Tests.Component.Persistence;
 
 public sealed class GamebookDatabaseUpgradeServiceTests
 {

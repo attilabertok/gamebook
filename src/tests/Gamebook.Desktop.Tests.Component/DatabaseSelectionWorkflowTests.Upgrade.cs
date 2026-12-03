@@ -1,7 +1,10 @@
 using FluentAssertions;
+using Gamebook.Desktop.Testing.Common;
+using Gamebook.Infrastructure;
 using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.Persistence.Errors.Validation;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 public sealed partial class DatabaseSelectionWorkflowTests
 {

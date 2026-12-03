@@ -1,8 +1,9 @@
 using FluentAssertions;
 using Gamebook.Application.Authoring.Errors;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Editor.ViewModels;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Component.Editor;
 
 public sealed class DeleteAndPreviewTests
 {

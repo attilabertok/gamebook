@@ -1,5 +1,3 @@
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Unit;
 
-public partial class EntryPickerViewModelTests
-{
-}
+public partial class EntryPickerViewModelTests;

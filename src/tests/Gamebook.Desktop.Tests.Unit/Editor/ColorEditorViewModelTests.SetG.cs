@@ -2,7 +2,7 @@ using FluentAssertions;
 using Gamebook.Domain;
 using Gamebook.Editor.ViewModels;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Unit.Editor;
 
 public partial class ColorEditorViewModelTests
 {

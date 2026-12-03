@@ -1,7 +1,6 @@
 using AutoFixture;
 using AutoFixture.Kernel;
 using Gamebook.Application;
-using Gamebook.Desktop.Services;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
 using Gamebook.Domain.Foundation;
@@ -13,7 +12,7 @@ using Gamebook.UI.Dialogs;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Testing.Common;
 
 internal sealed class ReaderFixture : GamebookFixture, IDisposable
 {

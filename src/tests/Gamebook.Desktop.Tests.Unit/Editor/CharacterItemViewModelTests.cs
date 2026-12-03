@@ -1,10 +1,9 @@
 using System.Text.Json;
-using AutoFixture;
 using Gamebook.Domain;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Testing.Common;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Unit.Editor;
 
 public partial class CharacterItemViewModelTests(ITestOutputHelper output)
 {

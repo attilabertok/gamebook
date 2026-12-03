@@ -1,20 +1,18 @@
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
-using Avalonia.LogicalTree;
 using FluentAssertions;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Errors;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain;
 using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
-using Gamebook.Infrastructure.Persistence;
 using Gamebook.UI.Dialogs;
 using IEditorWindowOperationLifetime = Gamebook.UI.IWindowOperationLifetime;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Acceptance.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class EditorDeleteWorkflowTests

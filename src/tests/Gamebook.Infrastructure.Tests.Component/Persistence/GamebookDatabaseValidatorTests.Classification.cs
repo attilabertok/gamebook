@@ -1,10 +1,11 @@
 using AutoFixture;
 using FluentAssertions;
 using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.Persistence.Errors.Validation;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
-namespace Gamebook.Infrastructure.Tests.Persistence;
+namespace Gamebook.Infrastructure.Tests.Component.Persistence;
 
 public sealed partial class GamebookDatabaseValidatorTests
 {

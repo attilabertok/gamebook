@@ -1,10 +1,12 @@
 using System.Collections.Immutable;
+using System.Data.Common;
 using Gamebook.Application;
 using Gamebook.Domain;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamebook.Infrastructure.Persistence;
 
@@ -17,6 +19,18 @@ public sealed partial class EfCharacterSource : ICharacterSource
     {
     }
 
+    internal EfCharacterSource(EfCharacterQueries storage, ILogger<EfCharacterSource>? logger)
+    {
+        this.storage = storage;
+        this.logger = logger ?? NullLogger<EfCharacterSource>.Instance;
+    }
+
     public Task<Result<ImmutableArray<Character>, ReaderError>> LoadCharacters(CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.LoadCharacters(cancellationToken), TranslateFailure);
+
+    private ReaderError TranslateFailure(DbException exception, string operation)
+    {
+        CharacterLoadFailed(exception, DatabaseDiagnosticCode.From(exception));
+        return new DatabaseFailure(exception.GetBaseException().Message);
+    }
 }

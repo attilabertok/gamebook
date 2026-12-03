@@ -3,12 +3,12 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using FluentAssertions;
 using Gamebook.Application.Authoring;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain;
-using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.UI;
 
-namespace Gamebook.Desktop.Tests.Editor;
+namespace Gamebook.Desktop.Tests.Component.Editor;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class SpeakerPreviewTests
@@ -62,7 +62,7 @@ public sealed class SpeakerPreviewTests
             new PreviewLine("Ann", "Hello.", NameColor.FromRgb(1, 2, 3)),
             new PreviewLine("Zed", "Who?", null),
         ],
-        Gamebook.UI.CharacterPalette.Empty);
+        CharacterPalette.Empty);
 
         var runs = block.Inlines!.OfType<Run>().ToList();
         runs.Select(run => run.Text).Should().Equal("[Ann]: ", "Hello.", "[Zed]: ", "Who?");

@@ -1,10 +1,10 @@
 using System.Collections.Immutable;
-using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using FluentAssertions;
 using Gamebook.Application;
+using Gamebook.Desktop.Testing.Common;
 using Gamebook.Desktop.ViewModels;
 using Gamebook.Domain;
 using Gamebook.Domain.Errors;
@@ -13,7 +13,7 @@ using Gamebook.Domain.Ids;
 using Gamebook.UI;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class ReaderStoryColorTests

@@ -1,23 +1,22 @@
 using AutoFixture;
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Input.Raw;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.VisualTree;
 using FluentAssertions;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
 using Gamebook.Testing.Common;
 using Gamebook.UI.Icons;
 
-namespace Gamebook.Desktop.Tests;
+namespace Gamebook.Desktop.Tests.Component;
 
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class IconPresentationTests
@@ -31,7 +30,7 @@ public sealed class IconPresentationTests
     [AvaloniaFact]
     public void Icon_only_choice_controls_keep_accessible_names_and_support_keyboard_activation()
     {
-        var fixture = new Editor.EditorFixture();
+        var fixture = new EditorFixture();
         var model = fixture.Create<EntryEditorViewModel>();
         var first = model.AddChoice();
         first.Text = fixture.Data.Lorem.Sentence();

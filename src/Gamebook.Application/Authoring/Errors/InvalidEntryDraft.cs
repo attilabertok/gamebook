@@ -1,4 +1,5 @@
 using Gamebook.Application.Authoring.Errors.Guards;
+using Gamebook.Application.Authoring.ValidationIssues;
 
 namespace Gamebook.Application.Authoring.Errors;
 

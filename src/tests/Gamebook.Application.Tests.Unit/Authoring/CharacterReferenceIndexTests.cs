@@ -1,5 +1,3 @@
-namespace Gamebook.Application.Tests.Authoring;
+namespace Gamebook.Application.Tests.Unit.Authoring;
 
-public partial class CharacterReferenceIndexTests
-{
-}
+public partial class CharacterReferenceIndexTests;

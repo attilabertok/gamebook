@@ -13,7 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.FeatureManagement;
 using Xunit.Sdk;
 
-namespace Gamebook.Desktop.Tests.FeatureFlags;
+namespace Gamebook.Desktop.Testing.Common.FeatureFlags;
 
 internal sealed class FeatureFlagCompositionFixture : IDisposable
 {
