@@ -40,6 +40,8 @@ Run one project directly with `dotnet test src/tests/Gamebook.Application.Tests.
 
 Name new tests `Should_ExpectedAction[_When_InitialCondition]`. Use `[GamebookAutoData]` or `[GamebookInlineAutoData(...)]` with `[Theory]` to generate incidental data or construct the subject. Keep grammar, ordering, and error inputs explicit when they determine the outcome. See the [test conventions and examples](docs/superpowers/specs/2026-11-26-test-conventions-design.md).
 
+For unit tests, keep shared setup in `SubjectTests.cs` on a public partial class. In `SubjectTests.Member.cs`, declare a public nested class for the tested member that derives from `SubjectTests`. Put its facts and theories there so xUnit discovers each case once. Check the layout with `pwsh -NoProfile -File src/tests/Verify-UnitTestStructure.ps1`. [Example for ParseParagraphs](src/tests/Gamebook.Application.Tests.Unit/Authoring/EntryDraftParserTests.ParseParagraphs.cs)
+
 The runner rejects filters that execute no tests. Shared UI responsibilities and reader UX evidence are described in [shared UI architecture](docs/shared-ui-architecture.md) and [reader validation](docs/reader-ux-validation.md).
 
 To validate that stale legacy project-local `bin` or `obj` sources cannot re-enter compilation:

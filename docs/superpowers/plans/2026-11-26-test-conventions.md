@@ -4,7 +4,7 @@
 
 **Goal:** Inventory the repository’s tests, establish enforceable conventions, validate attribute-driven AutoFixture usage, and migrate bounded test slices without weakening coverage.
 
-**Architecture:** Preserve `src/tests` and `GameBook.Testing.Common`. Classify tests by exercised boundary, create/split projects only when evidence supports it, and use valid partial test classes for large subjects. Rename migrated tests and introduce AutoData attributes through a compatibility-checked pilot before broader adoption.
+**Architecture:** Keep test projects under `src/tests` and reusable helpers in `Gamebook.Testing.Common`. Classify tests by the boundary they exercise. In unit projects, group each member’s tests in a nested class derived from its public partial subject fixture. Rename migrated tests and pilot AutoData attributes before broader adoption.
 
 **Tech Stack:** .NET 10, xUnit v3, FluentAssertions, AutoFixture 4.18.1, AutoFixture.Xunit3 4.18.1 (subject to compatibility validation), Bogus, Avalonia headless tests, PowerShell, and the existing solution structure.
 
@@ -15,6 +15,8 @@
 Completed the bounded migration on 2026-12-01. The frozen full-suite run supplies the pre-migration counts for each group. The migrated groups shared a full verification build and were also rerun through their nine individual filters. The review records the package substitutions, Windows mutex fixture repair, deferred naming work and final counts. [Verification and slice dispositions](../../reviews/2026-11-26-test-conventions-review.md#verification)
 
 The project-placement correction splits the two mixed projects at commit `eef4fc0`. Application has unit and component assemblies. Desktop has unit, component and acceptance assemblies. Verify each qualified case name and its theory arguments against the original category run, and verify that its new assembly matches that category. [Physical project split](../../reviews/2026-11-26-test-conventions-review.md#physical-project-split)
+
+The unit fixture correction uses `b78b381` as its baseline, including the Infrastructure unit project and centralized build settings. Each tested member gets a public nested class derived from its public partial subject fixture. Verify its source layout and compare discovered unit methods and theory arguments within each assembly. [Unit fixture inheritance](../../reviews/2026-11-26-test-conventions-review.md#unit-fixture-inheritance)
 
 ## File map
 

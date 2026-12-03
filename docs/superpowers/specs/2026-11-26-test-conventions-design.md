@@ -14,18 +14,15 @@ Tests already use xUnit v3, FluentAssertions, AutoFixture, Bogus, Avalonia
 headless infrastructure, and shared custom assertions, but naming, file
 organization, data generation, and test-type boundaries are not uniform.
 
-The task's example for method-specific partial classes was conceptually
-correct but used invalid nested-type syntax. The adopted convention must be
-valid C# and should improve organization without forcing empty projects or
-mass churn.
+Unit fixtures group existing tests by the production member they exercise.
+Every method group is a public nested class that inherits its enclosing fixture.
 
 ## Goals
 
 - Preserve the `src/tests` root and existing shared test infrastructure.
 - Classify tests by behavior as unit, component, or acceptance.
 - Create or split projects only when a real boundary and useful tests exist.
-- Use valid partial test classes split by method where classes are large enough
-  to benefit.
+- Give each unit-test subject a public partial fixture and each tested member its own derived nested class.
 - Rename existing and new test methods to the agreed behavior-oriented form.
 - Use FluentAssertions, custom assertions, Bogus, and AutoFixture consistently.
 - Use attribute-driven AutoFixture data with `[AutoData]` and
@@ -44,7 +41,6 @@ mass churn.
 - Moving the test root from `src/tests` to `tests`.
 - Creating empty Unit/Component/Acceptance projects for every production
   project.
-- Introducing nested partial test classes or any non-compiling syntax.
 - Rewriting assertions merely for style when the existing assertion is clear.
 - Weakening behavior coverage or replacing integration/UI tests with units.
 - Changing production behavior as part of the convention design.
@@ -71,27 +67,35 @@ projects.
 
 ## File and class organization
 
-Use valid C# partial classes:
+Keep shared setup on the outer fixture and group unit tests by member.
 
 ```csharp
-// ReaderControllerTests.cs
-public partial class ReaderControllerTests
+// EntryDraftParserTests.cs
+public partial class EntryDraftParserTests
 {
     // Shared setup and common properties.
 }
 
-// ReaderControllerTests.Dispatch.cs
-public partial class ReaderControllerTests
+// EntryDraftParserTests.ParseParagraphs.cs
+public partial class EntryDraftParserTests
 {
-    public class Dispatch
+    public sealed class ParseParagraphs : EntryDraftParserTests
     {
-        // Tests for dispatch behavior.
+        [Fact]
+        public void Should_ReturnNoParagraphs_When_InputIsEmpty()
+        {
+            EntryDraftParser.ParseParagraphs(string.Empty).Should().BeEmpty();
+        }
     }
 }
 ```
 
-The main file contains shared setup only. Method-focused files use the same
-partial test class and a stable subject/method suffix.
+Use the member name for the nested class and the file suffix. Use
+`Constructor` for constructors. Property groups can name the accessor, as
+in `SetG` for the green channel setter, because the compiler treats
+`.G.cs` as generated code. Put all facts and
+theories on those concrete nested classes. An outer fixture with a test
+method would expose it to every derived class during xUnit discovery.
 
 ## Naming and assertions
 
@@ -151,7 +155,7 @@ feature slice at a time:
 1. classify tests and record the target boundary;
 2. create/update only the required test project;
 3. rename methods;
-4. split large classes into valid partial files;
+4. put unit cases in member-specific partial files with directly derived nested classes;
 5. introduce AutoData attributes and customizations where useful;
 6. run focused tests and verify test discovery;
 7. run the broader suite after the slice.
@@ -175,7 +179,7 @@ The complete task is accepted when:
 - every existing test project and file is classified;
 - the report contains an ordered migration backlog;
 - all migrated tests follow the naming convention;
-- partial classes compile and are method-focused where used;
+- unit fixtures compile with their member groups and preserve xUnit case discovery;
 - AutoData package/customization decisions are recorded;
 - AutoFixture.Conventions has a pilot result;
 - FluentAssertions, Bogus, and shared assertions are used consistently;

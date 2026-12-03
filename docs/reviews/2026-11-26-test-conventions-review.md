@@ -1,5 +1,23 @@
 # Test conventions review
 
+## Unit fixture inheritance
+
+At `b78b381`, unit tests lived on flat classes or nested groups that did not inherit their containing fixture. The four unit projects now keep shared setup in `SubjectTests.cs` and declare facts and theories on directly derived classes in `SubjectTests.Member.cs`. Constructors and properties have member groups as well. The typed-identifier theory retains one row per identifier type in `TypedIdentifierTests.Constructor`.
+
+| Unit project | Subject fixtures | Derived member groups | Test methods | Passed cases |
+| --- | ---: | ---: | ---: | ---: |
+| Domain | 15 | 29 | 58 | 78 |
+| Application | 5 | 7 | 31 | 34 |
+| Desktop | 14 | 26 | 36 | 48 |
+| Infrastructure | 2 | 3 | 9 | 12 |
+| Total | **36** | **65** | **134** | **172** |
+
+Run `pwsh -NoProfile -File src/tests/Verify-UnitTestStructure.ps1` to check the source layout. The check rejected a fact on the outer fixture, a nested class without a base, and a nested class inheriting an unrelated fixture with the same name.
+
+Across the fixture change in `6f7b720`, the before-and-after `Category=Unit` results matched all 172 method names and theory arguments in their original assemblies exactly once. Fully qualified class names now include the nested member, for example `EntryDraftParserTests+ParseParagraphs`. The solution built with warnings treated as errors, and all 806 cases passed in the full bounded run.
+
+After the December 3 namespace cleanup, the full suite passed all 806 cases and `Category=Unit` selected the same 172 cases. Four rows of `Should_IdentifyTheBlankMetadataField` now display `Gamebook.Application.SaveChoiceCommand` in the formatted argument after the type moved out of the `Authoring` namespace.
+
 ## Physical project split
 
 Commit `1332788` replaces the two mixed projects from `eef4fc0` with five runnable projects under `src/tests`. The unfiltered run discovered and passed the following cases.
@@ -151,12 +169,17 @@ The following PowerShell builds each focused command from the source rows, so cl
 $reviewPath = 'docs/reviews/2026-11-26-test-conventions-review.md'
 function Test-ConventionSlice([string] $slice, [switch] $List) {
     if ($slice -eq 'S0') {
-        dotnet build src/tests/GameBook.Testing.Common
+        dotnet build src/tests/Gamebook.Testing.Common
         if ($LASTEXITCODE -eq 0) { Test-ConventionSlice P1 -List:$List }
         if ($LASTEXITCODE -eq 0) { Test-ConventionSlice P2 -List:$List }
         return
     }
     if ($slice -eq 'T0') { Test-ConventionSlice T2a -List:$List; return }
+    if ($slice -eq 'T1') {
+        $options = if ($List) { @('--list-tests') } else { @() }
+        dotnet test src/tests/Gamebook.Desktop.Tests.Unit @options
+        return
+    }
     $pattern = '^\| `src/tests/(?<project>[^/]+)/(?<file>[^`]+)\.cs` \| (unit|component|acceptance) \| .*? \| ' + [regex]::Escape($slice) + ' ·'
     $members = @(Select-String -Path $reviewPath -Pattern $pattern |
         ForEach-Object { $_.Matches[0] })
@@ -168,8 +191,9 @@ function Test-ConventionSlice([string] $slice, [switch] $List) {
     if ($slice -eq 'A3') { $subjects += 'ReaderEffectRunnerTests' }
     if ($slice -eq 'D1') {
         $subjects += 'ChoiceTests','ParagraphTests','EntryTests','EntryCodeTests',
-            'OptionTests','ResultTests','IdentifierConstructorTests'
+            'OptionTests','ResultTests','CharacterNameTests','TypedIdentifierTests'
     }
+    if ($slice -eq 'I4') { $subjects += 'PerUserNamedMutexTests' }
     $filter = ($subjects | Sort-Object -Unique | ForEach-Object {
         "FullyQualifiedName~.$_." + "|FullyQualifiedName~.$_+"
     }) -join '|'
