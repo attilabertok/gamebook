@@ -10,7 +10,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
 using Gamebook.Desktop.Testing.Common.Editor;
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Entries;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;

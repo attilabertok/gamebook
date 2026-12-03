@@ -1,8 +1,8 @@
 using System.Data.Common;
 using Gamebook.Application.StartingEntry;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;

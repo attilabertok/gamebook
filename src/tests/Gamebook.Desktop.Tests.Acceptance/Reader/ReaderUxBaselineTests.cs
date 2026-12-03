@@ -16,7 +16,7 @@ using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.StartingEntry;
 using Gamebook.Desktop.StoryPresentation;
 using Gamebook.Desktop.Testing.Common;
-using Gamebook.Domain;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Testing.Common;
@@ -47,11 +47,11 @@ public sealed class ReaderUxBaselineTests
         var fixture = new GamebookFixture();
         var ending = fixture.Create<Entry>();
         var opening = new Entry(
-            fixture.Create<Domain.Ids.EntryId>(),
+            fixture.Create<EntryId>(),
             [new Paragraph(fixture.Data.Lorem.Paragraphs(ManyChoices))],
             [.. Enumerable.Range(0, ManyChoices).Select(_ => new Choice(fixture.Data.Lorem.Sentences(fixture.RepeatCount), ending.Id))]);
         var source = new FakeEntrySource(opening, ending);
-        var store = new FakeStartEntryStore(Option<Domain.Ids.EntryId>.Some(opening.Id));
+        var store = new FakeStartEntryStore(Option<EntryId>.Some(opening.Id));
         using var lifetime = new WindowOperationLifetime();
         var model = new MainWindowViewModel(
             new ReaderController(source),

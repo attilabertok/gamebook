@@ -1,5 +1,5 @@
 using System.Collections.Immutable;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
 using DrawingColor = System.Drawing.Color;
 using DrawingKnownColor = System.Drawing.KnownColor;
 

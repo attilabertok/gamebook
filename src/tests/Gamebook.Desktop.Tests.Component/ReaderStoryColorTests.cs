@@ -8,10 +8,10 @@ using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.StartingEntry;
 using Gamebook.Desktop.StoryPresentation;
 using Gamebook.Desktop.Testing.Common;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
 using Gamebook.UI;
 using Microsoft.Extensions.Logging.Abstractions;
 

@@ -1,7 +1,7 @@
 using AutoFixture;
 using Avalonia.Media;
 using FluentAssertions;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
 using Gamebook.Editor.ViewModels;
 using Gamebook.UI.Palettes;
 

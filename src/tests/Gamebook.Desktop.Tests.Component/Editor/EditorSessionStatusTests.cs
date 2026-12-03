@@ -2,7 +2,7 @@ using AutoFixture;
 using FluentAssertions;
 using Gamebook.Application.Authoring.Errors;
 using Gamebook.Desktop.Testing.Common.Editor;
-using Gamebook.Domain;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
 using Gamebook.Editor;
 using Gamebook.Editor.ViewModels;

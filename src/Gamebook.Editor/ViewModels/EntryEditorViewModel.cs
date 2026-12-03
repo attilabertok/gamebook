@@ -6,9 +6,9 @@ using System.Runtime.CompilerServices;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Entries;
 using Gamebook.Application.Authoring.Errors;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
 using Gamebook.UI;
 
 namespace Gamebook.Editor.ViewModels;

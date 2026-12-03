@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.Reading;
 using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Reading;
 using Gamebook.UI;
 
 namespace Gamebook.Desktop.Viewport;

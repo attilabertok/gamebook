@@ -1,8 +1,9 @@
 using Gamebook.Application.Reading;
 using Gamebook.Desktop.StartingEntry;
 using Gamebook.Desktop.StoryPresentation;
-using Gamebook.Domain.Ids;
-using Gamebook.Domain.Messages;
+using Gamebook.Domain.Entries;
+using Gamebook.Domain.Reading;
+using Gamebook.Domain.Reading.Messages;
 using Gamebook.UI;
 using Microsoft.Extensions.Logging;
 

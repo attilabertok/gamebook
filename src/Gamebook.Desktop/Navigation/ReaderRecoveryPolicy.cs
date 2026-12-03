@@ -1,3 +1,5 @@
+using Gamebook.Domain.Reading;
+
 namespace Gamebook.Desktop.Navigation;
 
 internal static class ReaderRecoveryPolicy

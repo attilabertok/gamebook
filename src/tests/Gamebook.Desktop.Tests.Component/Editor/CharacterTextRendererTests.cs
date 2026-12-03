@@ -4,7 +4,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using FluentAssertions;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
 using Gamebook.Testing.Common;
 using Gamebook.UI;
 

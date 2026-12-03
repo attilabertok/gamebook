@@ -1,6 +1,6 @@
 using System.ComponentModel;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
 using Gamebook.Editor.ViewModels;
 
 namespace Gamebook.Editor.Services;

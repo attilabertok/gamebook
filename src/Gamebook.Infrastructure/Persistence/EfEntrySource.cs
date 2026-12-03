@@ -1,10 +1,9 @@
 using System.Collections.Immutable;
 using System.Data.Common;
 using Gamebook.Application.Reading;
-using Gamebook.Domain;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;

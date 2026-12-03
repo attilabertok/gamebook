@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Gamebook.Application.Authoring.Entries;
 using Gamebook.Application.Authoring.Errors;
-using Gamebook.Domain;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
 using Xunit.Sdk;
 using static Gamebook.Application.Testing.Common.Authoring.AuthoringTestData;

@@ -1,5 +1,5 @@
 using FluentAssertions;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
 using Gamebook.UI.Palettes;
 
 namespace Gamebook.Desktop.Tests.Unit.Editor;

@@ -1,9 +1,10 @@
 using FluentAssertions;
-using Gamebook.Domain.Effects;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
-using Gamebook.Domain.Messages;
+using Gamebook.Domain.Reading;
+using Gamebook.Domain.Reading.Effects;
+using Gamebook.Domain.Reading.Messages;
 
 namespace Gamebook.Domain.Tests;
 

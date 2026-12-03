@@ -7,7 +7,7 @@ using Avalonia.Threading;
 using FluentAssertions;
 using Gamebook.Desktop.Testing.Common;
 using Gamebook.Desktop.Testing.Common.Editor;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
 using Gamebook.Editor;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;

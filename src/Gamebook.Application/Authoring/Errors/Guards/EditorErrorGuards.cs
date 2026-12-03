@@ -1,4 +1,5 @@
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Characters;
+using Gamebook.Domain.Entries;
 
 namespace Gamebook.Application.Authoring.Errors.Guards;
 

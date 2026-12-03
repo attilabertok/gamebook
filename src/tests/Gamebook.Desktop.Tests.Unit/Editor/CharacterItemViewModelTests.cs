@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Testing.Common;
 

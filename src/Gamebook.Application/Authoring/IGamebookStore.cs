@@ -1,6 +1,7 @@
 using Gamebook.Application.Authoring.Errors;
+using Gamebook.Domain.Characters;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
 
 namespace Gamebook.Application.Authoring;
 

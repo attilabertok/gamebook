@@ -7,9 +7,9 @@ using Gamebook.Application.Reading;
 using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.StoryPresentation;
 using Gamebook.Desktop.Testing.Common;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
 using Gamebook.Testing.Common;
 
 namespace Gamebook.Desktop.Tests.Component;

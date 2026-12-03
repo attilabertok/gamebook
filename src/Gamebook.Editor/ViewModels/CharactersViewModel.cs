@@ -6,7 +6,7 @@ using Avalonia.Controls;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Characters;
 using Gamebook.Application.Authoring.Errors;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
 using Gamebook.Domain.Foundation;
 using Gamebook.Editor.Services;
 using Microsoft.Extensions.Logging;

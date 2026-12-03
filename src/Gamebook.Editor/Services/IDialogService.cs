@@ -1,8 +1,8 @@
 using Avalonia.Controls;
 using Gamebook.Application.Authoring.Characters;
 using Gamebook.Application.Authoring.Entries;
-using Gamebook.Domain;
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Characters;
+using Gamebook.Domain.Entries;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;
 

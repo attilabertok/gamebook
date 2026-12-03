@@ -1,7 +1,7 @@
 using System.Globalization;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
 
 namespace Gamebook.Editor.Views;
 

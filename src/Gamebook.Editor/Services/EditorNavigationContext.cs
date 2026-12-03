@@ -1,5 +1,5 @@
 using Avalonia.Controls;
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Entries;
 
 namespace Gamebook.Editor.Services;
 

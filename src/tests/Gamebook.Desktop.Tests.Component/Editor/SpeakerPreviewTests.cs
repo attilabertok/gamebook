@@ -4,7 +4,7 @@ using Avalonia.Media;
 using FluentAssertions;
 using Gamebook.Application.Authoring;
 using Gamebook.Desktop.Testing.Common.Editor;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
 using Gamebook.Editor.ViewModels;
 using Gamebook.UI;
 

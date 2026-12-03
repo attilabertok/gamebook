@@ -1,5 +1,5 @@
 ﻿using System.Collections.Immutable;
-using Gamebook.Domain;
+using Gamebook.Domain.Reading;
 using Gamebook.Testing.Common.CustomAssertions;
 
 namespace Gamebook.Testing.Common;

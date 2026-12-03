@@ -4,7 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using FluentAssertions;
 using Gamebook.Desktop.Testing.Common.Editor;
-using Gamebook.Domain;
+using Gamebook.Domain.Entries;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.UI;

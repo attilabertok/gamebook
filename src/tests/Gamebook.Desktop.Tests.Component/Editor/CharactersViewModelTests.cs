@@ -3,8 +3,8 @@ using System.Reflection;
 using FluentAssertions;
 using Gamebook.Application.Authoring;
 using Gamebook.Desktop.Testing.Common.Editor;
-using Gamebook.Domain;
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Characters;
+using Gamebook.Domain.Entries;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 

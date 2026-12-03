@@ -1,3 +1,5 @@
+using Gamebook.Domain.Characters;
+
 namespace Gamebook.Domain.Tests;
 
 internal static class CharacterTestData

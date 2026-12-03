@@ -1,5 +1,5 @@
 using System.Collections.Immutable;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
 
 namespace Gamebook.UI;
 

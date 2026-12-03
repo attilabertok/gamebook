@@ -1,5 +1,5 @@
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
 using Gamebook.UI;
 using Microsoft.Extensions.Logging;
 

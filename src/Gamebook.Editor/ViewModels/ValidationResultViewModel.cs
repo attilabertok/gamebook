@@ -1,5 +1,5 @@
 using Gamebook.Application.Authoring.BookValidation;
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Entries;
 
 namespace Gamebook.Editor.ViewModels;
 

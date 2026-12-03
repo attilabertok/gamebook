@@ -2,7 +2,7 @@ using Avalonia.Headless.XUnit;
 using FluentAssertions;
 using Gamebook.Application.Authoring;
 using Gamebook.Desktop.Testing.Common.Editor;
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Entries;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using IEditorWindowOperationLifetime = Gamebook.UI.IWindowOperationLifetime;

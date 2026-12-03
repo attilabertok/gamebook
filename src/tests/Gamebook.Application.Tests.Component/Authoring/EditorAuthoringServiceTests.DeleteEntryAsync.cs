@@ -2,9 +2,9 @@ using System.Collections.Immutable;
 using FluentAssertions;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Entries;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
 using static Gamebook.Application.Testing.Common.Authoring.AuthoringTestData;
 
 namespace Gamebook.Application.Tests.Component.Authoring;

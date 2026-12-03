@@ -3,7 +3,7 @@ using FluentAssertions;
 using Gamebook.Application.Reading;
 using Gamebook.Application.Testing.Common;
 using Gamebook.Domain.Errors;
-using Gamebook.Domain.Messages;
+using Gamebook.Domain.Reading.Messages;
 using Gamebook.Testing.Common;
 using Gamebook.Testing.Common.AutoData;
 

@@ -1,7 +1,7 @@
 using AutoFixture;
 using Bogus;
-using Gamebook.Domain;
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Characters;
+using Gamebook.Domain.Entries;
 using Gamebook.Testing.Common.Logging;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;

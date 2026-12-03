@@ -1,6 +1,6 @@
 using Gamebook.Application.Authoring.Errors;
 using Gamebook.Application.Authoring.Errors.Guards;
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Entries;
 
 namespace Gamebook.Application.Authoring.Entries;
 

@@ -3,8 +3,9 @@ using FluentAssertions;
 using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.Testing.Common;
-using Gamebook.Domain;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Reading;
 using Gamebook.Testing.Common;
 using Gamebook.UI.Operations;
 

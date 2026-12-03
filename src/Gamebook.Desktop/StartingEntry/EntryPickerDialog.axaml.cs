@@ -1,6 +1,6 @@
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Entries;
 
 namespace Gamebook.Desktop.StartingEntry;
 

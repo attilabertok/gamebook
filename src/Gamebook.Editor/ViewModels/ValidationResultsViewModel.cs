@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Gamebook.Application.Authoring.BookValidation;
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Entries;
 
 namespace Gamebook.Editor.ViewModels;
 

@@ -4,7 +4,7 @@ using Gamebook.Desktop.BookSelection;
 using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.Testing.Common;
-using Gamebook.Domain;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
 using Gamebook.Testing.Common;
 using Gamebook.UI.Dialogs;

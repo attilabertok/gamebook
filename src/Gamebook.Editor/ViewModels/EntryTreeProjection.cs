@@ -1,4 +1,4 @@
-using Gamebook.Domain;
+using Gamebook.Domain.Entries;
 
 namespace Gamebook.Editor.ViewModels;
 

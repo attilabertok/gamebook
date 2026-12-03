@@ -6,7 +6,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Gamebook.Application.Authoring.Entries;
 using Gamebook.Application.Authoring.Errors;
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Entries;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 using Gamebook.Editor.Views;

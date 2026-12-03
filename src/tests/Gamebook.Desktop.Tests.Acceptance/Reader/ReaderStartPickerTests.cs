@@ -11,7 +11,7 @@ using FluentAssertions;
 using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.StartingEntry;
 using Gamebook.Desktop.Testing.Common;
-using Gamebook.Domain;
+using Gamebook.Domain.Entries;
 using Gamebook.Testing.Common;
 
 namespace Gamebook.Desktop.Tests.Acceptance.Reader;

@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using Gamebook.Application.Reading;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 using Microsoft.EntityFrameworkCore;

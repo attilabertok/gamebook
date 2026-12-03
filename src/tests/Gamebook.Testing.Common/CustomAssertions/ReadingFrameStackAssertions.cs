@@ -1,7 +1,7 @@
 ﻿using System.Collections.Immutable;
 using FluentAssertions;
 using FluentAssertions.Collections;
-using Gamebook.Domain;
+using Gamebook.Domain.Reading;
 
 namespace Gamebook.Testing.Common.CustomAssertions;
 

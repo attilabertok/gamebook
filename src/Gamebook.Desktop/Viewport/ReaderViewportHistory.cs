@@ -1,4 +1,5 @@
 using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Reading;
 
 namespace Gamebook.Desktop.Viewport;
 

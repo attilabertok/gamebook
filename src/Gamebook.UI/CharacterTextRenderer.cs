@@ -1,6 +1,6 @@
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
 using Gamebook.UI.Story;
 
 namespace Gamebook.UI;

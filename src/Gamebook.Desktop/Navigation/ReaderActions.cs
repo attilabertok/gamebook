@@ -1,8 +1,8 @@
 using System.ComponentModel;
 using Gamebook.Desktop.BookSelection;
 using Gamebook.Desktop.Reading;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
 using Gamebook.UI;
 using Gamebook.UI.Dialogs;
 using Gamebook.UI.Operations;

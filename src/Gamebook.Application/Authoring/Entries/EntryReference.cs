@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
 
 namespace Gamebook.Application.Authoring.Entries;
 

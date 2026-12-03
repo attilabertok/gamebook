@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
-using Gamebook.Domain;
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Entries;
 
 namespace Gamebook.Application.Tests.Unit.Authoring;
 

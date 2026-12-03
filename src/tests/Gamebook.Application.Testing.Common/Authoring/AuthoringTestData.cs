@@ -2,8 +2,7 @@ using System.Collections.Immutable;
 using FluentAssertions;
 using Gamebook.Application.Authoring.BookValidation;
 using Gamebook.Application.Authoring.Entries;
-using Gamebook.Domain;
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Entries;
 
 namespace Gamebook.Application.Testing.Common.Authoring;
 

@@ -1,5 +1,5 @@
 using AutoFixture.Idioms;
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Entries;
 using Gamebook.Testing.Common;
 
 namespace Gamebook.Domain.Tests.Ids;

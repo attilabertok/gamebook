@@ -1,9 +1,8 @@
 using System.Collections.Immutable;
 using System.ComponentModel;
 using Gamebook.Application.Reading;
-using Gamebook.Domain;
-using Gamebook.Domain.Ids;
-using Gamebook.Domain.Messages;
+using Gamebook.Domain.Entries;
+using Gamebook.Domain.Reading.Messages;
 using Gamebook.Editor.Services;
 using Gamebook.UI;
 

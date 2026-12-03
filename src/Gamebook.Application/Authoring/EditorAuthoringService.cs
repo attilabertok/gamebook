@@ -3,9 +3,10 @@ using Gamebook.Application.Authoring.Characters;
 using Gamebook.Application.Authoring.Entries;
 using Gamebook.Application.Authoring.Errors;
 using Gamebook.Application.StartingEntry;
+using Gamebook.Domain.Characters;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
 
 namespace Gamebook.Application.Authoring;
 

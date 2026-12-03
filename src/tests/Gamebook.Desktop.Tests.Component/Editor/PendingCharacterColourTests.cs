@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using FluentAssertions;
 using Gamebook.Application.Authoring.Characters;
 using Gamebook.Desktop.Testing.Common.Editor;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 

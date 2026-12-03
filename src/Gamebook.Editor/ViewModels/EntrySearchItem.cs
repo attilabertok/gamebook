@@ -1,5 +1,5 @@
-using Gamebook.Domain;
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Characters;
+using Gamebook.Domain.Entries;
 
 namespace Gamebook.Editor.ViewModels;
 

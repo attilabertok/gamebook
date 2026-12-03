@@ -1,5 +1,4 @@
-using Gamebook.Domain;
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Entries;
 using Gamebook.Infrastructure.Persistence.Entities;
 
 namespace Gamebook.Infrastructure.Persistence;

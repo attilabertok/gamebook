@@ -1,8 +1,7 @@
 using System.Collections.Immutable;
 using FluentAssertions;
-using Gamebook.Domain;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Errors;
-using Gamebook.Domain.Ids;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;

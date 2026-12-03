@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using Avalonia.Media;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
 using Gamebook.UI;
 
 namespace Gamebook.Editor.ViewModels;

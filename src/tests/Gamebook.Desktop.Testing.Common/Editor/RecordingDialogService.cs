@@ -1,4 +1,4 @@
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
 using Gamebook.Editor.Services;
 
 namespace Gamebook.Desktop.Testing.Common.Editor;

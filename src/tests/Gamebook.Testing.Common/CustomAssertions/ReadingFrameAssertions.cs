@@ -1,6 +1,6 @@
 ﻿using FluentAssertions;
 using FluentAssertions.Primitives;
-using Gamebook.Domain;
+using Gamebook.Domain.Reading;
 
 namespace Gamebook.Testing.Common.CustomAssertions;
 

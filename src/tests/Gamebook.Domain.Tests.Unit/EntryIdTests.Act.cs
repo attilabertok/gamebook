@@ -1,5 +1,5 @@
 using FluentAssertions;
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Entries;
 
 namespace Gamebook.Domain.Tests;
 

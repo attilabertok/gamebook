@@ -2,8 +2,8 @@ using System.Collections.Immutable;
 using AutoFixture;
 using FluentAssertions;
 using Gamebook.Desktop.StartingEntry;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
 using Gamebook.Testing.Common;
 using Microsoft.Extensions.Logging.Abstractions;
 

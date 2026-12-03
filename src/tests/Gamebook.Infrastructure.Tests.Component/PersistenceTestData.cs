@@ -1,7 +1,6 @@
-using Gamebook.Domain;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
 using Gamebook.Infrastructure.Persistence.Entities;
 
 namespace Gamebook.Infrastructure.Tests.Component;

@@ -1,8 +1,7 @@
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Errors;
-using Gamebook.Domain;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
 using Gamebook.Editor.Services;
 using Gamebook.Editor.ViewModels;
 

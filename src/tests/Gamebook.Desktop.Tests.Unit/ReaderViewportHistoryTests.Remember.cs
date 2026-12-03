@@ -2,8 +2,9 @@ using AutoFixture;
 using Avalonia;
 using FluentAssertions;
 using Gamebook.Desktop.Viewport;
-using Gamebook.Domain;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
+using Gamebook.Domain.Reading;
 using Gamebook.Testing.Common;
 
 namespace Gamebook.Desktop.Tests.Unit;

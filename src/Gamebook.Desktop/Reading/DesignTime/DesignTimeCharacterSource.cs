@@ -1,4 +1,5 @@
 using Gamebook.Application.Reading;
+using Gamebook.Domain.Characters;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 

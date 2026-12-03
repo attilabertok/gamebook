@@ -1,4 +1,4 @@
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Entries;
 
 namespace Gamebook.Domain.Errors;
 

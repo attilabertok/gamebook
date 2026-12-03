@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Gamebook.Domain.Characters;
 using Gamebook.Testing.Common.AutoData;
 
 namespace Gamebook.Domain.Tests;

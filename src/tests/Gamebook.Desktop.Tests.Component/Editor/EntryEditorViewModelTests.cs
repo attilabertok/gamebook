@@ -3,9 +3,8 @@ using FluentAssertions;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Errors;
 using Gamebook.Desktop.Testing.Common.Editor;
-using Gamebook.Domain;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
 using Gamebook.Editor.ViewModels;
 using Xunit.Sdk;
 

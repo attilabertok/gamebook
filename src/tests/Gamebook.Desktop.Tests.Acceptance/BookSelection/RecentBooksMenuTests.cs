@@ -13,7 +13,7 @@ using FluentAssertions;
 using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.Testing.Common;
 using Gamebook.Desktop.Testing.Common.Editor;
-using Gamebook.Domain;
+using Gamebook.Domain.Entries;
 using Gamebook.Editor.Services;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Testing.Common;

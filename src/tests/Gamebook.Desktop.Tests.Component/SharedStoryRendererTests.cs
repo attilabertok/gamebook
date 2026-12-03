@@ -7,7 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using FluentAssertions;
 using Gamebook.Desktop.StoryPresentation;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
 using Gamebook.Testing.Common;
 using Gamebook.UI;
 using Gamebook.UI.Story;

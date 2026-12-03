@@ -1,7 +1,6 @@
 using FluentAssertions;
 using Gamebook.Application.Authoring.Characters;
-using Gamebook.Domain;
-using Gamebook.Domain.Ids;
+using Gamebook.Domain.Entries;
 using Gamebook.Testing.Common.AutoData;
 
 namespace Gamebook.Application.Tests.Unit.Authoring;

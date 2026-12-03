@@ -12,7 +12,7 @@ using FluentAssertions;
 using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.StoryPresentation;
 using Gamebook.Desktop.Testing.Common;
-using Gamebook.Domain;
+using Gamebook.Domain.Entries;
 using Gamebook.Testing.Common;
 using Gamebook.UI;
 

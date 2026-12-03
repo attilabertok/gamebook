@@ -1,6 +1,6 @@
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
 
 namespace Gamebook.UI.Palettes;
 

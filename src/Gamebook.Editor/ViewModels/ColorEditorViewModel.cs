@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Avalonia.Media;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
 using Gamebook.UI.Palettes;
 
 namespace Gamebook.Editor.ViewModels;

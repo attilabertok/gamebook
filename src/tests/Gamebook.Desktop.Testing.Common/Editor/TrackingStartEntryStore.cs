@@ -1,7 +1,7 @@
 using Gamebook.Application.StartingEntry;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
 
 namespace Gamebook.Desktop.Testing.Common.Editor;
 
