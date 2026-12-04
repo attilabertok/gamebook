@@ -1,6 +1,7 @@
 using AutoFixture;
 using FluentAssertions;
 using Gamebook.Desktop.Testing.Common.Editor;
+using Gamebook.Domain.Characters;
 using Gamebook.Domain.Entries;
 using Gamebook.Editor.Entries;
 using Gamebook.Editor.Navigation.EntryBrowser;
@@ -10,6 +11,55 @@ namespace Gamebook.Desktop.Tests.Component.Editor.Entries;
 
 public sealed class EntryCreationFlowTests
 {
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("  \t\r\n ", "")]
+    [InlineData("  Árvíz\t\r\n tükör  ", "Árvíz tükör")]
+    public void Search_excerpt_normalizes_whitespace(string prose, string expected)
+    {
+        var entry = EditorTestSupport.CreateEntry("2A", prose);
+
+        EntrySearchItem.From(entry).Excerpt.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(119)]
+    [InlineData(120)]
+    [InlineData(121)]
+    public void Search_excerpt_includes_the_ellipsis_within_120_characters(int length)
+    {
+        var prose = new string('a', length);
+        var entry = EditorTestSupport.CreateEntry("2A", prose);
+
+        EntrySearchItem.From(entry).Excerpt.Should().Be(length == 121 ? new string('a', 119) + "…" : prose);
+    }
+
+    [Fact]
+    public void Search_excerpt_keeps_the_existing_UTF16_cut_inside_a_surrogate_pair()
+    {
+        var prefix = new string('é', 118);
+        var entry = EditorTestSupport.CreateEntry("2A", prefix + "\uD83C\uDF19z");
+
+        EntrySearchItem.From(entry).Excerpt.Should().Be(prefix + "\uD83C…");
+    }
+
+    [Fact]
+    public void Renaming_a_character_refreshes_the_excerpt_and_keeps_the_full_search_text()
+    {
+        var fixture = new EditorFixture();
+        var rename = new CharacterReferenceRename(fixture.Create<CharacterName>(), fixture.Create<CharacterName>());
+        var tail = new string('x', 120) + " ending";
+        var entry = EditorTestSupport.CreateEntry("2A", $"@[{rename.From.Value}]  {tail}");
+
+        var renamed = EntrySearchItem.From(entry).RenameCharacter(rename);
+
+        var mention = $"@[{rename.To.Value}]";
+        renamed.Excerpt.Should().Be(mention + " " + new string('x', 118 - mention.Length) + "…");
+        renamed.SearchContent.Should().Be($"{mention}  {tail}");
+        renamed.Matches("ending").Should().BeTrue();
+        renamed.Id.Should().Be(entry.Id);
+    }
+
     [Fact]
     public async Task Saving_the_open_entry_preserves_an_explicit_next_entry_destination()
     {

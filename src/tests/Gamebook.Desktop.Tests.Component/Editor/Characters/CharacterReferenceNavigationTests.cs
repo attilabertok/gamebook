@@ -1,3 +1,4 @@
+using System.Globalization;
 using AutoFixture;
 using FluentAssertions;
 using Gamebook.Application.Authoring.Characters;
@@ -10,6 +11,29 @@ namespace Gamebook.Desktop.Tests.Component.Editor.Characters;
 
 public sealed class CharacterReferenceNavigationTests
 {
+    [Theory]
+    [InlineData("0 scenes · 0 entries")]
+    [InlineData("1 scene · 1 entry", 1)]
+    [InlineData("1 scene · 2 entries", 2)]
+    [InlineData("2 scenes · 1 entry", 1, 0)]
+    public void Reference_summary_counts_scenes_and_entries_independently(string expected, params int[] entriesPerScene)
+    {
+        var fixture = new EditorFixture();
+        var scenes = entriesPerScene.Select(count => new CharacterSceneReferences(
+            fixture.Create<SceneId>().Value,
+            [.. fixture.CreateMany<EntryId>(count).Select(id => new CharacterEntryReferences(id, "Speaking", "Hello."))]));
+        var previousCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("hu-HU");
+            CharacterReferencesViewModel.Summarize([.. scenes]).Should().Be(expected);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previousCulture;
+        }
+    }
+
     [Fact]
     public async Task Cancelled_reference_refresh_stops_showing_loading_and_can_be_retried()
     {

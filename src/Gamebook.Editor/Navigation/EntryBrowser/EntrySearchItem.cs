@@ -1,5 +1,6 @@
 using Gamebook.Domain.Characters;
 using Gamebook.Domain.Entries;
+using Humanizer;
 
 namespace Gamebook.Editor.Navigation.EntryBrowser;
 
@@ -28,6 +29,6 @@ public sealed record EntrySearchItem(EntryId Id, string Excerpt, bool IsPlacehol
     private static string ExcerptFrom(string prose)
     {
         var normalized = string.Join(" ", prose.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return normalized.Length > MaximumExcerptLength ? normalized[..(MaximumExcerptLength - 1)] + "…" : normalized;
+        return normalized.Truncate(MaximumExcerptLength);
     }
 }
