@@ -46,7 +46,7 @@
 - Create: `.config/dotnet-tools.json`
 - Create: `src/tests/Verify-GitVersion.ps1`
 
-- [ ] **Step 1: Pin the matching GitVersion CLI**
+- [x] **Step 1: Pin the matching GitVersion CLI**
 
 Add a local tool manifest that pins `GitVersion.Tool` to `7.0.1`, matching the MSBuild package planned for the apps.
 
@@ -59,7 +59,7 @@ dotnet tool list --local
 
 Expected: tool restore succeeds and the local tool list reports `GitVersion.Tool` version `7.0.1`.
 
-- [ ] **Step 2: Write the failing fixture assertions**
+- [x] **Step 2: Write the failing fixture assertions**
 
 Create `src/tests/Verify-GitVersion.ps1` with helpers that:
 
@@ -79,7 +79,7 @@ Assert with the candidate policy:
 - A documentation-only merge after a feature preserves the pending `0.2.0` target.
 - A `v0.1.0` or `v1.0.0` tag on HEAD returns that exact stable version.
 
-- [ ] **Step 3: Run the fixture against GitVersion defaults**
+- [x] **Step 3: Run the fixture against GitVersion defaults**
 
 Run:
 
@@ -89,11 +89,11 @@ pwsh -NoProfile -File .\src\tests\Verify-GitVersion.ps1
 
 Expected: the policy assertions expose the first default-policy mismatch and the script reports it as a failing assertion (not a swallowed command error). Record the mismatch in this plan before configuring GitVersion.
 
-- [ ] **Step 4: Add the minimal root GitVersion configuration**
+- [x] **Step 4: Add the minimal root GitVersion configuration**
 
 Create `GitVersion.yml` for continuous delivery with `0.1.0` as the initial target, numbered `alpha` prereleases, `v` tag prefix, tag-on-HEAD stability, and the agreed patch/minor/breaking increment rules. Configure commit-message incrementing so neutral commits cannot cancel an earlier pending bump. Keep branch rules limited to the repository's `main` workflow unless the fixture proves another rule is required.
 
-- [ ] **Step 5: Run all fixture cases with the policy**
+- [x] **Step 5: Run all fixture cases with the policy**
 
 Run:
 
@@ -103,7 +103,7 @@ pwsh -NoProfile -File .\src\tests\Verify-GitVersion.ps1 -PolicyFilePath .\GitVer
 
 Expected: all assertions pass, including tag precedence, numeric alpha progression, multiline footer parsing, and merge preservation.
 
-- [ ] **Step 6: Verify the current repository and commit the policy**
+- [x] **Step 6: Verify the current repository and commit the policy**
 
 Run:
 
@@ -245,5 +245,13 @@ Baseline worktree: `.worktrees/versioning`, branch `feature/versioned-release`, 
 Baseline command: `dotnet test Gamebook.slnx` with .NET SDK `11.0.100`.
 
 Baseline result: projects built successfully; 834 tests passed and 2 failed in `Gamebook.Infrastructure.Tests.Component`, both in `GamebookDatabaseCreatorTests` (`Create_builds_a_migrated_editor_database_with_configuration_and_no_sample_entries` and `Create_removes_private_temp_artifacts_when_initialization_fails_after_migration`). The failures reproduce before release implementation and are outside this task; do not modify their behavior as part of versioning work.
+
+Task 1 default-policy check: `pwsh -NoProfile -File .\src\tests\Verify-GitVersion.ps1` failed at the first untagged feature: expected `0.1.0-alpha.N`, got `0.0.1-2`.
+
+Task 1 verification:
+- `dotnet tool restore` and `dotnet tool list --local`: succeeded; `gitversion.tool` is `7.0.1`.
+- `pwsh -NoProfile -File .\src\tests\Verify-GitVersion.ps1 -PolicyFilePath .\GitVersion.yml`: passed all policy assertions, including feature-branch tag precedence and numeric progression. Feature-branch overrides are necessary because GitVersion's default feature mode is `ManualDeployment` and its tagged-commit increment prevention is disabled.
+- An invalid disposable policy produced a nonzero GitVersion failure and left no fixture directory behind.
+- `dotnet tool run dotnet-gitversion -- --show-variable SemVer` with `DO_NOT_TRACK=1`: `0.1.0-alpha.225` on untagged commit `1de432c17931169fbeeb5f01349ff2e5d0e437a3` (before the Task 1 commit).
 
 Final verification: pending implementation.
