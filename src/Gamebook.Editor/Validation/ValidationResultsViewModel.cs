@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Gamebook.Application.Authoring.BookValidation;
 using Gamebook.Domain.Entries;
+using Humanizer;
 
 namespace Gamebook.Editor.Validation;
 
@@ -55,7 +56,10 @@ public sealed class ValidationResultsViewModel : INotifyPropertyChanged
 
     public string Summary => Results.IsEmpty
         ? "No issues found"
-        : string.Join(" · ", Results.GroupBy(result => result.Severity).Select(group => $"{group.Count()} {group.Key}"));
+        : string.Join(" · ", Results.GroupBy(result => result.Severity).Select(group =>
+            group.Key is ValidationSeverity.Error or ValidationSeverity.Warning
+                ? group.Key.ToString().ToQuantity(group.Count())
+                : $"{group.Count()} {group.Key}"));
 
     public ValidationResultViewModel? SelectedResult
     {

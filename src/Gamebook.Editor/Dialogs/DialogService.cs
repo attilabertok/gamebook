@@ -12,6 +12,7 @@ using Gamebook.Editor.Preview;
 using Gamebook.Editor.TargetSelection;
 using Gamebook.Editor.Validation;
 using Gamebook.UI.Dialogs;
+using Humanizer;
 
 namespace Gamebook.Editor.Dialogs;
 
@@ -65,7 +66,7 @@ public sealed class DialogService : IDialogService
         ConfirmOnMainWindowAsync(
             new ConfirmationRequest(
                 "Rename character",
-                $"Rename '{from.Value}' to '{to.Value}'? {FormatLineCount(lineCount)} will be updated.",
+                $"Rename '{from.Value}' to '{to.Value}'? {"line".ToQuantity(lineCount)} will be updated.",
                 "Rename",
                 "Cancel",
                 ConfirmationDefaultAction.Confirm),
@@ -75,7 +76,7 @@ public sealed class DialogService : IDialogService
         ConfirmOnMainWindowAsync(
             new ConfirmationRequest(
                 "Delete character",
-                $"Delete '{name.Value}'? {FormatLineCount(lineCount)} use this character and will no longer be coloured. This cannot be undone.",
+                $"Delete '{name.Value}'? {"line".ToQuantity(lineCount)} {(lineCount == 1 ? "uses" : "use")} this character and will no longer be coloured. This cannot be undone.",
                 "Delete",
                 "Cancel",
                 ConfirmationDefaultAction.Cancel),
@@ -85,7 +86,7 @@ public sealed class DialogService : IDialogService
         ConfirmOnMainWindowAsync(
             new ConfirmationRequest(
                 "Rename character",
-                $"Rename '{rename.From.Value}' to '{rename.To.Value}'? {usage.SpeakerLines} speaker lines and {usage.Mentions} inline mentions will be updated. Ordinary narration is unchanged.",
+                $"Rename '{rename.From.Value}' to '{rename.To.Value}'? {FormatUsageCounts(usage)} will be updated. Ordinary narration is unchanged.",
                 "Rename",
                 "Cancel",
                 ConfirmationDefaultAction.Confirm),
@@ -95,7 +96,7 @@ public sealed class DialogService : IDialogService
         ConfirmOnMainWindowAsync(
             new ConfirmationRequest(
                 "Delete character",
-                $"Delete '{name.Value}'? {usage.SpeakerLines} speaker lines and {usage.Mentions} inline mentions will refer to an undefined character. Story text is retained. This cannot be undone.",
+                $"Delete '{name.Value}'? {FormatUsageCounts(usage)} will refer to an undefined character. Story text is retained. This cannot be undone.",
                 "Delete",
                 "Cancel",
                 ConfirmationDefaultAction.Cancel),
@@ -233,8 +234,8 @@ public sealed class DialogService : IDialogService
     private static Window? MainWindowOwner() =>
         (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
 
-    private static string FormatLineCount(int lineCount) =>
-        lineCount == 1 ? "1 line" : $"{lineCount} lines";
+    private static string FormatUsageCounts(CharacterUsageCounts usage) =>
+        $"{"speaker line".ToQuantity(usage.SpeakerLines)} and {"inline mention".ToQuantity(usage.Mentions)}";
 
     private static string FormatEntryId(EntryId id) =>
         $"{id.Act.Value} / {id.Chapter.Value} / {id.Scene.Value} / {id.Code.Value}";

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Gamebook.Application.Authoring.Characters;
+using Humanizer;
 
 namespace Gamebook.Editor.Characters;
 
@@ -20,8 +21,6 @@ public static class CharacterReferencesViewModel
     internal static string Summarize(ImmutableArray<CharacterSceneReferences> scenes)
     {
         var entryCount = scenes.Sum(scene => scene.Entries.Length);
-        var sceneLabel = scenes.Length == 1 ? "scene" : "scenes";
-        var entryLabel = entryCount == 1 ? "entry" : "entries";
-        return $"{scenes.Length} {sceneLabel} · {entryCount} {entryLabel}";
+        return $"{"scene".ToQuantity(scenes.Length)} · {"entry".ToQuantity(entryCount)}";
     }
 }
