@@ -20,7 +20,9 @@ dotnet build Gamebook.slnx
 dotnet test Gamebook.slnx
 ```
 
-The PowerShell 7 runner defaults to 512 MB per owned process and a 180-second timeout. Allow extra time for the full solution.
+Test results go to `TestResults/` at the repository root, including when you run a single test project. Use `dotnet test --logger trx` to save a report.
+
+The PowerShell 7 runner saves TRX reports in a separate `TestResults/<run-id>/` folder for each invocation. It defaults to 512 MB per owned process and a 180-second timeout. Allow extra time for the full solution.
 
 ```powershell
 pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1 -TimeoutSeconds 420
