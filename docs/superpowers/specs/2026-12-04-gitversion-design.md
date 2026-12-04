@@ -1,25 +1,31 @@
-# GitVersion for Gamebook builds
+# GitVersion and versioned releases
 
 The reader and editor should report the same product version when built from
-the same commit. Gamebook already uses Conventional Commit prefixes. The
-requested policy keeps commit-message bumps throughout initial development.
+the same commit. Gamebook already uses Conventional Commit prefixes. This
+design also defines repeatable release archives and a separate release-notes
+workflow; it does not automate or create release tags.
 
 ## Approaches
 
 Choosing every release number by hand would give the maintainer full control
 but duplicate information already present in commit messages. Applying each
 commit's bump in sequence would make version numbers depend heavily on how
-work was split. The proposed approach takes the largest applicable bump since
-the last release tag and uses it once to calculate the next release candidate.
+work was split. The selected approach takes the largest applicable bump since
+the last release tag once, then uses GitVersion for both app builds and a
+PowerShell packaging command. git-cliff remains a separate notes generator.
 
-## Proposed release policy
+Putting packaging and notes into MSBuild would tie release actions to ordinary
+builds and make them less explicit. Manually maintaining versions and archives
+would be simpler initially but duplicate policy and invite drift.
+
+## Release version policy
 
 - Treat `0.1.0` as the first release target. Builds leading up to it carry an
   `alpha` suffix and a numeric prerelease identifier.
 - After a release tag, `fix` requests a patch and `feat` requests a minor.
   During `0.x`, a breaking change marked with `!` or a `BREAKING CHANGE:`
-  footer also requests a minor. Documentation, tests and refactorings without
-  a breaking marker do not request a bump.
+  footer also requests a minor bump. Documentation, tests and refactorings
+  without a breaking marker do not request a bump.
 - For example, after `v0.1.0`, a fix makes the next candidate
   `0.1.1-alpha.N`. Adding a feature changes the target to `0.2.0-alpha.N`.
   Further features before the next release advance the prerelease number
@@ -29,14 +35,40 @@ the last release tag and uses it once to calculate the next release candidate.
   reports `X.Y.Z`. The maintainer chooses when to tag `v1.0.0` and adopt
   post-1.0 breaking-change rules.
 
-## Integration and verification
+## Build integration
 
-Use the shared .NET build configuration and a centrally pinned GitVersion
-dependency so ordinary builds and publishes embed the calculated version and
-source commit in both applications. Document how to inspect a build and tag a
-release. Product versions and SQLite migration history serve separate purposes.
+Pin `GitVersion.MsBuild` centrally and apply it only to the reader and editor.
+Shared build configuration supplies both applications the calculated SemVer
+and source commit in ordinary builds and publishes. Each app built from the
+same commit must embed matching values. Product versions and SQLite migration
+history serve separate purposes.
 
-Verify the first-release target and the examples above against disposable Git
-history, including multiple features, a breaking change and a tagged release.
-Check the product version and commit in both compiled applications. Release
-tags belong to the maintainer.
+## Release archives
+
+Provide a repeatable PowerShell command that publishes both apps in Release
+configuration and creates `Gamebook.Desktop-<SemVer>.zip` and
+`Gamebook.Editor-<SemVer>.zip` under `release/<SemVer>/`. The command uses the
+version from the current Git history, does not create or move tags, and does
+not generate release notes. Re-running it for the same version replaces only
+the two named archives. Generated release output is ignored by Git.
+
+## Release notes
+
+Evaluate git-cliff against the existing Conventional Commit history and a
+disposable range between tags. Keep version calculation in GitVersion and
+notes generation independent of packaging. Configure notes to group user-
+relevant features and fixes, include breaking changes, and omit neutral-only
+documentation, test, and refactor commits where appropriate. Document the
+tool recommendation, configuration boundary, and a concise command to
+generate notes.
+
+## Error handling and verification
+
+Fail packaging explicitly if version calculation, either publish, or archive
+creation fails; do not produce success-shaped partial releases. Test GitVersion
+rules against disposable full Git histories, including untagged existing
+history, multiple features, breaking markers, neutral merges, post-release
+fixes, and stable tags. Verify both built and published assemblies contain the
+expected SemVer and commit. Exercise the archive command for prerelease and
+tagged stable commits, and confirm the archives contain the corresponding
+publish outputs. Release tags belong to the maintainer.
