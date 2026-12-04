@@ -1,285 +1,104 @@
 # Character Mention Aliases Implementation Plan
 
-> **For agentic workers:** REQUIRED: Use superpowers:subagent-driven-development (if subagents available) or superpowers:executing-plans to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** Use `superpowers:subagent-driven-development` or `superpowers:executing-plans` to implement this plan task by task. Mark steps as their checks pass.
 
-**Goal:** Add `@[Character name](alias)` mentions while preserving legacy mentions, shared rendering, validation, indexing, navigation, and rename behavior.
+**Goal** — An author can write `@[Mira](the captain)`. Readers see “the captain,” and character operations still identify Mira.
 
-**Architecture:** Replace the regex-only mention tokenization with a single-pass scanner in the Domain parser. Keep semantic character-existence validation in existing Application consumers; expose target and rendered text separately so the shared UI renderer can style and navigate using the target while displaying the alias. Preserve malformed and escaped source text without adding persistence changes.
+**Architecture** — One pure Domain scanner supplies the occurrence spans, target names and display text. Application resolves references against known characters. Shared UI uses the same occurrences for styled text and navigation. During rollout, each host selects the syntax once from its existing Microsoft.FeatureManagement startup snapshot.
 
-**Tech Stack:** .NET 10, C#, xUnit v3, FluentAssertions, Avalonia headless tests, existing `Gamebook.Domain`, `Gamebook.Application`, and `Gamebook.UI` projects.
+**Tech stack** — .NET 10, xUnit v3, FluentAssertions, Avalonia.Headless and the existing SQLite component fixtures. [Approved design](../specs/2026-11-26-character-mention-aliases-design.md) · [Task GBT-004](../../tasks/GBT-004.md) · [Feature flag lifecycle](../../../README.md#feature-flags)
 
----
+## Global constraints
 
-## File map
+- Keep authored prose and choice labels as strings. Preserve existing books, speaker tags, autocomplete, and the current scope of validation, indexing and rename. Entry paragraphs participate in all three operations today. Choice labels already support rendering and choice navigation.
+- Preserve the existing `@[Name]` and `@@[Name]` behavior. An alias may contain any non-empty single-line text except parentheses. Preserve whitespace exactly, including a space-only alias.
+- New unit cases use `Should_…` methods in the member’s derived fixture. Use existing Gamebook AutoData for incidental data and explicit strings for grammar and source offsets. Run the commands below from the repository root.
+- Set GBT-004 to **In progress** in `docs/feature-ledger.md` when implementation starts. Keep this plan’s acceptance checks open until verified.
 
-- Modify `src/Gamebook.Domain/CharacterMentionParser.cs` — scan legacy, aliased, escaped, and malformed mention syntax; render and rename through the scanner.
-- Modify `src/Gamebook.Domain/CharacterMentionOccurrence.cs` — expose target/reference text and rendered display text while preserving source position and length.
-- Modify `src/tests/Gamebook.Domain.Tests/CharacterMentionParserTests.cs` — parser, rendering, malformed-boundary, escape, and rename regressions.
-- Modify `src/Gamebook.UI/CharacterTextRenderer.cs` — display alias text while resolving palette and navigation against the target.
-- Modify `src/tests/Gamebook.Desktop.Tests/SharedStoryRendererTests.cs` — shared renderer colour, accessible text, and navigation regressions.
-- Modify `src/tests/Gamebook.Application.Tests/Authoring/CharacterReferenceIndexTests.cs` — target indexing and alias excerpt coverage.
-- Modify `src/tests/Gamebook.Application.Tests/Authoring/GamebookValidationTests.cs` — unknown-target validation coverage.
-- Modify `docs/tasks/GBT-004.md` and `docs/feature-ledger.md` only if implementation evidence or acceptance wording changes during execution; do not duplicate the plan checklist there.
+## Review focus
 
-## Chunk 1: Domain scanner and parser behavior
+| Case | Expected result | Task |
+| --- | --- | --- |
+| A malformed alias followed by another mention | The malformed source stays literal and the later reference retains its source offset | 1 |
+| A label contains spaces or mention-like text | Display it verbatim, count one reference, and preserve the label on rename | 1 |
+| An unknown aliased target has a navigation callback, even when alias and target are spelled alike | Plain text with no character button, colour or callback | 3 |
+| The alias is itself another known character’s name | Validation, References, rename and the character link all use the bracketed name | 2–3 |
+| A saved book opens under either flag state | The same raw text survives a round trip, and both apps consistently use their startup setting across book switches | 4 |
 
-**Files:**
-- Modify: `src/Gamebook.Domain/CharacterMentionParser.cs`
-- Modify: `src/Gamebook.Domain/CharacterMentionOccurrence.cs`
-- Test: `src/tests/Gamebook.Domain.Tests/CharacterMentionParserTests.cs`
+## 1. Scan and rewrite mention text in Domain
 
-- [ ] **Step 1: Add failing occurrence and rendering assertions for the new syntax**
+**Files** — `src/Gamebook.Domain/Characters/CharacterMentionParser.cs`, `src/Gamebook.Domain/Characters/CharacterMentionOccurrence.cs` and `src/Gamebook.Domain/Characters/CharacterReferenceRename.cs`. Extend `CharacterMentionParserTests.Find.cs` and `CharacterMentionParserTests.Rename.cs` under `src/tests/Gamebook.Domain.Tests.Unit/Characters/`. Add `CharacterMentionParserTests.RenderText.cs` for the new render cases.
 
-  Extend `CharacterMentionParserTests` with deterministic strings covering:
+- [ ] Introduce the temporary Domain enum `MentionSyntax` (`Legacy`, `Aliases`) in `src/Gamebook.Domain/Characters/MentionSyntax.cs`. Add mode-taking overloads for `Find(text, syntax)`, `RenderText(text, syntax)` and `Rename(text, oldName, newName, syntax)`. Initially delegate to the current behavior. Keep the existing signatures on legacy semantics until retirement. Extend an occurrence with optional alias text and derived `DisplayText`. Retain `Name`, `Start`, `Length` and the distinction between an absent alias and one equal to `Name`.
+- [ ] Add failing `Aliases` tests alongside passing `Legacy` controls. In `P @[Atalides](Captain) Q @[Mira]` the two `(Start, Length)` pairs are `(2, 20)` and `(25, 7)`. In `@[Name](a\r\nb) X @[Mira]` only Mira is recognized, at index 16 (use an actual CRLF). With syntax disabled, `@[Mira]()` still finds Mira and renders `Mira()`. Pin the enabled results below for `Find`, `RenderText` and `Rename` as applicable.
 
-  - `P @[Atalides](Captain) Q @[Mira]` returns occurrences with exact
-    coordinates: the aliased `Atalides` occurrence has `Start == 2` and
-    `Length == 20` (including `(Captain)`), and the legacy `Mira` occurrence
-    has `Start == 25` and `Length == 7`.
-  - `@[Atalides](The captain)` returns one occurrence whose target/name is
-    `Atalides` and rendered text is `The captain`.
-  - `@[Atalides]` retains the target and renders `Atalides`.
-  - Multiple legacy and aliased mentions preserve source order.
-  - `CharacterMentionParser.RenderText` removes syntax and keeps only aliases
-    for aliased mentions.
+  | Enabled input | Visible text | References or rename result |
+  | --- | --- | --- |
+  | `@[Mira]( captain )` | `" captain "` including both spaces | Rename Mira to Ada → `@[Ada]( captain )`, count 1 |
+  | `@[Mira]( )` | One space | One reference to Mira |
+  | `@[Mira](ask @[Ivo])` | `ask @[Ivo]` | Mira alone. Renaming Ivo leaves this string intact |
+  | `@@[Mira](captain)` | `@[Mira](captain)` | Zero references and replacements |
+  | `@[Mira]()`, `@[Mira](open`, `@[Mira](a(b))`, or an alias containing CR/LF | Original source | Zero partial matches or replacements |
 
-- [ ] **Step 2: Run the focused parser tests and confirm they fail**
-
-  Run from `D:\dev\gamebook`:
+- [ ] Run the command below and verify that the new alias cases fail on legacy behavior. Implement a single-pass scanner retaining original source spans for mentions, escapes and literal text. Share its output across all three operations. Preserve case-insensitive target matching, multiword names, unrelated mentions, and rename counts. Use the same mode for the mention part of `CharacterReferenceRename.Apply` and retain the existing speaker rename.
 
   ```powershell
-  dotnet test .\src\tests\Gamebook.Domain.Tests\Gamebook.Domain.Tests.csproj --filter "FullyQualifiedName~CharacterMentionParserTests"
+  dotnet test src/tests/Gamebook.Domain.Tests.Unit --filter 'FullyQualifiedName~CharacterMentionParserTests'
   ```
 
-  Expected: FAIL because the current regex parser does not consume an alias or
-  expose rendered alias text.
+- [ ] Rerun the same filter. Both modes must pass. Commit the scanner and its tests as one slice.
 
-- [ ] **Step 3: Add failing malformed, escaped, and rename cases**
+## 2. Carry the syntax through saved-book operations
 
-  Add assertions for:
+**Files** — `src/Gamebook.Application/Authoring/EditorAuthoringService.cs`, `src/Gamebook.Application/Authoring/Characters/CharacterReferenceIndex.cs` and `src/Gamebook.Application/Authoring/BookValidation/GamebookValidation.cs`. Follow `CharacterReferenceRename` through `src/Gamebook.Infrastructure/Authoring/EfAuthoringPersistence.cs` and `src/Gamebook.Editor/Characters/CharactersViewModel.cs` into the existing draft and search refresh paths.
 
-  - `@@[Atalides](alias)` is not returned by `Find` and renders exactly as
-    `@[Atalides](alias)`.
-  - `@[Atalides]()` renders exactly unchanged; `@[Atalides](alias` renders
-    exactly unchanged; `@[Atalides](a(b))` renders exactly unchanged; and
-    aliases containing `\n` or `\r` render     exactly unchanged. Each produces no partial mention and no legacy fallback.
-    For the newline case, use `@[Name](a\r\nb) X @[Mira]` and assert that the
-    later legacy mention starts at index `16`, proving invalid input does not
-    shift later source coordinates.
-  - `@[Atalides](alias)` preserves the exact alias and updates only the target
-    when renamed.
-  - An aliased mention targeting a different character remains unchanged by
-    rename, alongside the existing escaped-literal coverage.
-  - Unknown target text is still syntactically returned by `Find`; semantic
-    existence is tested by Application validation, not the parser.
-
-- [ ] **Step 4: Run the focused parser tests and confirm the new cases fail**
-
-  Run the same focused `dotnet test` command. Expected: FAIL in the new cases
-  for alias parsing, malformed-boundary handling, escaped aliases, and alias
-  preservation during rename.
-
-- [ ] **Step 5: Implement the single-pass scanner and occurrence data**
-
-  In `CharacterMentionOccurrence`, add the rendered/display text while keeping
-  the target/reference name and source `Start`/`Length`.
-
-  In `CharacterMentionParser`, implement a scanner that:
-
-  - advances through the input without throwing;
-  - treats `@@[` as an escaped literal token;
-  - parses a non-empty `@[...]` target using the existing bracket constraints;
-  - if immediately followed by `(`, accepts only a non-empty alias containing
-    no `(`, `)`, `\r`, or `\n`, followed by `)`;
-  - treats an invalid alias suffix as a literal complete candidate instead of
-    falling back to a legacy mention;
-  - emits source positions and complete source lengths;
-  - uses the same token stream for `Find`, `RenderText`, and `Rename`.
-
-  Define and test source coordinates explicitly: `Start` is the zero-based
-  index of `@`, and `Length` includes the complete aliased suffix through the
-  closing `)` (or only through `]` for legacy mentions). Include concrete
-  assertions for a prefixed string and two occurrences so an implementation
-  cannot accidentally report display-text length or omit the alias suffix.
-
-  Keep legacy rendering and rename output unchanged. For aliased rename,
-  produce `@[newTarget](originalAlias)`.
-
-- [ ] **Step 6: Run the focused parser tests and confirm they pass**
-
-  Run:
+- [ ] Extend `Authoring/Characters/CharacterReferenceIndexTests.Build.cs` and `Authoring/BookValidation/GamebookValidationTests.Validate.cs` in `src/tests/Gamebook.Application.Tests.Unit/`. Given known Mira and Ivo, `@[Mira](Ivo)` adds one mention to Mira’s scene and displays Ivo in its excerpt. `@[Missing](Mira)` reports `unknown-character-mention` for Missing. `@[Mira](Missing)` raises no such warning. Enabled `@[Missing]()` stays literal and produces no warning or index entry. Its legacy control still references Missing. Keep existing excerpt truncation, location and speaker counts.
+- [ ] Run the Application filter below. Treat passing target-identity cases as regression evidence. Use the differing excerpt and malformed-suffix cases to drive the wiring. Pass the session syntax into `Build`, `Validate` and the rename request. Use the same setting for the editor’s rename confirmation counts, persisted paragraphs and post-save draft synchronization. Keep flag lookups out of Domain and storage.
+- [ ] Extend `src/tests/Gamebook.Infrastructure.Tests.Component/Authoring/EfGamebookStoreTests.cs` and `src/tests/Gamebook.Desktop.Tests.Acceptance/Editor/Characters/CharacterRenameSynchronizationTests.cs`. Rename a target in a saved paragraph and an open draft containing an alias, an escape and an unrelated reference. Check the replacement count, the exact text after reloading the saved paragraph, and the draft’s dirty state while it is still open. Include a malformed suffix to distinguish the two modes.
 
   ```powershell
-  dotnet test .\src\tests\Gamebook.Domain.Tests\Gamebook.Domain.Tests.csproj --filter "FullyQualifiedName~CharacterMentionParserTests"
+  dotnet test src/tests/Gamebook.Application.Tests.Unit --filter 'FullyQualifiedName~CharacterReferenceIndexTests|FullyQualifiedName~GamebookValidationTests'
+  dotnet test src/tests/Gamebook.Infrastructure.Tests.Component --filter 'FullyQualifiedName~EfGamebookStoreTests'
+  dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~CharacterRenameSynchronizationTests'
   ```
 
-  Expected: PASS for all parser, rendering, malformed-input, escape, and
-  rename cases.
+- [ ] Verify all three filters and commit the saved-book slice. A schema migration is unnecessary.
 
-- [ ] **Step 7: Commit the domain scanner slice**
+## 3. Render aliases and preserve the intended action
+
+**Files** — `src/Gamebook.UI/Story/CharacterTextRenderer.cs`, `CharacterMentionButton.cs`, `StoryParagraphRenderer.cs` and `ChoiceButton.cs` in the same folder. Follow their callers in `src/Gamebook.Desktop/StoryPresentation/StoryTextBlock.cs`, `src/Gamebook.Editor/Preview/PreviewParagraphRenderer.cs`, `EntryPreviewDialog.cs` and `src/Gamebook.Editor/Playtesting/PlaytestDialog.cs`.
+
+- [ ] In `src/tests/Gamebook.Desktop.Tests.Component/UI/Story/` extend `CharacterTextRendererTests.cs`, `SharedStoryRendererTests.cs` and `EntryMentionLayoutTests.cs`. For `@[Mira](the captain)` check the alias text and Mira’s saved colour. With a character callback, the button’s accessible name is `Mira`, its tooltip is `Open character: Mira`, and keyboard activation invokes the callback once with `Mira`. With an empty palette and a callback, both `@[Missing](the captain)` and `@[Missing](Missing)` produce a plain run, no button, and zero callbacks. Keep the existing legacy no-palette link test.
+- [ ] Run the component filter below to expose the current behavior. Use the occurrence’s alias presence and `CharacterPalette.Resolve(mention.Name)` to choose how an aliased mention renders. Pass display text and target separately into `CharacterMentionButton`. Use the control’s existing baseline/layout behavior. Forward the same syntax to paragraphs, literal spans and choice labels.
+- [ ] Extend `Choices/ChoiceMentionTests.cs` and `Editor/Playtesting/EditorPlaytestTests.cs` under `src/tests/Gamebook.Desktop.Tests.Acceptance/`. In the reader, check alias text in prose, the choice label and the selected-choice transcript. Verify the choice’s accessible name describes its label, and keyboard activation follows the choice destination. In the shared story accessibility fixture, verify that a known aliased character in prose remains identifiable to assistive technology. Draft preview renders unsaved text, opens the bracketed character from prose and preserves **Edit target** on choices. Saved playtest opens the character from prose and follows the story branch from a choice. Preserve existing keyboard, wrapping and baseline regressions.
 
   ```powershell
-  git add src/Gamebook.Domain/CharacterMentionParser.cs src/Gamebook.Domain/CharacterMentionOccurrence.cs src/tests/Gamebook.Domain.Tests/CharacterMentionParserTests.cs
-  git commit -m "feat: parse character mention aliases"
+  dotnet test src/tests/Gamebook.Desktop.Tests.Component --filter 'FullyQualifiedName~CharacterTextRendererTests|FullyQualifiedName~SharedStoryRendererTests|FullyQualifiedName~EntryMentionLayoutTests'
+  dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~ChoiceMentionTests|FullyQualifiedName~EditorPlaytestTests'
   ```
 
-## Chunk 2: Shared rendering, colour, and navigation
+- [ ] Run both filters with explicit legacy and alias inputs in the fixtures. Commit the rendering and navigation slice.
 
-**Files:**
-- Modify: `src/Gamebook.UI/CharacterTextRenderer.cs`
-- Modify: `src/Gamebook.UI/CharacterMentionButton.cs`
-- Test: `src/tests/Gamebook.Desktop.Tests/SharedStoryRendererTests.cs`
+## 4. Verify the temporary flag in both applications, then retire it
 
-- [ ] **Step 1: Add failing shared-renderer tests for visible alias text**
+**Files** — `src/Gamebook.UI/FeatureFlags/FeatureFlagRegistry.cs`, `src/Gamebook.Desktop/Startup/DesktopComposition.cs` and `src/Gamebook.Editor/Startup/EditorComposition.cs`. Use the existing `FeatureFlags/FeatureFlagCompositionTests.cs` fixtures in the Desktop component and acceptance projects. Keep the feature guide in `README.md` and the verification record in `docs/feature-ledger.md`.
 
-  Extend `SharedStoryRendererTests` with a palette entry for `Atalides` and
-  render `Stay with @[Atalides](the captain)`. Assert that:
-
-  - the visible text contains `the captain`, not `@[Atalides](the captain)`;
-  - the styled run/control uses the palette colour resolved from `Atalides`;
-  - an aliased unknown target renders its alias as plain, uncoloured text;
-  - legacy `@[Atalides]` still displays `Atalides`.
-
-- [ ] **Step 2: Add failing interactive assertions for target identity**
-
-  In the existing clickable renderer test path, render an aliased mention with
-  an `openCharacter` callback. Assert that the button displays the alias but
-  clicking it invokes the callback with `Atalides`, not `the captain`.
-  Set and assert `AutomationProperties.Name` through
-  `ControlAutomationPeer.GetName()` so accessibility identifies
-  `Atalides`, not the visual alias. Preserve the existing tooltip identity
-  (`Open character: Atalides`) while the visual content is the alias.
-
-- [ ] **Step 3: Run the focused renderer tests and confirm they fail**
-
-  Run from `D:\dev\gamebook`:
+- [ ] Register `CHARACTER_MENTION_ALIASES` with GBT-004 as the owning item and the checks below as its removal condition. Document the temporary `GAMEBOOK_FEATURE_CHARACTER_MENTION_ALIASES` variable. In each app’s startup path, await `IVariantFeatureManager.IsEnabledAsync` against the existing captured definitions before composing alias-sensitive operations. Pass the resulting immutable `MentionSyntax` through the session. Use the same value after a book switch. Keep pure methods and synchronous render callbacks independent of services and environment variables.
+- [ ] Exercise the host wiring with a saved book containing `@[Mira](the captain)`, `@@[Mira](the captain)` and `@[Missing]()`. With the variable unset or false, verify the existing `Mira(the captain)` display, legacy reference spans, validation and rename behavior. With it true, verify the alias display, target colour/activation, index excerpt, malformed fallback and saved rename. Run both states through the reader, preview and playtest entry points above. Opening and switching books must preserve the authored text and captured setting. Use the composition fixtures’ controllable provider to isolate the two states.
+- [ ] Run both flag fixtures and the focused commands from tasks 1–3. Record per-state results, then commit the verified opt-in. If the two host states produce identical results for the distinguishing examples, correct the wiring before retirement.
 
   ```powershell
-  dotnet test .\src\tests\Gamebook.Desktop.Tests\Gamebook.Desktop.Tests.csproj --filter "FullyQualifiedName~SharedStoryRendererTests"
+  dotnet test src/tests/Gamebook.Desktop.Tests.Component --filter 'FullyQualifiedName~FeatureFlagCompositionTests'
+  dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~FeatureFlagCompositionTests'
   ```
 
-  Expected: FAIL because the current renderer uses `mention.Name` as both
-  visible content and target.
-
-- [ ] **Step 4: Pass target and display text through the shared renderer**
-
-  Update `CharacterTextRenderer.Append` so palette lookup and the callback use
-  the occurrence target/reference, while the non-clickable `Run` and clickable
-  button content use the occurrence display text.
-
-  Update `CharacterMentionButton` to accept target and display text separately:
-  retain the target in its tooltip and click callback, set the visual content
-  to the alias, set `AutomationProperties.Name` to the target, and preserve
-  the existing baseline/layout behavior. Do not create a second parser or
-  renderer path.
-
-- [ ] **Step 5: Run the focused renderer tests and confirm they pass**
-
-  Run the same focused `SharedStoryRendererTests` command. Expected: PASS for
-  alias display, target colour, target callback, tooltip/accessibility identity,
-  legacy rendering, and existing baseline behavior.
-
-- [ ] **Step 6: Run adjacent mention rendering tests**
+- [ ] In a separate commit, make the verified scanner permanent. Remove the flag registration, host branches, temporary mode/overloads, regex-only path, opt-in documentation and flag-specific test setup together. Retain legacy **syntax**, escaped/malformed cases, saved-book regressions and UI behavior tests. Document the permanent authoring syntax in `README.md`.
+- [ ] Build and run the complete solution. Verify test discovery, no analyzer regressions, and no remaining alias-flag references in active code or configuration. Record the results and mark GBT-004 **Complete** only after these checks pass.
 
   ```powershell
-  dotnet test .\src\tests\Gamebook.Desktop.Tests\Gamebook.Desktop.Tests.csproj --filter "FullyQualifiedName~SharedStoryRendererTests|FullyQualifiedName~ChoiceMentionTests|FullyQualifiedName~EntryMentionLayoutTests"
-  ```
-
-  Expected: PASS, confirming the shared change does not regress choice
-  rendering, wrapping, keyboard activation, selected-choice transcript
-  behavior, baseline alignment, or mention accessibility identity.
-
-- [ ] **Step 7: Verify all shared-renderer entry points**
-
-  Confirm the alias tests exercise the common renderer as reached from the
-  reader, editor draft preview, and editor playtest. If an existing test
-  fixture does not reach one of those entry points, add the smallest focused
-  test in that existing project rather than duplicating parser assertions.
-
-- [ ] **Step 8: Commit the shared rendering slice**
-
-  ```powershell
-  git add src/Gamebook.UI/CharacterTextRenderer.cs src/Gamebook.UI/CharacterMentionButton.cs src/tests/Gamebook.Desktop.Tests/SharedStoryRendererTests.cs
-  git commit -m "feat: render character mention aliases"
-  ```
-
-## Chunk 3: Application consumers, verification, and evidence
-
-**Files:**
-- Test: `src/tests/Gamebook.Application.Tests/Authoring/CharacterReferenceIndexTests.cs`
-- Test: `src/tests/Gamebook.Application.Tests/Authoring/GamebookValidationTests.cs`
-- Modify: `docs/feature-ledger.md`
-- Modify: `docs/tasks/GBT-004.md` only if acceptance evidence needs a link
-
-- [ ] **Step 1: Add failing reference-index tests**
-
-  Build an entry containing `@[Atalides](the captain)` and assert that
-  `CharacterReferenceIndex.Build` records `Atalides` as the referenced
-  character while its excerpt contains `the captain` and not the source
-  markup. Add a legacy mention assertion to prove existing summaries remain
-  unchanged.
-
-- [ ] **Step 2: Add failing validation tests**
-
-  Add one valid aliased target and one unknown target. Assert that validation
-  accepts the valid target and reports the same unknown-character issue used
-  for legacy mentions. Do not make the alias text itself a character lookup.
-
-- [ ] **Step 3: Run focused Application tests and confirm the new cases fail**
-
-  ```powershell
-  dotnet test .\src\tests\Gamebook.Application.Tests\Gamebook.Application.Tests.csproj --filter "FullyQualifiedName~CharacterReferenceIndexTests|FullyQualifiedName~GamebookValidationTests"
-  ```
-
-  Expected: FAIL only in the new alias assertions before the domain and shared
-  renderer slices are integrated.
-
-- [ ] **Step 4: Verify Application consumers pass without production changes**
-
-  Run the focused Application command again after the domain scanner is
-  available. `CharacterReferenceIndex` should continue using the occurrence
-  target and `RenderText` should supply the alias excerpt; `GamebookValidation`
-  should continue resolving occurrence names. Only change Application code if
-  the existing contracts cannot express these already-designed semantics.
-
-- [ ] **Step 5: Run the complete affected test set**
-
-  From `D:\dev\gamebook`, run:
-
-  ```powershell
-  dotnet test .\src\tests\Gamebook.Domain.Tests\Gamebook.Domain.Tests.csproj
-  dotnet test .\src\tests\Gamebook.Application.Tests\Gamebook.Application.Tests.csproj
-  dotnet test .\src\tests\Gamebook.Desktop.Tests\Gamebook.Desktop.Tests.csproj
-  ```
-
-  Expected: all three projects pass with no new analyzer or formatting
-  diagnostics.
-
-- [ ] **Step 6: Run build and inspect the final diff**
-
-  ```powershell
-  dotnet build .\Gamebook.slnx
+  dotnet build Gamebook.slnx -warnaserror
+  pwsh -NoProfile -File src/tests/Verify-UnitTestStructure.ps1
+  pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1 -TimeoutSeconds 720
   git diff --check
-  git status --short
-  ```
-
-  Expected: the solution builds successfully, `git diff --check` reports no
-  whitespace errors, and only the intended implementation, test, plan, and
-  ledger files are changed.
-
-- [ ] **Step 7: Record verified evidence and complete the ledger item**
-
-  Update `docs/feature-ledger.md` only after the acceptance checks pass:
-
-  - change `GBT-004` from `Planned` to `Complete`;
-  - link this implementation plan and the relevant parser/renderer test files;
-  - state that legacy, aliased, escaped, malformed, rename, validation,
-    palette, and navigation checks passed.
-
-- [ ] **Step 8: Commit the verification and ledger evidence**
-
-  ```powershell
-  git add docs/feature-ledger.md docs/superpowers/plans/2026-11-26-character-mention-aliases.md src/tests/Gamebook.Application.Tests/Authoring/CharacterReferenceIndexTests.cs src/tests/Gamebook.Application.Tests/Authoring/GamebookValidationTests.cs
-  git commit -m "test: verify character mention aliases"
   ```
 
