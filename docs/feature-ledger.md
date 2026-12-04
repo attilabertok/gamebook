@@ -27,7 +27,7 @@ automatic reflection of implementation or feature-flag state.
 | GBT-004: Character mention aliases | Planned | [Task](tasks/GBT-004.md) · [Approved design](superpowers/specs/2026-11-26-character-mention-aliases-design.md) · [Implementation plan](superpowers/plans/2026-11-26-character-mention-aliases.md) | Plan updated for the current test projects, saved-book workflows, and flag verification in both apps. |
 | GBT-005: OpenTelemetry | Planned | [Task](tasks/GBT-005.md) · [Design](superpowers/specs/2026-11-26-opentelemetry-design.md) | Design approved; implementation plan follows spec and user review. |
 | GBT-006: Aspire host | Open | [Task](tasks/GBT-006.md) | Wrap the reader and editor in an Aspire host; coordinate with OpenTelemetry work. |
-| GBT-007: Humanizer for user-facing counts | Open | [Task](tasks/GBT-007.md) · [Design](superpowers/specs/2026-12-04-humanizer-user-facing-text-design.md) | Design covers editor count wording and an output-preserving excerpt evaluation; implementation plan pending. |
+| GBT-007: Humanizer for user-facing counts | Planned | [Task](tasks/GBT-007.md) · [Design](superpowers/specs/2026-12-04-humanizer-user-facing-text-design.md) · [Implementation plan](superpowers/plans/2026-12-04-humanizer-user-facing-text.md) | Design covers editor count wording and an output-preserving excerpt evaluation. |
 | GBT-008: Keep Add choice visible | Open | [Task](tasks/GBT-008.md) | Dock Add choice in the Choices heading and let the list scroll independently. |
 
 ## Statuses
