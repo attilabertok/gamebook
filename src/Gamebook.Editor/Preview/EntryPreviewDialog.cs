@@ -13,7 +13,7 @@ namespace Gamebook.Editor.Preview;
 
 public sealed class EntryPreviewDialog : Window
 {
-    public async Task<Domain.Foundation.Option<EditorNavigationIntent>> ShowNavigationAsync(
+    public async Task<Domain.Foundation.Option<EditorNavigationIntentBase>> ShowNavigationAsync(
         Window owner,
         EntryPreview preview,
         CancellationToken cancellationToken = default)
@@ -33,7 +33,7 @@ public sealed class EntryPreviewDialog : Window
 
         foreach (var paragraph in GetParagraphLines(preview))
         {
-            content.Children.Add(PreviewParagraphRenderer.Create(paragraph, preview.Palette, name => dialog.Close(new EditorNavigationIntent.OpenCharacter(name))));
+            content.Children.Add(PreviewParagraphRenderer.Create(paragraph, preview.Palette, name => dialog.Close(new EditorNavigationIntentBase.OpenCharacter(name))));
         }
 
         if (!preview.Choices.IsEmpty)
@@ -54,7 +54,7 @@ public sealed class EntryPreviewDialog : Window
             {
                 if (choice.Target is EntryId target)
                 {
-                    dialog.Close(new EditorNavigationIntent.EditEntry(target));
+                    dialog.Close(new EditorNavigationIntentBase.EditEntry(target));
                 }
             };
             content.Children.Add(button);
@@ -86,12 +86,12 @@ public sealed class EntryPreviewDialog : Window
         };
 
         var intent = await ModalDialogOperation.AwaitResultAsync(
-            dialog.ShowDialog<EditorNavigationIntent?>(owner),
+            dialog.ShowDialog<EditorNavigationIntentBase?>(owner),
             () => Dispatcher.UIThread.Post(dialog.Close),
             cancellationToken);
         return intent is { } navigation
-            ? Domain.Foundation.Option<EditorNavigationIntent>.Some(navigation)
-            : Domain.Foundation.Option<EditorNavigationIntent>.None();
+            ? Domain.Foundation.Option<EditorNavigationIntentBase>.Some(navigation)
+            : Domain.Foundation.Option<EditorNavigationIntentBase>.None();
     }
 
     private static IEnumerable<ImmutableArray<PreviewLine>> GetParagraphLines(EntryPreview preview) =>

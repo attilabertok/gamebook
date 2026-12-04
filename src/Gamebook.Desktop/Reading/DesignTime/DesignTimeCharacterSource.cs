@@ -7,6 +7,6 @@ namespace Gamebook.Desktop.Reading.DesignTime;
 
 internal sealed class DesignTimeCharacterSource : ICharacterSource
 {
-    public Task<Result<ImmutableArray<Character>, ReaderError>> LoadCharacters(CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result<ImmutableArray<Character>, ReaderError>.Success(ImmutableArray<Character>.Empty));
+    public Task<Result<ImmutableArray<Character>, ReaderErrorBase>> LoadCharacters(CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result<ImmutableArray<Character>, ReaderErrorBase>.Success(ImmutableArray<Character>.Empty));
 }

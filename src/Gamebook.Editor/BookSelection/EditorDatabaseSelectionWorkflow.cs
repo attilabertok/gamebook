@@ -18,8 +18,8 @@ public sealed partial class EditorDatabaseSelectionWorkflow
 
     private readonly IDatabaseFilePicker filePicker;
     private readonly RecentBookHistory? recentBooks;
-    private readonly Func<string, string?, CancellationToken, Task<GamebookDatabaseValidationResult>> prepareDatabaseAsync;
-    private readonly Func<string, CancellationToken, Task<GamebookDatabaseCreationResult>> createDatabaseAsync;
+    private readonly Func<string, string?, CancellationToken, Task<GamebookDatabaseValidationResultBase>> prepareDatabaseAsync;
+    private readonly Func<string, CancellationToken, Task<GamebookDatabaseCreationResultBase>> createDatabaseAsync;
 
     public EditorDatabaseSelectionWorkflow(
         IDatabaseFilePicker filePicker,
@@ -36,8 +36,8 @@ public sealed partial class EditorDatabaseSelectionWorkflow
 
     internal EditorDatabaseSelectionWorkflow(
         IDatabaseFilePicker filePicker,
-        Func<string, CancellationToken, Task<GamebookDatabaseValidationResult>> prepareDatabaseAsync,
-        Func<string, CancellationToken, Task<GamebookDatabaseCreationResult>> createDatabaseAsync)
+        Func<string, CancellationToken, Task<GamebookDatabaseValidationResultBase>> prepareDatabaseAsync,
+        Func<string, CancellationToken, Task<GamebookDatabaseCreationResultBase>> createDatabaseAsync)
         : this(filePicker, (path, _, ct) => prepareDatabaseAsync(path, ct), createDatabaseAsync)
     {
         ArgumentNullException.ThrowIfNull(prepareDatabaseAsync);
@@ -45,8 +45,8 @@ public sealed partial class EditorDatabaseSelectionWorkflow
 
     private EditorDatabaseSelectionWorkflow(
         IDatabaseFilePicker filePicker,
-        Func<string, string?, CancellationToken, Task<GamebookDatabaseValidationResult>> prepareDatabaseAsync,
-        Func<string, CancellationToken, Task<GamebookDatabaseCreationResult>> createDatabaseAsync)
+        Func<string, string?, CancellationToken, Task<GamebookDatabaseValidationResultBase>> prepareDatabaseAsync,
+        Func<string, CancellationToken, Task<GamebookDatabaseCreationResultBase>> createDatabaseAsync)
     {
         this.filePicker = filePicker ?? throw new ArgumentNullException(nameof(filePicker));
         this.prepareDatabaseAsync = prepareDatabaseAsync
@@ -113,7 +113,7 @@ public sealed partial class EditorDatabaseSelectionWorkflow
             return;
         }
 
-        await bookSwitch.ActivateDatabaseAsync(((GamebookDatabaseValidationResult.Valid)preparation).DatabasePath, cancellationToken);
+        await bookSwitch.ActivateDatabaseAsync(((GamebookDatabaseValidationResultBase.Valid)preparation).DatabasePath, cancellationToken);
     }
 
     public async Task NewAsync(
@@ -142,7 +142,7 @@ public sealed partial class EditorDatabaseSelectionWorkflow
         }
 
         var creation = await createDatabaseAsync(databasePath, cancellationToken);
-        if (creation is GamebookDatabaseCreationResult.Failed failed)
+        if (creation is GamebookDatabaseCreationResultBase.Failed failed)
         {
             throw DescribeCreationFailure(new InvalidOperationException(failed.Error.Message));
         }
@@ -150,24 +150,24 @@ public sealed partial class EditorDatabaseSelectionWorkflow
         await bookSwitch.ActivateDatabaseAsync(databasePath, cancellationToken);
     }
 
-    private static Func<string, string?, CancellationToken, Task<GamebookDatabaseValidationResult>> GetPreparation(
+    private static Func<string, string?, CancellationToken, Task<GamebookDatabaseValidationResultBase>> GetPreparation(
         GamebookDatabaseUpgradeService databaseUpgradeService)
     {
         ArgumentNullException.ThrowIfNull(databaseUpgradeService);
         return databaseUpgradeService.PrepareForEditorAsync;
     }
 
-    private static bool IsAlreadyOpenOrThrow(GamebookDatabaseValidationResult? result)
+    private static bool IsAlreadyOpenOrThrow(GamebookDatabaseValidationResultBase? result)
     {
-        if (result is GamebookDatabaseValidationResult.Invalid invalid)
+        if (result is GamebookDatabaseValidationResultBase.Invalid invalid)
         {
             throw DescribeSelectionFailure(new InvalidOperationException(invalid.Error.Message));
         }
 
-        return result is GamebookDatabaseValidationResult.AlreadyOpen;
+        return result is GamebookDatabaseValidationResultBase.AlreadyOpen;
     }
 
-    private static Func<string, CancellationToken, Task<GamebookDatabaseCreationResult>> GetCreator(
+    private static Func<string, CancellationToken, Task<GamebookDatabaseCreationResultBase>> GetCreator(
         GamebookDatabaseCreator databaseCreator)
     {
         ArgumentNullException.ThrowIfNull(databaseCreator);
@@ -175,14 +175,14 @@ public sealed partial class EditorDatabaseSelectionWorkflow
     }
 
     private static string? GetSelectedPath(
-        DatabaseFilePickerResult selection,
+        DatabaseFilePickerResultBase selection,
         string unavailableMessage) =>
         selection switch
         {
-            DatabaseFilePickerResult.Selected selected => selected.Path,
-            DatabaseFilePickerResult.Cancelled => null,
-            DatabaseFilePickerResult.Unavailable => throw DescribeSelectionFailure(new InvalidOperationException(unavailableMessage)),
-            DatabaseFilePickerResult.NonLocal => throw DescribeSelectionFailure(new InvalidOperationException(NonLocalSelectionMessage)),
+            DatabaseFilePickerResultBase.Selected selected => selected.Path,
+            DatabaseFilePickerResultBase.Cancelled => null,
+            DatabaseFilePickerResultBase.Unavailable => throw DescribeSelectionFailure(new InvalidOperationException(unavailableMessage)),
+            DatabaseFilePickerResultBase.NonLocal => throw DescribeSelectionFailure(new InvalidOperationException(NonLocalSelectionMessage)),
             _ => throw new InvalidOperationException("The database selection result is not recognized."),
         };
 }

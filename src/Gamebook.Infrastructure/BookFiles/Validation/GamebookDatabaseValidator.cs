@@ -8,27 +8,27 @@ namespace Gamebook.Infrastructure.BookFiles.Validation;
 
 public sealed partial class GamebookDatabaseValidator
 {
-    public static Task<GamebookDatabaseValidationResult> ValidateForReader(
+    public static Task<GamebookDatabaseValidationResultBase> ValidateForReader(
         string databasePath,
         CancellationToken cancellationToken = default) =>
         Validate(databasePath, GamebookDatabaseConsumer.Reader, cancellationToken);
 
-    public static Task<GamebookDatabaseValidationResult> ValidateForEditor(
+    public static Task<GamebookDatabaseValidationResultBase> ValidateForEditor(
         string databasePath,
         CancellationToken cancellationToken = default) =>
         Validate(databasePath, GamebookDatabaseConsumer.Editor, cancellationToken);
 
-    private static Task<GamebookDatabaseValidationResult> Validate(
+    private static Task<GamebookDatabaseValidationResultBase> Validate(
         string databasePath,
         GamebookDatabaseConsumer consumer,
         CancellationToken cancellationToken = default) =>
-        ReadExistingAsync<GamebookDatabaseValidationResult>(
+        ReadExistingAsync<GamebookDatabaseValidationResultBase>(
             databasePath,
             connection => ValidateCurrentAsync(connection, databasePath, consumer, cancellationToken),
-            error => new GamebookDatabaseValidationResult.Invalid(error),
+            error => new GamebookDatabaseValidationResultBase.Invalid(error),
             cancellationToken);
 
-    private static async Task<GamebookDatabaseValidationResult> ValidateCurrentAsync(
+    private static async Task<GamebookDatabaseValidationResultBase> ValidateCurrentAsync(
         SqliteConnection connection,
         string databasePath,
         GamebookDatabaseConsumer consumer,
@@ -40,7 +40,7 @@ public sealed partial class GamebookDatabaseValidator
         var appliedMigrations = await GetAppliedMigrationsAsync(connection, cancellationToken);
         if (appliedMigrations is null)
         {
-            return new GamebookDatabaseValidationResult.Invalid(new GamebookDatabaseInvalidSchema(databasePath));
+            return new GamebookDatabaseValidationResultBase.Invalid(new GamebookDatabaseInvalidSchema(databasePath));
         }
 
         var unsupportedMigrations = appliedMigrations
@@ -50,7 +50,7 @@ public sealed partial class GamebookDatabaseValidator
 
         if (unsupportedMigrations.Length > 0)
         {
-            return new GamebookDatabaseValidationResult.Invalid(
+            return new GamebookDatabaseValidationResultBase.Invalid(
                 new GamebookDatabaseSchemaTooNew(unsupportedMigrations));
         }
 
@@ -60,13 +60,13 @@ public sealed partial class GamebookDatabaseValidator
 
         if (pendingMigrations.Length > 0)
         {
-            return new GamebookDatabaseValidationResult.Invalid(
+            return new GamebookDatabaseValidationResultBase.Invalid(
                 new GamebookDatabaseMigrationsPending(pendingMigrations));
         }
 
         if (!await HasExpectedSchemaAsync(connection, cancellationToken))
         {
-            return new GamebookDatabaseValidationResult.Invalid(
+            return new GamebookDatabaseValidationResultBase.Invalid(
                 new GamebookDatabaseInvalidSchema(databasePath));
         }
 
@@ -76,11 +76,11 @@ public sealed partial class GamebookDatabaseValidator
 
             if (readerValidation is not null)
             {
-                return new GamebookDatabaseValidationResult.Invalid(readerValidation);
+                return new GamebookDatabaseValidationResultBase.Invalid(readerValidation);
             }
         }
 
-        return new GamebookDatabaseValidationResult.Valid(databasePath);
+        return new GamebookDatabaseValidationResultBase.Valid(databasePath);
     }
 
     private static GamebookDbContext CreateContext(SqliteConnection connection) =>
@@ -328,7 +328,7 @@ public sealed partial class GamebookDatabaseValidator
     private static string NormalizeSql(string sql) =>
         string.Concat(sql.Where(character => !char.IsWhiteSpace(character))).ToUpperInvariant();
 
-    private static async Task<GamebookDatabaseValidationError?> ValidateReaderDataAsync(
+    private static async Task<GamebookDatabaseValidationErrorBase?> ValidateReaderDataAsync(
         GamebookDbContext context,
         CancellationToken cancellationToken = default)
     {

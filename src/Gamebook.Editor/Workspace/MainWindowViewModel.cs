@@ -273,7 +273,7 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
         }
     }
 
-    public async Task<Result<PlaytestViewModel, EditorError>> CreatePlaytestAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<PlaytestViewModel, EditorErrorBase>> CreatePlaytestAsync(CancellationToken cancellationToken = default)
     {
         var entries = await gamebookStore.LoadEntries(cancellationToken);
         var characters = await authoringService.LoadCharactersAsync(cancellationToken);
@@ -313,7 +313,7 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
             onFailure: error => throw DescribeExpectedFailure(new InvalidOperationException(FormatError(error)), error));
     }
 
-    private static string FormatError(EditorError error) =>
+    private static string FormatError(EditorErrorBase error) =>
         error is EditorDatabaseFailure failure
             ? failure.Message
             : error.ToString() ?? "Unknown editor error.";

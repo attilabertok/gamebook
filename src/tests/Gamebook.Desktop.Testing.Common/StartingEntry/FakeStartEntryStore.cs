@@ -21,10 +21,10 @@ internal sealed class FakeStartEntryStore(
 
     public void SetPersistedStart(EntryId entryId) => persistedStart = Option<EntryId>.Some(entryId);
 
-    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(persistedStart));
+    public Task<Result<Option<EntryId>, ReaderErrorBase>> LoadStartEntry(CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result<Option<EntryId>, ReaderErrorBase>.Success(persistedStart));
 
-    public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken cancellationToken = default)
+    public Task<Result<Option<EntryId>, ReaderErrorBase>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken cancellationToken = default)
     {
         if (cancellationPolicy == SaveCancellationPolicy.ObserveCancellation)
         {
@@ -42,6 +42,6 @@ internal sealed class FakeStartEntryStore(
             },
             onNone: () => 0);
 
-        return Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(startEntryId));
+        return Task.FromResult(Result<Option<EntryId>, ReaderErrorBase>.Success(startEntryId));
     }
 }

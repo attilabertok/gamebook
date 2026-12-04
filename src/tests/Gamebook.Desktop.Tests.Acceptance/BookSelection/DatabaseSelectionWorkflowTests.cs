@@ -16,8 +16,8 @@ public sealed partial class DatabaseSelectionWorkflowTests
     {
         var workflow = new ReaderDatabaseSelectionWorkflow(
             new ReaderPicker(@"C:\stories\reader.db"),
-            (_, _) => Task.FromResult<GamebookDatabaseValidationResult>(
-                new GamebookDatabaseValidationResult.Valid(@"C:\stories\reader.db")));
+            (_, _) => Task.FromResult<GamebookDatabaseValidationResultBase>(
+                new GamebookDatabaseValidationResultBase.Valid(@"C:\stories\reader.db")));
         var selected = await workflow.SelectAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         selected.Match<string?>(path => path, () => null).Should().Be(@"C:\stories\reader.db");
@@ -45,8 +45,8 @@ public sealed partial class DatabaseSelectionWorkflowTests
     {
         var workflow = new ReaderDatabaseSelectionWorkflow(
             new ReaderPicker(@"C:\stories\empty.db"),
-            (_, _) => Task.FromResult<GamebookDatabaseValidationResult>(
-                new GamebookDatabaseValidationResult.Invalid(new ReaderDatabaseStartIsNotConfigured())));
+            (_, _) => Task.FromResult<GamebookDatabaseValidationResultBase>(
+                new GamebookDatabaseValidationResultBase.Invalid(new ReaderDatabaseStartIsNotConfigured())));
         await FluentActions.Awaiting(() => workflow.SelectAsync(cancellationToken: TestContext.Current.CancellationToken))
             .Should().ThrowExactlyAsync<InvalidOperationException>()
             .WithMessage("The selected database does not have a configured start entry.");
@@ -57,8 +57,8 @@ public sealed partial class DatabaseSelectionWorkflowTests
     {
         var workflow = new EditorDatabaseSelectionWorkflow(
             new EditorPicker(existingDatabasePath: @"C:\stories\empty.db"),
-            (_, _) => Task.FromResult<GamebookDatabaseValidationResult>(
-                new GamebookDatabaseValidationResult.Valid(@"C:\stories\empty.db")),
+            (_, _) => Task.FromResult<GamebookDatabaseValidationResultBase>(
+                new GamebookDatabaseValidationResultBase.Valid(@"C:\stories\empty.db")),
             (_, _) => throw new Xunit.Sdk.XunitException("Creation should not run while opening."));
         var activeDatabase = @"C:\stories\current.db";
 
@@ -104,8 +104,8 @@ public sealed partial class DatabaseSelectionWorkflowTests
     {
         var workflow = new EditorDatabaseSelectionWorkflow(
             new EditorPicker(existingDatabasePath: @"C:\stories\invalid.db"),
-            (_, _) => Task.FromResult<GamebookDatabaseValidationResult>(
-                new GamebookDatabaseValidationResult.Invalid(
+            (_, _) => Task.FromResult<GamebookDatabaseValidationResultBase>(
+                new GamebookDatabaseValidationResultBase.Invalid(
                     new GamebookDatabaseInvalidSchema(@"C:\stories\invalid.db"))),
             (_, _) => throw new Xunit.Sdk.XunitException("Creation should not run while opening."));
         var activeDatabase = @"C:\stories\current.db";
@@ -130,8 +130,8 @@ public sealed partial class DatabaseSelectionWorkflowTests
         var confirmationRequested = false;
         var workflow = new EditorDatabaseSelectionWorkflow(
             new EditorPicker(existingDatabasePath: @"C:\stories\other.db"),
-            (_, _) => Task.FromResult<GamebookDatabaseValidationResult>(
-                new GamebookDatabaseValidationResult.Valid(@"C:\stories\other.db")),
+            (_, _) => Task.FromResult<GamebookDatabaseValidationResultBase>(
+                new GamebookDatabaseValidationResultBase.Valid(@"C:\stories\other.db")),
             (_, _) => throw new Xunit.Sdk.XunitException("Creation should not run while opening."));
         var activeDatabase = @"C:\stories\current.db";
 
@@ -199,8 +199,8 @@ public sealed partial class DatabaseSelectionWorkflowTests
         var workflow = new EditorDatabaseSelectionWorkflow(
             new EditorPicker(newDatabasePath: @"C:\stories\new.db"),
             (_, _) => throw new Xunit.Sdk.XunitException("Validation should not run while creating."),
-            (databasePath, _) => Task.FromResult<GamebookDatabaseCreationResult>(
-                new GamebookDatabaseCreationResult.Created(databasePath)));
+            (databasePath, _) => Task.FromResult<GamebookDatabaseCreationResultBase>(
+                new GamebookDatabaseCreationResultBase.Created(databasePath)));
         var activeDatabase = @"C:\stories\current.db";
 
         await workflow.NewAsync(
@@ -219,13 +219,13 @@ public sealed partial class DatabaseSelectionWorkflowTests
 
     private sealed class ReaderPicker(string? databasePath) : IDatabaseFilePicker
     {
-        public Task<DatabaseFilePickerResult> PickExistingDatabaseAsync(string title, string? suggestedDirectory = null, CancellationToken cancellationToken = default) =>
-            Task.FromResult<DatabaseFilePickerResult>(
+        public Task<DatabaseFilePickerResultBase> PickExistingDatabaseAsync(string title, string? suggestedDirectory = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult<DatabaseFilePickerResultBase>(
                 databasePath is null
-                    ? new DatabaseFilePickerResult.Cancelled()
-                    : new DatabaseFilePickerResult.Selected(databasePath));
+                    ? new DatabaseFilePickerResultBase.Cancelled()
+                    : new DatabaseFilePickerResultBase.Selected(databasePath));
 
-        public Task<DatabaseFilePickerResult> PickNewDatabaseAsync(string title, CancellationToken cancellationToken = default) =>
+        public Task<DatabaseFilePickerResultBase> PickNewDatabaseAsync(string title, CancellationToken cancellationToken = default) =>
             throw new Xunit.Sdk.XunitException("Creating should not be available in the reader.");
     }
 
@@ -233,16 +233,16 @@ public sealed partial class DatabaseSelectionWorkflowTests
         string? existingDatabasePath = null,
         string? newDatabasePath = null) : IDatabaseFilePicker
     {
-        public Task<DatabaseFilePickerResult> PickExistingDatabaseAsync(string title, string? suggestedDirectory = null, CancellationToken cancellationToken = default) =>
-            Task.FromResult<DatabaseFilePickerResult>(
+        public Task<DatabaseFilePickerResultBase> PickExistingDatabaseAsync(string title, string? suggestedDirectory = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult<DatabaseFilePickerResultBase>(
                 existingDatabasePath is null
-                    ? new DatabaseFilePickerResult.Cancelled()
-                    : new DatabaseFilePickerResult.Selected(existingDatabasePath));
+                    ? new DatabaseFilePickerResultBase.Cancelled()
+                    : new DatabaseFilePickerResultBase.Selected(existingDatabasePath));
 
-        public Task<DatabaseFilePickerResult> PickNewDatabaseAsync(string title, CancellationToken cancellationToken = default) =>
-            Task.FromResult<DatabaseFilePickerResult>(
+        public Task<DatabaseFilePickerResultBase> PickNewDatabaseAsync(string title, CancellationToken cancellationToken = default) =>
+            Task.FromResult<DatabaseFilePickerResultBase>(
                 newDatabasePath is null
-                    ? new DatabaseFilePickerResult.Cancelled()
-                    : new DatabaseFilePickerResult.Selected(newDatabasePath));
+                    ? new DatabaseFilePickerResultBase.Cancelled()
+                    : new DatabaseFilePickerResultBase.Selected(newDatabasePath));
     }
 }

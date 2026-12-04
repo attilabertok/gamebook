@@ -4,7 +4,7 @@ using Gamebook.Domain.Entries;
 
 namespace Gamebook.Application.Authoring.Entries;
 
-public sealed record EntryDoesNotExist : EditorError
+public sealed record EntryDoesNotExist : EditorErrorBase
 {
     public EntryDoesNotExist(EntryId id)
     {

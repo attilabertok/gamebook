@@ -10,13 +10,13 @@ public sealed partial class CharactersViewModel
 
     private static ILogger<CharactersViewModel> ResolveLogger(ILogger<CharactersViewModel>? logger) => logger ?? NullLogger<CharactersViewModel>.Instance;
 
-    private Task<bool> ReportFailureAsync(EditorError error)
+    private Task<bool> ReportFailureAsync(EditorErrorBase error)
     {
         LogCharacterRejection(error);
         return ReportFailureAsync(FormatError(error));
     }
 
-    private void LogCharacterRejection(EditorError error) => LogCharacterOperationRejected(error.GetType().Name);
+    private void LogCharacterRejection(EditorErrorBase error) => LogCharacterOperationRejected(error.GetType().Name);
 
     [LoggerMessage(EventId = 4010, Level = LogLevel.Warning, Message = "Character operation rejected: {FailureKind}")]
     private partial void LogCharacterOperationRejected(string failureKind);

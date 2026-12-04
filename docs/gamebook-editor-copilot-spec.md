@@ -146,7 +146,7 @@ Gamebook.Application/
         EntryDraftParser.cs
         EntryValidation.cs
         GamebookValidation.cs
-        EditorError.cs
+        EditorErrorBase.cs
 ```
 
 Extend Infrastructure only as needed for EF Core implementations.
@@ -617,26 +617,26 @@ Suggested interface:
 ```csharp
 public interface IGamebookStore
 {
-    Task<Result<Entry, EditorError>> LoadEntry(
+    Task<Result<Entry, EditorErrorBase>> LoadEntry(
         EntryId id,
         CancellationToken cancellationToken);
 
-    Task<Result<ImmutableArray<EntryId>, EditorError>> GetEntryIds(
+    Task<Result<ImmutableArray<EntryId>, EditorErrorBase>> GetEntryIds(
         CancellationToken cancellationToken);
 
-    Task<Result<Unit, EditorError>> SaveEntry(
+    Task<Result<Unit, EditorErrorBase>> SaveEntry(
         Entry entry,
         CancellationToken cancellationToken);
 
-    Task<Result<Unit, EditorError>> DeleteEntry(
+    Task<Result<Unit, EditorErrorBase>> DeleteEntry(
         EntryId id,
         CancellationToken cancellationToken);
 
-    Task<Result<bool, EditorError>> EntryExists(
+    Task<Result<bool, EditorErrorBase>> EntryExists(
         EntryId id,
         CancellationToken cancellationToken);
 
-    Task<Result<ImmutableArray<EntryReference>, EditorError>> GetInboundReferences(
+    Task<Result<ImmutableArray<EntryReference>, EditorErrorBase>> GetInboundReferences(
         EntryId id,
         CancellationToken cancellationToken);
 }
@@ -688,7 +688,7 @@ Either:
 
 Do not leave partially updated entries if persistence fails.
 
-Expected EF/database failures should be translated to `EditorError` / existing error value types.
+Expected EF/database failures should be translated to `EditorErrorBase` / existing error value types.
 
 Do not leak EF Core or SQLite exceptions into Application or Domain.
 
@@ -1120,23 +1120,23 @@ Expected authoring failures should be represented as values.
 Suggested hierarchy:
 
 ```csharp
-public abstract record EditorError;
+public abstract record EditorErrorBase;
 
-public sealed record EntryAlreadyExists(EntryId Id) : EditorError;
+public sealed record EntryAlreadyExists(EntryId Id) : EditorErrorBase;
 
-public sealed record EntryDoesNotExist(EntryId Id) : EditorError;
+public sealed record EntryDoesNotExist(EntryId Id) : EditorErrorBase;
 
 public sealed record EntryHasInboundReferences(
     EntryId Id,
     ImmutableArray<EntryReference> References)
-    : EditorError;
+    : EditorErrorBase;
 
 public sealed record InvalidEntryDraft(
-    ImmutableArray<EntryValidationIssue> Issues)
-    : EditorError;
+    ImmutableArray<EntryValidationIssueBase> Issues)
+    : EditorErrorBase;
 
 public sealed record EditorDatabaseFailure(string Message)
-    : EditorError;
+    : EditorErrorBase;
 ```
 
 Refine if the existing reader/application errors can be reused sensibly.

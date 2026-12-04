@@ -2,7 +2,7 @@ using Gamebook.Domain.Entries;
 
 namespace Gamebook.Domain.Reading.Messages;
 
-public sealed record FollowEntry : ReaderMessage
+public sealed record FollowEntry : ReaderMessageBase
 {
     public FollowEntry(EntryId target)
     {

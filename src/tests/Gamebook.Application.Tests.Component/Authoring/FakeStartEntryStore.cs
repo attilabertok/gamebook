@@ -8,10 +8,10 @@ namespace Gamebook.Application.Tests.Component.Authoring;
 internal sealed class FakeStartEntryStore(List<string>? operationLog = null) : IGamebookStartEntryStore
 {
     private readonly List<string>? operationLog = operationLog;
-    private Result<Option<EntryId>, ReaderError> loadResult =
-        Result<Option<EntryId>, ReaderError>.Success(Option<EntryId>.None());
+    private Result<Option<EntryId>, ReaderErrorBase> loadResult =
+        Result<Option<EntryId>, ReaderErrorBase>.Success(Option<EntryId>.None());
 
-    private Result<Option<EntryId>, ReaderError>? saveFailure;
+    private Result<Option<EntryId>, ReaderErrorBase>? saveFailure;
 
     public int LoadCallCount { get; private set; }
 
@@ -21,23 +21,23 @@ internal sealed class FakeStartEntryStore(List<string>? operationLog = null) : I
 
     public FakeStartEntryStore WithLoadedStart(Option<EntryId> startEntryId)
     {
-        loadResult = Result<Option<EntryId>, ReaderError>.Success(startEntryId);
+        loadResult = Result<Option<EntryId>, ReaderErrorBase>.Success(startEntryId);
         return this;
     }
 
-    public FakeStartEntryStore WithLoadFailure(ReaderError error)
+    public FakeStartEntryStore WithLoadFailure(ReaderErrorBase error)
     {
-        loadResult = Result<Option<EntryId>, ReaderError>.Failure(error);
+        loadResult = Result<Option<EntryId>, ReaderErrorBase>.Failure(error);
         return this;
     }
 
-    public FakeStartEntryStore WithSaveFailure(ReaderError error)
+    public FakeStartEntryStore WithSaveFailure(ReaderErrorBase error)
     {
-        saveFailure = Result<Option<EntryId>, ReaderError>.Failure(error);
+        saveFailure = Result<Option<EntryId>, ReaderErrorBase>.Failure(error);
         return this;
     }
 
-    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken cancellationToken = default)
+    public Task<Result<Option<EntryId>, ReaderErrorBase>> LoadStartEntry(CancellationToken cancellationToken = default)
     {
         LoadCallCount++;
         LoadCancellationTokens.Add(cancellationToken);
@@ -45,7 +45,7 @@ internal sealed class FakeStartEntryStore(List<string>? operationLog = null) : I
         return Task.FromResult(loadResult);
     }
 
-    public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken cancellationToken = default)
+    public Task<Result<Option<EntryId>, ReaderErrorBase>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken cancellationToken = default)
     {
         SaveRequests.Add(startEntryId);
         operationLog?.Add($"save-start:{FormatOption(startEntryId)}");
@@ -55,8 +55,8 @@ internal sealed class FakeStartEntryStore(List<string>? operationLog = null) : I
             return Task.FromResult(failure);
         }
 
-        loadResult = Result<Option<EntryId>, ReaderError>.Success(startEntryId);
-        return Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(startEntryId));
+        loadResult = Result<Option<EntryId>, ReaderErrorBase>.Success(startEntryId);
+        return Task.FromResult(Result<Option<EntryId>, ReaderErrorBase>.Success(startEntryId));
     }
 
     private static string FormatOption(Option<EntryId> startEntryId) =>

@@ -2,7 +2,7 @@ using Gamebook.Domain.Entries;
 
 namespace Gamebook.Domain.Errors;
 
-public sealed partial record EntryNotFound : ReaderError
+public sealed partial record EntryNotFound : ReaderErrorBase
 {
     public EntryNotFound(EntryId id)
     {

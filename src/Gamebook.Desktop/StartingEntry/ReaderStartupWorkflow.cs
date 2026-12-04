@@ -54,12 +54,12 @@ public sealed partial class ReaderStartupWorkflow
         });
     }
 
-    private static T ExpectSuccess<T>(Result<T, ReaderError> result, string message) =>
+    private static T ExpectSuccess<T>(Result<T, ReaderErrorBase> result, string message) =>
         result.Match(
             onSuccess: static value => value,
             onFailure: error => throw DescribeExpectedFailure(new InvalidOperationException($"{message} {FormatError(error)}"), error));
 
-    private static string FormatError(ReaderError error) =>
+    private static string FormatError(ReaderErrorBase error) =>
         error switch
         {
             EntryNotFound notFound => ErrorMessage.CreateMissingEntryMessage(notFound),

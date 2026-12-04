@@ -57,12 +57,12 @@ internal sealed class FakeEntrySource : IEntrySource
     public void ReleaseDelayedEntry(EntryId entryId) =>
         delayedLoads[entryId].Release.TrySetResult();
 
-    public Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken cancellationToken = default) =>
+    public Task<Result<ImmutableArray<EntryId>, ReaderErrorBase>> GetEntryIds(CancellationToken cancellationToken = default) =>
         Task.FromResult(
-            Result<ImmutableArray<EntryId>, ReaderError>.Success(
+            Result<ImmutableArray<EntryId>, ReaderErrorBase>.Success(
                 [.. entries.Keys.OrderBy(id => id.Code.Value)]));
 
-    public Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken cancellationToken = default)
+    public Task<Result<Entry, ReaderErrorBase>> LoadEntry(EntryId id, CancellationToken cancellationToken = default)
     {
         LoadedIds.Add(id);
         events.Add($"load:{id.Code.Value}");
@@ -76,18 +76,18 @@ internal sealed class FakeEntrySource : IEntrySource
         return Task.FromResult(CreateLoadResult(id));
     }
 
-    private async Task<Result<Entry, ReaderError>> WaitForReleaseAsync(DelayedLoad delayedLoad, EntryId id, CancellationToken cancellationToken = default)
+    private async Task<Result<Entry, ReaderErrorBase>> WaitForReleaseAsync(DelayedLoad delayedLoad, EntryId id, CancellationToken cancellationToken = default)
     {
         await delayedLoad.Release.Task.WaitAsync(cancellationToken);
 
         return CreateLoadResult(id);
     }
 
-    private Result<Entry, ReaderError> CreateLoadResult(EntryId id)
+    private Result<Entry, ReaderErrorBase> CreateLoadResult(EntryId id)
     {
         var loadResult = entries.TryGetValue(id, out var entry)
-            ? Result<Entry, ReaderError>.Success(entry)
-            : Result<Entry, ReaderError>.Failure(new EntryNotFound(id));
+            ? Result<Entry, ReaderErrorBase>.Success(entry)
+            : Result<Entry, ReaderErrorBase>.Failure(new EntryNotFound(id));
 
         loadResult.Match(
             _ =>

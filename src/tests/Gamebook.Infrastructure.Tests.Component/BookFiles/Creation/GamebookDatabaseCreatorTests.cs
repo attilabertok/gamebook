@@ -26,14 +26,14 @@ public sealed class GamebookDatabaseCreatorTests
             databasePath,
             TestContext.Current.CancellationToken);
 
-        var created = result.Should().BeOfType<GamebookDatabaseCreationResult.Created>().Which;
+        var created = result.Should().BeOfType<GamebookDatabaseCreationResultBase.Created>().Which;
         created.DatabasePath.Should().Be(databasePath);
         File.Exists(databasePath).Should().BeTrue();
 
         var validation = await GamebookDatabaseValidator.ValidateForEditor(
             databasePath,
             TestContext.Current.CancellationToken);
-        validation.Should().BeOfType<GamebookDatabaseValidationResult.Valid>();
+        validation.Should().BeOfType<GamebookDatabaseValidationResultBase.Valid>();
 
         await using var context = CreateContext(databasePath);
         (await context.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken)).Should().Equal(context.Database.GetMigrations());
@@ -53,7 +53,7 @@ public sealed class GamebookDatabaseCreatorTests
             databasePath,
             TestContext.Current.CancellationToken);
 
-        var failed = result.Should().BeOfType<GamebookDatabaseCreationResult.Failed>().Which;
+        var failed = result.Should().BeOfType<GamebookDatabaseCreationResultBase.Failed>().Which;
         failed.Error.Should().BeOfType<GamebookDatabaseAlreadyExists>();
         (await File.ReadAllBytesAsync(databasePath, TestContext.Current.CancellationToken)).Should().Equal(expectedContents);
     }
@@ -88,7 +88,7 @@ public sealed class GamebookDatabaseCreatorTests
 
         var result = await creator.Create(databasePath, TestContext.Current.CancellationToken);
 
-        var failed = result.Should().BeOfType<GamebookDatabaseCreationResult.Failed>().Which;
+        var failed = result.Should().BeOfType<GamebookDatabaseCreationResultBase.Failed>().Which;
         failed.Error.Should().BeOfType<GamebookDatabaseCreationFailed>();
         migrationStarted.Should().BeTrue();
         File.Exists(databasePath).Should().BeFalse();
@@ -110,7 +110,7 @@ public sealed class GamebookDatabaseCreatorTests
 
         var result = await creator.Create(databasePath, TestContext.Current.CancellationToken);
 
-        var failed = result.Should().BeOfType<GamebookDatabaseCreationResult.Failed>().Which;
+        var failed = result.Should().BeOfType<GamebookDatabaseCreationResultBase.Failed>().Which;
         failed.Error.Should().BeOfType<GamebookDatabaseAlreadyExists>();
         (await File.ReadAllBytesAsync(databasePath, TestContext.Current.CancellationToken)).Should().Equal(expectedContents);
         directory.GetFilePaths().Should().Equal([databasePath]);
@@ -146,15 +146,15 @@ public sealed class GamebookDatabaseCreatorTests
         publish.TrySetResult();
         var results = await Task.WhenAll(firstAttempt, secondAttempt);
 
-        results.OfType<GamebookDatabaseCreationResult.Created>().Should().ContainSingle();
-        var failed = results.OfType<GamebookDatabaseCreationResult.Failed>().Should().ContainSingle().Which;
+        results.OfType<GamebookDatabaseCreationResultBase.Created>().Should().ContainSingle();
+        var failed = results.OfType<GamebookDatabaseCreationResultBase.Failed>().Should().ContainSingle().Which;
         failed.Error.Should().BeOfType<GamebookDatabaseAlreadyExists>();
         directory.GetFilePaths().Should().Equal([databasePath]);
 
         var validation = await GamebookDatabaseValidator.ValidateForEditor(
             databasePath,
             TestContext.Current.CancellationToken);
-        validation.Should().BeOfType<GamebookDatabaseValidationResult.Valid>();
+        validation.Should().BeOfType<GamebookDatabaseValidationResultBase.Valid>();
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public sealed class GamebookDatabaseCreatorTests
 
         var result = await creator.Create(databasePath, TestContext.Current.CancellationToken);
 
-        var failed = result.Should().BeOfType<GamebookDatabaseCreationResult.Failed>().Which;
+        var failed = result.Should().BeOfType<GamebookDatabaseCreationResultBase.Failed>().Which;
         failed.Error.Should().BeOfType<GamebookDatabaseCreationFailed>();
         File.Exists(databasePath).Should().BeFalse();
     }

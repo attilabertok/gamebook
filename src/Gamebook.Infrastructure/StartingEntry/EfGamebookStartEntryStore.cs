@@ -25,13 +25,13 @@ public sealed partial class EfGamebookStartEntryStore : IGamebookStartEntryStore
         this.logger = logger ?? NullLogger<EfGamebookStartEntryStore>.Instance;
     }
 
-    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken cancellationToken = default) =>
+    public Task<Result<Option<EntryId>, ReaderErrorBase>> LoadStartEntry(CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.LoadStartEntry(cancellationToken), TranslateFailure);
 
-    public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken cancellationToken = default) =>
+    public Task<Result<Option<EntryId>, ReaderErrorBase>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.SaveStartEntry(startEntryId, cancellationToken), TranslateFailure, DatabaseOperation.InnerCause);
 
-    private ReaderError TranslateFailure(DbException exception, string operation)
+    private ReaderErrorBase TranslateFailure(DbException exception, string operation)
     {
         LogDatabaseFailure(exception, operation, DatabaseDiagnosticCode.From(exception));
         return new DatabaseFailure(exception.GetBaseException().Message);

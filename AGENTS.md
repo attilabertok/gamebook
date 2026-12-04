@@ -34,6 +34,8 @@ Run `powershell -ExecutionPolicy Bypass -File ./src/tests/Verify-LegacyProjectAr
 
 Follow existing C# style: four-space indentation, file-scoped namespaces, PascalCase types and members, and camelCase parameters and locals. Keep using directives outside namespaces and include a final newline. Follow StyleCop rules in `.editorconfig` and `stylecop.json`. Manage dependency versions centrally in `Directory.Packages.props`.
 
+End the name of every abstract class and abstract record with `Base`, as in `ViewModelBase<T>` and `ReaderMessageBase`.
+
 Keep domain logic independent of UI and persistence. Use existing `Result`/`Option` types for expected failures and keep reducer transitions pure.
 
 For new view models, reuse `Gamebook.UI.ViewModels.ViewModelBase<T>` when appropriate; it derives from CommunityToolkit.Mvvm `ObservableObject` and centralizes property-change logging. Preserve existing notification and operation-lifetime behavior when changing view models.

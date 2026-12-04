@@ -13,7 +13,7 @@ internal sealed partial class LoggingEntryWriter(EditorAuthoringService authorin
 {
     private readonly ILogger<LoggingEntryWriter> logger = logger ?? NullLogger<LoggingEntryWriter>.Instance;
 
-    public async Task<Result<Entry, EditorError>> SaveEntryAsync(SaveEntryCommand command, CancellationToken cancellationToken = default)
+    public async Task<Result<Entry, EditorErrorBase>> SaveEntryAsync(SaveEntryCommand command, CancellationToken cancellationToken = default)
     {
         var result = await authoring.SaveEntryAsync(command, cancellationToken);
         return result.Match(
@@ -33,7 +33,7 @@ internal sealed partial class LoggingEntryWriter(EditorAuthoringService authorin
             });
     }
 
-    public async Task<Result<Unit, EditorError>> DeleteEntryAsync(EntryId id, CancellationToken cancellationToken = default)
+    public async Task<Result<Unit, EditorErrorBase>> DeleteEntryAsync(EntryId id, CancellationToken cancellationToken = default)
     {
         var result = await authoring.DeleteEntryAsync(id, cancellationToken);
         return result.Map(deleted =>

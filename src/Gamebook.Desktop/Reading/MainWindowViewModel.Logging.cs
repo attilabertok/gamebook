@@ -42,7 +42,7 @@ public sealed partial class MainWindowViewModel
         }
     }
 
-    private void LogPaletteUnavailable(ReaderError error) => PaletteUnavailable(Logger, error.GetType().Name);
+    private void LogPaletteUnavailable(ReaderErrorBase error) => PaletteUnavailable(Logger, error.GetType().Name);
 
     private void LogPaletteLoadFailure(Exception exception) => PaletteLoadFailure(Logger, exception);
 }

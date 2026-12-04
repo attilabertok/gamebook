@@ -27,48 +27,48 @@ public sealed partial class EfGamebookStore : IGamebookStore
         this.logger = logger ?? NullLogger<EfGamebookStore>.Instance;
     }
 
-    public Task<Result<Entry, EditorError>> LoadEntry(EntryId id, CancellationToken cancellationToken = default) =>
+    public Task<Result<Entry, EditorErrorBase>> LoadEntry(EntryId id, CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.LoadEntry(id, cancellationToken), TranslateFailure);
 
-    public Task<Result<ImmutableArray<EntryId>, EditorError>> GetEntryIds(CancellationToken cancellationToken = default) =>
+    public Task<Result<ImmutableArray<EntryId>, EditorErrorBase>> GetEntryIds(CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.GetEntryIds(cancellationToken), TranslateFailure);
 
-    public Task<Result<Unit, EditorError>> CreateEntryIfAbsent(Entry entry, CancellationToken cancellationToken = default) =>
+    public Task<Result<Unit, EditorErrorBase>> CreateEntryIfAbsent(Entry entry, CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.CreateEntryIfAbsent(entry, cancellationToken), TranslateFailure, DatabaseOperation.RootCause);
 
-    public Task<Result<Unit, EditorError>> SaveEntry(Entry entry, CancellationToken cancellationToken = default) =>
+    public Task<Result<Unit, EditorErrorBase>> SaveEntry(Entry entry, CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.SaveEntry(entry, cancellationToken), TranslateFailure, DatabaseOperation.RootCause);
 
-    public Task<Result<Unit, EditorError>> DeleteEntry(EntryId id, CancellationToken cancellationToken = default) =>
+    public Task<Result<Unit, EditorErrorBase>> DeleteEntry(EntryId id, CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.DeleteEntry(id, cancellationToken), TranslateFailure, DatabaseOperation.RootCause);
 
-    public Task<Result<ImmutableArray<Entry>, EditorError>> LoadEntries(CancellationToken cancellationToken = default) =>
+    public Task<Result<ImmutableArray<Entry>, EditorErrorBase>> LoadEntries(CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.LoadEntries(cancellationToken), TranslateFailure);
 
-    public Task<Result<ImmutableArray<Character>, EditorError>> LoadCharacters(CancellationToken cancellationToken = default) =>
+    public Task<Result<ImmutableArray<Character>, EditorErrorBase>> LoadCharacters(CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.LoadCharacters(cancellationToken), TranslateFailure);
 
-    public Task<Result<Unit, EditorError>> AddCharacter(Character character, CancellationToken cancellationToken = default) =>
+    public Task<Result<Unit, EditorErrorBase>> AddCharacter(Character character, CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.AddCharacter(character, cancellationToken), TranslateFailure, DatabaseOperation.RootCause);
 
-    public Task<Result<Unit, EditorError>> SetCharacterColor(
+    public Task<Result<Unit, EditorErrorBase>> SetCharacterColor(
         CharacterName name,
         NameColor color,
         CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.SetCharacterColor(name, color, cancellationToken), TranslateFailure);
 
-    public Task<Result<int, EditorError>> RenameCharacter(
+    public Task<Result<int, EditorErrorBase>> RenameCharacter(
         CharacterReferenceRename rename,
         CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.RenameCharacter(rename, cancellationToken), TranslateFailure, DatabaseOperation.RootCause);
 
-    public Task<Result<int, EditorError>> DeleteCharacter(CharacterName name, CancellationToken cancellationToken = default) =>
+    public Task<Result<int, EditorErrorBase>> DeleteCharacter(CharacterName name, CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.DeleteCharacter(name, cancellationToken), TranslateFailure);
 
-    public Task<Result<int, EditorError>> CountCharacterLines(CharacterName name, CancellationToken cancellationToken = default) =>
+    public Task<Result<int, EditorErrorBase>> CountCharacterLines(CharacterName name, CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.CountCharacterLines(name, cancellationToken), TranslateFailure);
 
-    private EditorError TranslateFailure(DbException exception, string operation)
+    private EditorErrorBase TranslateFailure(DbException exception, string operation)
     {
         LogDatabaseFailure(exception, operation, DatabaseDiagnosticCode.From(exception));
         return new EditorDatabaseFailure(exception.GetBaseException().Message);

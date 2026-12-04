@@ -2,7 +2,7 @@ using Gamebook.Domain.Entries;
 
 namespace Gamebook.Domain.Reading.Effects;
 
-public sealed partial record LoadEntry : ReaderEffect
+public sealed partial record LoadEntry : ReaderEffectBase
 {
     public LoadEntry(EntryId id)
     {

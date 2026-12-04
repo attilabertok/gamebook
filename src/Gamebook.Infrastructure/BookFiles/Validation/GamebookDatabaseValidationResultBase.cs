@@ -3,9 +3,9 @@ using Gamebook.Infrastructure.BookFiles.Validation.Errors;
 
 namespace Gamebook.Infrastructure.BookFiles.Validation;
 
-public abstract record GamebookDatabaseValidationResult
+public abstract record GamebookDatabaseValidationResultBase
 {
-    private GamebookDatabaseValidationResult()
+    private GamebookDatabaseValidationResultBase()
     {
     }
 
@@ -27,12 +27,12 @@ public abstract record GamebookDatabaseValidationResult
         };
     }
 
-    public sealed record Valid(string DatabasePath) : GamebookDatabaseValidationResult
+    public sealed record Valid(string DatabasePath) : GamebookDatabaseValidationResultBase
     {
         public string? BackupPath { get; init; }
     }
 
-    public sealed record Invalid(GamebookDatabaseValidationError Error) : GamebookDatabaseValidationResult;
+    public sealed record Invalid(GamebookDatabaseValidationErrorBase Error) : GamebookDatabaseValidationResultBase;
 
-    public sealed record AlreadyOpen : GamebookDatabaseValidationResult;
+    public sealed record AlreadyOpen : GamebookDatabaseValidationResultBase;
 }

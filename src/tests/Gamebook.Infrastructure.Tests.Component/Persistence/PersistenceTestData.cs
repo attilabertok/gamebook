@@ -19,7 +19,7 @@ internal static class PersistenceTestData
     public static EntryId CreateEntryId(string code, string act = "Act 1", string chapter = "Chapter 1", string scene = "Scene 1") =>
         new(new ActId(act), new ChapterId(chapter), new SceneId(scene), new EntryCode(code));
 
-    public static T UnwrapSuccess<T>(Result<T, ReaderError> result) =>
+    public static T UnwrapSuccess<T>(Result<T, ReaderErrorBase> result) =>
         result.Match(
             onSuccess: static value => value,
             onFailure: error => throw new Xunit.Sdk.XunitException($"Expected success but received {error.GetType().Name}."));

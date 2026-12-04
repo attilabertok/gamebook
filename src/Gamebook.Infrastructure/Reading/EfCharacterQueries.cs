@@ -13,7 +13,7 @@ internal sealed class EfCharacterQueries(IDbContextFactory<GamebookDbContext> db
 {
     private readonly IDbContextFactory<GamebookDbContext> dbContextFactory = dbContextFactory;
 
-    public async Task<Result<ImmutableArray<Character>, ReaderError>> LoadCharacters(CancellationToken cancellationToken = default)
+    public async Task<Result<ImmutableArray<Character>, ReaderErrorBase>> LoadCharacters(CancellationToken cancellationToken = default)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -22,7 +22,7 @@ internal sealed class EfCharacterQueries(IDbContextFactory<GamebookDbContext> db
             .OrderBy(character => character.Name)
             .ToListAsync(cancellationToken);
 
-        return Result<ImmutableArray<Character>, ReaderError>.Success(
+        return Result<ImmutableArray<Character>, ReaderErrorBase>.Success(
             [.. entities.SelectMany(MapCharacter)]);
     }
 

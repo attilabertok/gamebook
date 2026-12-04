@@ -40,13 +40,13 @@ public sealed partial class EditorComposition
         serviceProvider.GetRequiredService<GamebookStartupDatabase>().Initialize(databasePath);
     }
 
-    public static EditorStartupResult<Window> CreateStartupResult(string baseDirectory) =>
+    public static EditorStartupResultBase<Window> CreateStartupResult(string baseDirectory) =>
         Default.StartDefaultBook(baseDirectory);
 
-    public static EditorStartupResult<MainWindow> CreateOpenedDatabaseStartupResult(string databasePath) =>
+    public static EditorStartupResultBase<MainWindow> CreateOpenedDatabaseStartupResult(string databasePath) =>
         Default.OpenBook(databasePath);
 
-    public static EditorStartupResult<TWindow> CreateStartupResult<TWindow>(
+    public static EditorStartupResultBase<TWindow> CreateStartupResult<TWindow>(
         Func<ServiceProvider> createServiceProvider,
         Action<IServiceProvider> initializeDatabase,
         Func<IServiceProvider, TWindow> resolveMainWindow) => Default.StartBook(createServiceProvider, initializeDatabase, resolveMainWindow);
@@ -63,19 +63,19 @@ public sealed partial class EditorComposition
         return window;
     }
 
-    internal EditorStartupResult<Window> StartDefaultBook(string baseDirectory) =>
+    internal EditorStartupResultBase<Window> StartDefaultBook(string baseDirectory) =>
         StartBook(
             () => BuildDefaultProvider(baseDirectory),
             InitializeDatabase,
             static serviceProvider => (Window)serviceProvider.GetRequiredService<MainWindow>());
 
-    internal EditorStartupResult<MainWindow> OpenBook(string databasePath) =>
+    internal EditorStartupResultBase<MainWindow> OpenBook(string databasePath) =>
         StartBook(
             () => BuildBookProvider(databasePath),
             static _ => { },
             static serviceProvider => serviceProvider.GetRequiredService<MainWindow>());
 
-    private EditorStartupResult<TWindow> StartBook<TWindow>(
+    private EditorStartupResultBase<TWindow> StartBook<TWindow>(
         Func<ServiceProvider> createServiceProvider,
         Action<IServiceProvider> initializeDatabase,
         Func<IServiceProvider, TWindow> resolveMainWindow)
@@ -93,7 +93,7 @@ public sealed partial class EditorComposition
             var window = resolveMainWindow(serviceProvider);
             var windowLifetime = serviceProvider.GetRequiredService<IWindowOperationLifetime>();
             LogStartupCompleted();
-            return new EditorStartupResult<TWindow>.Ready(
+            return new EditorStartupResultBase<TWindow>.Ready(
                 serviceProvider,
                 new ServiceProviderHost(serviceProvider, windowLifetime),
                 window);
@@ -112,7 +112,7 @@ public sealed partial class EditorComposition
                 // Preserve the startup exception when cleanup also fails.
             }
 
-            return new EditorStartupResult<TWindow>.Failed(exception.GetBaseException().Message);
+            return new EditorStartupResultBase<TWindow>.Failed(exception.GetBaseException().Message);
         }
     }
 

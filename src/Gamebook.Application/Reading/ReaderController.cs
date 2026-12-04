@@ -17,7 +17,7 @@ public sealed class ReaderController(ReaderEffectRunner effectRunner)
 
     public ReaderState State { get; private set; } = ReaderState.Empty;
 
-    public async Task<ReaderState> DispatchAsync(ReaderMessage message, CancellationToken cancellationToken = default)
+    public async Task<ReaderState> DispatchAsync(ReaderMessageBase message, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(message);
 
@@ -33,7 +33,7 @@ public sealed class ReaderController(ReaderEffectRunner effectRunner)
             {
                 var nextEffect = Dispatch(message);
 
-                while (nextEffect.Match<ReaderEffect?>(some => some, static () => null) is { } effect)
+                while (nextEffect.Match<ReaderEffectBase?>(some => some, static () => null) is { } effect)
                 {
                     var completion = await effectRunner.RunAsync(effect, cancellationToken);
                     cancellationToken.ThrowIfCancellationRequested();
@@ -59,7 +59,7 @@ public sealed class ReaderController(ReaderEffectRunner effectRunner)
         }
     }
 
-    private Option<ReaderEffect> Dispatch(ReaderMessage message)
+    private Option<ReaderEffectBase> Dispatch(ReaderMessageBase message)
     {
         var update = ReaderReducer.Update(State, message);
         State = update.State;

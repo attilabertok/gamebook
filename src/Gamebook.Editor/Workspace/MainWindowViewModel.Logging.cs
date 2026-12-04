@@ -5,6 +5,6 @@ namespace Gamebook.Editor.Workspace;
 
 public sealed partial class MainWindowViewModel
 {
-    private static InvalidOperationException DescribeExpectedFailure(InvalidOperationException exception, EditorError error) =>
+    private static InvalidOperationException DescribeExpectedFailure(InvalidOperationException exception, EditorErrorBase error) =>
         OperationFailureLogging.MarkExpected(exception, error.GetType().Name);
 }

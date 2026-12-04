@@ -445,13 +445,13 @@ public sealed class EfGamebookStoreTests
             paragraphs.IsDefault ? [] : paragraphs,
             choices.IsDefault ? [] : choices);
 
-    private static T AssertSuccess<T>(Result<T, EditorError> result) =>
+    private static T AssertSuccess<T>(Result<T, EditorErrorBase> result) =>
         result.Match(
             onSuccess: static value => value,
             onFailure: error => throw new Xunit.Sdk.XunitException(
                 $"Expected success but received {error.GetType().Name}."));
 
-    private static EditorError AssertFailure<T>(Result<T, EditorError> result) =>
+    private static EditorErrorBase AssertFailure<T>(Result<T, EditorErrorBase> result) =>
         result.Match(
             onSuccess: _ => throw new Xunit.Sdk.XunitException("Expected failure but received success."),
             onFailure: static error => error);

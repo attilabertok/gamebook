@@ -29,7 +29,7 @@ internal sealed class FeatureFlagCompositionFixture : IDisposable
     {
         await using var services = EditorComposition.CreateServiceProviderForDatabase(SelectedBookPath);
         var created = await services.GetRequiredService<GamebookDatabaseCreator>().Create(SelectedBookPath, cancellationToken);
-        created.Should().BeOfType<GamebookDatabaseCreationResult.Created>();
+        created.Should().BeOfType<GamebookDatabaseCreationResultBase.Created>();
 
         var entry = new GamebookFixture().Create<Entry>();
         var saved = await services.GetRequiredService<IGamebookStore>().SaveEntry(entry, cancellationToken);

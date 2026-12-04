@@ -12,7 +12,7 @@ internal sealed class EfEntryQueries(IDbContextFactory<GamebookDbContext> dbCont
 {
     private readonly IDbContextFactory<GamebookDbContext> dbContextFactory = dbContextFactory;
 
-    public async Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken cancellationToken = default)
+    public async Task<Result<Entry, ReaderErrorBase>> LoadEntry(EntryId id, CancellationToken cancellationToken = default)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -28,11 +28,11 @@ internal sealed class EfEntryQueries(IDbContextFactory<GamebookDbContext> dbCont
                 cancellationToken);
 
         return entity is null
-            ? Result<Entry, ReaderError>.Failure(new EntryNotFound(id))
-            : Result<Entry, ReaderError>.Success(EntryMapping.ToEntry(entity));
+            ? Result<Entry, ReaderErrorBase>.Failure(new EntryNotFound(id))
+            : Result<Entry, ReaderErrorBase>.Success(EntryMapping.ToEntry(entity));
     }
 
-    public async Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken cancellationToken = default)
+    public async Task<Result<ImmutableArray<EntryId>, ReaderErrorBase>> GetEntryIds(CancellationToken cancellationToken = default)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -51,7 +51,7 @@ internal sealed class EfEntryQueries(IDbContextFactory<GamebookDbContext> dbCont
             })
             .ToListAsync(cancellationToken);
 
-        return Result<ImmutableArray<EntryId>, ReaderError>.Success(
+        return Result<ImmutableArray<EntryId>, ReaderErrorBase>.Success(
             [.. ids.Select(entry => EntryMapping.CreateEntryId(entry.Act, entry.Chapter, entry.Scene, entry.Code))]);
     }
 }

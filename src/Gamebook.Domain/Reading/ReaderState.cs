@@ -19,7 +19,7 @@ public sealed record ReaderState
         ReadingFrame current,
         ImmutableStack<ReadingFrame> back,
         ImmutableStack<ReadingFrame> forward,
-        PendingReaderLoad? pendingLoad)
+        PendingReaderLoadBase? pendingLoad)
     {
         Current = current;
         Back = back;
@@ -74,7 +74,7 @@ public sealed record ReaderState
 
     public bool CanGoForward => !Forward.IsEmpty;
 
-    internal PendingReaderLoad? PendingLoad { get; }
+    internal PendingReaderLoadBase? PendingLoad { get; }
 
     public bool Equals(ReaderState? other)
     {
@@ -96,7 +96,7 @@ public sealed record ReaderState
         return hash.ToHashCode();
     }
 
-    internal ReaderState WithPending(PendingReaderLoad? pendingLoad) =>
+    internal ReaderState WithPending(PendingReaderLoadBase? pendingLoad) =>
         new(Current, Back, Forward, pendingLoad);
 
     private static void AddHistoryToHash(ref HashCode hash, ImmutableStack<ReadingFrame> history)

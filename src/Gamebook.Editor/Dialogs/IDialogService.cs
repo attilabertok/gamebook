@@ -14,20 +14,20 @@ namespace Gamebook.Editor.Dialogs;
 
 public interface IDialogService
 {
-    async Task<Domain.Foundation.Option<EditorNavigationIntent>> ShowPreviewNavigationAsync(Window? owner, EntryPreview preview, CancellationToken cancellationToken = default)
+    async Task<Domain.Foundation.Option<EditorNavigationIntentBase>> ShowPreviewNavigationAsync(Window? owner, EntryPreview preview, CancellationToken cancellationToken = default)
     {
         var target = await ShowPreviewAsync(owner, preview, cancellationToken);
         return target is { } id
-            ? Domain.Foundation.Option<EditorNavigationIntent>.Some(new EditorNavigationIntent.EditEntry(id))
-            : Domain.Foundation.Option<EditorNavigationIntent>.None();
+            ? Domain.Foundation.Option<EditorNavigationIntentBase>.Some(new EditorNavigationIntentBase.EditEntry(id))
+            : Domain.Foundation.Option<EditorNavigationIntentBase>.None();
     }
 
-    async Task<Domain.Foundation.Option<EditorNavigationIntent>> ShowPlaytestNavigationAsync(Window? owner, PlaytestViewModel playtest, CancellationToken cancellationToken = default)
+    async Task<Domain.Foundation.Option<EditorNavigationIntentBase>> ShowPlaytestNavigationAsync(Window? owner, PlaytestViewModel playtest, CancellationToken cancellationToken = default)
     {
         var target = await ShowPlaytestAsync(owner, playtest, cancellationToken);
         return target is { } id
-            ? Domain.Foundation.Option<EditorNavigationIntent>.Some(new EditorNavigationIntent.EditEntry(id))
-            : Domain.Foundation.Option<EditorNavigationIntent>.None();
+            ? Domain.Foundation.Option<EditorNavigationIntentBase>.Some(new EditorNavigationIntentBase.EditEntry(id))
+            : Domain.Foundation.Option<EditorNavigationIntentBase>.None();
     }
 
     Task<EntryId?> ShowPlaytestAsync(Window? owner, PlaytestViewModel playtest, CancellationToken cancellationToken = default) =>

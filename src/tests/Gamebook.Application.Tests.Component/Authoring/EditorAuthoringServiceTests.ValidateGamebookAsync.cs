@@ -15,7 +15,7 @@ public sealed partial class EditorAuthoringServiceTests
     {
         [Theory]
         [MemberData(nameof(StartStoreReaderErrors), MemberType = typeof(EditorAuthoringServiceTests))]
-        public async Task Should_MapTheReaderError_When_SavingTheSelectedStartFails(ReaderError readerError)
+        public async Task Should_MapTheReaderError_When_SavingTheSelectedStartFails(ReaderErrorBase readerError)
         {
             var store = new FakeGamebookStore()
                 .WithEntries(CreateEntry("1"), CreateEntry("2"));

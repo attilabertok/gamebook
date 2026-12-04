@@ -157,7 +157,7 @@ public sealed class EntryEditorViewModelTests
     {
         var store = new FakeGamebookStore
         {
-            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked")),
+            SaveResult = Result<Unit, EditorErrorBase>.Failure(new EditorDatabaseFailure("disk is locked")),
         };
         var editor = CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));

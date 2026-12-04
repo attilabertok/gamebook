@@ -110,7 +110,7 @@ public sealed class DefaultDatabaseStartupTests
         await book.CreateAsync();
 
         var startup = EditorComposition.CreateOpenedDatabaseStartupResult(book.DatabasePath)
-            .Should().BeOfType<EditorStartupResult<MainWindow>.Ready>().Which;
+            .Should().BeOfType<EditorStartupResultBase<MainWindow>.Ready>().Which;
         await using var host = startup.ServiceProviderHost;
 
         startup.Window.Should().NotBeNull();
@@ -126,14 +126,14 @@ public sealed class DefaultDatabaseStartupTests
         {
             case ApplicationKind.Reader:
                 var reader = DesktopComposition.CreateStartupResult(baseDirectory);
-                return reader is DesktopStartupResult<Window>.Ready ready
+                return reader is DesktopStartupResultBase<Window>.Ready ready
                     ? (ready.Window, ready.ServiceProviderHost, null)
-                    : (null, null, ((DesktopStartupResult<Window>.Failed)reader).Message);
+                    : (null, null, ((DesktopStartupResultBase<Window>.Failed)reader).Message);
             case ApplicationKind.Editor:
                 var editor = EditorComposition.CreateStartupResult(baseDirectory);
-                return editor is EditorStartupResult<Window>.Ready prepared
+                return editor is EditorStartupResultBase<Window>.Ready prepared
                     ? (prepared.Window, prepared.ServiceProviderHost, null)
-                    : (null, null, ((EditorStartupResult<Window>.Failed)editor).Message);
+                    : (null, null, ((EditorStartupResultBase<Window>.Failed)editor).Message);
             default:
                 throw new ArgumentOutOfRangeException(nameof(application));
         }

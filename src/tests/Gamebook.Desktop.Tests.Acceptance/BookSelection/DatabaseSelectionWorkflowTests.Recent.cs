@@ -135,12 +135,12 @@ public sealed partial class DatabaseSelectionWorkflowTests
     {
         public string? Suggestion { get; private set; }
 
-        public Task<DatabaseFilePickerResult> PickExistingDatabaseAsync(string title, string? suggestedDirectory = null, CancellationToken cancellationToken = default)
+        public Task<DatabaseFilePickerResultBase> PickExistingDatabaseAsync(string title, string? suggestedDirectory = null, CancellationToken cancellationToken = default)
         {
             Suggestion = suggestedDirectory;
-            return Task.FromResult<DatabaseFilePickerResult>(new DatabaseFilePickerResult.Cancelled());
+            return Task.FromResult<DatabaseFilePickerResultBase>(new DatabaseFilePickerResultBase.Cancelled());
         }
 
-        public Task<DatabaseFilePickerResult> PickNewDatabaseAsync(string title, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<DatabaseFilePickerResultBase> PickNewDatabaseAsync(string title, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 }

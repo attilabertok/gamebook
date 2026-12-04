@@ -228,14 +228,14 @@ public sealed partial class MainWindowViewModel :
         OnPropertyChanged(nameof(Palette));
     }
 
-    private async Task DispatchAsync(ReaderMessage message, CancellationToken cancellationToken = default)
+    private async Task DispatchAsync(ReaderMessageBase message, CancellationToken cancellationToken = default)
     {
         _ = await controller.DispatchAsync(message, cancellationToken);
         OnReaderStateChanged();
     }
 
     private async Task DispatchAndEnsureStateAsync(
-        ReaderMessage message,
+        ReaderMessageBase message,
         Func<ReaderState, bool> success,
         string failureMessage,
         CancellationToken cancellationToken = default)

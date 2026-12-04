@@ -26,13 +26,13 @@ public sealed partial class EfEntrySource : IEntrySource
         this.logger = logger ?? NullLogger<EfEntrySource>.Instance;
     }
 
-    public Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken cancellationToken = default) =>
+    public Task<Result<Entry, ReaderErrorBase>> LoadEntry(EntryId id, CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.LoadEntry(id, cancellationToken), TranslateFailure);
 
-    public Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken cancellationToken = default) =>
+    public Task<Result<ImmutableArray<EntryId>, ReaderErrorBase>> GetEntryIds(CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.GetEntryIds(cancellationToken), TranslateFailure);
 
-    private ReaderError TranslateFailure(DbException exception, string operation)
+    private ReaderErrorBase TranslateFailure(DbException exception, string operation)
     {
         LogDatabaseFailure(exception, operation, DatabaseDiagnosticCode.From(exception));
         return new DatabaseFailure(exception.GetBaseException().Message);

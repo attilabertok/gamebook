@@ -35,9 +35,9 @@ internal sealed partial class DesktopComposition
         serviceProvider.GetRequiredService<GamebookStartupDatabase>().Initialize(databasePath);
     }
 
-    public static DesktopStartupResult<Window> CreateStartupResult(string baseDirectory) => Default.StartDefaultBook(baseDirectory);
+    public static DesktopStartupResultBase<Window> CreateStartupResult(string baseDirectory) => Default.StartDefaultBook(baseDirectory);
 
-    public static DesktopStartupResult<MainWindow> CreateOpenedDatabaseStartupResult(string databasePath) =>
+    public static DesktopStartupResultBase<MainWindow> CreateOpenedDatabaseStartupResult(string databasePath) =>
         Default.OpenBook(databasePath);
 
     public static Window CreateStartupFailureWindow(string message)
@@ -52,24 +52,24 @@ internal sealed partial class DesktopComposition
         return window;
     }
 
-    internal static DesktopStartupResult<TWindow> CreateStartupResult<TWindow>(
+    internal static DesktopStartupResultBase<TWindow> CreateStartupResult<TWindow>(
         Func<ServiceProvider> createServiceProvider,
         Action<IServiceProvider> initializeDatabase,
         Func<IServiceProvider, TWindow> resolveMainWindow) => Default.StartBook(createServiceProvider, initializeDatabase, resolveMainWindow);
 
-    internal DesktopStartupResult<Window> StartDefaultBook(string baseDirectory) =>
+    internal DesktopStartupResultBase<Window> StartDefaultBook(string baseDirectory) =>
         StartBook(
             () => BuildDefaultProvider(baseDirectory),
             InitializeDatabase,
             static Window (serviceProvider) => serviceProvider.GetRequiredService<MainWindow>());
 
-    internal DesktopStartupResult<MainWindow> OpenBook(string databasePath) =>
+    internal DesktopStartupResultBase<MainWindow> OpenBook(string databasePath) =>
         StartBook(
             () => BuildBookProvider(databasePath),
             static _ => { },
             static serviceProvider => serviceProvider.GetRequiredService<MainWindow>());
 
-    private DesktopStartupResult<TWindow> StartBook<TWindow>(
+    private DesktopStartupResultBase<TWindow> StartBook<TWindow>(
         Func<ServiceProvider> createServiceProvider,
         Action<IServiceProvider> initializeDatabase,
         Func<IServiceProvider, TWindow> resolveMainWindow)
@@ -87,7 +87,7 @@ internal sealed partial class DesktopComposition
             var window = resolveMainWindow(serviceProvider);
             var windowLifetime = serviceProvider.GetRequiredService<IWindowOperationLifetime>();
             LogStartupCompleted();
-            return new DesktopStartupResult<TWindow>.Ready(
+            return new DesktopStartupResultBase<TWindow>.Ready(
                 serviceProvider,
                 new ServiceProviderHost(serviceProvider, windowLifetime),
                 window);
@@ -96,7 +96,7 @@ internal sealed partial class DesktopComposition
         {
             LogStartupFailure(exception);
             serviceProvider?.Dispose();
-            return new DesktopStartupResult<TWindow>.Failed(exception.GetBaseException().Message);
+            return new DesktopStartupResultBase<TWindow>.Failed(exception.GetBaseException().Message);
         }
     }
 

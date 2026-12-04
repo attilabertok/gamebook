@@ -36,7 +36,7 @@ public sealed partial class GamebookDatabaseUpgradeService
         }
     }
 
-    private async Task<string> CreateVerifiedBackupAsync(SqliteConnection owner, GamebookDatabaseClassification.Upgradeable source)
+    private async Task<string> CreateVerifiedBackupAsync(SqliteConnection owner, GamebookDatabaseClassificationBase.Upgradeable source)
     {
         var directory = Path.GetDirectoryName(Path.GetFullPath(source.DatabasePath))!;
         var privatePath = Path.Combine(directory, $".{Guid.NewGuid():N}.tmp");
@@ -61,7 +61,7 @@ public sealed partial class GamebookDatabaseUpgradeService
             {
                 snapshot.Open();
                 var state = await GamebookDatabaseValidator.ClassifyForUpgradeAsync(snapshot, privatePath, CancellationToken.None);
-                if (state is not GamebookDatabaseClassification.Upgradeable saved ||
+                if (state is not GamebookDatabaseClassificationBase.Upgradeable saved ||
                     !saved.AppliedMigrationIds.SequenceEqual(source.AppliedMigrationIds) ||
                     !Equals(Scalar(snapshot, "PRAGMA quick_check"), "ok"))
                 {

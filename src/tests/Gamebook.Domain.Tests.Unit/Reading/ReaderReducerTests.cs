@@ -17,7 +17,7 @@ public partial class ReaderReducerTests
 
         return ReaderReducer.Update(
             started.State,
-            new EntryLoaded(Result<Entry, ReaderError>.Success(entry))).State;
+            new EntryLoaded(Result<Entry, ReaderErrorBase>.Success(entry))).State;
     }
 
     private static ReaderState FollowTo(ReaderState state, Entry entry)
@@ -27,7 +27,7 @@ public partial class ReaderReducerTests
 
         return ReaderReducer.Update(
             started.State,
-            new EntryLoaded(Result<Entry, ReaderError>.Success(entry))).State;
+            new EntryLoaded(Result<Entry, ReaderErrorBase>.Success(entry))).State;
     }
 
     private static Entry CreateEntry(string code, string[] paragraphs, params string[] targetCodes)
@@ -46,7 +46,7 @@ public partial class ReaderReducerTests
     private static EntryId CreateEntryId(string code) =>
         new(new ActId("1"), new ChapterId("1"), new SceneId("1"), new EntryCode(code));
 
-    private static void AssertLoadEffect(Option<ReaderEffect> effect, EntryId expectedId)
+    private static void AssertLoadEffect(Option<ReaderEffectBase> effect, EntryId expectedId)
     {
         var loadEffect = effect.Match(
             some => some.Should().BeOfType<LoadEntry>().Which,
@@ -55,7 +55,7 @@ public partial class ReaderReducerTests
         loadEffect.Id.Should().Be(expectedId);
     }
 
-    private static void AssertNoEffect(Option<ReaderEffect> effect)
+    private static void AssertNoEffect(Option<ReaderEffectBase> effect)
     {
         var hasEffect = effect.Match(
             _ => true,

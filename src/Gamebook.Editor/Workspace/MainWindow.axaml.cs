@@ -374,14 +374,14 @@ public partial class MainWindow : Window
     private async void PreviewButton_Click(object? sender, RoutedEventArgs e) =>
         await RunAuthoringActionAsync(ct => authoringActions.PreviewAsync(this, ct));
 
-    private async Task RunAuthoringActionAsync(Func<CancellationToken, Task<Domain.Foundation.Option<EditorNavigationIntent>>> action)
+    private async Task RunAuthoringActionAsync(Func<CancellationToken, Task<Domain.Foundation.Option<EditorNavigationIntentBase>>> action)
     {
         if (!CanEditEntry())
         {
             return;
         }
 
-        var navigation = Domain.Foundation.Option<EditorNavigationIntent>.None();
+        var navigation = Domain.Foundation.Option<EditorNavigationIntentBase>.None();
         try
         {
             using (viewModel.EntryEditor.DisableEditing())
@@ -396,10 +396,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private Task ExecuteNavigationIntentAsync(EditorNavigationIntent intent) => intent switch
+    private Task ExecuteNavigationIntentAsync(EditorNavigationIntentBase intent) => intent switch
     {
-        EditorNavigationIntent.EditEntry edit => OpenEntryAsync(edit.Target),
-        EditorNavigationIntent.OpenCharacter character => OpenCharacterAsync(character.Name),
+        EditorNavigationIntentBase.EditEntry edit => OpenEntryAsync(edit.Target),
+        EditorNavigationIntentBase.OpenCharacter character => OpenCharacterAsync(character.Name),
         _ => Task.CompletedTask,
     };
 
@@ -742,7 +742,7 @@ public partial class MainWindow : Window
     }
 
     private Task<EntryId?> HandleDeletionFailureAsync(
-        EditorError error,
+        EditorErrorBase error,
         CancellationToken cancellationToken = default) =>
         error switch
         {

@@ -4,14 +4,14 @@ using Gamebook.Application.Authoring.Errors.Guards;
 
 namespace Gamebook.Application.Authoring.Entries;
 
-public sealed record InvalidEntryDraft : EditorError
+public sealed record InvalidEntryDraft : EditorErrorBase
 {
-    public InvalidEntryDraft(ImmutableArray<EntryValidationIssue> issues)
+    public InvalidEntryDraft(ImmutableArray<EntryValidationIssueBase> issues)
     {
         Issues = issues;
     }
 
-    public ImmutableArray<EntryValidationIssue> Issues
+    public ImmutableArray<EntryValidationIssueBase> Issues
     {
         get;
         init

@@ -62,7 +62,7 @@ public sealed class DatabaseFilePickerTests
             Path.GetFullPath("Moved Books"),
             TestContext.Current.CancellationToken);
 
-        result.Should().BeOfType<DatabaseFilePickerResult.Cancelled>();
+        result.Should().BeOfType<DatabaseFilePickerResultBase.Cancelled>();
         storageProvider.OpenOptions!.SuggestedStartLocation.Should().BeNull();
     }
 
@@ -79,7 +79,7 @@ public sealed class DatabaseFilePickerTests
             Path.Combine(Path.GetTempPath(), data.Data.Random.Guid().ToString()),
             TestContext.Current.CancellationToken);
 
-        result.Should().BeOfType<DatabaseFilePickerResult.Cancelled>();
+        result.Should().BeOfType<DatabaseFilePickerResultBase.Cancelled>();
         Assert.NotNull(storageProvider.OpenOptions);
         storageProvider.OpenOptions!.SuggestedStartLocation.Should().BeNull();
     }
@@ -129,7 +129,7 @@ public sealed class DatabaseFilePickerTests
             "Open Gamebook database",
             cancellationToken: TestContext.Current.CancellationToken);
 
-        result.Should().BeOfType<DatabaseFilePickerResult.Cancelled>();
+        result.Should().BeOfType<DatabaseFilePickerResultBase.Cancelled>();
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public sealed class DatabaseFilePickerTests
             "Create Gamebook database",
             TestContext.Current.CancellationToken);
 
-        result.Should().BeOfType<DatabaseFilePickerResult.Cancelled>();
+        result.Should().BeOfType<DatabaseFilePickerResultBase.Cancelled>();
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public sealed class DatabaseFilePickerTests
             "Open Gamebook database",
             cancellationToken: TestContext.Current.CancellationToken);
 
-        result.Should().BeOfType<DatabaseFilePickerResult.Unavailable>();
+        result.Should().BeOfType<DatabaseFilePickerResultBase.Unavailable>();
         Assert.Null(storageProvider.OpenOptions);
     }
 
@@ -169,7 +169,7 @@ public sealed class DatabaseFilePickerTests
             "Create Gamebook database",
             TestContext.Current.CancellationToken);
 
-        result.Should().BeOfType<DatabaseFilePickerResult.Unavailable>();
+        result.Should().BeOfType<DatabaseFilePickerResultBase.Unavailable>();
         Assert.Null(storageProvider.SaveOptions);
     }
 
@@ -183,7 +183,7 @@ public sealed class DatabaseFilePickerTests
             "Open Gamebook database",
             cancellationToken: TestContext.Current.CancellationToken);
 
-        result.Should().BeOfType<DatabaseFilePickerResult.NonLocal>();
+        result.Should().BeOfType<DatabaseFilePickerResultBase.NonLocal>();
     }
 
     [Fact]
@@ -196,7 +196,7 @@ public sealed class DatabaseFilePickerTests
             "Create Gamebook database",
             TestContext.Current.CancellationToken);
 
-        result.Should().BeOfType<DatabaseFilePickerResult.NonLocal>();
+        result.Should().BeOfType<DatabaseFilePickerResultBase.NonLocal>();
     }
 
     private class TestStorageProvider : DispatchProxy

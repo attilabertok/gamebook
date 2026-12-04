@@ -7,11 +7,11 @@ namespace Gamebook.Application.Authoring.Entries;
 
 public static class EntryValidation
 {
-    public static Result<Entry, EditorError> ValidateAndBuild(SaveEntryCommand command)
+    public static Result<Entry, EditorErrorBase> ValidateAndBuild(SaveEntryCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var issues = ImmutableArray.CreateBuilder<EntryValidationIssue>();
+        var issues = ImmutableArray.CreateBuilder<EntryValidationIssueBase>();
 
         AddBlankMetadataIssueIfNeeded(command.Identity.Act, nameof(command.Identity.Act), issues);
         AddBlankMetadataIssueIfNeeded(command.Identity.Chapter, nameof(command.Identity.Chapter), issues);
@@ -35,7 +35,7 @@ public static class EntryValidation
 
         if (issues.Count > 0)
         {
-            return Result<Entry, EditorError>.Failure(new InvalidEntryDraft(issues.ToImmutable()));
+            return Result<Entry, EditorErrorBase>.Failure(new InvalidEntryDraft(issues.ToImmutable()));
         }
 
         var entry = new Entry(
@@ -50,13 +50,13 @@ public static class EntryValidation
                     .Select(choice => new Choice(choice.Text, choice.Target!.Value))
             ]);
 
-        return Result<Entry, EditorError>.Success(entry);
+        return Result<Entry, EditorErrorBase>.Success(entry);
     }
 
     private static void AddBlankMetadataIssueIfNeeded(
         string value,
         string fieldName,
-        ImmutableArray<EntryValidationIssue>.Builder issues)
+        ImmutableArray<EntryValidationIssueBase>.Builder issues)
     {
         if (string.IsNullOrWhiteSpace(value))
         {

@@ -92,7 +92,7 @@ public sealed class ButtonPlacementTests
             }
 
             footer.Children.OfType<Button>().First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            (await operation).Match(intent => intent.Should().BeOfType<EditorNavigationIntent.EditEntry>().Which.Target, () => throw new InvalidOperationException())
+            (await operation).Match(intent => intent.Should().BeOfType<EditorNavigationIntentBase.EditEntry>().Which.Target, () => throw new InvalidOperationException())
                 .Should().Be(entry.Id);
         }
         finally

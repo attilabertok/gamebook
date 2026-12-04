@@ -3,7 +3,7 @@ using Gamebook.Application.Authoring.Errors.Guards;
 
 namespace Gamebook.Application.Authoring.Characters;
 
-public sealed record InvalidCharacter : EditorError
+public sealed record InvalidCharacter : EditorErrorBase
 {
     public InvalidCharacter(string message)
     {

@@ -28,7 +28,7 @@ public partial class ReaderReducerTests
 
             var completed = ReaderReducer.Update(
                 started.State,
-                new EntryLoaded(Result<Entry, ReaderError>.Success(entryA)));
+                new EntryLoaded(Result<Entry, ReaderErrorBase>.Success(entryA)));
 
             completed.State.IsLoading.Should().BeFalse();
             completed.State.Current.Should().HaveTrail("A");
@@ -93,7 +93,7 @@ public partial class ReaderReducerTests
 
             var completed = ReaderReducer.Update(
                 started.State,
-                new EntryLoaded(Result<Entry, ReaderError>.Success(entryA)));
+                new EntryLoaded(Result<Entry, ReaderErrorBase>.Success(entryA)));
 
             completed.State.Current.Should().HaveTrail("A");
             completed.State.Back.Should().BeEmpty();
@@ -124,7 +124,7 @@ public partial class ReaderReducerTests
 
             var completed = ReaderReducer.Update(
                 started.State,
-                new EntryLoaded(Result<Entry, ReaderError>.Failure(new EntryNotFound(targetD))));
+                new EntryLoaded(Result<Entry, ReaderErrorBase>.Failure(new EntryNotFound(targetD))));
 
             completed.State.IsLoading.Should().BeFalse();
             completed.State.Current.Should().HaveTrail("A", "B");

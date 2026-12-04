@@ -4,7 +4,7 @@ using Gamebook.Domain.Entries;
 
 namespace Gamebook.Application.Authoring.Entries;
 
-public sealed record EntryIsConfiguredStart : EditorError
+public sealed record EntryIsConfiguredStart : EditorErrorBase
 {
     public EntryIsConfiguredStart(EntryId id)
     {

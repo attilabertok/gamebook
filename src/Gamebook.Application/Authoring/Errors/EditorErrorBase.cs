@@ -1,3 +1,3 @@
 namespace Gamebook.Application.Authoring.Errors;
 
-public abstract record EditorError;
+public abstract record EditorErrorBase;

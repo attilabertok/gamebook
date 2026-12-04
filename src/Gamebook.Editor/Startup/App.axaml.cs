@@ -27,7 +27,7 @@ public partial class App : Avalonia.Application
         {
             var startup = composition.StartDefaultBook(AppContext.BaseDirectory);
 
-            if (startup is EditorStartupResult<Window>.Ready { Window: MainWindow window } ready)
+            if (startup is EditorStartupResultBase<Window>.Ready { Window: MainWindow window } ready)
             {
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 rootSwitcher = new SessionRootSwitchCoordinator<WindowRoot>(
@@ -37,7 +37,7 @@ public partial class App : Avalonia.Application
             else
             {
                 desktop.MainWindow = EditorComposition.CreateStartupFailureWindow(
-                    startup is EditorStartupResult<Window>.Failed failed ? failed.Message : "The editor could not start.");
+                    startup is EditorStartupResultBase<Window>.Failed failed ? failed.Message : "The editor could not start.");
             }
         }
 
@@ -47,13 +47,13 @@ public partial class App : Avalonia.Application
     private WindowRoot CreateCandidateRoot(string databasePath)
     {
         var startup = composition.OpenBook(databasePath);
-        if (startup is EditorStartupResult<MainWindow>.Failed failed)
+        if (startup is EditorStartupResultBase<MainWindow>.Failed failed)
         {
             throw DescribeStartupFailure(new InvalidOperationException(
                 failed.Message));
         }
 
-        var ready = (EditorStartupResult<MainWindow>.Ready)startup;
+        var ready = (EditorStartupResultBase<MainWindow>.Ready)startup;
         return new WindowRoot(ready.Window, ready.ServiceProviderHost);
     }
 

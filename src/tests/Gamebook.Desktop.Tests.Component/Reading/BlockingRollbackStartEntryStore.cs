@@ -19,10 +19,10 @@ internal sealed class BlockingRollbackStartEntryStore(
         onSome: static entryId => entryId,
         onNone: static () => null);
 
-    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(persistedStart));
+    public Task<Result<Option<EntryId>, ReaderErrorBase>> LoadStartEntry(CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result<Option<EntryId>, ReaderErrorBase>.Success(persistedStart));
 
-    public async Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken cancellationToken = default)
+    public async Task<Result<Option<EntryId>, ReaderErrorBase>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken cancellationToken = default)
     {
         var entryId = startEntryId.Match(
             onSome: static value => value,
@@ -36,12 +36,12 @@ internal sealed class BlockingRollbackStartEntryStore(
             await rollbackRelease.Task.WaitAsync(cancellationToken);
             persistedStart = startEntryId;
             events.Add($"save:{entryId.Code.Value}-complete");
-            return Result<Option<EntryId>, ReaderError>.Success(startEntryId);
+            return Result<Option<EntryId>, ReaderErrorBase>.Success(startEntryId);
         }
 
         persistedStart = startEntryId;
         events.Add($"save:{entryId.Code.Value}");
-        return Result<Option<EntryId>, ReaderError>.Success(startEntryId);
+        return Result<Option<EntryId>, ReaderErrorBase>.Success(startEntryId);
     }
 
     public Task WaitForRollbackToStartAsync(CancellationToken cancellationToken = default) => rollbackStarted.Task.WaitAsync(cancellationToken);

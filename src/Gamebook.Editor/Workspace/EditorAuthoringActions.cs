@@ -10,10 +10,10 @@ namespace Gamebook.Editor.Workspace;
 
 public sealed class EditorAuthoringActions(MainWindowViewModel model, IDialogService dialogs)
 {
-    public async Task<Option<EditorNavigationIntent>> PreviewAsync(Window owner, CancellationToken cancellationToken = default) =>
+    public async Task<Option<EditorNavigationIntentBase>> PreviewAsync(Window owner, CancellationToken cancellationToken = default) =>
         await dialogs.ShowPreviewNavigationAsync(owner, await model.EntryEditor.CreatePreviewAsync(cancellationToken), cancellationToken);
 
-    public async Task<Option<EditorNavigationIntent>> ValidateAsync(Window owner, CancellationToken cancellationToken = default)
+    public async Task<Option<EditorNavigationIntentBase>> ValidateAsync(Window owner, CancellationToken cancellationToken = default)
     {
         var initialState = model.CurrentDraftState;
         var results = await SavedContentWorkflow.RunAsync(
@@ -26,12 +26,12 @@ public sealed class EditorAuthoringActions(MainWindowViewModel model, IDialogSer
             cancellationToken);
         return await results.Match(
             report => report is null
-                ? Task.FromResult(Option<EditorNavigationIntent>.None())
+                ? Task.FromResult(Option<EditorNavigationIntentBase>.None())
                 : ShowValidationReportAsync(owner, report, initialState, cancellationToken),
-            () => Task.FromResult(Option<EditorNavigationIntent>.None()));
+            () => Task.FromResult(Option<EditorNavigationIntentBase>.None()));
     }
 
-    public async Task<Option<EditorNavigationIntent>> PlaytestAsync(Window owner, CancellationToken cancellationToken = default)
+    public async Task<Option<EditorNavigationIntentBase>> PlaytestAsync(Window owner, CancellationToken cancellationToken = default)
     {
         var scope = await SavedContentWorkflow.RunAsync(
             PlaytestDraftState(),
@@ -43,10 +43,10 @@ public sealed class EditorAuthoringActions(MainWindowViewModel model, IDialogSer
             result => result.Match(
                 playtest => StartPlaytestAsync(owner, playtest, cancellationToken),
                 error => ReportErrorAsync(error.ToString() ?? "Could not load saved story.", cancellationToken)),
-            () => Task.FromResult(Option<EditorNavigationIntent>.None()));
+            () => Task.FromResult(Option<EditorNavigationIntentBase>.None()));
     }
 
-    private async Task<Option<EditorNavigationIntent>> ShowValidationReportAsync(
+    private async Task<Option<EditorNavigationIntentBase>> ShowValidationReportAsync(
         Window owner,
         ValidationResultsViewModel report,
         DraftState initialState,
@@ -57,11 +57,11 @@ public sealed class EditorAuthoringActions(MainWindowViewModel model, IDialogSer
             : ValidationContentScope.SavedContent;
         var target = await dialogs.ShowValidationResultsAsync(owner, report.WithContext(model.BookDisplayName, contentScope), cancellationToken);
         return target is { } id
-            ? Option<EditorNavigationIntent>.Some(new EditorNavigationIntent.EditEntry(id))
-            : Option<EditorNavigationIntent>.None();
+            ? Option<EditorNavigationIntentBase>.Some(new EditorNavigationIntentBase.EditEntry(id))
+            : Option<EditorNavigationIntentBase>.None();
     }
 
-    private async Task<Option<EditorNavigationIntent>> StartPlaytestAsync(Window owner, PlaytestViewModel playtest, CancellationToken cancellationToken = default)
+    private async Task<Option<EditorNavigationIntentBase>> StartPlaytestAsync(Window owner, PlaytestViewModel playtest, CancellationToken cancellationToken = default)
     {
         if (model.EntryEditor.CurrentEntryId is not { } start)
         {
@@ -73,10 +73,10 @@ public sealed class EditorAuthoringActions(MainWindowViewModel model, IDialogSer
             : await ReportErrorAsync(playtest.ErrorMessage, cancellationToken);
     }
 
-    private async Task<Option<EditorNavigationIntent>> ReportErrorAsync(string message, CancellationToken cancellationToken = default)
+    private async Task<Option<EditorNavigationIntentBase>> ReportErrorAsync(string message, CancellationToken cancellationToken = default)
     {
         await dialogs.ShowErrorAsync(message, cancellationToken);
-        return Option<EditorNavigationIntent>.None();
+        return Option<EditorNavigationIntentBase>.None();
     }
 
     private DraftState PlaytestDraftState() =>

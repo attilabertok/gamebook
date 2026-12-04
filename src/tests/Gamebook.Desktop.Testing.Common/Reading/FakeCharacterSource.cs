@@ -8,21 +8,21 @@ namespace Gamebook.Desktop.Testing.Common.Reading;
 
 internal sealed class FakeCharacterSource : ICharacterSource
 {
-    private readonly Func<Result<ImmutableArray<Character>, ReaderError>> load;
+    private readonly Func<Result<ImmutableArray<Character>, ReaderErrorBase>> load;
 
     public FakeCharacterSource(params Character[] characters)
-        : this(() => Result<ImmutableArray<Character>, ReaderError>.Success([.. characters]))
+        : this(() => Result<ImmutableArray<Character>, ReaderErrorBase>.Success([.. characters]))
     {
     }
 
-    public FakeCharacterSource(Func<Result<ImmutableArray<Character>, ReaderError>> load)
+    public FakeCharacterSource(Func<Result<ImmutableArray<Character>, ReaderErrorBase>> load)
     {
         this.load = load;
     }
 
     public int LoadCount { get; private set; }
 
-    public Task<Result<ImmutableArray<Character>, ReaderError>> LoadCharacters(CancellationToken cancellationToken = default)
+    public Task<Result<ImmutableArray<Character>, ReaderErrorBase>> LoadCharacters(CancellationToken cancellationToken = default)
     {
         LoadCount++;
         return Task.FromResult(load());

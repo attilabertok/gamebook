@@ -71,7 +71,7 @@ public sealed class ReaderStoryColorTests
     public async Task Failing_character_source_falls_back_to_empty_palette_and_reading_works()
     {
         var failing = new FakeCharacterSource(
-            () => Result<ImmutableArray<Character>, ReaderError>.Failure(new DatabaseFailure("boom")));
+            () => Result<ImmutableArray<Character>, ReaderErrorBase>.Failure(new DatabaseFailure("boom")));
         var viewModel = await StartAsync(CreateEntry("1", ["[Ann]: Hi."]), failing);
 
         viewModel.HasStarted.Should().BeTrue();
@@ -91,7 +91,7 @@ public sealed class ReaderStoryColorTests
     public async Task Restart_reloads_the_palette()
     {
         var current = new[] { Character("Ann", AnnColor) };
-        var source = new FakeCharacterSource(() => Result<ImmutableArray<Character>, ReaderError>.Success([.. current]));
+        var source = new FakeCharacterSource(() => Result<ImmutableArray<Character>, ReaderErrorBase>.Success([.. current]));
         var viewModel = await StartAsync(CreateEntry("1", ["[Ann]: Hi."]), source);
         viewModel.Story[0].Lines[0].Color.Should().Be(AnnColor);
 

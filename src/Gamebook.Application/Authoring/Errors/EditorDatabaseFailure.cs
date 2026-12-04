@@ -1,3 +1,3 @@
 namespace Gamebook.Application.Authoring.Errors;
 
-public sealed record EditorDatabaseFailure(string Message) : EditorError;
+public sealed record EditorDatabaseFailure(string Message) : EditorErrorBase;

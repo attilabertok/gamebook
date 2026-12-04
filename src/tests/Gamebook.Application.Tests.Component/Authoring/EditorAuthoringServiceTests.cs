@@ -12,7 +12,7 @@ namespace Gamebook.Application.Tests.Component.Authoring;
 
 public sealed partial class EditorAuthoringServiceTests
 {
-    public static TheoryData<ReaderError> StartStoreReaderErrors =>
+    public static TheoryData<ReaderErrorBase> StartStoreReaderErrors =>
     [
         new EntryNotFound(CreateEntryId("9Z")),
         new DatabaseFailure("start-store failed")
@@ -30,7 +30,7 @@ public sealed partial class EditorAuthoringServiceTests
         value.Should().Be(expected);
     }
 
-    private static void AssertMappedReaderError(ReaderError readerError, EditorError editorError)
+    private static void AssertMappedReaderError(ReaderErrorBase readerError, EditorErrorBase editorError)
     {
         switch (readerError)
         {
@@ -49,12 +49,12 @@ public sealed partial class EditorAuthoringServiceTests
         }
     }
 
-    private static T AssertSuccess<T>(Result<T, EditorError> result) =>
+    private static T AssertSuccess<T>(Result<T, EditorErrorBase> result) =>
         result.Match(
             onSuccess: static value => value,
             onFailure: error => throw new XunitException($"Expected success but got {error}."));
 
-    private static EditorError AssertFailure<T>(Result<T, EditorError> result) =>
+    private static EditorErrorBase AssertFailure<T>(Result<T, EditorErrorBase> result) =>
         result.Match(
             onSuccess: static _ => throw new XunitException("Expected failure."),
             onFailure: static error => error);

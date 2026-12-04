@@ -43,7 +43,7 @@ public sealed class EditorDialogServiceTests
 
             var result = await operation;
             result.Match(
-                intent => intent.Should().BeOfType<EditorNavigationIntent.OpenCharacter>().Which.Name,
+                intent => intent.Should().BeOfType<EditorNavigationIntentBase.OpenCharacter>().Which.Name,
                 () => throw new InvalidOperationException()).Should().Be(name);
         }
         finally

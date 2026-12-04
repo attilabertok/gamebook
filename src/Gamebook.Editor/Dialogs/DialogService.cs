@@ -116,15 +116,15 @@ public sealed class DialogService : IDialogService
 
     public async Task<EntryId?> ShowPreviewAsync(Window? owner, EntryPreview preview, CancellationToken cancellationToken = default) =>
         (await ShowPreviewNavigationAsync(owner, preview, cancellationToken)).Match(
-            intent => intent is EditorNavigationIntent.EditEntry edit ? (EntryId?)edit.Target : null,
+            intent => intent is EditorNavigationIntentBase.EditEntry edit ? (EntryId?)edit.Target : null,
             () => null);
 
-    public Task<Domain.Foundation.Option<EditorNavigationIntent>> ShowPreviewNavigationAsync(Window? owner, EntryPreview preview, CancellationToken cancellationToken = default)
+    public Task<Domain.Foundation.Option<EditorNavigationIntentBase>> ShowPreviewNavigationAsync(Window? owner, EntryPreview preview, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(preview);
 
         return owner is null || !owner.IsVisible
-            ? Task.FromResult(Domain.Foundation.Option<EditorNavigationIntent>.None())
+            ? Task.FromResult(Domain.Foundation.Option<EditorNavigationIntentBase>.None())
             : factory.Create<EntryPreviewDialog>().ShowNavigationAsync(owner, preview, cancellationToken);
     }
 
@@ -133,10 +133,10 @@ public sealed class DialogService : IDialogService
             ? factory.Create<PlaytestDialog>().ShowAsync(owner, playtest, cancellationToken)
             : Task.FromResult<EntryId?>(null);
 
-    public Task<Domain.Foundation.Option<EditorNavigationIntent>> ShowPlaytestNavigationAsync(Window? owner, PlaytestViewModel playtest, CancellationToken cancellationToken = default) =>
+    public Task<Domain.Foundation.Option<EditorNavigationIntentBase>> ShowPlaytestNavigationAsync(Window? owner, PlaytestViewModel playtest, CancellationToken cancellationToken = default) =>
         owner is { IsVisible: true }
             ? factory.Create<PlaytestDialog>().ShowNavigationAsync(owner, playtest, cancellationToken)
-            : Task.FromResult(Domain.Foundation.Option<EditorNavigationIntent>.None());
+            : Task.FromResult(Domain.Foundation.Option<EditorNavigationIntentBase>.None());
 
     public Task<TargetPickerDialogResult?> SelectTargetAsync(Window? owner, TargetPickerViewModel picker, CancellationToken cancellationToken = default)
     {

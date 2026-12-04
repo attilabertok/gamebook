@@ -4,4 +4,4 @@ using Gamebook.Domain.Foundation;
 
 namespace Gamebook.Domain.Reading.Messages;
 
-public sealed record EntryLoaded(Result<Entry, ReaderError> Result) : ReaderMessage;
+public sealed record EntryLoaded(Result<Entry, ReaderErrorBase> Result) : ReaderMessageBase;

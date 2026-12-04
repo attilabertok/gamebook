@@ -23,7 +23,7 @@ public sealed class ReaderPaletteSnapshotTests
         var fixture = new GamebookFixture();
         var character = fixture.Create<Character>();
         var savedCharacters = new[] { character };
-        var characters = new FakeCharacterSource(() => Result<System.Collections.Immutable.ImmutableArray<Character>, Domain.Errors.ReaderError>.Success([.. savedCharacters]));
+        var characters = new FakeCharacterSource(() => Result<System.Collections.Immutable.ImmutableArray<Character>, Domain.Errors.ReaderErrorBase>.Success([.. savedCharacters]));
         var entry = new Entry(fixture.Create<EntryId>(), [new Paragraph($"@[{character.Name.Value}]")], []);
         using var reader = new ReaderFixture(entry);
         reader.Inject<ICharacterSource>(characters);

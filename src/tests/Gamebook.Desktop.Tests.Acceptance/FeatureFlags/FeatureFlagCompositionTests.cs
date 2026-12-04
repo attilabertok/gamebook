@@ -24,14 +24,14 @@ public sealed class FeatureFlagCompositionTests
         var setting = "true";
         var composition = new DesktopComposition(() => Capture(setting));
         using var directory = new FeatureFlagCompositionFixture();
-        var startup = composition.StartDefaultBook(directory.Path).Should().BeOfType<DesktopStartupResult<Avalonia.Controls.Window>.Ready>().Which;
+        var startup = composition.StartDefaultBook(directory.Path).Should().BeOfType<DesktopStartupResultBase<Avalonia.Controls.Window>.Ready>().Which;
         await using var initialHost = startup.ServiceProviderHost;
         var initial = startup.ServiceProvider!.GetRequiredService<IFeatureDefinitionProvider>();
         (await FeatureFlagCompositionFixture.IsExampleEnabledAsync(startup.ServiceProvider!)).Should().BeTrue();
 
         setting = "false";
         var selectedEntry = await directory.CreateSelectedBookAsync(TestContext.Current.CancellationToken);
-        var replacement = composition.OpenBook(directory.SelectedBookPath).Should().BeOfType<DesktopStartupResult<MainWindow>.Ready>().Which;
+        var replacement = composition.OpenBook(directory.SelectedBookPath).Should().BeOfType<DesktopStartupResultBase<MainWindow>.Ready>().Which;
         await using var replacementHost = replacement.ServiceProviderHost;
 
         var window = replacement.Window!;
@@ -50,14 +50,14 @@ public sealed class FeatureFlagCompositionTests
         var setting = "true";
         var composition = new EditorComposition(() => Capture(setting));
         using var directory = new FeatureFlagCompositionFixture();
-        var startup = composition.StartDefaultBook(directory.Path).Should().BeOfType<EditorStartupResult<Avalonia.Controls.Window>.Ready>().Which;
+        var startup = composition.StartDefaultBook(directory.Path).Should().BeOfType<EditorStartupResultBase<Avalonia.Controls.Window>.Ready>().Which;
         await using var initialHost = startup.ServiceProviderHost;
         var initial = startup.ServiceProvider!.GetRequiredService<IFeatureDefinitionProvider>();
         (await FeatureFlagCompositionFixture.IsExampleEnabledAsync(startup.ServiceProvider!)).Should().BeTrue();
 
         setting = "false";
         var selectedEntry = await directory.CreateSelectedBookAsync(TestContext.Current.CancellationToken);
-        var replacement = composition.OpenBook(directory.SelectedBookPath).Should().BeOfType<EditorStartupResult<Gamebook.Editor.Workspace.MainWindow>.Ready>().Which;
+        var replacement = composition.OpenBook(directory.SelectedBookPath).Should().BeOfType<EditorStartupResultBase<Gamebook.Editor.Workspace.MainWindow>.Ready>().Which;
         await using var replacementHost = replacement.ServiceProviderHost;
 
         var window = replacement.Window!;
@@ -83,18 +83,18 @@ public sealed class FeatureFlagCompositionTests
         if (application == ApplicationKind.Editor)
         {
             var composition = new EditorComposition(() => Capture("true"));
-            var startup = composition.StartDefaultBook(directory.Path).Should().BeOfType<EditorStartupResult<Avalonia.Controls.Window>.Ready>().Which;
+            var startup = composition.StartDefaultBook(directory.Path).Should().BeOfType<EditorStartupResultBase<Avalonia.Controls.Window>.Ready>().Which;
             active = startup.ServiceProvider;
             host = startup.ServiceProviderHost;
-            open = path => (composition.OpenBook(path) as EditorStartupResult<Gamebook.Editor.Workspace.MainWindow>.Ready)?.ServiceProvider;
+            open = path => (composition.OpenBook(path) as EditorStartupResultBase<Gamebook.Editor.Workspace.MainWindow>.Ready)?.ServiceProvider;
         }
         else
         {
             var composition = new DesktopComposition(() => Capture("true"));
-            var startup = composition.StartDefaultBook(directory.Path).Should().BeOfType<DesktopStartupResult<Avalonia.Controls.Window>.Ready>().Which;
+            var startup = composition.StartDefaultBook(directory.Path).Should().BeOfType<DesktopStartupResultBase<Avalonia.Controls.Window>.Ready>().Which;
             active = startup.ServiceProvider;
             host = startup.ServiceProviderHost;
-            open = path => (composition.OpenBook(path) as DesktopStartupResult<MainWindow>.Ready)?.ServiceProvider;
+            open = path => (composition.OpenBook(path) as DesktopStartupResultBase<MainWindow>.Ready)?.ServiceProvider;
         }
 
         await using var activeHost = host;

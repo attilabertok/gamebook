@@ -19,7 +19,7 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
     private readonly IDbContextFactory<GamebookDbContext> dbContextFactory =
         dbContextFactory ?? throw new ArgumentNullException(nameof(dbContextFactory));
 
-    public async Task<Result<Entry, EditorError>> LoadEntry(EntryId id, CancellationToken cancellationToken = default)
+    public async Task<Result<Entry, EditorErrorBase>> LoadEntry(EntryId id, CancellationToken cancellationToken = default)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var entity = await context.Entries
@@ -34,11 +34,11 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
                 cancellationToken);
 
         return entity is null
-            ? Result<Entry, EditorError>.Failure(new EntryDoesNotExist(id))
-            : Result<Entry, EditorError>.Success(EntryMapping.ToEntry(entity));
+            ? Result<Entry, EditorErrorBase>.Failure(new EntryDoesNotExist(id))
+            : Result<Entry, EditorErrorBase>.Success(EntryMapping.ToEntry(entity));
     }
 
-    public async Task<Result<ImmutableArray<EntryId>, EditorError>> GetEntryIds(CancellationToken cancellationToken = default)
+    public async Task<Result<ImmutableArray<EntryId>, EditorErrorBase>> GetEntryIds(CancellationToken cancellationToken = default)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var entities = await context.Entries
@@ -56,14 +56,14 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
             })
             .ToListAsync(cancellationToken);
 
-        return Result<ImmutableArray<EntryId>, EditorError>.Success(
+        return Result<ImmutableArray<EntryId>, EditorErrorBase>.Success(
         [
             .. entities
                 .Select(entity => EntryMapping.CreateEntryId(entity.Act, entity.Chapter, entity.Scene, entity.Code))
         ]);
     }
 
-    public async Task<Result<Unit, EditorError>> CreateEntryIfAbsent(Entry entry, CancellationToken cancellationToken = default)
+    public async Task<Result<Unit, EditorErrorBase>> CreateEntryIfAbsent(Entry entry, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -80,13 +80,13 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
                     cancellationToken);
             if (alreadyExists)
             {
-                return Result<Unit, EditorError>.Failure(new EntryAlreadyExists(entry.Id));
+                return Result<Unit, EditorErrorBase>.Failure(new EntryAlreadyExists(entry.Id));
             }
 
             var missingTarget = await FindMissingTargetAsync(context, entry, cancellationToken);
             if (missingTarget is { } target)
             {
-                return Result<Unit, EditorError>.Failure(new EntryDoesNotExist(target));
+                return Result<Unit, EditorErrorBase>.Failure(new EntryDoesNotExist(target));
             }
 
             context.Entries.Add(MapEntryEntity(entry));
@@ -95,15 +95,15 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
             await context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
-            return Result<Unit, EditorError>.Success(Unit.Value);
+            return Result<Unit, EditorErrorBase>.Success(Unit.Value);
         }
         catch (DbUpdateException exception) when (IsUniqueConstraintViolation(exception))
         {
-            return Result<Unit, EditorError>.Failure(new EntryAlreadyExists(entry.Id));
+            return Result<Unit, EditorErrorBase>.Failure(new EntryAlreadyExists(entry.Id));
         }
     }
 
-    public async Task<Result<Unit, EditorError>> SaveEntry(Entry entry, CancellationToken cancellationToken = default)
+    public async Task<Result<Unit, EditorErrorBase>> SaveEntry(Entry entry, CancellationToken cancellationToken = default)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         await using var transaction = await BeginImmediateTransactionAsync(context, cancellationToken);
@@ -111,7 +111,7 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
         var missingTarget = await FindMissingTargetAsync(context, entry, cancellationToken);
         if (missingTarget is { } target)
         {
-            return Result<Unit, EditorError>.Failure(new EntryDoesNotExist(target));
+            return Result<Unit, EditorErrorBase>.Failure(new EntryDoesNotExist(target));
         }
 
         var existingEntry = await context.Entries
@@ -131,10 +131,10 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return Result<Unit, EditorError>.Success(Unit.Value);
+        return Result<Unit, EditorErrorBase>.Success(Unit.Value);
     }
 
-    public async Task<Result<Unit, EditorError>> DeleteEntry(EntryId id, CancellationToken cancellationToken = default)
+    public async Task<Result<Unit, EditorErrorBase>> DeleteEntry(EntryId id, CancellationToken cancellationToken = default)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         await using var transaction = await BeginImmediateTransactionAsync(context, cancellationToken);
@@ -148,7 +148,7 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
                 cancellationToken);
         if (entry is null)
         {
-            return Result<Unit, EditorError>.Failure(new EntryDoesNotExist(id));
+            return Result<Unit, EditorErrorBase>.Failure(new EntryDoesNotExist(id));
         }
 
         var inboundReferences = await context.Choices
@@ -183,7 +183,7 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
 
         if (inboundReferences.Count > 0)
         {
-            return Result<Unit, EditorError>.Failure(
+            return Result<Unit, EditorErrorBase>.Failure(
                 new EntryHasInboundReferences(
                     id,
                     [
@@ -200,17 +200,17 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
 
         if (isConfiguredStart)
         {
-            return Result<Unit, EditorError>.Failure(new EntryIsConfiguredStart(id));
+            return Result<Unit, EditorErrorBase>.Failure(new EntryIsConfiguredStart(id));
         }
 
         context.Entries.Remove(entry);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return Result<Unit, EditorError>.Success(Unit.Value);
+        return Result<Unit, EditorErrorBase>.Success(Unit.Value);
     }
 
-    public async Task<Result<ImmutableArray<Entry>, EditorError>> LoadEntries(CancellationToken cancellationToken = default)
+    public async Task<Result<ImmutableArray<Entry>, EditorErrorBase>> LoadEntries(CancellationToken cancellationToken = default)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var entities = await context.Entries
@@ -223,11 +223,11 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
             .ThenBy(entry => entry.Code)
             .ToListAsync(cancellationToken);
 
-        return Result<ImmutableArray<Entry>, EditorError>.Success(
+        return Result<ImmutableArray<Entry>, EditorErrorBase>.Success(
             [.. entities.Select(EntryMapping.ToEntry)]);
     }
 
-    public async Task<Result<ImmutableArray<Character>, EditorError>> LoadCharacters(CancellationToken cancellationToken = default)
+    public async Task<Result<ImmutableArray<Character>, EditorErrorBase>> LoadCharacters(CancellationToken cancellationToken = default)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var entities = await context.Characters
@@ -235,11 +235,11 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
             .OrderBy(character => character.Name)
             .ToListAsync(cancellationToken);
 
-        return Result<ImmutableArray<Character>, EditorError>.Success(
+        return Result<ImmutableArray<Character>, EditorErrorBase>.Success(
             [.. entities.SelectMany(MapCharacter)]);
     }
 
-    public async Task<Result<Unit, EditorError>> AddCharacter(Character character, CancellationToken cancellationToken = default)
+    public async Task<Result<Unit, EditorErrorBase>> AddCharacter(Character character, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(character);
 
@@ -250,7 +250,7 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
 
             if (await CharacterExistsAsync(context, character.Name, cancellationToken))
             {
-                return Result<Unit, EditorError>.Failure(new CharacterAlreadyExists(character.Name));
+                return Result<Unit, EditorErrorBase>.Failure(new CharacterAlreadyExists(character.Name));
             }
 
             context.Characters.Add(new CharacterEntity
@@ -261,15 +261,15 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
             await context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
-            return Result<Unit, EditorError>.Success(Unit.Value);
+            return Result<Unit, EditorErrorBase>.Success(Unit.Value);
         }
         catch (DbUpdateException exception) when (IsUniqueConstraintViolation(exception))
         {
-            return Result<Unit, EditorError>.Failure(new CharacterAlreadyExists(character.Name));
+            return Result<Unit, EditorErrorBase>.Failure(new CharacterAlreadyExists(character.Name));
         }
     }
 
-    public async Task<Result<Unit, EditorError>> SetCharacterColor(
+    public async Task<Result<Unit, EditorErrorBase>> SetCharacterColor(
         CharacterName name,
         NameColor color,
         CancellationToken cancellationToken = default)
@@ -282,11 +282,11 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
             .ExecuteUpdateAsync(setters => setters.SetProperty(character => character.NameColor, color.Hex), cancellationToken);
 
         return updated == 0
-            ? Result<Unit, EditorError>.Failure(new CharacterDoesNotExist(name))
-            : Result<Unit, EditorError>.Success(Unit.Value);
+            ? Result<Unit, EditorErrorBase>.Failure(new CharacterDoesNotExist(name))
+            : Result<Unit, EditorErrorBase>.Success(Unit.Value);
     }
 
-    public async Task<Result<int, EditorError>> RenameCharacter(
+    public async Task<Result<int, EditorErrorBase>> RenameCharacter(
         CharacterReferenceRename rename,
         CancellationToken cancellationToken = default)
     {
@@ -301,12 +301,12 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
 
             if (!await CharacterExistsAsync(context, rename.From, cancellationToken))
             {
-                return Result<int, EditorError>.Failure(new CharacterDoesNotExist(rename.From));
+                return Result<int, EditorErrorBase>.Failure(new CharacterDoesNotExist(rename.From));
             }
 
             if (!rename.From.Equals(rename.To) && await CharacterExistsAsync(context, rename.To, cancellationToken))
             {
-                return Result<int, EditorError>.Failure(new CharacterAlreadyExists(rename.To));
+                return Result<int, EditorErrorBase>.Failure(new CharacterAlreadyExists(rename.To));
             }
 
             var rewrittenLines = 0;
@@ -320,7 +320,7 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
                 {
                     if (text.Length > ParagraphEntity.TextMaxLength)
                     {
-                        return Result<int, EditorError>.Failure(new InvalidCharacter(
+                        return Result<int, EditorErrorBase>.Failure(new InvalidCharacter(
                             $"Renaming would make a paragraph in entry {paragraph.Act}/{paragraph.Chapter}/{paragraph.Scene}/{paragraph.EntryCode} longer than {ParagraphEntity.TextMaxLength} characters."));
                     }
 
@@ -335,20 +335,20 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
                 .ExecuteUpdateAsync(setters => setters.SetProperty(character => character.Name, rename.To.Value), cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
-            return Result<int, EditorError>.Success(rewrittenLines);
+            return Result<int, EditorErrorBase>.Success(rewrittenLines);
         }
         catch (SqliteException exception) when (IsUniqueConstraintViolation(exception))
         {
             // ExecuteUpdateAsync surfaces the raw SqliteException rather than a DbUpdateException.
-            return Result<int, EditorError>.Failure(new CharacterAlreadyExists(rename.To));
+            return Result<int, EditorErrorBase>.Failure(new CharacterAlreadyExists(rename.To));
         }
         catch (DbUpdateException exception) when (IsUniqueConstraintViolation(exception))
         {
-            return Result<int, EditorError>.Failure(new CharacterAlreadyExists(rename.To));
+            return Result<int, EditorErrorBase>.Failure(new CharacterAlreadyExists(rename.To));
         }
     }
 
-    public async Task<Result<int, EditorError>> DeleteCharacter(CharacterName name, CancellationToken cancellationToken = default)
+    public async Task<Result<int, EditorErrorBase>> DeleteCharacter(CharacterName name, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(name);
 
@@ -360,21 +360,21 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
             .ExecuteDeleteAsync(cancellationToken);
         if (deleted == 0)
         {
-            return Result<int, EditorError>.Failure(new CharacterDoesNotExist(name));
+            return Result<int, EditorErrorBase>.Failure(new CharacterDoesNotExist(name));
         }
 
         var lines = await CountLinesAsync(context, name, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return Result<int, EditorError>.Success(lines);
+        return Result<int, EditorErrorBase>.Success(lines);
     }
 
-    public async Task<Result<int, EditorError>> CountCharacterLines(CharacterName name, CancellationToken cancellationToken = default)
+    public async Task<Result<int, EditorErrorBase>> CountCharacterLines(CharacterName name, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(name);
 
         await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return Result<int, EditorError>.Success(await CountLinesAsync(context, name, cancellationToken));
+        return Result<int, EditorErrorBase>.Success(await CountLinesAsync(context, name, cancellationToken));
     }
 
     // SQLite NOCASE folds ASCII only, while CharacterName uses OrdinalIgnoreCase (full Unicode),

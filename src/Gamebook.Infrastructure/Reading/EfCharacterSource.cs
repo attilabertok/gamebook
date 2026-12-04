@@ -26,10 +26,10 @@ public sealed partial class EfCharacterSource : ICharacterSource
         this.logger = logger ?? NullLogger<EfCharacterSource>.Instance;
     }
 
-    public Task<Result<ImmutableArray<Character>, ReaderError>> LoadCharacters(CancellationToken cancellationToken = default) =>
+    public Task<Result<ImmutableArray<Character>, ReaderErrorBase>> LoadCharacters(CancellationToken cancellationToken = default) =>
         DatabaseOperation.HandleFailure(storage.LoadCharacters(cancellationToken), TranslateFailure);
 
-    private ReaderError TranslateFailure(DbException exception, string operation)
+    private ReaderErrorBase TranslateFailure(DbException exception, string operation)
     {
         CharacterLoadFailed(exception, DatabaseDiagnosticCode.From(exception));
         return new DatabaseFailure(exception.GetBaseException().Message);

@@ -34,7 +34,7 @@ public sealed class PlaytestDialog : Window
         back.Click += async (_, _) => await RunAsync(ct => model!.GoBackAsync(ct));
         forward.Click += async (_, _) => await RunAsync(ct => model!.GoForwardAsync(ct));
         restart.Click += async (_, _) => await RunAsync(ct => model!.RestartAsync(ct));
-        edit.Click += (_, _) => Close(model?.CurrentEntryId is { } id ? new EditorNavigationIntent.EditEntry(id) : null);
+        edit.Click += (_, _) => Close(model?.CurrentEntryId is { } id ? new EditorNavigationIntentBase.EditEntry(id) : null);
         close.Click += (_, _) => Close();
         var history = new WrapPanel { ItemSpacing = 8, Children = { back, forward } };
         var toolbar = new WrapPanel { ItemSpacing = 16, LineSpacing = 8, Children = { history, restart } };
@@ -79,18 +79,18 @@ public sealed class PlaytestDialog : Window
 
     public async Task<EntryId?> ShowAsync(Window owner, PlaytestViewModel viewModel, CancellationToken cancellationToken = default) =>
         (await ShowNavigationAsync(owner, viewModel, cancellationToken)).Match(
-            intent => intent is EditorNavigationIntent.EditEntry edit ? (EntryId?)edit.Target : null,
+            intent => intent is EditorNavigationIntentBase.EditEntry edit ? (EntryId?)edit.Target : null,
             () => null);
 
-    public async Task<Domain.Foundation.Option<EditorNavigationIntent>> ShowNavigationAsync(Window owner, PlaytestViewModel viewModel, CancellationToken cancellationToken = default)
+    public async Task<Domain.Foundation.Option<EditorNavigationIntentBase>> ShowNavigationAsync(Window owner, PlaytestViewModel viewModel, CancellationToken cancellationToken = default)
     {
         model = viewModel;
         operationToken = cancellationToken;
         Render();
-        var intent = await ModalDialogOperation.AwaitResultAsync(ShowDialog<EditorNavigationIntent?>(owner), () => Dispatcher.UIThread.Post(Close), cancellationToken);
+        var intent = await ModalDialogOperation.AwaitResultAsync(ShowDialog<EditorNavigationIntentBase?>(owner), () => Dispatcher.UIThread.Post(Close), cancellationToken);
         return intent is { } navigation
-            ? Domain.Foundation.Option<EditorNavigationIntent>.Some(navigation)
-            : Domain.Foundation.Option<EditorNavigationIntent>.None();
+            ? Domain.Foundation.Option<EditorNavigationIntentBase>.Some(navigation)
+            : Domain.Foundation.Option<EditorNavigationIntentBase>.None();
     }
 
     private static Button CreateNavigationButton(IconSymbol symbol, string name)
@@ -127,7 +127,7 @@ public sealed class PlaytestDialog : Window
         story.Children.Clear();
         foreach (var paragraph in model.Story)
         {
-            story.Children.Add(PreviewParagraphRenderer.Create(paragraph, model.Palette, name => Close(new EditorNavigationIntent.OpenCharacter(name))));
+            story.Children.Add(PreviewParagraphRenderer.Create(paragraph, model.Palette, name => Close(new EditorNavigationIntentBase.OpenCharacter(name))));
         }
 
         choices.Children.Clear();

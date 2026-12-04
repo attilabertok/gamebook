@@ -251,7 +251,7 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
             });
     }
 
-    public async Task<Result<Unit, EditorError>> DeleteAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<Unit, EditorErrorBase>> DeleteAsync(CancellationToken cancellationToken = default)
     {
         if (CurrentEntryId is not EntryId id)
         {
@@ -405,7 +405,7 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
         return new EditingLock(this);
     }
 
-    private static string FormatError(EditorError error) =>
+    private static string FormatError(EditorErrorBase error) =>
         error switch
         {
             EditorDatabaseFailure failure => failure.Message,

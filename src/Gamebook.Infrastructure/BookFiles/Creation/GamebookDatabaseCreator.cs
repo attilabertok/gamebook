@@ -29,7 +29,7 @@ public sealed partial class GamebookDatabaseCreator
             cleanupPrivateDatabaseArtifacts ?? DeletePrivateDatabaseArtifacts;
     }
 
-    public async Task<GamebookDatabaseCreationResult> Create(
+    public async Task<GamebookDatabaseCreationResultBase> Create(
         string databasePath,
         CancellationToken cancellationToken = default)
     {
@@ -37,7 +37,7 @@ public sealed partial class GamebookDatabaseCreator
 
         if (File.Exists(databasePath))
         {
-            return new GamebookDatabaseCreationResult.Failed(
+            return new GamebookDatabaseCreationResultBase.Failed(
                 new GamebookDatabaseAlreadyExists(databasePath));
         }
 
@@ -62,13 +62,13 @@ public sealed partial class GamebookDatabaseCreator
             }
             catch (IOException) when (File.Exists(databasePath))
             {
-                return new GamebookDatabaseCreationResult.Failed(
+                return new GamebookDatabaseCreationResultBase.Failed(
                     new GamebookDatabaseAlreadyExists(databasePath));
             }
 
             published = true;
             LogDatabaseCreated(databasePath);
-            return new GamebookDatabaseCreationResult.Created(databasePath);
+            return new GamebookDatabaseCreationResultBase.Created(databasePath);
         }
         catch (OperationCanceledException)
         {
@@ -77,7 +77,7 @@ public sealed partial class GamebookDatabaseCreator
         catch (Exception exception)
         {
             LogDatabaseCreationFailed(exception);
-            return new GamebookDatabaseCreationResult.Failed(
+            return new GamebookDatabaseCreationResultBase.Failed(
                 new GamebookDatabaseCreationFailed(databasePath));
         }
         finally

@@ -7,7 +7,7 @@ public sealed partial class ReaderEffectRunner(IEntrySource entrySource)
 {
     private readonly IEntrySource entrySource = entrySource ?? throw new ArgumentNullException(nameof(entrySource));
 
-    public async Task<ReaderMessage> RunAsync(ReaderEffect effect, CancellationToken cancellationToken = default)
+    public async Task<ReaderMessageBase> RunAsync(ReaderEffectBase effect, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(effect);
 

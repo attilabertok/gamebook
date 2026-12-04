@@ -12,7 +12,7 @@ internal sealed class EfStartEntryPersistence(IDbContextFactory<GamebookDbContex
 {
     private readonly IDbContextFactory<GamebookDbContext> dbContextFactory = dbContextFactory;
 
-    public async Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken cancellationToken = default)
+    public async Task<Result<Option<EntryId>, ReaderErrorBase>> LoadStartEntry(CancellationToken cancellationToken = default)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -20,10 +20,10 @@ internal sealed class EfStartEntryPersistence(IDbContextFactory<GamebookDbContex
             .AsNoTracking()
             .SingleOrDefaultAsync(entity => entity.Id == GamebookConfigurationEntity.SingletonId, cancellationToken);
 
-        return Result<Option<EntryId>, ReaderError>.Success(MapStartEntry(configuration));
+        return Result<Option<EntryId>, ReaderErrorBase>.Success(MapStartEntry(configuration));
     }
 
-    public async Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken cancellationToken = default)
+    public async Task<Result<Option<EntryId>, ReaderErrorBase>> SaveStartEntry(Option<EntryId> startEntryId, CancellationToken cancellationToken = default)
     {
         await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -34,7 +34,7 @@ internal sealed class EfStartEntryPersistence(IDbContextFactory<GamebookDbContex
         {
             if (startEntryId.Match(static _ => false, static () => true))
             {
-                return Result<Option<EntryId>, ReaderError>.Success(startEntryId);
+                return Result<Option<EntryId>, ReaderErrorBase>.Success(startEntryId);
             }
 
             configuration = new GamebookConfigurationEntity();
@@ -44,7 +44,7 @@ internal sealed class EfStartEntryPersistence(IDbContextFactory<GamebookDbContex
         ApplyStartEntry(configuration, startEntryId);
         await context.SaveChangesAsync(cancellationToken);
 
-        return Result<Option<EntryId>, ReaderError>.Success(startEntryId);
+        return Result<Option<EntryId>, ReaderErrorBase>.Success(startEntryId);
     }
 
     private static void ApplyStartEntry(GamebookConfigurationEntity configuration, Option<EntryId> startEntryId)

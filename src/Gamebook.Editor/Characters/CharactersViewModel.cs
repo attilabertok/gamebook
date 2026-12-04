@@ -264,7 +264,7 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
     internal Task<bool> ConfirmPendingColourForDatabaseReplacementAsync(Window? owner, CancellationToken cancellationToken = default) =>
         ResolvePendingColourAsync(owner, static _ => true, cancellationToken);
 
-    private static string FormatError(EditorError error) =>
+    private static string FormatError(EditorErrorBase error) =>
         error switch
         {
             EditorDatabaseFailure failure => failure.Message,
@@ -473,7 +473,7 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 
-    private bool Succeeded<T>(Result<T, EditorError> result) =>
+    private bool Succeeded<T>(Result<T, EditorErrorBase> result) =>
         result.Match(
             onSuccess: static _ => true,
             onFailure: error =>

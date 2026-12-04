@@ -1,6 +1,6 @@
 namespace Gamebook.Domain.Reading.Messages;
 
-public abstract partial record ReaderMessage
+public abstract partial record ReaderMessageBase
 {
     public static class ErrorMessage
     {

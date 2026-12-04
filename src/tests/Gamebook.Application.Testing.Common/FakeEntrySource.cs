@@ -9,7 +9,7 @@ namespace Gamebook.Application.Testing.Common;
 
 public sealed class FakeEntrySource : IEntrySource
 {
-    private readonly Dictionary<EntryId, Result<Entry, ReaderError>> entries = [];
+    private readonly Dictionary<EntryId, Result<Entry, ReaderErrorBase>> entries = [];
     private readonly HashSet<EntryId> cancellableEntries = [];
     private readonly Dictionary<EntryId, Exception> thrownExceptions = [];
     private readonly Dictionary<EntryId, DelayedLoad> delayedLoads = [];
@@ -21,19 +21,19 @@ public sealed class FakeEntrySource : IEntrySource
 
     public FakeEntrySource WithEntry(Entry entry)
     {
-        entries[entry.Id] = Result<Entry, ReaderError>.Success(entry);
+        entries[entry.Id] = Result<Entry, ReaderErrorBase>.Success(entry);
         return this;
     }
 
-    public FakeEntrySource WithFailure(EntryId id, ReaderError error)
+    public FakeEntrySource WithFailure(EntryId id, ReaderErrorBase error)
     {
-        entries[id] = Result<Entry, ReaderError>.Failure(error);
+        entries[id] = Result<Entry, ReaderErrorBase>.Failure(error);
         return this;
     }
 
     public FakeEntrySource WithCancellableEntry(Entry entry)
     {
-        entries[entry.Id] = Result<Entry, ReaderError>.Success(entry);
+        entries[entry.Id] = Result<Entry, ReaderErrorBase>.Success(entry);
         cancellableEntries.Add(entry.Id);
         return this;
     }
@@ -47,7 +47,7 @@ public sealed class FakeEntrySource : IEntrySource
 
     public FakeEntrySource WithDelayedEntry(Entry entry)
     {
-        entries[entry.Id] = Result<Entry, ReaderError>.Success(entry);
+        entries[entry.Id] = Result<Entry, ReaderErrorBase>.Success(entry);
         delayedLoads[entry.Id] = new DelayedLoad();
         return this;
     }
@@ -67,7 +67,7 @@ public sealed class FakeEntrySource : IEntrySource
     public void ReleaseDelayedEntry(EntryId id) =>
         delayedLoads[id].Release.TrySetResult();
 
-    public async Task<Result<Entry, ReaderError>> LoadEntry(EntryId id, CancellationToken cancellationToken = default)
+    public async Task<Result<Entry, ReaderErrorBase>> LoadEntry(EntryId id, CancellationToken cancellationToken = default)
     {
         LoadedIds.Add(id);
         LoadCancellationTokens.Add(cancellationToken);
@@ -91,7 +91,7 @@ public sealed class FakeEntrySource : IEntrySource
         var loadResult =
             entries.TryGetValue(id, out var result)
                 ? result
-                : Result<Entry, ReaderError>.Failure(new EntryNotFound(id));
+                : Result<Entry, ReaderErrorBase>.Failure(new EntryNotFound(id));
 
         loadResult.Match(
             _ =>
@@ -108,8 +108,8 @@ public sealed class FakeEntrySource : IEntrySource
         return loadResult;
     }
 
-    public Task<Result<ImmutableArray<EntryId>, ReaderError>> GetEntryIds(CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result<ImmutableArray<EntryId>, ReaderError>.Success(ImmutableArray<EntryId>.Empty));
+    public Task<Result<ImmutableArray<EntryId>, ReaderErrorBase>> GetEntryIds(CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result<ImmutableArray<EntryId>, ReaderErrorBase>.Success(ImmutableArray<EntryId>.Empty));
 
     private sealed class DelayedLoad
     {

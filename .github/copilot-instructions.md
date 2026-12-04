@@ -35,7 +35,7 @@ powershell -ExecutionPolicy Bypass -File .\src\tests\Verify-LegacyProjectArtifac
 Layered solution: `Domain` ← `Application` ← `Infrastructure` (EF Core + SQLite); `Desktop` (reader) and `Editor` are Avalonia apps that compose Application + Infrastructure + `UI` (shared view-model/UI helpers). `Common` is referenced by Domain and UI. Tests live under `src\tests\` and share helpers (FluentAssertions custom assertions, extensions) in `Gamebook.Testing.Common`.
 
 The reader is an Elm-style loop:
-- `ReaderReducer.Update(state, message)` in Domain is pure and returns `(ReaderState, Option<ReaderEffect>)`. Messages: `StartReading`, `FollowEntry`, `GoBack`, `GoForward`, `Restart`, `EntryLoaded`.
+- `ReaderReducer.Update(state, message)` in Domain is pure and returns `(ReaderState, Option<ReaderEffectBase>)`. Messages: `StartReading`, `FollowEntry`, `GoBack`, `GoForward`, `Restart`, `EntryLoaded`.
 - `ReaderController` (Application) holds the state, serializes dispatches with a semaphore, runs effects via `ReaderEffectRunner` (which loads entries through `IEntrySource`) and feeds the completion message back into the reducer until no effect remains. On exception/cancellation the previous state is restored.
 - `ReaderState` holds `Current` (a `ReadingFrame`) plus immutable `Back`/`Forward` stacks of frames. Back/forward just swap frames, so anything the UI needs to show per history position (the trail, `Selections`, `Story`) must live inside `ReadingFrame`, not in the view model.
 - `ReadingFrame.Trail` is the entries visited; `Selections[i]` is the choice taken at `Trail[i]`. `Story` interleaves paragraphs with the chosen choice text and is what `MainWindow.axaml` binds to.
@@ -44,7 +44,7 @@ The reader is an Elm-style loop:
 - Book switches use `SessionRootSwitchCoordinator` to prepare a candidate before replacing the active root. Preserve the active session on preparation failure, editor draft confirmation, and operation-lifetime cleanup.
 - `Gamebook.UI.ViewModels.ViewModelBase<T>` derives from CommunityToolkit.Mvvm `ObservableObject` and centralizes property-change logging. Reuse it for new view models when appropriate; preserve existing notification, busy-state, and cancellation behavior when migrating a view model.
 
-Domain types validate in property setters (`ArgumentNullException`, `DomainGuards`) and use `Result<T, ReaderError>` / `Option<T>` from `Domain.Foundation` rather than exceptions or nulls for expected failures.
+Domain types validate in property setters (`ArgumentNullException`, `DomainGuards`) and use `Result<T, ReaderErrorBase>` / `Option<T>` from `Domain.Foundation` rather than exceptions or nulls for expected failures.
 
 ## Conventions
 

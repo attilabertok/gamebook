@@ -11,10 +11,10 @@ internal sealed class TrackingStartEntryStore : IGamebookStartEntryStore
 
     public List<EntryId> SavedStarts { get; } = [];
 
-    public Task<Result<Option<EntryId>, ReaderError>> LoadStartEntry(CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(configuredStart));
+    public Task<Result<Option<EntryId>, ReaderErrorBase>> LoadStartEntry(CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result<Option<EntryId>, ReaderErrorBase>.Success(configuredStart));
 
-    public Task<Result<Option<EntryId>, ReaderError>> SaveStartEntry(
+    public Task<Result<Option<EntryId>, ReaderErrorBase>> SaveStartEntry(
         Option<EntryId> startEntryId,
         CancellationToken cancellationToken = default)
     {
@@ -26,6 +26,6 @@ internal sealed class TrackingStartEntryStore : IGamebookStartEntryStore
                 return true;
             },
             onNone: static () => false);
-        return Task.FromResult(Result<Option<EntryId>, ReaderError>.Success(startEntryId));
+        return Task.FromResult(Result<Option<EntryId>, ReaderErrorBase>.Success(startEntryId));
     }
 }

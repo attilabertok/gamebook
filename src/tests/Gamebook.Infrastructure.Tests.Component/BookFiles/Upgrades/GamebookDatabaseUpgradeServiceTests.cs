@@ -64,7 +64,7 @@ public sealed class GamebookDatabaseUpgradeServiceTests
 
         var result = await new GamebookDatabaseUpgradeService().PrepareForReaderAsync(path, Ct);
 
-        var valid = result.Should().BeOfType<GamebookDatabaseValidationResult.Valid>().Which;
+        var valid = result.Should().BeOfType<GamebookDatabaseValidationResultBase.Valid>().Which;
         valid.DatabasePath.Should().Be(path);
         Path.GetDirectoryName(valid.BackupPath).Should().Be(Path.GetDirectoryName(path));
         Snapshot(valid.BackupPath!).Should().Be(original);
@@ -96,11 +96,11 @@ public sealed class GamebookDatabaseUpgradeServiceTests
 
         if (schema == BookSchema.Current)
         {
-            result.Should().Be(new GamebookDatabaseValidationResult.Valid(path));
+            result.Should().Be(new GamebookDatabaseValidationResultBase.Valid(path));
         }
         else
         {
-            result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which.Error.Should().BeOfType<GamebookDatabaseSchemaTooNew>();
+            result.Should().BeOfType<GamebookDatabaseValidationResultBase.Invalid>().Which.Error.Should().BeOfType<GamebookDatabaseSchemaTooNew>();
         }
 
         (await File.ReadAllBytesAsync(path, Ct)).Should().Equal(original);
@@ -112,7 +112,7 @@ public sealed class GamebookDatabaseUpgradeServiceTests
     {
         using var database = new SqliteTestDatabase(nameof(Missing_book_stays_missing));
         var result = await new GamebookDatabaseUpgradeService().PrepareForEditorAsync(database.DatabasePath, Ct);
-        result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which.Error.Should().BeOfType<GamebookDatabaseNotFound>();
+        result.Should().BeOfType<GamebookDatabaseValidationResultBase.Invalid>().Which.Error.Should().BeOfType<GamebookDatabaseNotFound>();
         Files(database.DatabasePath).Should().BeEmpty();
     }
 
@@ -126,7 +126,7 @@ public sealed class GamebookDatabaseUpgradeServiceTests
         var reader = await service.PrepareForReaderAsync(book.DatabasePath, default);
         var editor = await service.PrepareForEditorAsync(book.DatabasePath, default);
 
-        reader.Should().Be(new GamebookDatabaseValidationResult.Invalid(new GamebookDatabaseNotFound(book.DatabasePath)));
+        reader.Should().Be(new GamebookDatabaseValidationResultBase.Invalid(new GamebookDatabaseNotFound(book.DatabasePath)));
         editor.Should().Be(reader);
         Files(book.DatabasePath).Should().BeEmpty();
     }
@@ -142,7 +142,7 @@ public sealed class GamebookDatabaseUpgradeServiceTests
 
         var result = await new GamebookDatabaseUpgradeService().PrepareForEditorAsync(path, Ct);
 
-        var backup = result.Should().BeOfType<GamebookDatabaseValidationResult.Valid>().Which.BackupPath;
+        var backup = result.Should().BeOfType<GamebookDatabaseValidationResultBase.Valid>().Which.BackupPath;
         backup.Should().Be(path + ".pre-upgrade.1.bak");
         File.Exists(backup).Should().BeTrue();
         (await File.ReadAllTextAsync(existing, Ct)).Should().Be(content);
@@ -163,7 +163,7 @@ public sealed class GamebookDatabaseUpgradeServiceTests
 
         var result = await new GamebookDatabaseUpgradeService().PrepareForEditorAsync(path, Ct);
 
-        var backup = result.Should().BeOfType<GamebookDatabaseValidationResult.Valid>().Which.BackupPath;
+        var backup = result.Should().BeOfType<GamebookDatabaseValidationResultBase.Valid>().Which.BackupPath;
         backup.Should().Be(path + ".pre-upgrade.1.bak");
         Snapshot(backup!).Should().Be(original);
         File.Exists(occupied).Should().BeFalse();
@@ -327,7 +327,7 @@ public sealed class GamebookDatabaseUpgradeServiceTests
         using var database = await BookAtAsync(Initial);
         var path = database.DatabasePath;
         var classification = await GamebookDatabaseValidator.ClassifyForUpgradeAsync(path, Ct);
-        var candidate = classification.Should().BeOfType<GamebookDatabaseClassification.Upgradeable>().Which;
+        var candidate = classification.Should().BeOfType<GamebookDatabaseClassificationBase.Upgradeable>().Which;
         using (var writer = Open(path))
         {
             Sql(writer, "INSERT INTO __EFMigrationsHistory VALUES ('99999999999999_Future','10')");
@@ -336,7 +336,7 @@ public sealed class GamebookDatabaseUpgradeServiceTests
         var original = Snapshot(path);
         var result = await new GamebookDatabaseUpgradeService().UpgradeAsync(new GamebookDatabaseSelection(candidate.DatabasePath, GamebookDatabaseConsumer.Editor), Ct);
 
-        result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which.Error.Should().BeOfType<GamebookDatabaseSchemaTooNew>();
+        result.Should().BeOfType<GamebookDatabaseValidationResultBase.Invalid>().Which.Error.Should().BeOfType<GamebookDatabaseSchemaTooNew>();
         Snapshot(path).Should().Be(original);
         Files(path).Should().Equal(path);
     }
@@ -396,7 +396,7 @@ public sealed class GamebookDatabaseUpgradeServiceTests
 
         if (route == PreparationRoute.Startup)
         {
-            result.Should().BeOfType<GamebookDatabaseValidationResult.Valid>().Which.BackupPath.Should().NotBeNull();
+            result.Should().BeOfType<GamebookDatabaseValidationResultBase.Valid>().Which.BackupPath.Should().NotBeNull();
         }
         else
         {
@@ -420,7 +420,7 @@ public sealed class GamebookDatabaseUpgradeServiceTests
             Sql(writer, "BEGIN IMMEDIATE");
             Sql(writer, InsertMarker);
             var result = await new GamebookDatabaseUpgradeService().PrepareForEditorAsync(path, Ct);
-            result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>();
+            result.Should().BeOfType<GamebookDatabaseValidationResultBase.Invalid>();
             Sql(writer, "COMMIT");
         }
 
@@ -448,14 +448,14 @@ public sealed class GamebookDatabaseUpgradeServiceTests
             var busy = Assert.Throws<SqliteException>(() => Sql(writer, InsertMarker));
             busy.SqliteErrorCode.Should().Be(5);
             var other = await new GamebookDatabaseUpgradeService().PrepareForEditorAsync(path, token);
-            other.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>();
+            other.Should().BeOfType<GamebookDatabaseValidationResultBase.Invalid>();
             await using var context = new GamebookDbContext(new DbContextOptionsBuilder<GamebookDbContext>().UseSqlite(source).Options);
             await context.Database.MigrateAsync(token);
         });
 
         var result = await service.PrepareForEditorAsync(path, Ct);
 
-        var backup = result.Should().BeOfType<GamebookDatabaseValidationResult.Valid>().Which.BackupPath;
+        var backup = result.Should().BeOfType<GamebookDatabaseValidationResultBase.Valid>().Which.BackupPath;
         using var saved = Open(backup!);
         Read(saved, CountMarker).Should().Equal("0");
         using var released = Open(path);
@@ -484,7 +484,7 @@ public sealed class GamebookDatabaseUpgradeServiceTests
 
         var result = await new GamebookDatabaseUpgradeService().PrepareForReaderAsync(path, Ct);
 
-        var backup = result.Should().BeOfType<GamebookDatabaseValidationResult.Valid>().Which.BackupPath;
+        var backup = result.Should().BeOfType<GamebookDatabaseValidationResultBase.Valid>().Which.BackupPath;
         using var saved = Open(backup!);
         Read(saved, CountMarker).Should().Equal("1");
         Read(saved, "SELECT MigrationId FROM __EFMigrationsHistory").Should().Equal(Initial);
@@ -492,8 +492,8 @@ public sealed class GamebookDatabaseUpgradeServiceTests
         Read(migrated, CountMarker).Should().Equal("1");
     }
 
-    private static GamebookDatabaseUpgradeFailed UpgradeError(GamebookDatabaseValidationResult result) =>
-        result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which.Error.Should().BeOfType<GamebookDatabaseUpgradeFailed>().Which;
+    private static GamebookDatabaseUpgradeFailed UpgradeError(GamebookDatabaseValidationResultBase result) =>
+        result.Should().BeOfType<GamebookDatabaseValidationResultBase.Invalid>().Which.Error.Should().BeOfType<GamebookDatabaseUpgradeFailed>().Which;
 
     private static async Task<SqliteTestDatabase> BookAtAsync(string migration)
     {

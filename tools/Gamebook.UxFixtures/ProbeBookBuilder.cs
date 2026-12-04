@@ -1,9 +1,11 @@
 using System.Text.Json;
 using AutoFixture;
-using Gamebook.Domain;
+using Gamebook.Domain.Characters;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.Domain.Ids;
-using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.Authoring;
+using Gamebook.Infrastructure.BookFiles.Creation;
+using Gamebook.Infrastructure.StartingEntry;
 using Gamebook.Testing.Common;
 using Microsoft.Data.Sqlite;
 
@@ -92,7 +94,7 @@ internal sealed class ProbeBookBuilder
 
     private static async Task CreateDatabaseAsync(string path, CancellationToken ct)
     {
-        if (await new GamebookDatabaseCreator().Create(path, ct) is GamebookDatabaseCreationResult.Failed failure)
+        if (await new GamebookDatabaseCreator().Create(path, ct) is GamebookDatabaseCreationResultBase.Failed failure)
         {
             throw new InvalidOperationException($"{failure.Error}");
         }

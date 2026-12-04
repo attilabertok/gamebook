@@ -26,22 +26,22 @@ public sealed partial class GamebookDatabaseUpgradeService
         this.logger = ResolveLogger(logger);
     }
 
-    public Task<GamebookDatabaseValidationResult> PrepareForReaderAsync(string path, CancellationToken cancellationToken = default)
+    public Task<GamebookDatabaseValidationResultBase> PrepareForReaderAsync(string path, CancellationToken cancellationToken = default)
         => PrepareForReaderAsync(path, activePath: null, cancellationToken);
 
-    public Task<GamebookDatabaseValidationResult> PrepareForReaderAsync(string path, string? activePath, CancellationToken cancellationToken = default)
+    public Task<GamebookDatabaseValidationResultBase> PrepareForReaderAsync(string path, string? activePath, CancellationToken cancellationToken = default)
         => PrepareAsync(new GamebookDatabaseSelection(path, GamebookDatabaseConsumer.Reader, activePath), cancellationToken);
 
-    public Task<GamebookDatabaseValidationResult> PrepareForEditorAsync(string path, CancellationToken cancellationToken = default)
+    public Task<GamebookDatabaseValidationResultBase> PrepareForEditorAsync(string path, CancellationToken cancellationToken = default)
         => PrepareForEditorAsync(path, activePath: null, cancellationToken);
 
-    public Task<GamebookDatabaseValidationResult> PrepareForEditorAsync(string path, string? activePath, CancellationToken cancellationToken = default)
+    public Task<GamebookDatabaseValidationResultBase> PrepareForEditorAsync(string path, string? activePath, CancellationToken cancellationToken = default)
         => PrepareAsync(new GamebookDatabaseSelection(path, GamebookDatabaseConsumer.Editor, activePath), cancellationToken);
 
-    public Task<GamebookDatabaseValidationResult> PrepareForStartupAsync(string path, CancellationToken cancellationToken = default)
+    public Task<GamebookDatabaseValidationResultBase> PrepareForStartupAsync(string path, CancellationToken cancellationToken = default)
         => PrepareAsync(new GamebookDatabaseSelection(path, GamebookDatabaseConsumer.Editor), cancellationToken);
 
-    internal async Task<GamebookDatabaseValidationResult> UpgradeAsync(
+    internal async Task<GamebookDatabaseValidationResultBase> UpgradeAsync(
         GamebookDatabaseSelection selection,
         CancellationToken cancellationToken = default)
     {
@@ -59,19 +59,19 @@ public sealed partial class GamebookDatabaseUpgradeService
             }
 
             var classification = await GamebookDatabaseValidator.ClassifyForUpgradeAsync(owner, path, cancellationToken);
-            if (classification is GamebookDatabaseClassification.Invalid invalid)
+            if (classification is GamebookDatabaseClassificationBase.Invalid invalid)
             {
-                return new GamebookDatabaseValidationResult.Invalid(invalid.Error);
+                return new GamebookDatabaseValidationResultBase.Invalid(invalid.Error);
             }
 
-            if (classification is GamebookDatabaseClassification.Current)
+            if (classification is GamebookDatabaseClassificationBase.Current)
             {
                 return await GamebookDatabaseValidator.ValidateAsync(owner, path, selection.Consumer, cancellationToken);
             }
 
             recovery = recovery with { Stage = GamebookDatabaseUpgradeStage.Backup };
             cancellationToken.ThrowIfCancellationRequested();
-            var verifiedBackup = await CreateVerifiedBackupAsync(owner, (GamebookDatabaseClassification.Upgradeable)classification);
+            var verifiedBackup = await CreateVerifiedBackupAsync(owner, (GamebookDatabaseClassificationBase.Upgradeable)classification);
             recovery = recovery with { BackupPath = verifiedBackup };
             recovery = recovery with { BackupPath = PublishBackup(verifiedBackup, path) };
             cancellationToken.ThrowIfCancellationRequested();
@@ -81,13 +81,13 @@ public sealed partial class GamebookDatabaseUpgradeService
             recovery = recovery with { Stage = GamebookDatabaseUpgradeStage.Validation };
             var result = await GamebookDatabaseValidator.ValidateAsync(owner, path, selection.Consumer, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            if (result is GamebookDatabaseValidationResult.Invalid failure)
+            if (result is GamebookDatabaseValidationResultBase.Invalid failure)
             {
                 return Failure(recovery, failure.Error.Message);
             }
 
             LogCompleted(path);
-            return new GamebookDatabaseValidationResult.Valid(path) { BackupPath = recovery.BackupPath };
+            return new GamebookDatabaseValidationResultBase.Valid(path) { BackupPath = recovery.BackupPath };
         }
         catch (OperationCanceledException exception) when (recovery.BackupPath is not null)
         {
@@ -147,7 +147,7 @@ public sealed partial class GamebookDatabaseUpgradeService
         await context.Database.MigrateAsync(cancellationToken);
     }
 
-    private Task<GamebookDatabaseValidationResult> PrepareAsync(
+    private Task<GamebookDatabaseValidationResultBase> PrepareAsync(
         GamebookDatabaseSelection selection,
         CancellationToken cancellationToken = default)
     {
@@ -155,7 +155,7 @@ public sealed partial class GamebookDatabaseUpgradeService
         return Task.Run(() => PrepareExistingAsync(selection, cancellationToken), cancellationToken);
     }
 
-    private async Task<GamebookDatabaseValidationResult> PrepareExistingAsync(
+    private async Task<GamebookDatabaseValidationResultBase> PrepareExistingAsync(
         GamebookDatabaseSelection selection,
         CancellationToken cancellationToken = default)
     {
@@ -167,14 +167,14 @@ public sealed partial class GamebookDatabaseUpgradeService
         var classification = await GamebookDatabaseValidator.ClassifyForUpgradeAsync(selection.Path, cancellationToken);
         return classification switch
         {
-            GamebookDatabaseClassification.Upgradeable old => await UpgradeAsync(selection with { Path = old.DatabasePath }, cancellationToken),
-            GamebookDatabaseClassification.Invalid invalid => new GamebookDatabaseValidationResult.Invalid(invalid.Error),
-            GamebookDatabaseClassification.Current => await GamebookDatabaseValidator.ValidateAsync(selection.Path, selection.Consumer, cancellationToken),
+            GamebookDatabaseClassificationBase.Upgradeable old => await UpgradeAsync(selection with { Path = old.DatabasePath }, cancellationToken),
+            GamebookDatabaseClassificationBase.Invalid invalid => new GamebookDatabaseValidationResultBase.Invalid(invalid.Error),
+            GamebookDatabaseClassificationBase.Current => await GamebookDatabaseValidator.ValidateAsync(selection.Path, selection.Consumer, cancellationToken),
             _ => throw new InvalidOperationException("Unknown Gamebook schema classification."),
         };
     }
 
-    private GamebookDatabaseValidationResult.Invalid Failure(
+    private GamebookDatabaseValidationResultBase.Invalid Failure(
         UpgradeRecovery recovery,
         string? detail = null,
         Exception? exception = null)

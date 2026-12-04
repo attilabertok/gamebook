@@ -55,7 +55,7 @@ public sealed class EntryMentionLayoutTests
             Dispatcher.UIThread.RunJobs();
             dialog.IsVisible.Should().BeFalse("activating the mention closes the preview");
             (await result.WaitAsync(TestContext.Current.CancellationToken)).Match(
-                intent => intent.Should().BeOfType<EditorNavigationIntent.OpenCharacter>().Which.Name,
+                intent => intent.Should().BeOfType<EditorNavigationIntentBase.OpenCharacter>().Which.Name,
                 () => throw new InvalidOperationException()).Should().Be(character.Name.Value);
         }
         finally
@@ -88,7 +88,7 @@ public sealed class EntryMentionLayoutTests
             Dispatcher.UIThread.RunJobs();
             dialog.IsVisible.Should().BeFalse("clicking the mention closes the playtest");
             (await result.WaitAsync(TestContext.Current.CancellationToken)).Match(
-                intent => intent.Should().BeOfType<EditorNavigationIntent.OpenCharacter>().Which.Name,
+                intent => intent.Should().BeOfType<EditorNavigationIntentBase.OpenCharacter>().Which.Name,
                 () => throw new InvalidOperationException()).Should().Be(character.Name.Value);
         }
         finally

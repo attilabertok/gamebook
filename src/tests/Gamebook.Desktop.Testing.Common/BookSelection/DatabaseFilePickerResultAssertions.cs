@@ -4,8 +4,8 @@ using Gamebook.UI.BookSelection;
 
 namespace Gamebook.Desktop.Testing.Common.BookSelection;
 
-public class DatabaseFilePickerResultAssertions(DatabaseFilePickerResult instance) :
-    ReferenceTypeAssertions<DatabaseFilePickerResult, DatabaseFilePickerResultAssertions>(instance)
+public class DatabaseFilePickerResultAssertions(DatabaseFilePickerResultBase instance) :
+    ReferenceTypeAssertions<DatabaseFilePickerResultBase, DatabaseFilePickerResultAssertions>(instance)
 {
     protected override string Identifier => "database file picker result";
 
@@ -14,7 +14,7 @@ public class DatabaseFilePickerResultAssertions(DatabaseFilePickerResult instanc
         string because = "",
         params object[] becauseArgs)
     {
-        Subject.Should().BeOfType<DatabaseFilePickerResult.Selected>().Which.Path.Should().Be(expectedPath, because, becauseArgs);
+        Subject.Should().BeOfType<DatabaseFilePickerResultBase.Selected>().Which.Path.Should().Be(expectedPath, because, becauseArgs);
 
         return new AndConstraint<DatabaseFilePickerResultAssertions>(this);
     }

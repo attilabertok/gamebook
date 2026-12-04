@@ -26,14 +26,14 @@ public partial class App : Avalonia.Application
         {
             var startup = composition.StartDefaultBook(AppContext.BaseDirectory);
 
-            if (startup is DesktopStartupResult<Window>.Ready ready)
+            if (startup is DesktopStartupResultBase<Window>.Ready ready)
             {
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 rootSwitcher = new SessionRootSwitchCoordinator<WindowRoot>(
                     ActivateWindow(ready.Window, ready.ServiceProviderHost, desktop), new WindowLifecycle(this, desktop));
                 LogWindowReady();
             }
-            else if (startup is DesktopStartupResult<Window>.Failed failure)
+            else if (startup is DesktopStartupResultBase<Window>.Failed failure)
             {
                 desktop.MainWindow = DesktopComposition.CreateStartupFailureWindow(
                     failure.Message);
@@ -46,12 +46,12 @@ public partial class App : Avalonia.Application
     private WindowRoot CreateCandidateRoot(string databasePath)
     {
         var startup = composition.OpenBook(databasePath);
-        if (startup is DesktopStartupResult<MainWindow>.Failed failure)
+        if (startup is DesktopStartupResultBase<MainWindow>.Failed failure)
         {
             throw DescribeStartupFailure(new InvalidOperationException(failure.Message));
         }
 
-        var ready = (DesktopStartupResult<MainWindow>.Ready)startup;
+        var ready = (DesktopStartupResultBase<MainWindow>.Ready)startup;
         return new WindowRoot(ready.Window, ready.ServiceProviderHost);
     }
 

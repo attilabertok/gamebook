@@ -139,7 +139,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
 
         await FluentActions.Awaiting(() => book.OpenWithPreparationAsync(
                 application,
-                (_, _) => Task.FromResult<GamebookDatabaseValidationResult>(new GamebookDatabaseValidationResult.Invalid(failure)),
+                (_, _) => Task.FromResult<GamebookDatabaseValidationResultBase>(new GamebookDatabaseValidationResultBase.Invalid(failure)),
                 RejectActivation,
                 cancellationToken: TestContext.Current.CancellationToken))
             .Should().ThrowExactlyAsync<InvalidOperationException>().WithMessage(message);
@@ -183,7 +183,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
                 (path, _) =>
                 {
                     cancellation.Cancel();
-                    return Task.FromResult<GamebookDatabaseValidationResult>(new GamebookDatabaseValidationResult.Valid(path));
+                    return Task.FromResult<GamebookDatabaseValidationResultBase>(new GamebookDatabaseValidationResultBase.Valid(path));
                 },
                 RejectActivation,
                 cancellationToken: cancellation.Token))
@@ -202,9 +202,9 @@ public sealed partial class DatabaseSelectionWorkflowTests
         using var book = new SelectedBook();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var backup = book.CandidatePath + ".backup";
-        GamebookDatabaseValidationResult preparation = stage == GamebookDatabaseUpgradeStage.Validation
-            ? new GamebookDatabaseValidationResult.Valid(book.CandidatePath) { BackupPath = backup }
-            : new GamebookDatabaseValidationResult.Invalid(
+        GamebookDatabaseValidationResultBase preparation = stage == GamebookDatabaseUpgradeStage.Validation
+            ? new GamebookDatabaseValidationResultBase.Valid(book.CandidatePath) { BackupPath = backup }
+            : new GamebookDatabaseValidationResultBase.Invalid(
                 new GamebookDatabaseUpgradeFailed(book.CandidatePath, backup, stage, "Migration failed."));
 
         var error = (await FluentActions.Awaiting(() => book.OpenWithPreparationAsync(
@@ -365,7 +365,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
 
         public Task OpenWithPreparationAsync(
             ApplicationKind application,
-            Func<string, CancellationToken, Task<GamebookDatabaseValidationResult>> prepareAsync,
+            Func<string, CancellationToken, Task<GamebookDatabaseValidationResultBase>> prepareAsync,
             Func<string, CancellationToken, Task> activateAsync,
             string? activePath = null,
             CancellationToken cancellationToken = default) =>

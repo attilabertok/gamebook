@@ -24,7 +24,7 @@ internal static class EditorTestSupport
     public static CharactersViewModel CreateCharacters(EntryEditorViewModel editor, IDialogService? dialogs = null) =>
         new(editor.AuthoringService, dialogs ?? new RecordingDialogService());
 
-    public static EditorError AssertFailure<T>(Result<T, EditorError> result) =>
+    public static EditorErrorBase AssertFailure<T>(Result<T, EditorErrorBase> result) =>
         result.Match(
             onSuccess: static _ => throw new Xunit.Sdk.XunitException("Expected failure."),
             onFailure: static error => error);

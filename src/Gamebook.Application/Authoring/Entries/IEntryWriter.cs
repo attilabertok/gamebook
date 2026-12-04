@@ -6,7 +6,7 @@ namespace Gamebook.Application.Authoring.Entries;
 
 public interface IEntryWriter
 {
-    Task<Result<Entry, EditorError>> SaveEntryAsync(SaveEntryCommand command, CancellationToken cancellationToken = default);
+    Task<Result<Entry, EditorErrorBase>> SaveEntryAsync(SaveEntryCommand command, CancellationToken cancellationToken = default);
 
-    Task<Result<Unit, EditorError>> DeleteEntryAsync(EntryId id, CancellationToken cancellationToken = default);
+    Task<Result<Unit, EditorErrorBase>> DeleteEntryAsync(EntryId id, CancellationToken cancellationToken = default);
 }

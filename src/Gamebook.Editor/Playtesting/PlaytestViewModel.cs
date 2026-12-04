@@ -50,7 +50,7 @@ public sealed class PlaytestViewModel : INotifyPropertyChanged
 
     public Task<bool> RestartAsync(CancellationToken cancellationToken = default) => DispatchAsync(new Restart(), cancellationToken);
 
-    private Task<bool> LoadAsync(EntryId id, ReaderMessage message, CancellationToken cancellationToken = default)
+    private Task<bool> LoadAsync(EntryId id, ReaderMessageBase message, CancellationToken cancellationToken = default)
     {
         if (!source.Contains(id))
         {
@@ -62,7 +62,7 @@ public sealed class PlaytestViewModel : INotifyPropertyChanged
         return DispatchAsync(message, cancellationToken);
     }
 
-    private async Task<bool> DispatchAsync(ReaderMessage message, CancellationToken cancellationToken = default)
+    private async Task<bool> DispatchAsync(ReaderMessageBase message, CancellationToken cancellationToken = default)
     {
         await controller.DispatchAsync(message, cancellationToken);
         ErrorMessage = string.Empty;

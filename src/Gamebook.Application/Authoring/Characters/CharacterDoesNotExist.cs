@@ -4,7 +4,7 @@ using Gamebook.Domain.Characters;
 
 namespace Gamebook.Application.Authoring.Characters;
 
-public sealed record CharacterDoesNotExist : EditorError
+public sealed record CharacterDoesNotExist : EditorErrorBase
 {
     public CharacterDoesNotExist(CharacterName name)
     {

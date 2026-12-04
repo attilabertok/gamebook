@@ -28,7 +28,7 @@ public sealed partial class GamebookDatabaseValidatorTests
 
         var result = await ClassifyWithoutWritesAsync(database.DatabasePath);
 
-        var upgrade = result.Should().BeOfType<GamebookDatabaseClassification.Upgradeable>().Which;
+        var upgrade = result.Should().BeOfType<GamebookDatabaseClassificationBase.Upgradeable>().Which;
         var cutoff = Array.IndexOf(MigrationIds, migration) + 1;
         upgrade.DatabasePath.Should().Be(database.DatabasePath);
         upgrade.AppliedMigrationIds.Should().Equal(MigrationIds[..cutoff]);
@@ -43,7 +43,7 @@ public sealed partial class GamebookDatabaseValidatorTests
 
         var result = await ClassifyWithoutWritesAsync(database.DatabasePath);
 
-        result.Should().Be(new GamebookDatabaseClassification.Current(database.DatabasePath));
+        result.Should().Be(new GamebookDatabaseClassificationBase.Current(database.DatabasePath));
     }
 
     [Theory]
@@ -69,7 +69,7 @@ public sealed partial class GamebookDatabaseValidatorTests
 
         var result = await ClassifyWithoutWritesAsync(database.DatabasePath);
 
-        result.Should().BeOfType<GamebookDatabaseClassification.Invalid>().Which.Error
+        result.Should().BeOfType<GamebookDatabaseClassificationBase.Invalid>().Which.Error
             .Should().BeOfType(expectedError ?? typeof(GamebookDatabaseInvalidSchema));
     }
 
@@ -82,7 +82,7 @@ public sealed partial class GamebookDatabaseValidatorTests
 
         var result = await ClassifyWithoutWritesAsync(database.DatabasePath);
 
-        result.Should().BeOfType<GamebookDatabaseClassification.Invalid>().Which.Error
+        result.Should().BeOfType<GamebookDatabaseClassificationBase.Invalid>().Which.Error
             .Should().BeOfType<GamebookDatabaseInvalidSchema>();
     }
 
@@ -94,7 +94,7 @@ public sealed partial class GamebookDatabaseValidatorTests
 
         var result = await ClassifyWithoutWritesAsync(database.DatabasePath);
 
-        result.Should().BeOfType<GamebookDatabaseClassification.Invalid>().Which.Error
+        result.Should().BeOfType<GamebookDatabaseClassificationBase.Invalid>().Which.Error
             .Should().BeOfType<GamebookDatabaseInvalidSchema>();
     }
 
@@ -106,7 +106,7 @@ public sealed partial class GamebookDatabaseValidatorTests
 
         var result = await ClassifyWithoutWritesAsync(database.DatabasePath);
 
-        result.Should().BeOfType<GamebookDatabaseClassification.Invalid>().Which.Error
+        result.Should().BeOfType<GamebookDatabaseClassificationBase.Invalid>().Which.Error
             .Should().BeOfType<GamebookDatabaseNotSqlite>();
     }
 
@@ -117,7 +117,7 @@ public sealed partial class GamebookDatabaseValidatorTests
 
         var result = await GamebookDatabaseValidator.ClassifyForUpgradeAsync(database.DatabasePath, TestContext.Current.CancellationToken);
 
-        result.Should().BeOfType<GamebookDatabaseClassification.Invalid>().Which.Error
+        result.Should().BeOfType<GamebookDatabaseClassificationBase.Invalid>().Which.Error
             .Should().BeOfType<GamebookDatabaseNotFound>();
         File.Exists(database.DatabasePath).Should().BeFalse();
     }
@@ -134,7 +134,7 @@ public sealed partial class GamebookDatabaseValidatorTests
 
         var result = await ClassifyWithoutWritesAsync(database.DatabasePath);
 
-        result.Should().BeOfType<GamebookDatabaseClassification.Invalid>().Which.Error
+        result.Should().BeOfType<GamebookDatabaseClassificationBase.Invalid>().Which.Error
             .Should().BeOfType<GamebookDatabaseInvalidSchema>();
     }
 
@@ -163,7 +163,7 @@ public sealed partial class GamebookDatabaseValidatorTests
 
         var result = await ClassifyWithoutWritesAsync(database.DatabasePath);
 
-        result.Should().BeOfType<GamebookDatabaseClassification.Invalid>().Which.Error
+        result.Should().BeOfType<GamebookDatabaseClassificationBase.Invalid>().Which.Error
             .Should().BeOfType<GamebookDatabaseInvalidSchema>();
     }
 
@@ -179,7 +179,7 @@ public sealed partial class GamebookDatabaseValidatorTests
             GamebookDatabaseConsumer.Editor,
             TestContext.Current.CancellationToken);
 
-        result.Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which.Error
+        result.Should().BeOfType<GamebookDatabaseValidationResultBase.Invalid>().Which.Error
             .Should().BeOfType<GamebookDatabaseInvalidSchema>();
     }
 
@@ -189,7 +189,7 @@ public sealed partial class GamebookDatabaseValidatorTests
         await context.GetService<IMigrator>().MigrateAsync(migration, TestContext.Current.CancellationToken);
     }
 
-    private static async Task<GamebookDatabaseClassification> ClassifyWithoutWritesAsync(string databasePath)
+    private static async Task<GamebookDatabaseClassificationBase> ClassifyWithoutWritesAsync(string databasePath)
     {
         var ct = TestContext.Current.CancellationToken;
         var before = await File.ReadAllBytesAsync(databasePath, ct);

@@ -12,7 +12,7 @@ public sealed class AvaloniaDatabaseFilePicker(IStorageProvider storageProvider)
     private readonly IStorageProvider storageProvider =
         storageProvider ?? throw new ArgumentNullException(nameof(storageProvider));
 
-    public async Task<DatabaseFilePickerResult> PickExistingDatabaseAsync(
+    public async Task<DatabaseFilePickerResultBase> PickExistingDatabaseAsync(
         string title,
         string? suggestedDirectory = null,
         CancellationToken cancellationToken = default)
@@ -21,7 +21,7 @@ public sealed class AvaloniaDatabaseFilePicker(IStorageProvider storageProvider)
 
         if (!storageProvider.CanOpen)
         {
-            return new DatabaseFilePickerResult.Unavailable();
+            return new DatabaseFilePickerResultBase.Unavailable();
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -39,17 +39,17 @@ public sealed class AvaloniaDatabaseFilePicker(IStorageProvider storageProvider)
         cancellationToken.ThrowIfCancellationRequested();
 
         return files.Count == 0
-            ? new DatabaseFilePickerResult.Cancelled()
+            ? new DatabaseFilePickerResultBase.Cancelled()
             : ToResult(files[0]);
     }
 
-    public async Task<DatabaseFilePickerResult> PickNewDatabaseAsync(string title, CancellationToken cancellationToken = default)
+    public async Task<DatabaseFilePickerResultBase> PickNewDatabaseAsync(string title, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
 
         if (!storageProvider.CanSave)
         {
-            return new DatabaseFilePickerResult.Unavailable();
+            return new DatabaseFilePickerResultBase.Unavailable();
         }
 
         var file = await storageProvider.SaveFilePickerAsync(
@@ -62,14 +62,14 @@ public sealed class AvaloniaDatabaseFilePicker(IStorageProvider storageProvider)
         cancellationToken.ThrowIfCancellationRequested();
 
         return file is null
-            ? new DatabaseFilePickerResult.Cancelled()
+            ? new DatabaseFilePickerResultBase.Cancelled()
             : ToResult(file);
     }
 
-    private static DatabaseFilePickerResult ToResult(IStorageFile file) =>
+    private static DatabaseFilePickerResultBase ToResult(IStorageFile file) =>
         file.TryGetLocalPath() is { } path
-            ? new DatabaseFilePickerResult.Selected(path)
-            : new DatabaseFilePickerResult.NonLocal();
+            ? new DatabaseFilePickerResultBase.Selected(path)
+            : new DatabaseFilePickerResultBase.NonLocal();
 
     private async Task<IStorageFolder?> ResolveSuggestedFolderAsync(string? directory)
     {

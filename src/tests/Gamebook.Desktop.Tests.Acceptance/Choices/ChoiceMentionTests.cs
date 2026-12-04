@@ -91,7 +91,7 @@ public sealed class ChoiceMentionTests
             var result = dialog.ShowNavigationAsync(owner, preview, TestContext.Current.CancellationToken);
             ReadAndActivateChoice(dialog, "Edit target: ");
             (await result.WaitAsync(TestContext.Current.CancellationToken)).Match(
-                intent => intent.Should().BeOfType<EditorNavigationIntent.EditEntry>().Which.Target,
+                intent => intent.Should().BeOfType<EditorNavigationIntentBase.EditEntry>().Which.Target,
                 () => throw new InvalidOperationException()).Should().Be(ending.Id);
         }
         finally

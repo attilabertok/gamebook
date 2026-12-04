@@ -4,7 +4,7 @@ using Gamebook.Domain.Entries;
 
 namespace Gamebook.Application.Authoring.Entries;
 
-public sealed record EntryHasInboundReferences : EditorError
+public sealed record EntryHasInboundReferences : EditorErrorBase
 {
     public EntryHasInboundReferences(EntryId id, ImmutableArray<EntryReference> references)
     {

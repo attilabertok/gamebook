@@ -13,7 +13,7 @@ public sealed partial class ReaderDatabaseSelectionWorkflow
     private readonly IDatabaseFilePicker filePicker;
     private readonly string? activeDatabasePath;
     private readonly RecentBookHistory? recentBooks;
-    private readonly Func<string, string?, CancellationToken, Task<GamebookDatabaseValidationResult>> prepareDatabaseAsync;
+    private readonly Func<string, string?, CancellationToken, Task<GamebookDatabaseValidationResultBase>> prepareDatabaseAsync;
 
     public ReaderDatabaseSelectionWorkflow(
         IDatabaseFilePicker filePicker,
@@ -27,7 +27,7 @@ public sealed partial class ReaderDatabaseSelectionWorkflow
 
     internal ReaderDatabaseSelectionWorkflow(
         IDatabaseFilePicker filePicker,
-        Func<string, CancellationToken, Task<GamebookDatabaseValidationResult>> prepareDatabaseAsync,
+        Func<string, CancellationToken, Task<GamebookDatabaseValidationResultBase>> prepareDatabaseAsync,
         string? activeDatabasePath = null)
         : this(filePicker, (path, _, ct) => prepareDatabaseAsync(path, ct), activeDatabasePath)
     {
@@ -36,7 +36,7 @@ public sealed partial class ReaderDatabaseSelectionWorkflow
 
     private ReaderDatabaseSelectionWorkflow(
         IDatabaseFilePicker filePicker,
-        Func<string, string?, CancellationToken, Task<GamebookDatabaseValidationResult>> prepareDatabaseAsync,
+        Func<string, string?, CancellationToken, Task<GamebookDatabaseValidationResultBase>> prepareDatabaseAsync,
         string? activeDatabasePath)
     {
         this.filePicker = filePicker ?? throw new ArgumentNullException(nameof(filePicker));
@@ -70,33 +70,33 @@ public sealed partial class ReaderDatabaseSelectionWorkflow
             return Option<string>.None();
         }
 
-        return Option<string>.Some(((GamebookDatabaseValidationResult.Valid)preparation).DatabasePath);
+        return Option<string>.Some(((GamebookDatabaseValidationResultBase.Valid)preparation).DatabasePath);
     }
 
-    private static Func<string, string?, CancellationToken, Task<GamebookDatabaseValidationResult>> GetPreparation(
+    private static Func<string, string?, CancellationToken, Task<GamebookDatabaseValidationResultBase>> GetPreparation(
         GamebookDatabaseUpgradeService databaseUpgradeService)
     {
         ArgumentNullException.ThrowIfNull(databaseUpgradeService);
         return databaseUpgradeService.PrepareForReaderAsync;
     }
 
-    private static bool IsAlreadyOpenOrThrow(GamebookDatabaseValidationResult? result)
+    private static bool IsAlreadyOpenOrThrow(GamebookDatabaseValidationResultBase? result)
     {
-        if (result is GamebookDatabaseValidationResult.Invalid invalid)
+        if (result is GamebookDatabaseValidationResultBase.Invalid invalid)
         {
             throw DescribeSelectionFailure(new InvalidOperationException(invalid.Error.Message));
         }
 
-        return result is GamebookDatabaseValidationResult.AlreadyOpen;
+        return result is GamebookDatabaseValidationResultBase.AlreadyOpen;
     }
 
-    private static string? GetSelectedPath(DatabaseFilePickerResult selection) =>
+    private static string? GetSelectedPath(DatabaseFilePickerResultBase selection) =>
         selection switch
         {
-            DatabaseFilePickerResult.Selected selected => selected.Path,
-            DatabaseFilePickerResult.Cancelled => null,
-            DatabaseFilePickerResult.Unavailable => throw DescribeSelectionFailure(new InvalidOperationException(ErrorMessage.OpeningUnavailableMessage)),
-            DatabaseFilePickerResult.NonLocal => throw DescribeSelectionFailure(new InvalidOperationException(ErrorMessage.NonLocalSelectionMessage)),
+            DatabaseFilePickerResultBase.Selected selected => selected.Path,
+            DatabaseFilePickerResultBase.Cancelled => null,
+            DatabaseFilePickerResultBase.Unavailable => throw DescribeSelectionFailure(new InvalidOperationException(ErrorMessage.OpeningUnavailableMessage)),
+            DatabaseFilePickerResultBase.NonLocal => throw DescribeSelectionFailure(new InvalidOperationException(ErrorMessage.NonLocalSelectionMessage)),
             _ => throw new InvalidOperationException(ErrorMessage.TheDatabaseSelectionResultIsNotRecognized),
         };
 }

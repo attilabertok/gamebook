@@ -1611,32 +1611,32 @@ Possible shape:
 ```csharp
 public interface IGamebookStore
 {
-    Task<Result<ImmutableArray<StateVariableDefinition>, EditorError>>
+    Task<Result<ImmutableArray<StateVariableDefinition>, EditorErrorBase>>
         GetStateVariables(CancellationToken cancellationToken);
 
-    Task<Result<IntegerStateVariableDefinition, EditorError>>
+    Task<Result<IntegerStateVariableDefinition, EditorErrorBase>>
         CreateIntegerStateVariable(
             string name,
             int initialValue,
             CancellationToken cancellationToken);
 
-    Task<Result<BooleanStateVariableDefinition, EditorError>>
+    Task<Result<BooleanStateVariableDefinition, EditorErrorBase>>
         CreateBooleanStateVariable(
             string name,
             bool initialValue,
             CancellationToken cancellationToken);
 
-    Task<Result<Unit, EditorError>>
+    Task<Result<Unit, EditorErrorBase>>
         UpdateStateVariable(
             StateVariableDefinition variable,
             CancellationToken cancellationToken);
 
-    Task<Result<Unit, EditorError>>
+    Task<Result<Unit, EditorErrorBase>>
         DeleteStateVariable(
             StateVariableId id,
             CancellationToken cancellationToken);
 
-    Task<Result<ImmutableArray<StateVariableUsage>, EditorError>>
+    Task<Result<ImmutableArray<StateVariableUsage>, EditorErrorBase>>
         GetStateVariableUsages(
             StateVariableId id,
             CancellationToken cancellationToken);
@@ -1677,27 +1677,27 @@ Possible errors include:
 ```csharp
 public sealed record StateVariableNotFound(
     StateVariableId Id)
-    : EditorError;
+    : EditorErrorBase;
 
 public sealed record DuplicateStateVariableName(
     string Name)
-    : EditorError;
+    : EditorErrorBase;
 
 public sealed record StateVariableInUse(
     StateVariableId Id,
     ImmutableArray<StateVariableUsage> Usages)
-    : EditorError;
+    : EditorErrorBase;
 
 public sealed record InvalidStateDirective(
     string Source,
     string Reason)
-    : EditorError;
+    : EditorErrorBase;
 
 public sealed record StateOperationTypeMismatch(
     StateVariableId Variable,
     string ExpectedType,
     string ActualOperationType)
-    : EditorError;
+    : EditorErrorBase;
 ```
 
 Reuse existing error abstractions where sensible.

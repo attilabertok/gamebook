@@ -1727,7 +1727,7 @@ public sealed record ConditionTypeMismatch(...)
     : NavigationError;
 
 public sealed record InvalidCondition(...)
-    : EditorError;
+    : EditorErrorBase;
 
 public sealed record RedirectTargetNotFound(...)
     : NavigationError;

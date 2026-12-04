@@ -19,12 +19,12 @@ public partial class EntryValidationTests
             { CreateCommand(code: " "), "Code" },
         };
 
-    private static Entry AssertSuccess(Result<Entry, EditorError> result) =>
+    private static Entry AssertSuccess(Result<Entry, EditorErrorBase> result) =>
         result.Match(
             onSuccess: static entry => entry,
             onFailure: error => throw new XunitException($"Expected success but got {error}."));
 
-    private static InvalidEntryDraft AssertFailure(Result<Entry, EditorError> result) =>
+    private static InvalidEntryDraft AssertFailure(Result<Entry, EditorErrorBase> result) =>
         result.Match(
             onSuccess: static _ => throw new XunitException("Expected validation failure."),
             onFailure: error => error.Should().BeOfType<InvalidEntryDraft>().Which);

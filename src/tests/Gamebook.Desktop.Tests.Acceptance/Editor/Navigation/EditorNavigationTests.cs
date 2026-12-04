@@ -43,7 +43,7 @@ public sealed class EditorNavigationTests
         var second = EditorTestSupport.CreateEntry("2B", "Second.");
         var store = new FakeGamebookStore(first, second)
         {
-            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked")),
+            SaveResult = Result<Unit, EditorErrorBase>.Failure(new EditorDatabaseFailure("disk is locked")),
         };
         var editor = EditorTestSupport.CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -211,7 +211,7 @@ public sealed class EditorNavigationTests
         var first = EditorTestSupport.CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first)
         {
-            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked")),
+            SaveResult = Result<Unit, EditorErrorBase>.Failure(new EditorDatabaseFailure("disk is locked")),
         };
         var editor = EditorTestSupport.CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -303,7 +303,7 @@ public sealed class EditorNavigationTests
         var first = EditorTestSupport.CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first)
         {
-            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked")),
+            SaveResult = Result<Unit, EditorErrorBase>.Failure(new EditorDatabaseFailure("disk is locked")),
         };
         var editor = EditorTestSupport.CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));
@@ -414,7 +414,7 @@ public sealed class EditorNavigationTests
         var first = EditorTestSupport.CreateEntry("2A", "Original.");
         var store = new FakeGamebookStore(first)
         {
-            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure("disk is locked")),
+            SaveResult = Result<Unit, EditorErrorBase>.Failure(new EditorDatabaseFailure("disk is locked")),
         };
         var editor = EditorTestSupport.CreateEditor(store);
         var viewModel = new MainWindowViewModel(store, editor, EditorTestSupport.CreateCharacters(editor));

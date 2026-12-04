@@ -322,16 +322,16 @@ Use an Elm/Redux-like update loop internally.
 Represent user/system messages explicitly, for example:
 
 ```csharp
-public abstract record ReaderMessage;
+public abstract record ReaderMessageBase;
 
-public sealed record FollowLink(EntryId Target) : ReaderMessage;
-public sealed record GoBack : ReaderMessage;
-public sealed record GoForward : ReaderMessage;
-public sealed record Restart : ReaderMessage;
+public sealed record FollowLink(EntryId Target) : ReaderMessageBase;
+public sealed record GoBack : ReaderMessageBase;
+public sealed record GoForward : ReaderMessageBase;
+public sealed record Restart : ReaderMessageBase;
 
 public sealed record EntryLoaded(
-    Result<Entry, ReaderError> Result)
-    : ReaderMessage;
+    Result<Entry, ReaderErrorBase> Result)
+    : ReaderMessageBase;
 ```
 
 The core state update should be a pure function conceptually similar to:
@@ -339,7 +339,7 @@ The core state update should be a pure function conceptually similar to:
 ```csharp
 UpdateResult Update(
     ReaderState state,
-    ReaderMessage message);
+    ReaderMessageBase message);
 ```
 
 Because loading an entry requires I/O, the pure update function must NOT directly access EF Core or SQLite.
@@ -349,10 +349,10 @@ Represent required side effects as data.
 For example:
 
 ```csharp
-public abstract record ReaderEffect;
+public abstract record ReaderEffectBase;
 
 public sealed record LoadEntry(EntryId Id)
-    : ReaderEffect;
+    : ReaderEffectBase;
 ```
 
 and:
@@ -360,7 +360,7 @@ and:
 ```csharp
 public sealed record UpdateResult(
     ReaderState State,
-    Option<ReaderEffect> Effect);
+    Option<ReaderEffectBase> Effect);
 ```
 
 You may refine these types if that improves correctness or readability.
@@ -368,7 +368,7 @@ You may refine these types if that improves correctness or readability.
 The important invariant is:
 
 ```text
-ReaderMessage
+ReaderMessageBase
       |
       v
 pure Update(state, message)
@@ -383,7 +383,7 @@ effect runner
 EF Core / SQLite / other side effect
       |
       v
-new ReaderMessage
+new ReaderMessageBase
 ```
 
 Do not execute database I/O from the reducer/update function.
@@ -427,21 +427,21 @@ Expected failures should be modeled as values.
 Use a domain/application error hierarchy similar to:
 
 ```csharp
-public abstract record ReaderError;
+public abstract record ReaderErrorBase;
 
 public sealed record EntryNotFound(EntryId Id)
-    : ReaderError;
+    : ReaderErrorBase;
 
 public sealed record InvalidEntry(
     EntryId Id,
     string Reason)
-    : ReaderError;
+    : ReaderErrorBase;
 
 public sealed record DatabaseFailure(string Message)
-    : ReaderError;
+    : ReaderErrorBase;
 ```
 
-EF Core/provider exceptions should be caught at the infrastructure boundary and translated into a suitable `ReaderError`.
+EF Core/provider exceptions should be caught at the infrastructure boundary and translated into a suitable `ReaderErrorBase`.
 
 Do not leak `DbException`, `DbUpdateException`, provider-specific SQLite exceptions, or EF Core types into the functional core.
 
@@ -599,7 +599,7 @@ The application-facing persistence abstraction should be specific to this use ca
 ```csharp
 public interface IEntrySource
 {
-    Task<Result<Entry, ReaderError>> LoadEntry(
+    Task<Result<Entry, ReaderErrorBase>> LoadEntry(
         EntryId id,
         CancellationToken cancellationToken);
 }
@@ -753,8 +753,8 @@ src/
         Entry.cs
         ReaderState.cs
         ReadingFrame.cs
-        ReaderMessage.cs
-        ReaderEffect.cs
+        ReaderMessageBase.cs
+        ReaderEffectBase.cs
         ReaderReducer.cs
         Result.cs
         Option.cs

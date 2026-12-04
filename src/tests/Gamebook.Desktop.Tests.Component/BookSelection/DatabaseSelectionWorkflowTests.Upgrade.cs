@@ -18,7 +18,7 @@ public sealed partial class DatabaseSelectionWorkflowTests
         WindowsFileLinks.CreateHardLink(alias, book.CandidatePath);
 
         GamebookDatabaseFileIdentity.FindSelectionConflict(alias, book.CandidatePath)
-            .Should().BeOfType<GamebookDatabaseValidationResult.AlreadyOpen>();
+            .Should().BeOfType<GamebookDatabaseValidationResultBase.AlreadyOpen>();
         GamebookDatabaseFileIdentity.FindSelectionConflict(book.ActivePath, book.CandidatePath).Should().BeNull();
     }
 
@@ -32,11 +32,11 @@ public sealed partial class DatabaseSelectionWorkflowTests
         Assert.SkipUnless(File.Exists(caseAlias), "This test requires a case-insensitive test directory.");
 
         GamebookDatabaseFileIdentity.FindSelectionConflict(caseAlias, book.CandidatePath)
-            .Should().BeOfType<GamebookDatabaseValidationResult.AlreadyOpen>();
+            .Should().BeOfType<GamebookDatabaseValidationResultBase.AlreadyOpen>();
 
         using var lockedBook = File.Open(book.CandidatePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         GamebookDatabaseFileIdentity.FindSelectionConflict(caseAlias, book.CandidatePath)
-            .Should().BeOfType<GamebookDatabaseValidationResult.Invalid>().Which.Error
+            .Should().BeOfType<GamebookDatabaseValidationResultBase.Invalid>().Which.Error
             .Should().BeOfType<GamebookDatabaseIdentityUnavailable>();
     }
 }

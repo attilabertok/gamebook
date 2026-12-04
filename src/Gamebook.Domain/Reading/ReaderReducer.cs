@@ -10,9 +10,9 @@ namespace Gamebook.Domain.Reading;
 
 public static class ReaderReducer
 {
-    public static (ReaderState State, Option<ReaderEffect> Effect) Update(
+    public static (ReaderState State, Option<ReaderEffectBase> Effect) Update(
         ReaderState state,
-        ReaderMessage message)
+        ReaderMessageBase message)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(message);
@@ -29,16 +29,16 @@ public static class ReaderReducer
         };
     }
 
-    private static (ReaderState State, Option<ReaderEffect> Effect) BeginLoad(
+    private static (ReaderState State, Option<ReaderEffectBase> Effect) BeginLoad(
         ReaderState state,
-        PendingReaderLoad pendingLoad)
+        PendingReaderLoadBase pendingLoad)
     {
         return state.IsLoading
             ? NoEffect(state)
-            : (state.WithPending(pendingLoad), Option<ReaderEffect>.Some(new LoadEntry(pendingLoad.Target)));
+            : (state.WithPending(pendingLoad), Option<ReaderEffectBase>.Some(new LoadEntry(pendingLoad.Target)));
     }
 
-    private static (ReaderState State, Option<ReaderEffect> Effect) BeginFollow(
+    private static (ReaderState State, Option<ReaderEffectBase> Effect) BeginFollow(
         ReaderState state,
         EntryId target)
     {
@@ -47,16 +47,16 @@ public static class ReaderReducer
             : BeginLoad(state, new FollowPendingReaderLoad(target));
     }
 
-    private static (ReaderState State, Option<ReaderEffect> Effect) BeginRestart(ReaderState state)
+    private static (ReaderState State, Option<ReaderEffectBase> Effect) BeginRestart(ReaderState state)
     {
         return state.IsLoading || state.Current.Trail.IsEmpty
             ? NoEffect(state)
             : BeginLoad(state, new RestartPendingReaderLoad(state.Current.Trail[0].Id));
     }
 
-    private static (ReaderState State, Option<ReaderEffect> Effect) CompleteLoad(
+    private static (ReaderState State, Option<ReaderEffectBase> Effect) CompleteLoad(
         ReaderState state,
-        Result<Entry, ReaderError> result)
+        Result<Entry, ReaderErrorBase> result)
     {
         return state.PendingLoad is not { } pendingLoad
             ? NoEffect(state)
@@ -65,9 +65,9 @@ public static class ReaderReducer
                 _ => NoEffect(state.WithPending(null)));
     }
 
-    private static (ReaderState State, Option<ReaderEffect> Effect) ApplyLoadedEntry(
+    private static (ReaderState State, Option<ReaderEffectBase> Effect) ApplyLoadedEntry(
         ReaderState state,
-        PendingReaderLoad pendingLoad,
+        PendingReaderLoadBase pendingLoad,
         Entry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -92,7 +92,7 @@ public static class ReaderReducer
             ImmutableStack<ReadingFrame>.Empty,
             ImmutableStack<ReadingFrame>.Empty);
 
-    private static (ReaderState State, Option<ReaderEffect> Effect) MoveBack(ReaderState state)
+    private static (ReaderState State, Option<ReaderEffectBase> Effect) MoveBack(ReaderState state)
     {
         if (state.IsLoading || state.Back.IsEmpty)
         {
@@ -106,7 +106,7 @@ public static class ReaderReducer
         return NoEffect(new ReaderState(previous, nextBack, nextForward));
     }
 
-    private static (ReaderState State, Option<ReaderEffect> Effect) MoveForward(ReaderState state)
+    private static (ReaderState State, Option<ReaderEffectBase> Effect) MoveForward(ReaderState state)
     {
         if (state.IsLoading || state.Forward.IsEmpty)
         {
@@ -120,8 +120,8 @@ public static class ReaderReducer
         return NoEffect(new ReaderState(next, nextBack, nextForward));
     }
 
-    private static (ReaderState State, Option<ReaderEffect> Effect) NoEffect(ReaderState state) =>
-        (State: state, Option<ReaderEffect>.None());
+    private static (ReaderState State, Option<ReaderEffectBase> Effect) NoEffect(ReaderState state) =>
+        (State: state, Option<ReaderEffectBase>.None());
 
     private static bool CanFollowTo(ReadingFrame current, EntryId target) =>
         current.CurrentChoices.Any(choice => choice.Target == target);

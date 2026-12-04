@@ -2,7 +2,7 @@ using Gamebook.Domain.Entries;
 
 namespace Gamebook.Domain.Reading.Messages;
 
-public sealed partial record StartReading : ReaderMessage
+public sealed partial record StartReading : ReaderMessageBase
 {
     public StartReading(EntryId initialEntryId)
     {

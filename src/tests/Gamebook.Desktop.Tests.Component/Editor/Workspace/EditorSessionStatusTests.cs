@@ -67,7 +67,7 @@ public sealed class EditorSessionStatusTests
         var second = fixture.Create<Entry>();
         var store = new FakeGamebookStore(first, second)
         {
-            SaveResult = Result<Unit, EditorError>.Failure(new EditorDatabaseFailure(fixture.Data.Lorem.Sentence())),
+            SaveResult = Result<Unit, EditorErrorBase>.Failure(new EditorDatabaseFailure(fixture.Data.Lorem.Sentence())),
         };
         var model = new EditorFixture(store).Create<MainWindowViewModel>();
         await model.SelectEntryAsync(first.Id, TestContext.Current.CancellationToken);

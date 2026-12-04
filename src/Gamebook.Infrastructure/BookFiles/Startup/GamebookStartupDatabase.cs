@@ -29,17 +29,17 @@ public sealed class GamebookStartupDatabase(
         {
             switch (await creator.Create(databasePath))
             {
-                case GamebookDatabaseCreationResult.Created:
+                case GamebookDatabaseCreationResultBase.Created:
                     return;
-                case GamebookDatabaseCreationResult.Failed { Error: GamebookDatabaseAlreadyExists }:
+                case GamebookDatabaseCreationResultBase.Failed { Error: GamebookDatabaseAlreadyExists }:
                     // Another process published a database at this path. Validate it before seeding.
                     break;
-                case GamebookDatabaseCreationResult.Failed failed:
+                case GamebookDatabaseCreationResultBase.Failed failed:
                     throw new InvalidOperationException(failed.Error.Message);
             }
         }
 
-        if (await upgradeService.PrepareForStartupAsync(databasePath) is GamebookDatabaseValidationResult.Invalid invalid)
+        if (await upgradeService.PrepareForStartupAsync(databasePath) is GamebookDatabaseValidationResultBase.Invalid invalid)
         {
             throw new InvalidOperationException(invalid.Error.Message);
         }
