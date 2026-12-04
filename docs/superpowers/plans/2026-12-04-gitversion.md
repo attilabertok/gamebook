@@ -1,54 +1,249 @@
-# GitVersion implementation plan
+# Versioned Release Workflow Implementation Plan
 
-> Implement with the Superpowers executing-plans or subagent-driven-development skill. Track each step below.
+> **For agentic workers:** REQUIRED: Use superpowers:subagent-driven-development (if subagents are available) or superpowers:executing-plans to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal** — Give Gamebook builds a traceable version, starting at `0.1.0-alpha.N` and keeping the transition to `1.0.0` under maintainer control.
+**Goal:** Give both Gamebook apps a traceable Git-derived version and produce repeatable versioned release archives and notes.
 
-**Architecture** — Define release rules once in the repository. Use GitVersion through MSBuild so the reader and editor pick up the same rules during ordinary builds and publishes.
+**Architecture:** GitVersion is the single source of version policy. `GitVersion.MsBuild` applies the calculated version and source commit to the reader and editor; a separate PowerShell command publishes and archives them, while git-cliff independently generates release notes.
 
-**Tech stack** — Windows, .NET 10, Git, PowerShell and [GitVersion.MsBuild 7.0.1](https://www.nuget.org/packages/GitVersion.MsBuild/7.0.1).
+**Tech Stack:** .NET 10, GitVersion.MsBuild 7.0.1, GitVersion.Tool 7.0.1, PowerShell 7, Git, git-cliff.
 
-**Spec** — [Approved release policy](../specs/2026-12-04-gitversion-design.md).
+**Spec:** [GitVersion and versioned releases](../specs/2026-12-04-gitversion-design.md).
 
-**Release-notes tool recommendation** — Evaluate [git-cliff](https://git-cliff.org/) as the commit-history-based release-notes generator. It supports Conventional Commits and custom commit parsers; it formats notes but does not replace GitVersion as the source of version numbers.
+---
 
-## Global constraints
+## File map
 
-- Use full Git history. Create test commits and tags in a disposable repository.
-- Take the largest commit-message bump since the last release tag once. Before 1.0, a breaking change requests a minor bump.
-- Version the reader and editor at build time. Keep package versions in `Directory.Packages.props`.
-- Use GitVersion's `SemVer` for release folder and artifact names so prereleases follow the `0.1.0-alpha.N` policy and stable artifacts match their `vX.Y.Z` tag.
-- Keep generated artifacts under the root `release/` folder and out of source control.
-
-## Review focus
-
-| Case | Expected result |
+| File | Responsibility |
 | --- | --- |
-| Existing features and breaking changes before the first tag | First milestone stays at `0.1.0-alpha.N`. |
-| Fix followed by several features after `v0.1.0` | Target moves from `0.1.1` to `0.2.0` once. Later commits advance the alpha number. |
-| Scoped breaking marker or multiline breaking footer on a refactor | Each independently requests a minor bump during `0.x`. |
-| A documentation-only merge after a feature | The merge preserves the feature's pending minor bump. |
-| Tagging the current commit and rebuilding | Both apps report the tag's release version and the same commit, including in publish output. |
+| `GitVersion.yml` | Root GitVersion release mode, tag behavior, prerelease labels, and Conventional Commit increment rules. |
+| `.config/dotnet-tools.json` | Pin the GitVersion CLI used by the disposable-history verifier and release command. |
+| `Directory.Packages.props` | Centrally pin `GitVersion.MsBuild` 7.0.1. |
+| `Directory.Build.props` | Apply GitVersion only to `Gamebook.Desktop` and `Gamebook.Editor`, privately. |
+| `src/tests/Verify-GitVersion.ps1` | Create disposable Git histories and assert policy behavior with GitVersion.Tool. |
+| `tools/Publish-Release.ps1` | Publish both apps and create only the two versioned ZIPs for the calculated SemVer. |
+| `.gitignore` | Exclude generated root `release/` output. |
+| `cliff.toml` | Keep notes grouping/filtering separate from version calculation and packaging. |
+| `README.md` | Document commit rules, version inspection, release tagging, packaging, and notes generation. |
+| `docs/feature-ledger.md` | Track both versioning and release-artifact features against verified acceptance evidence. |
+| This plan | Record implementation decisions, commands, baseline exceptions, and final verification. |
 
-## Task 1 — Prove the version policy against Git history
+## Accepted policy and boundaries
 
-- [ ] Add `src/tests/Verify-GitVersion.ps1`. Build a disposable repository on `main` and calculate versions with the matching GitVersion executable. Assert the cases above, including the stable tag `v0.1.0`, a subsequent independent fix, and an explicitly tagged `v1.0.0`. Use a numeric pattern for the alpha suffix and check it increases across successive feature commits.
-- [ ] Run the fixture against GitVersion defaults and capture the first policy mismatch.
-- [ ] Add root `GitVersion.yml`. Configure continuous delivery with numbered alpha builds, tag-based version calculation, and the agreed patch/minor message rules. Verify that neutral commits cannot cancel an earlier bump and that a tag on HEAD wins.
-- [ ] Re-run the fixture and calculate the version from Gamebook's existing untagged history. Expect the full fixture to pass and the checkout to report `0.1.0-alpha.N`. Commit the policy and fixture together.
+- Before the first release tag, the release target is `0.1.0-alpha.N`; existing history does not raise that target.
+- Since the last tag, the highest applicable Conventional Commit bump applies once: `fix` is patch, `feat` is minor, and a breaking marker is minor during `0.x`. Later commits advance the numeric prerelease identifier without reapplying the target bump.
+- A `vX.Y.Z` tag on HEAD is authoritative and yields stable `X.Y.Z`. The maintainer chooses when to tag `v1.0.0`; tags are never created or moved by scripts.
+- Both app assemblies and publish outputs carry the same SemVer and commit for a given commit. SQLite schema versions are unrelated.
+- `tools/Publish-Release.ps1` writes `Gamebook.Desktop-<SemVer>.zip` and `Gamebook.Editor-<SemVer>.zip` to `release/<SemVer>/`. Re-running replaces only those named archives. It neither generates notes nor changes tags.
+- git-cliff is optional and separate. Notes group features/fixes, retain breaking changes, and omit neutral-only docs/tests/refactors where appropriate.
+- Use full history and disposable repositories for GitVersion behavior tests. Never add fixture tags or commits to the Gamebook checkout.
 
-## Task 2 — Embed and verify the version in the applications
+## Chunk 1: Prove and configure GitVersion policy
 
-- [ ] Inspect each app's current product version to establish the build check. Pin `GitVersion.MsBuild` in `Directory.Packages.props` and reference it privately for `Gamebook.Desktop` and `Gamebook.Editor` in `Directory.Build.props`.
-- [ ] Run `dotnet build Gamebook.slnx` and `dotnet test Gamebook.slnx --no-build`. Publish each app in Release. Compare the informational version in both built and published app assemblies with the calculated SemVer and `git rev-parse HEAD`. Repeat the tag check in a disposable full clone.
-- [ ] Document inspection, commit examples, release tags and the transition at 1.0 in the README. Record the SDK, commands, test results and observed product versions here. Update the feature ledger after the checks pass and commit the integration.
+### Task 1: Add a disposable-history policy verifier
 
-## Task 3 — Create versioned release artifacts
+**Files:**
+- Create: `.config/dotnet-tools.json`
+- Create: `src/tests/Verify-GitVersion.ps1`
 
-- [ ] Add a repeatable PowerShell release command that publishes the reader and editor in Release configuration, then writes versioned archives to `release/<SemVer>/` (for example, `Gamebook.Desktop-0.1.0-alpha.N.zip` and `Gamebook.Editor-0.1.0-alpha.N.zip`). Use the version calculated from the current commit; do not create or move Git tags as part of packaging.
-- [ ] Ignore the generated root `release/` directory in Git. Verify the command produces both archives, their contents are the corresponding app publish outputs, and the embedded SemVer and source commit match GitVersion and `git rev-parse HEAD`. Exercise both an alpha build and a tagged stable release in disposable history.
+- [ ] **Step 1: Pin the matching GitVersion CLI**
 
-## Task 4 — Validate the release-notes tool recommendation
+Add a local tool manifest that pins `GitVersion.Tool` to `7.0.1`, matching the MSBuild package planned for the apps.
 
-- [ ] Test git-cliff against the repository's existing Conventional Commit messages and a disposable range between release tags. Confirm it groups the relevant changes, omits commits the project policy considers non-release-worthy where configured, and handles prerelease and stable tags.
-- [ ] Record the recommendation, rationale, configuration boundary, and a concise command for compiling notes in the README or release instructions. Keep version calculation in GitVersion and do not add release-note generation to the packaging command unless separately requested.
+Run from the repository root:
+
+```powershell
+dotnet tool restore
+dotnet tool list --local
+```
+
+Expected: tool restore succeeds and the local tool list reports `GitVersion.Tool` version `7.0.1`.
+
+- [ ] **Step 2: Write the failing fixture assertions**
+
+Create `src/tests/Verify-GitVersion.ps1` with helpers that:
+
+1. Create a unique temporary directory and initialize a full Git repository with `main` as its initial branch.
+2. Set fixture-only author name/email and create commits with explicit Conventional Commit messages.
+3. Run `dotnet tool run dotnet-gitversion -- --show-variable SemVer --target-path <fixture-root>` from the repository root and surface non-zero exit codes and stderr.
+4. Accept an optional policy-file path. Without it, exercise GitVersion defaults; with it, copy the candidate `GitVersion.yml` into the fixture.
+5. Remove only the uniquely created temporary directory in `finally`.
+
+Assert with the candidate policy:
+
+- Multiple pre-release feature and breaking commits still target `0.1.0-alpha.N`.
+- `N` is numeric and increases on successive untagged builds.
+- After tag `v0.1.0`, one fix targets `0.1.1-alpha.N`.
+- After a fresh `v0.1.0`, one or more features target `0.2.0-alpha.N`; later features advance `N` without changing the target.
+- Both `refactor!:` and a multiline `BREAKING CHANGE:` footer on a refactor target `0.2.0-alpha.N` after `v0.1.0`.
+- A documentation-only merge after a feature preserves the pending `0.2.0` target.
+- A `v0.1.0` or `v1.0.0` tag on HEAD returns that exact stable version.
+
+- [ ] **Step 3: Run the fixture against GitVersion defaults**
+
+Run:
+
+```powershell
+pwsh -NoProfile -File .\src\tests\Verify-GitVersion.ps1
+```
+
+Expected: the policy assertions expose the first default-policy mismatch and the script reports it as a failing assertion (not a swallowed command error). Record the mismatch in this plan before configuring GitVersion.
+
+- [ ] **Step 4: Add the minimal root GitVersion configuration**
+
+Create `GitVersion.yml` for continuous delivery with `0.1.0` as the initial target, numbered `alpha` prereleases, `v` tag prefix, tag-on-HEAD stability, and the agreed patch/minor/breaking increment rules. Configure commit-message incrementing so neutral commits cannot cancel an earlier pending bump. Keep branch rules limited to the repository's `main` workflow unless the fixture proves another rule is required.
+
+- [ ] **Step 5: Run all fixture cases with the policy**
+
+Run:
+
+```powershell
+pwsh -NoProfile -File .\src\tests\Verify-GitVersion.ps1 -PolicyFilePath .\GitVersion.yml
+```
+
+Expected: all assertions pass, including tag precedence, numeric alpha progression, multiline footer parsing, and merge preservation.
+
+- [ ] **Step 6: Verify the current repository and commit the policy**
+
+Run:
+
+```powershell
+dotnet tool run dotnet-gitversion -- --show-variable SemVer
+git rev-parse HEAD
+```
+
+Expected: current untagged history reports `0.1.0-alpha.N`. Commit `GitVersion.yml`, the tool manifest, and verifier together after the fixture passes.
+
+## Chunk 2: Embed and inspect app versions
+
+### Task 2: Apply GitVersion to only the shipped apps
+
+**Files:**
+- Modify: `Directory.Packages.props`
+- Modify: `Directory.Build.props`
+- Modify: `README.md`
+- Modify: `docs/feature-ledger.md`
+
+- [ ] **Step 1: Record the current assembly metadata**
+
+Inspect the existing Desktop and Editor Debug assemblies' `AssemblyVersion`, `FileVersion`, and `AssemblyInformationalVersion` before changing build configuration. Use PowerShell reflection and record the values here so verification distinguishes the new GitVersion behavior from defaults.
+
+- [ ] **Step 2: Add the centrally managed MSBuild package**
+
+Add `GitVersion.MsBuild` version `7.0.1` to `Directory.Packages.props`. In `Directory.Build.props`, add a conditional private `PackageReference` only when `MSBuildProjectName` is `Gamebook.Desktop` or `Gamebook.Editor`. Do not apply GitVersion to libraries or tests.
+
+- [ ] **Step 3: Build both apps and inspect embedded values**
+
+Run:
+
+```powershell
+dotnet build .\src\Gamebook.Desktop\Gamebook.Desktop.csproj --configuration Release
+dotnet build .\src\Gamebook.Editor\Gamebook.Editor.csproj --configuration Release
+```
+
+Use PowerShell reflection on `bin\Gamebook.Desktop\Release\net10.0\Gamebook.Desktop.dll` and `bin\Gamebook.Editor\Release\net10.0\Gamebook.Editor.dll`. Assert that each `AssemblyInformationalVersion` begins with the GitVersion `SemVer` followed by `+`, contains the full `git rev-parse HEAD` value, and matches the other app.
+
+- [ ] **Step 4: Publish both apps and repeat the metadata check**
+
+Publish each app to a distinct temporary directory with `dotnet publish --configuration Release --output <path>`. Inspect the published app assemblies with the same assertions. Remove only the unique temporary directory created by this check.
+
+- [ ] **Step 5: Verify stable-tag behavior in a disposable full clone**
+
+Create a disposable full clone of the fixture repository, tag its current commit `v1.0.0`, build and publish both apps, and assert both report exact SemVer `1.0.0` plus the tagged commit ID. Do not tag the Gamebook checkout.
+
+- [ ] **Step 6: Document the release policy**
+
+Update the README with examples of `fix`, `feat`, scoped breaking markers and `BREAKING CHANGE:` footers; show how to inspect GitVersion and assembly metadata; explain `vX.Y.Z` tags and the maintainer-controlled 1.0 transition. State that product versions do not migrate SQLite schemas.
+
+- [ ] **Step 7: Build and test the solution**
+
+Run:
+
+```powershell
+dotnet build Gamebook.slnx
+dotnet test Gamebook.slnx --no-build
+```
+
+Expected: build succeeds. Compare suite results with the baseline recorded below; do not broaden this task into unrelated baseline failures. Update the ledger only after the release acceptance evidence is available. Commit the app integration and README separately from the policy fixture.
+
+## Chunk 3: Produce versioned release archives
+
+### Task 3: Add the repeatable packaging command
+
+**Files:**
+- Create: `tools/Publish-Release.ps1`
+- Modify: `.gitignore`
+- Modify: `README.md`
+
+- [ ] **Step 1: Implement version discovery and preflight checks**
+
+The script must run from any current directory by resolving the repository root from `$PSScriptRoot`. Require a cleanly calculated GitVersion result and use its `SemVer`; fail before publishing if the working directory is not a Git checkout or version calculation fails. Do not infer the version from a project file or manually supplied value.
+
+- [ ] **Step 2: Publish into isolated temporary directories**
+
+Publish Desktop and Editor in Release configuration to separate, uniquely named temporary output folders. Check `$LASTEXITCODE` after every native command and throw a project-specific error on failure. Do not continue to archive the other app after a publish failure.
+
+- [ ] **Step 3: Create only the two versioned archives**
+
+Create `release\<SemVer>` under the repository root. Compress each publish folder's contents to its corresponding archive. Re-running for the same SemVer may replace those two archive files only; do not delete the version directory or unrelated files. Clean only the script's unique temporary publish directory in `finally`.
+
+- [ ] **Step 4: Ignore and exercise generated output**
+
+Add `/release/` to the root `.gitignore`. Run the script on the current alpha history and assert:
+
+- Both named ZIPs exist under `release\<SemVer>`.
+- Each ZIP contains the matching app's published executable, assemblies, runtime files, and copied content.
+- Both archives' app assemblies contain the calculated SemVer and current full commit ID.
+- Re-running replaces the named ZIPs without removing an unrelated sentinel file in the same version directory.
+- A failed publish or archive operation exits non-zero and does not report a successful release.
+
+- [ ] **Step 5: Exercise a tagged stable package**
+
+Run the packaging script from a disposable full clone tagged `v1.0.0`. Assert its output directory and archive names use exactly `1.0.0`; the tag remains unchanged. Never create or move tags from `Publish-Release.ps1`.
+
+- [ ] **Step 6: Document the packaging command**
+
+Document the invocation, expected output paths, Release configuration, and the fact that packaging does not create tags or release notes. Commit the packaging script, ignore rule, and documentation together.
+
+## Chunk 4: Evaluate and document git-cliff
+
+### Task 4: Keep notes generation independent
+
+**Files:**
+- Create: `cliff.toml`
+- Modify: `README.md`
+
+- [ ] **Step 1: Evaluate existing commit history**
+
+Run `git-cliff --version`, then generate notes over the existing tagged/untagged range using the proposed configuration. Record the exact tool version and inspect whether feature, fix, breaking-change, and neutral commit behavior matches the approved policy.
+
+- [ ] **Step 2: Verify a disposable tag range**
+
+Use the GitVersion fixture's disposable repository with at least two tags, a feature, a fix, a breaking refactor, and docs/tests-only commits. Generate notes for an explicit `<from>..<to>` range and verify user-relevant grouping, breaking-change inclusion, neutral-commit omission, and prerelease/stable tag handling.
+
+- [ ] **Step 3: Add only the required notes configuration**
+
+Add `cliff.toml` with Conventional Commit parsing and the agreed grouping/filtering. Do not configure it to calculate or mutate product versions, create tags, or run from the packaging script.
+
+- [ ] **Step 4: Document recommendation and command**
+
+Add the recommended git-cliff version/install reference, rationale, configuration boundary, and a concise command such as `git-cliff <from>..<to> --config cliff.toml`. State that notes are generated separately from archives. Commit configuration and README as a focused unit.
+
+## Final acceptance and feature-ledger updates
+
+- [ ] Run `pwsh -NoProfile -File .\src\tests\Verify-GitVersion.ps1 -PolicyFilePath .\GitVersion.yml`.
+- [ ] Run `dotnet build Gamebook.slnx` and `dotnet test Gamebook.slnx --no-build`; record every result and compare with baseline.
+- [ ] Run `tools\Publish-Release.ps1` for the current alpha and a disposable stable tag; verify archive contents and assembly metadata.
+- [ ] Verify `cliff.toml` against the real history and disposable tag range.
+- [ ] Update both versioning entries in `docs/feature-ledger.md` to Complete only after all corresponding acceptance checks pass. Record the review date and link this plan's verification record.
+- [ ] Commit the verification record and ledger update. Do not delete the worktree until the branch is integrated or the user requests cleanup.
+
+## Baseline and verification record
+
+Baseline worktree: `.worktrees/versioning`, branch `feature/versioned-release`, created from design commit `5181e17`.
+
+Baseline command: `dotnet test Gamebook.slnx` with .NET SDK `11.0.100`.
+
+Baseline result: projects built successfully; 834 tests passed and 2 failed in `Gamebook.Infrastructure.Tests.Component`, both in `GamebookDatabaseCreatorTests` (`Create_builds_a_migrated_editor_database_with_configuration_and_no_sample_entries` and `Create_removes_private_temp_artifacts_when_initialization_fails_after_migration`). The failures reproduce before release implementation and are outside this task; do not modify their behavior as part of versioning work.
+
+Final verification: pending implementation.
