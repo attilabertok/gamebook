@@ -29,6 +29,11 @@ automatic reflection of implementation or feature-flag state.
 | GBT-006: Aspire host | Open | [Task](tasks/GBT-006.md) | Wrap the reader and editor in an Aspire host; coordinate with OpenTelemetry work. |
 | GBT-007: Humanizer for user-facing counts | Planned | [Task](tasks/GBT-007.md) · [Design](superpowers/specs/2026-12-04-humanizer-user-facing-text-design.md) · [Implementation plan](superpowers/plans/2026-12-04-humanizer-user-facing-text.md) | Design covers editor count wording and an output-preserving excerpt evaluation. |
 | GBT-008: Keep Add choice visible | Planned | [Task](tasks/GBT-008.md) · [Design](superpowers/specs/2026-12-04-add-choice-visibility-design.md) · [Implementation plan](superpowers/plans/2026-12-04-add-choice-visibility.md) | Responsive stacked layout with independently scrolling choices and safe focus after adding. |
+| GBT-009: Editor save orchestration | Planned | [Task](tasks/GBT-009.md) · [Design](superpowers/specs/2026-12-04-editor-save-orchestration-design.md) · [Plan](superpowers/plans/2026-12-04-editor-save-orchestration.md) | Separate save-operation policy from window-specific focus behavior. |
+| GBT-010: Entry preview projection | Planned | [Task](tasks/GBT-010.md) · [Design](superpowers/specs/2026-12-04-entry-preview-projection-design.md) · [Plan](superpowers/plans/2026-12-04-entry-preview-projection.md) | Isolate preview transformation from draft coordination. |
+| GBT-011: Character rename rewriting | Planned | [Task](tasks/GBT-011.md) · [Design](superpowers/specs/2026-12-04-character-rename-rewrite-design.md) · [Plan](superpowers/plans/2026-12-04-character-rename-rewrite.md) | Isolate rewrite and length checks while preserving transaction behavior. |
+| GBT-012: Character reference loading | Planned | [Task](tasks/GBT-012.md) · [Design](superpowers/specs/2026-12-04-character-reference-loading-design.md) · [Plan](superpowers/plans/2026-12-04-character-reference-loading.md) | Separate reference-load state coordination from character editing. |
+| GBT-013: Book validation checks | Planned | [Task](tasks/GBT-013.md) · [Design](superpowers/specs/2026-12-04-book-validation-checks-design.md) · [Plan](superpowers/plans/2026-12-04-book-validation-checks.md) | Separate local and graph checks while preserving issue ordering. |
 
 ## Statuses
 
