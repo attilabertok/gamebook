@@ -4,11 +4,14 @@ Reader and editor reuse `Gamebook.UI`. Its dependencies remain Domain and Common
 
 | Component | Shared responsibility | Application responsibility |
 | --- | --- | --- |
+| `BookSelection` | Native database picker, selection results and recent-books menu | Supply recent paths and handle opening or creating a book |
 | `Dialogs/WindowFactory` | Content and available-screen sizing | Choose a dialog and configure its request |
 | `Dialogs/DialogHost` | Modal/modeless display, UI-thread cancellation, waiting for closure | Choose the owner and interpret the result |
 | `MessageDialog`, `ConfirmationDialog` | Wrapping content, scrollable messages, standard keys | Titles, messages, action wording and business decisions |
-| `Story/StoryParagraphRenderer` | Speaker prefixes, line breaks and mention rendering | Project application line models and supply a book palette |
-| `Operations/UiOperationRunner` | Completion/cancellation/failure mechanics and callback ordering | Error presentation and recovery/close policy |
+| `Story` | Paragraphs, choices and character mentions rendered with the book's character palette | Project application line models and supply a book palette |
+| `Operations` | Busy-state tracking, completion, cancellation, failure handling and callback ordering | Error presentation and recovery/close policy |
+| `Windowing` | Available-screen sizing, tracking window operations and draining them before provider disposal | Choose window layout and initiate shutdown |
+| `ViewModels` | Observable base with property-change logging and a delegate command | Define view-model state and actions |
 | `Icons/SymbolIcon`, `IconLabel` | Font Awesome Free vector rendering, named symbols and inherited theme/font sizing | Choose an action symbol, keep meaningful labels and name the enclosing button |
 
 `ConfirmationResult.Cancelled` is the default, including close-X. Three-way editor save/discard/cancel and authoring-specific dialogs remain application policies. Startup failure views can create shared message controls directly when dependency injection fails.

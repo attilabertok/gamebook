@@ -9,6 +9,7 @@ using Gamebook.Domain.Foundation;
 using Gamebook.Infrastructure.Authoring;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Infrastructure.Persistence.Entities;
+using Gamebook.Infrastructure.Tests.Component.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 

@@ -1,4 +1,4 @@
-﻿using Gamebook.UI;
+﻿using Gamebook.UI.Windowing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Gamebook.Editor.Startup;

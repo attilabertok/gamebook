@@ -1,6 +1,6 @@
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Reading;
-using Gamebook.UI;
+using Gamebook.UI.Story;
 
 namespace Gamebook.Desktop.StoryPresentation;
 

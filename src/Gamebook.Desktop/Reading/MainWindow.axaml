@@ -3,8 +3,9 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:story="using:Gamebook.Desktop.StoryPresentation"
-        xmlns:ui="using:Gamebook.UI"
+        xmlns:books="using:Gamebook.UI.BookSelection"
         xmlns:icons="using:Gamebook.UI.Icons"
+        xmlns:sharedStory="using:Gamebook.UI.Story"
         mc:Ignorable="d"
         d:DesignWidth="960"
         d:DesignHeight="720"
@@ -17,8 +18,8 @@
             <MenuItem Header="_File">
                 <MenuItem Header="Open book…" AutomationProperties.Name="Open book…" InputGesture="Ctrl+O"
                           Command="{Binding Commands.OpenBook, ElementName=RootWindow}" />
-                <ui:RecentBooksMenuItem x:Name="RecentBooksMenu" Header="Recent books"
-                                        IsEnabled="{Binding Actions.CanOpenBook, ElementName=RootWindow}" />
+                <books:RecentBooksMenuItem x:Name="RecentBooksMenu" Header="Recent books"
+                                           IsEnabled="{Binding Actions.CanOpenBook, ElementName=RootWindow}" />
             </MenuItem>
         </Menu>
         <WrapPanel x:Name="ReaderToolbar" DockPanel.Dock="Top"
@@ -104,13 +105,13 @@
                               IsEnabled="{Binding Actions.CanChoose, ElementName=RootWindow}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <ui:ChoiceButton Tag="{Binding}"
-                                             ChoiceText="{Binding Text}"
-                                             Palette="{Binding $parent[Window].DataContext.Palette}"
-                                             HorizontalAlignment="Stretch"
-                                             HorizontalContentAlignment="Left"
-                                             Margin="0,0,0,8"
-                                             Click="ChoiceButton_Click" />
+                            <sharedStory:ChoiceButton Tag="{Binding}"
+                                                      ChoiceText="{Binding Text}"
+                                                      Palette="{Binding $parent[Window].DataContext.Palette}"
+                                                      HorizontalAlignment="Stretch"
+                                                      HorizontalContentAlignment="Left"
+                                                      Margin="0,0,0,8"
+                                                      Click="ChoiceButton_Click" />
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>

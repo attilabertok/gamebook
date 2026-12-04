@@ -6,8 +6,8 @@ using Avalonia.Threading;
 using Gamebook.Domain.Entries;
 using Gamebook.Editor.Navigation;
 using Gamebook.Editor.Preview;
-using Gamebook.UI;
 using Gamebook.UI.Icons;
+using Gamebook.UI.Story;
 using ModalDialogOperation = Gamebook.Editor.Dialogs.ModalDialogOperation;
 
 namespace Gamebook.Editor.Playtesting;

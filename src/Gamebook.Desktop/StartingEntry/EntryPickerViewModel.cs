@@ -1,6 +1,6 @@
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.UI;
+using Gamebook.UI.ViewModels;
 using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Desktop.StartingEntry;

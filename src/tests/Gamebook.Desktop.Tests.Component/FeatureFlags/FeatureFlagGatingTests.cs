@@ -11,9 +11,9 @@ using FluentAssertions;
 using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.Testing.Common;
 using Gamebook.Testing.Common;
-using Gamebook.UI;
 using Gamebook.UI.FeatureFlags;
 using Gamebook.UI.Operations;
+using Gamebook.UI.ViewModels;
 using Microsoft.FeatureManagement;
 
 namespace Gamebook.Desktop.Tests.Component.FeatureFlags;

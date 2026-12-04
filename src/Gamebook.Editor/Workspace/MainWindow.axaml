@@ -3,7 +3,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:icons="using:Gamebook.UI.Icons"
-        xmlns:ui="using:Gamebook.UI"
+        xmlns:books="using:Gamebook.UI.BookSelection"
         xmlns:entryBrowser="using:Gamebook.Editor.Navigation.EntryBrowser"
         xmlns:entries="using:Gamebook.Editor.Entries"
         xmlns:characters="using:Gamebook.Editor.Characters"
@@ -18,8 +18,8 @@
             <MenuItem Header="_File">
                 <MenuItem Header="New book…" Click="NewDatabaseButton_Click" />
                 <MenuItem Header="Open book…" InputGesture="Ctrl+O" Click="OpenDatabaseButton_Click" />
-                <ui:RecentBooksMenuItem x:Name="RecentBooksMenu" Header="Recent books"
-                                        IsEnabled="{Binding EntryEditor.IsEditingEnabled}" />
+                <books:RecentBooksMenuItem x:Name="RecentBooksMenu" Header="Recent books"
+                                           IsEnabled="{Binding EntryEditor.IsEditingEnabled}" />
             </MenuItem>
             <MenuItem Header="_Actions">
                 <MenuItem Header="Validate book" Click="ValidateGamebookButton_Click" />

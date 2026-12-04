@@ -3,7 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Gamebook.Application.BookSwitching;
 using Gamebook.Editor.Workspace;
-using Gamebook.UI;
+using Gamebook.UI.Windowing;
 
 namespace Gamebook.Editor.Startup;
 

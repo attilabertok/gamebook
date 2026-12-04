@@ -14,7 +14,7 @@ using Gamebook.Infrastructure.BookFiles.Startup;
 using Gamebook.Infrastructure.BookFiles.Upgrades;
 using Gamebook.Infrastructure.BookPreferences.RecentBooks;
 using Gamebook.Infrastructure.Persistence;
-using Gamebook.UI;
+using Gamebook.UI.Windowing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

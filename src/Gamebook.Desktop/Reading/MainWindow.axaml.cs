@@ -12,9 +12,9 @@ using Gamebook.Desktop.Viewport;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
 using Gamebook.Infrastructure.BookFiles.Upgrades;
-using Gamebook.UI;
 using Gamebook.UI.Dialogs;
 using Gamebook.UI.Operations;
+using Gamebook.UI.Windowing;
 using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Desktop.Reading;

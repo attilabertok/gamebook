@@ -11,7 +11,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repositoryPath = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 . (Join-Path $repositoryPath 'tools/ProcessOwnership.ps1')
-$resultsPath = Join-Path ([IO.Path]::GetTempPath()) ('gamebook-tests-' + [Guid]::NewGuid().ToString('N'))
+$resultsPath = Join-Path $repositoryPath 'TestResults' ([Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $resultsPath | Out-Null
 $startInfo = [Diagnostics.ProcessStartInfo]::new('dotnet')
 $startInfo.WorkingDirectory = $repositoryPath

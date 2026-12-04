@@ -20,7 +20,9 @@ dotnet build Gamebook.slnx
 dotnet test Gamebook.slnx
 ```
 
-The PowerShell 7 runner defaults to 512 MB per owned process and a 180-second timeout. Allow extra time for the full solution.
+Test results go to `TestResults/` at the repository root, including when you run a single test project. Use `dotnet test --logger trx` to save a report.
+
+The PowerShell 7 runner saves TRX reports in a separate `TestResults/<run-id>/` folder for each invocation. It defaults to 512 MB per owned process and a 180-second timeout. Allow extra time for the full solution.
 
 ```powershell
 pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1 -TimeoutSeconds 420
@@ -38,9 +40,11 @@ Choose the project under `src/tests` by the behavior you want to test.
 
 Run one project directly with `dotnet test src/tests/Gamebook.Application.Tests.Unit`. To run a level across the solution, use the `Category` filter. Each test assembly declares its level once. Desktop component and acceptance projects each register their Avalonia headless host.
 
+Place unit tests in the same feature folder as the production type. In the desktop test projects, reader features sit at the project root, editor features under `Editor/`, and shared UI features under `UI/`. Group component and acceptance tests by the workflow they exercise. Scenarios that cover both apps, such as opening a book, share one feature folder.
+
 Name new tests `Should_ExpectedAction[_When_InitialCondition]`. Use `[GamebookAutoData]` or `[GamebookInlineAutoData(...)]` with `[Theory]` to generate incidental data or construct the subject. Keep grammar, ordering, and error inputs explicit when they determine the outcome. See the [test conventions and examples](docs/superpowers/specs/2026-11-26-test-conventions-design.md).
 
-For unit tests, keep shared setup in `SubjectTests.cs` on a public partial class. In `SubjectTests.Member.cs`, declare a public nested class for the tested member that derives from `SubjectTests`. Put its facts and theories there so xUnit discovers each case once. Check the layout with `pwsh -NoProfile -File src/tests/Verify-UnitTestStructure.ps1`. [Example for ParseParagraphs](src/tests/Gamebook.Application.Tests.Unit/Authoring/EntryDraftParserTests.ParseParagraphs.cs)
+For unit tests, keep shared setup in `SubjectTests.cs` on a public partial class. In `SubjectTests.Member.cs`, declare a public nested class for the tested member that derives from `SubjectTests`. Put its facts and theories there so xUnit discovers each case once. Check the layout with `pwsh -NoProfile -File src/tests/Verify-UnitTestStructure.ps1`. [Example for ParseParagraphs](src/tests/Gamebook.Application.Tests.Unit/Authoring/Entries/EntryDraftParserTests.ParseParagraphs.cs)
 
 The runner rejects filters that execute no tests. Shared UI responsibilities and reader UX evidence are described in [shared UI architecture](docs/shared-ui-architecture.md) and [reader validation](docs/reader-ux-validation.md).
 

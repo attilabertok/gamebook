@@ -4,7 +4,7 @@ using Gamebook.Infrastructure.BookFiles.Creation;
 using Gamebook.Infrastructure.BookFiles.Upgrades;
 using Gamebook.Infrastructure.BookFiles.Validation;
 using Gamebook.Infrastructure.BookPreferences.RecentBooks;
-using Gamebook.UI;
+using Gamebook.UI.BookSelection;
 
 namespace Gamebook.Editor.BookSelection;
 

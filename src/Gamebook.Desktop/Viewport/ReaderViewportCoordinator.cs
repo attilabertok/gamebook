@@ -7,7 +7,7 @@ using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.Reading;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Reading;
-using Gamebook.UI;
+using Gamebook.UI.Windowing;
 
 namespace Gamebook.Desktop.Viewport;
 

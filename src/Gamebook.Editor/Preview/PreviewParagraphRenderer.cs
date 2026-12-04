@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using Avalonia.Controls;
 using Avalonia.Media;
-using Gamebook.UI;
 using Gamebook.UI.Story;
 
 namespace Gamebook.Editor.Preview;

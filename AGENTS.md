@@ -36,7 +36,7 @@ Follow existing C# style: four-space indentation, file-scoped namespaces, Pascal
 
 Keep domain logic independent of UI and persistence. Use existing `Result`/`Option` types for expected failures and keep reducer transitions pure.
 
-For new view models, reuse `Gamebook.UI.ViewModelBase<T>` when appropriate; it derives from CommunityToolkit.Mvvm `ObservableObject` and centralizes property-change logging. Preserve existing notification and operation-lifetime behavior when changing view models.
+For new view models, reuse `Gamebook.UI.ViewModels.ViewModelBase<T>` when appropriate; it derives from CommunityToolkit.Mvvm `ObservableObject` and centralizes property-change logging. Preserve existing notification and operation-lifetime behavior when changing view models.
 
 ## Testing Guidelines
 

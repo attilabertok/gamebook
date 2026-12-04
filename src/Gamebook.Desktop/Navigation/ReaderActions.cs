@@ -3,9 +3,10 @@ using Gamebook.Desktop.BookSelection;
 using Gamebook.Desktop.Reading;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.UI;
 using Gamebook.UI.Dialogs;
 using Gamebook.UI.Operations;
+using Gamebook.UI.ViewModels;
+using Gamebook.UI.Windowing;
 using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Desktop.Navigation;

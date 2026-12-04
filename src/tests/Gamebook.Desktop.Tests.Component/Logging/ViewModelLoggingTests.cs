@@ -1,7 +1,7 @@
 using AutoFixture;
 using FluentAssertions;
 using Gamebook.Testing.Common;
-using Gamebook.UI;
+using Gamebook.UI.ViewModels;
 using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Desktop.Tests.Component.Logging;
