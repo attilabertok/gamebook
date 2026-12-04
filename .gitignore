@@ -1,6 +1,9 @@
 .worktrees/
 .superpowers/
 .vs/
+.idea/
+*.sln.iml
+*.DotSettings.user
 bin/
 obj/
 data/
