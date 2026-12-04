@@ -1,5 +1,7 @@
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Errors;
+using Gamebook.Desktop.Testing.Common.Editor.Dialogs;
+using Gamebook.Desktop.Testing.Common.Editor.StartingEntry;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
 using Gamebook.Editor.Characters;

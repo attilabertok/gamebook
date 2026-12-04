@@ -1,6 +1,6 @@
 # Feature ledger
 
-Last reviewed: 2026-12-03. This is a manually maintained overview, not an
+Last reviewed: 2026-12-04. This is a manually maintained overview, not an
 automatic reflection of implementation or feature-flag state.
 
 | Feature | Status | Plan or specification | Notes |
@@ -24,11 +24,11 @@ automatic reflection of implementation or feature-flag state.
 | GBT-001 implementation: Parameter cleanup | Complete | [Implementation, compatibility, and verification](reviews/2026-11-26-parameter-review.md#implementation-and-compatibility) | Migrated editor and reader workflows, storage ports, shared UI, and test doubles. All 793 solution tests passed. |
 | GBT-002: Logging review | Complete | [Task](tasks/GBT-002.md) · [Implementation and verification](semantic-logging-review.md#gbt-002-implementation) | Both apps own a process logger, correlate UI work and log storage failures at the translation boundary. All 802 tests passed. Native reader and editor startup and shutdown verified. |
 | GBT-003: Test conventions | Complete | [Task](tasks/GBT-003.md) · [Implementation plan](superpowers/plans/2026-11-26-test-conventions.md) · [Project split](reviews/2026-11-26-test-conventions-review.md#physical-project-split) · [Unit naming audit](reviews/2026-11-26-test-conventions-review.md#unit-test-method-names) · [Domain and Infrastructure levels](reviews/2026-11-26-test-conventions-review.md#domain-and-infrastructure-levels) · [Unit fixture inheritance](reviews/2026-11-26-test-conventions-review.md#unit-fixture-inheritance) | All 134 unit methods follow the naming convention and live on derived member classes under public partial fixtures. All 172 unit cases passed. Remaining naming work is tracked for component and acceptance suites. |
-| GBT-004: Character mention aliases | Planned | [Task](tasks/GBT-004.md) · [Design](superpowers/specs/2026-11-26-character-mention-aliases-design.md) | Design approved; implementation plan follows spec and user review. |
+| GBT-004: Character mention aliases | Planned | [Task](tasks/GBT-004.md) · [Approved design](superpowers/specs/2026-11-26-character-mention-aliases-design.md) · [Implementation plan](superpowers/plans/2026-11-26-character-mention-aliases.md) | Plan updated for the current test projects, saved-book workflows, and flag verification in both apps. |
 | GBT-005: OpenTelemetry | Planned | [Task](tasks/GBT-005.md) · [Design](superpowers/specs/2026-11-26-opentelemetry-design.md) | Design approved; implementation plan follows spec and user review. |
 | GBT-006: Aspire host | Open | [Task](tasks/GBT-006.md) | Wrap the reader and editor in an Aspire host; coordinate with OpenTelemetry work. |
-| GBT-007: Humanizer for user-facing counts | Open | [Task](tasks/GBT-007.md) | Replace hand-written count labels in character references and confirmations, and check for similar wording across both apps. |
-| GBT-008: Keep Add choice visible | Open | [Task](tasks/GBT-008.md) | Dock Add choice in the Choices heading and let the list scroll independently. |
+| GBT-007: Humanizer for user-facing counts | Planned | [Task](tasks/GBT-007.md) · [Design](superpowers/specs/2026-12-04-humanizer-user-facing-text-design.md) · [Implementation plan](superpowers/plans/2026-12-04-humanizer-user-facing-text.md) | Design covers editor count wording and an output-preserving excerpt evaluation. |
+| GBT-008: Keep Add choice visible | Planned | [Task](tasks/GBT-008.md) · [Design](superpowers/specs/2026-12-04-add-choice-visibility-design.md) · [Implementation plan](superpowers/plans/2026-12-04-add-choice-visibility.md) | Responsive stacked layout with independently scrolling choices and safe focus after adding. |
 
 ## Statuses
 

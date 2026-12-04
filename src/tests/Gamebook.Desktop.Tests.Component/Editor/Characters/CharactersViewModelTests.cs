@@ -3,6 +3,8 @@ using System.Reflection;
 using FluentAssertions;
 using Gamebook.Application.Authoring;
 using Gamebook.Desktop.Testing.Common.Editor;
+using Gamebook.Desktop.Testing.Common.Editor.Dialogs;
+using Gamebook.Desktop.Testing.Common.Editor.StartingEntry;
 using Gamebook.Domain.Characters;
 using Gamebook.Domain.Entries;
 using Gamebook.Editor.Characters;

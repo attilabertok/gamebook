@@ -1,5 +1,5 @@
 using FluentAssertions;
-using Gamebook.Desktop.Testing.Common;
+using Gamebook.Desktop.Testing.Common.BookSelection;
 using Gamebook.Infrastructure.BookFiles.Validation;
 using Gamebook.Infrastructure.BookFiles.Validation.Errors;
 

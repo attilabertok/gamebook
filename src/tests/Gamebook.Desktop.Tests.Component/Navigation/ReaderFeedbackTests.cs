@@ -2,7 +2,7 @@ using AutoFixture;
 using FluentAssertions;
 using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.Reading;
-using Gamebook.Desktop.Testing.Common;
+using Gamebook.Desktop.Testing.Common.Reading;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Reading;

@@ -3,7 +3,7 @@ using FluentAssertions;
 using Gamebook.Application.BookSwitching;
 using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.Startup;
-using Gamebook.Desktop.Testing.Common;
+using Gamebook.Desktop.Testing.Common.BookSwitching;
 using Gamebook.Desktop.Testing.Common.FeatureFlags;
 using Gamebook.Editor.Startup;
 using Gamebook.Infrastructure.Logging;
