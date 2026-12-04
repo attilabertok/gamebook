@@ -3,7 +3,7 @@ using FluentAssertions;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Entries;
 using Gamebook.Editor.Playtesting;
-using Gamebook.UI;
+using Gamebook.UI.Story;
 
 namespace Gamebook.Desktop.Tests.Acceptance.Editor;
 

@@ -1,6 +1,6 @@
 using Avalonia.Platform.Storage;
 
-namespace Gamebook.UI;
+namespace Gamebook.UI.BookSelection;
 
 public sealed class AvaloniaDatabaseFilePicker(IStorageProvider storageProvider) : IDatabaseFilePicker
 {

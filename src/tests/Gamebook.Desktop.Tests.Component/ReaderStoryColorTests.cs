@@ -12,7 +12,7 @@ using Gamebook.Domain.Characters;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
-using Gamebook.UI;
+using Gamebook.UI.Operations;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamebook.Desktop.Tests.Component;

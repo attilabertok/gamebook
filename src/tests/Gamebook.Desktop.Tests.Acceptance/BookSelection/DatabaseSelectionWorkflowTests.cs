@@ -5,7 +5,7 @@ using Gamebook.Editor.Drafts;
 using Gamebook.Infrastructure.BookFiles.Creation;
 using Gamebook.Infrastructure.BookFiles.Validation;
 using Gamebook.Infrastructure.BookFiles.Validation.Errors;
-using Gamebook.UI;
+using Gamebook.UI.BookSelection;
 
 namespace Gamebook.Desktop.Tests.Acceptance.BookSelection;
 

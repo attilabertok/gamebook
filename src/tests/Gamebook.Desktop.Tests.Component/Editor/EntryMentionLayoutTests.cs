@@ -17,7 +17,7 @@ using Gamebook.Editor.Navigation;
 using Gamebook.Editor.Playtesting;
 using Gamebook.Editor.Preview;
 using Gamebook.Testing.Common;
-using Gamebook.UI;
+using Gamebook.UI.Story;
 
 namespace Gamebook.Desktop.Tests.Component.Editor;
 

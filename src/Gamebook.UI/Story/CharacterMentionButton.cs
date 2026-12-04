@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 
-namespace Gamebook.UI;
+namespace Gamebook.UI.Story;
 
 internal sealed class CharacterMentionButton : Button
 {

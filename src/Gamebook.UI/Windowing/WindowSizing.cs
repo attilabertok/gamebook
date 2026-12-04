@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 
-namespace Gamebook.UI;
+namespace Gamebook.UI.Windowing;
 
 public static class WindowSizing
 {

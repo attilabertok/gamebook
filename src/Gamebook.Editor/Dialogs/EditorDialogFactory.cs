@@ -1,8 +1,8 @@
 using Avalonia.Controls;
 using Gamebook.Application.Authoring.Entries;
 using Gamebook.Editor.Entries;
-using Gamebook.UI;
 using Gamebook.UI.Dialogs;
+using Gamebook.UI.Windowing;
 
 namespace Gamebook.Editor.Dialogs;
 

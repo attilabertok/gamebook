@@ -1,5 +1,5 @@
 using System.Windows.Input;
-using Gamebook.UI;
+using Gamebook.UI.ViewModels;
 
 namespace Gamebook.Desktop.Navigation;
 

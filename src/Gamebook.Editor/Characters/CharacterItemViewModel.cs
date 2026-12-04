@@ -2,7 +2,7 @@ using System.ComponentModel;
 using Avalonia.Media;
 using Gamebook.Domain.Characters;
 using Gamebook.Editor.Characters.Colors;
-using Gamebook.UI;
+using Gamebook.UI.ViewModels;
 
 namespace Gamebook.Editor.Characters;
 

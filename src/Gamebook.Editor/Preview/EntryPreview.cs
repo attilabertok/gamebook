@@ -1,4 +1,5 @@
 ﻿using System.Collections.Immutable;
+using Gamebook.UI.Story;
 
 namespace Gamebook.Editor.Preview;
 
@@ -7,5 +8,5 @@ public sealed record EntryPreview(
     ImmutableArray<PreviewChoice> Choices,
     ImmutableArray<ImmutableArray<PreviewLine>> Lines)
 {
-    public UI.CharacterPalette Palette { get; init; } = UI.CharacterPalette.Empty;
+    public CharacterPalette Palette { get; init; } = CharacterPalette.Empty;
 }

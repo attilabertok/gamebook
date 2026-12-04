@@ -1,6 +1,6 @@
 using System.Windows.Input;
 
-namespace Gamebook.UI;
+namespace Gamebook.UI.ViewModels;
 
 public sealed class DelegateCommand(Func<Task> executeAsync, Func<bool>? canExecute = null) : ICommand
 {

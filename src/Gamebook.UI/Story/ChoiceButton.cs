@@ -3,7 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
 
-namespace Gamebook.UI;
+namespace Gamebook.UI.Story;
 
 public sealed class ChoiceButton : Button
 {

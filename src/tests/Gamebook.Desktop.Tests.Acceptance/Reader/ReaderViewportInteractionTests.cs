@@ -14,7 +14,7 @@ using Gamebook.Desktop.StoryPresentation;
 using Gamebook.Desktop.Testing.Common;
 using Gamebook.Domain.Entries;
 using Gamebook.Testing.Common;
-using Gamebook.UI;
+using Gamebook.UI.Story;
 
 namespace Gamebook.Desktop.Tests.Acceptance.Reader;
 

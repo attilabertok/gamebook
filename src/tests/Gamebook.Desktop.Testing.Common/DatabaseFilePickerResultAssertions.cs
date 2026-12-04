@@ -1,6 +1,6 @@
 ﻿using FluentAssertions;
 using FluentAssertions.Primitives;
-using Gamebook.UI;
+using Gamebook.UI.BookSelection;
 
 namespace Gamebook.Desktop.Testing.Common;
 

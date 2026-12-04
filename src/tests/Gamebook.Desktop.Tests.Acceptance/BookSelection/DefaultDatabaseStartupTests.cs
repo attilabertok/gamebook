@@ -7,7 +7,7 @@ using Gamebook.Desktop.Startup;
 using Gamebook.Editor.Startup;
 using Gamebook.Editor.Workspace;
 using Gamebook.Infrastructure.Persistence;
-using Gamebook.UI;
+using Gamebook.UI.Windowing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;

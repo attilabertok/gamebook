@@ -6,7 +6,7 @@ using Avalonia.Interactivity;
 using FluentAssertions;
 using Gamebook.Domain.Characters;
 using Gamebook.Testing.Common;
-using Gamebook.UI;
+using Gamebook.UI.Story;
 
 namespace Gamebook.Desktop.Tests.Component.Editor;
 

@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 
-namespace Gamebook.UI;
+namespace Gamebook.UI.BookSelection;
 
 public sealed class RecentBooksMenuItem : MenuItem
 {

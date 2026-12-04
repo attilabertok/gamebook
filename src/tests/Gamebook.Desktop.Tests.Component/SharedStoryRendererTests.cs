@@ -9,7 +9,6 @@ using FluentAssertions;
 using Gamebook.Desktop.StoryPresentation;
 using Gamebook.Domain.Characters;
 using Gamebook.Testing.Common;
-using Gamebook.UI;
 using Gamebook.UI.Story;
 
 namespace Gamebook.Desktop.Tests.Component;

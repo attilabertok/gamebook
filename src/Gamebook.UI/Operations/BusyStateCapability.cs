@@ -1,7 +1,7 @@
 ﻿using System.ComponentModel;
 using Microsoft.Extensions.Logging;
 
-namespace Gamebook.UI;
+namespace Gamebook.UI.Operations;
 
 public sealed partial class BusyStateCapability(
     string parentViewModelName,

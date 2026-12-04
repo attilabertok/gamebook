@@ -20,8 +20,9 @@ using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
 using Gamebook.Infrastructure.BookFiles.Upgrades;
 using Gamebook.Testing.Common;
-using Gamebook.UI;
 using Gamebook.UI.Dialogs;
+using Gamebook.UI.Operations;
+using Gamebook.UI.Windowing;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamebook.Desktop.Tests.Acceptance.Reader;

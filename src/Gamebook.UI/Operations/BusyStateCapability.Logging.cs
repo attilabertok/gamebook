@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace Gamebook.UI;
+namespace Gamebook.UI.Operations;
 
 public sealed partial class BusyStateCapability
 {

@@ -1,4 +1,4 @@
-namespace Gamebook.UI;
+namespace Gamebook.UI.Dialogs;
 
 public static class ModalDialogOperation
 {

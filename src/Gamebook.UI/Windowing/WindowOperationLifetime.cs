@@ -1,4 +1,4 @@
-namespace Gamebook.UI;
+namespace Gamebook.UI.Windowing;
 
 public sealed class WindowOperationLifetime : IWindowOperationLifetime, IDisposable
 {

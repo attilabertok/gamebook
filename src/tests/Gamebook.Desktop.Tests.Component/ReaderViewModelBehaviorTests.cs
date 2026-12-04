@@ -10,7 +10,8 @@ using Gamebook.Desktop.Testing.Common;
 using Gamebook.Desktop.Tests.Component.Logging;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
-using Gamebook.UI;
+using Gamebook.UI.Operations;
+using Gamebook.UI.Windowing;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamebook.Desktop.Tests.Component;

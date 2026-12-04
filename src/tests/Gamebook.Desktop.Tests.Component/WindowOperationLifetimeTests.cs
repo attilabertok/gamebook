@@ -1,5 +1,5 @@
 using FluentAssertions;
-using Gamebook.UI;
+using Gamebook.UI.Windowing;
 
 namespace Gamebook.Desktop.Tests.Component;
 

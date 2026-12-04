@@ -4,7 +4,7 @@ using Gamebook.Desktop.StoryPresentation;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Reading;
 using Gamebook.Testing.Common;
-using Gamebook.UI;
+using Gamebook.UI.Story;
 
 namespace Gamebook.Desktop.Tests.Unit;
 

@@ -12,8 +12,8 @@ using Gamebook.Editor.Entries;
 using Gamebook.Editor.Preview;
 using Gamebook.Editor.TargetSelection;
 using Gamebook.Editor.Workspace;
-using EditorServiceProviderHost = Gamebook.UI.ServiceProviderHost;
-using EditorWindowOperationLifetime = Gamebook.UI.WindowOperationLifetime;
+using EditorServiceProviderHost = Gamebook.UI.Windowing.ServiceProviderHost;
+using EditorWindowOperationLifetime = Gamebook.UI.Windowing.WindowOperationLifetime;
 
 namespace Gamebook.Desktop.Tests.Component.Editor;
 

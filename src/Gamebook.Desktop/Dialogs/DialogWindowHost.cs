@@ -1,5 +1,5 @@
 using Gamebook.UI.Dialogs;
-using SharedModalDialogOperation = Gamebook.UI.ModalDialogOperation;
+using SharedModalDialogOperation = Gamebook.UI.Dialogs.ModalDialogOperation;
 
 namespace Gamebook.Desktop.Dialogs;
 

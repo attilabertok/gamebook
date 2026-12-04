@@ -19,7 +19,7 @@ using Gamebook.Editor.Navigation;
 using Gamebook.Editor.Playtesting;
 using Gamebook.Editor.Preview;
 using Gamebook.Testing.Common;
-using Gamebook.UI;
+using Gamebook.UI.Story;
 using MainWindowViewModel = Gamebook.Desktop.Reading.MainWindowViewModel;
 
 namespace Gamebook.Desktop.Tests.Acceptance.Choices;

@@ -7,7 +7,7 @@ using Gamebook.Editor.Drafts;
 using Gamebook.Infrastructure.BookFiles.Creation;
 using Gamebook.Infrastructure.BookFiles.Upgrades;
 using Gamebook.Infrastructure.BookPreferences.RecentBooks;
-using Gamebook.UI;
+using Gamebook.UI.BookSelection;
 
 namespace Gamebook.Desktop.Tests.Acceptance.BookSelection;
 

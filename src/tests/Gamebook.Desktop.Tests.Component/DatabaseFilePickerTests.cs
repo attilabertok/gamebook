@@ -3,7 +3,7 @@ using Avalonia.Platform.Storage;
 using FluentAssertions;
 using Gamebook.Desktop.Testing.Common;
 using Gamebook.Testing.Common;
-using Gamebook.UI;
+using Gamebook.UI.BookSelection;
 
 namespace Gamebook.Desktop.Tests.Component;
 

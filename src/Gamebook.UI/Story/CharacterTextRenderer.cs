@@ -1,9 +1,8 @@
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
 using Gamebook.Domain.Characters;
-using Gamebook.UI.Story;
 
-namespace Gamebook.UI;
+namespace Gamebook.UI.Story;
 
 public static class CharacterTextRenderer
 {

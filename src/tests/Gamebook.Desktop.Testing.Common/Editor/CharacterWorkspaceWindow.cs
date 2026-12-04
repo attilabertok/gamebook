@@ -3,7 +3,7 @@ using Gamebook.Editor.BookSelection;
 using Gamebook.Editor.Drafts;
 using Gamebook.Editor.Navigation;
 using Gamebook.Editor.Workspace;
-using IEditorWindowOperationLifetime = Gamebook.UI.IWindowOperationLifetime;
+using IEditorWindowOperationLifetime = Gamebook.UI.Windowing.IWindowOperationLifetime;
 
 namespace Gamebook.Desktop.Testing.Common.Editor;
 

@@ -1,6 +1,6 @@
 using Gamebook.Domain.Foundation;
-using Gamebook.UI;
 using Gamebook.UI.Operations;
+using Gamebook.UI.Windowing;
 
 namespace Gamebook.Desktop.BookSelection;
 

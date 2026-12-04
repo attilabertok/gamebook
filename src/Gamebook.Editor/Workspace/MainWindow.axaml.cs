@@ -14,7 +14,7 @@ using Gamebook.Editor.Entries;
 using Gamebook.Editor.Navigation;
 using Gamebook.Editor.Navigation.EntryBrowser;
 using Gamebook.Editor.TargetSelection;
-using Gamebook.UI;
+using Gamebook.UI.Windowing;
 
 namespace Gamebook.Editor.Workspace;
 

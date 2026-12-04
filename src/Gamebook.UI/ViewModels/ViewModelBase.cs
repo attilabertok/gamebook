@@ -2,7 +2,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 
-namespace Gamebook.UI;
+namespace Gamebook.UI.ViewModels;
 
 public abstract partial class ViewModelBase<T> : ObservableObject
 {

@@ -15,7 +15,7 @@ using Gamebook.Editor.Navigation;
 using Gamebook.Editor.TargetSelection;
 using Gamebook.Editor.Validation;
 using Gamebook.Editor.Workspace;
-using IEditorWindowOperationLifetime = Gamebook.UI.IWindowOperationLifetime;
+using IEditorWindowOperationLifetime = Gamebook.UI.Windowing.IWindowOperationLifetime;
 
 namespace Gamebook.Desktop.Tests.Acceptance.Editor;
 

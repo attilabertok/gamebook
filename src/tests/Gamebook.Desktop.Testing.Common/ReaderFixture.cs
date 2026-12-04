@@ -9,8 +9,9 @@ using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
 using Gamebook.Infrastructure.BookPreferences.RecentBooks;
 using Gamebook.Testing.Common;
-using Gamebook.UI;
 using Gamebook.UI.Dialogs;
+using Gamebook.UI.Operations;
+using Gamebook.UI.Windowing;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 

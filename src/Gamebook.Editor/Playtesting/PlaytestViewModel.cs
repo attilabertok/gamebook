@@ -4,7 +4,7 @@ using Gamebook.Application.Reading;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Reading.Messages;
 using Gamebook.Editor.Preview;
-using Gamebook.UI;
+using Gamebook.UI.Story;
 
 namespace Gamebook.Editor.Playtesting;
 

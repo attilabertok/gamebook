@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using Gamebook.Domain.Characters;
 
-namespace Gamebook.UI;
+namespace Gamebook.UI.Story;
 
 public sealed class CharacterPalette
 {

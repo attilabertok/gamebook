@@ -14,7 +14,7 @@ using Gamebook.Domain.Entries;
 using Gamebook.Editor.Drafts;
 using Gamebook.Editor.Entries;
 using Gamebook.Editor.Workspace;
-using Gamebook.UI;
+using Gamebook.UI.Windowing;
 using EditorWindow = Gamebook.Editor.Workspace.MainWindow;
 
 namespace Gamebook.Desktop.Tests.Component.Editor;

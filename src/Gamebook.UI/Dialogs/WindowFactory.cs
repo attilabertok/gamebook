@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Gamebook.UI.Windowing;
 
 namespace Gamebook.UI.Dialogs;
 

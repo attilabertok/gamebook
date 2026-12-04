@@ -13,7 +13,7 @@ using Gamebook.Editor.Drafts;
 using Gamebook.Editor.Navigation.EntryBrowser;
 using Gamebook.Editor.Preview;
 using Gamebook.Editor.TargetSelection;
-using Gamebook.UI;
+using Gamebook.UI.Story;
 
 namespace Gamebook.Editor.Entries;
 

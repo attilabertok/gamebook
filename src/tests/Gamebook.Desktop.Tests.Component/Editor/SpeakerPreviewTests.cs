@@ -7,7 +7,7 @@ using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Characters;
 using Gamebook.Editor.Entries;
 using Gamebook.Editor.Preview;
-using Gamebook.UI;
+using Gamebook.UI.Story;
 
 namespace Gamebook.Desktop.Tests.Component.Editor;
 

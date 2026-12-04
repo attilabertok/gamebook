@@ -4,7 +4,10 @@ using Gamebook.Desktop.StoryPresentation;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Reading;
 using Gamebook.Domain.Reading.Messages;
-using Gamebook.UI;
+using Gamebook.UI.Operations;
+using Gamebook.UI.Story;
+using Gamebook.UI.ViewModels;
+using Gamebook.UI.Windowing;
 using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Desktop.Reading;

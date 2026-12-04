@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using FluentAssertions;
 using Gamebook.Editor.Characters;
-using Gamebook.UI;
+using Gamebook.UI.ViewModels;
 using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Desktop.Tests.Component;

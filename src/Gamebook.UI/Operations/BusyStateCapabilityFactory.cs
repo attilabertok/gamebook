@@ -1,6 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
 
-namespace Gamebook.UI;
+namespace Gamebook.UI.Operations;
 
 public partial class BusyStateCapabilityFactory(ILoggerFactory loggerFactory) : IBusyStateCapabilityFactory
 {

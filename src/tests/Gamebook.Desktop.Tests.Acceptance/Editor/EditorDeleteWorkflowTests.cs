@@ -13,7 +13,7 @@ using Gamebook.Editor.Entries;
 using Gamebook.Editor.Navigation;
 using Gamebook.Editor.Workspace;
 using Gamebook.UI.Dialogs;
-using IEditorWindowOperationLifetime = Gamebook.UI.IWindowOperationLifetime;
+using IEditorWindowOperationLifetime = Gamebook.UI.Windowing.IWindowOperationLifetime;
 
 namespace Gamebook.Desktop.Tests.Acceptance.Editor;
 

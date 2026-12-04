@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
-using Gamebook.Editor.Dialogs;
 using Gamebook.UI.Dialogs;
+using ModalDialogOperation = Gamebook.Editor.Dialogs.ModalDialogOperation;
 
 namespace Gamebook.Editor.Drafts;
 
