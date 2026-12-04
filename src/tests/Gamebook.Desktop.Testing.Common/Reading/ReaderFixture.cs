@@ -5,6 +5,9 @@ using Gamebook.Application.StartingEntry;
 using Gamebook.Desktop.Dialogs;
 using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.Reading;
+using Gamebook.Desktop.Testing.Common.Dialogs;
+using Gamebook.Desktop.Testing.Common.Navigation;
+using Gamebook.Desktop.Testing.Common.StartingEntry;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
 using Gamebook.Infrastructure.BookPreferences.RecentBooks;
@@ -15,7 +18,7 @@ using Gamebook.UI.Windowing;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace Gamebook.Desktop.Testing.Common;
+namespace Gamebook.Desktop.Testing.Common.Reading;
 
 internal sealed class ReaderFixture : GamebookFixture, IDisposable
 {

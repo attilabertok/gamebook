@@ -4,7 +4,7 @@ using Avalonia.Threading;
 using FluentAssertions;
 using Gamebook.Application.Authoring.Entries;
 using Gamebook.Application.BookSwitching;
-using Gamebook.Desktop.Testing.Common;
+using Gamebook.Desktop.Testing.Common.BookSwitching;
 using Gamebook.Domain.Entries;
 using Gamebook.Editor.Dialogs;
 using Gamebook.Editor.Drafts;

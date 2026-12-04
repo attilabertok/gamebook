@@ -1,6 +1,6 @@
 using Avalonia.Themes.Fluent;
 
-namespace Gamebook.Desktop.Testing.Common.Editor;
+namespace Gamebook.Desktop.Testing.Common.Editor.Characters;
 
 internal sealed class CharacterWorkspaceTheme : IDisposable
 {

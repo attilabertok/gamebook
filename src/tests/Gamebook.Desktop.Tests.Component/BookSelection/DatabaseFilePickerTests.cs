@@ -1,7 +1,7 @@
 using System.Reflection;
 using Avalonia.Platform.Storage;
 using FluentAssertions;
-using Gamebook.Desktop.Testing.Common;
+using Gamebook.Desktop.Testing.Common.BookSelection;
 using Gamebook.Testing.Common;
 using Gamebook.UI.BookSelection;
 

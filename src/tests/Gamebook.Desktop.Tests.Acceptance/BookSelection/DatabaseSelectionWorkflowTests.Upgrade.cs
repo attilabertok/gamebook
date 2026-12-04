@@ -1,6 +1,6 @@
 using FluentAssertions;
 using Gamebook.Desktop.BookSelection;
-using Gamebook.Desktop.Testing.Common;
+using Gamebook.Desktop.Testing.Common.BookSelection;
 using Gamebook.Editor.BookSelection;
 using Gamebook.Editor.Drafts;
 using Gamebook.Infrastructure.BookFiles.Creation;

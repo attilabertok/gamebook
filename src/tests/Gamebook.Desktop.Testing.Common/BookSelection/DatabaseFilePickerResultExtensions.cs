@@ -1,6 +1,6 @@
 ﻿using Gamebook.UI.BookSelection;
 
-namespace Gamebook.Desktop.Testing.Common;
+namespace Gamebook.Desktop.Testing.Common.BookSelection;
 
 public static class DatabaseFilePickerResultExtensions
 {

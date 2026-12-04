@@ -9,7 +9,7 @@ using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using FluentAssertions;
 using Gamebook.Desktop.Navigation;
-using Gamebook.Desktop.Testing.Common;
+using Gamebook.Desktop.Testing.Common.Dialogs;
 using Gamebook.Testing.Common;
 using Gamebook.UI.FeatureFlags;
 using Gamebook.UI.Operations;

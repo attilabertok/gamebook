@@ -5,7 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using FluentAssertions;
-using Gamebook.Desktop.Testing.Common;
+using Gamebook.Desktop.Testing.Common.BookSelection;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Characters;
 using Gamebook.Editor.BookSelection;

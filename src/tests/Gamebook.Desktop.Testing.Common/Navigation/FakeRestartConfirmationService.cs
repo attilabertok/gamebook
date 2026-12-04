@@ -1,7 +1,7 @@
 using Gamebook.Desktop.Navigation;
 using Gamebook.UI.Dialogs;
 
-namespace Gamebook.Desktop.Testing.Common;
+namespace Gamebook.Desktop.Testing.Common.Navigation;
 
 internal sealed class FakeRestartConfirmationService(ConfirmationResult decision, List<string> events) : IRestartConfirmationService
 {

@@ -2,6 +2,8 @@ using AutoFixture;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Entries;
 using Gamebook.Application.StartingEntry;
+using Gamebook.Desktop.Testing.Common.Editor.Dialogs;
+using Gamebook.Desktop.Testing.Common.Editor.StartingEntry;
 using Gamebook.Editor.BookSelection;
 using Gamebook.Editor.Characters;
 using Gamebook.Editor.Dialogs;

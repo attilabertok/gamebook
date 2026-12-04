@@ -1,4 +1,4 @@
-namespace Gamebook.Desktop.Testing.Common;
+namespace Gamebook.Desktop.Testing.Common.StartingEntry;
 
 internal enum SaveCancellationPolicy
 {

@@ -3,7 +3,7 @@ using Gamebook.Domain.Entries;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 
-namespace Gamebook.Desktop.Testing.Common;
+namespace Gamebook.Desktop.Testing.Common.StartingEntry;
 
 internal sealed class FakeStartEntryStore(
     Option<EntryId> persistedStart,

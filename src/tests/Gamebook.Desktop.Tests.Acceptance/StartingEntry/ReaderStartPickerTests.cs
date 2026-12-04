@@ -10,7 +10,7 @@ using Avalonia.Threading;
 using FluentAssertions;
 using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.StartingEntry;
-using Gamebook.Desktop.Testing.Common;
+using Gamebook.Desktop.Testing.Common.Reading;
 using Gamebook.Domain.Entries;
 using Gamebook.Testing.Common;
 

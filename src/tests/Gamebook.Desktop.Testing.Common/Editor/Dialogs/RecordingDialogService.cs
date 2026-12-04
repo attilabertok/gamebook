@@ -1,7 +1,7 @@
 using Gamebook.Domain.Characters;
 using Gamebook.Editor.Dialogs;
 
-namespace Gamebook.Desktop.Testing.Common.Editor;
+namespace Gamebook.Desktop.Testing.Common.Editor.Dialogs;
 
 internal sealed class RecordingDialogService : IDialogService
 {

@@ -1,3 +1,3 @@
-namespace Gamebook.Desktop.Testing.Common.Properties;
+namespace Gamebook.Desktop.Testing.Common.Headless;
 
 public sealed class AvaloniaTestApplication : Avalonia.Application;

@@ -1,6 +1,6 @@
 using Gamebook.Application.BookSwitching;
 
-namespace Gamebook.Desktop.Testing.Common;
+namespace Gamebook.Desktop.Testing.Common.BookSwitching;
 
 internal sealed class TestSessionRootLifecycle<TRoot>(
     Func<TRoot, CancellationToken, Task> prepare,

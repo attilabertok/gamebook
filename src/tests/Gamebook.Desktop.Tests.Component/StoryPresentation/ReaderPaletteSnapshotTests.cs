@@ -6,7 +6,7 @@ using FluentAssertions;
 using Gamebook.Application.Reading;
 using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.StoryPresentation;
-using Gamebook.Desktop.Testing.Common;
+using Gamebook.Desktop.Testing.Common.Reading;
 using Gamebook.Domain.Characters;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;

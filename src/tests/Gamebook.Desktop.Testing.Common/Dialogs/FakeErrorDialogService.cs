@@ -1,6 +1,6 @@
 using Gamebook.Desktop.Dialogs;
 
-namespace Gamebook.Desktop.Testing.Common;
+namespace Gamebook.Desktop.Testing.Common.Dialogs;
 
 internal sealed class FakeErrorDialogService(List<string> errors) : IErrorDialogService
 {

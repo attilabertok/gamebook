@@ -6,6 +6,7 @@ using FluentAssertions;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.BookValidation;
 using Gamebook.Desktop.Testing.Common.Editor;
+using Gamebook.Desktop.Testing.Common.Editor.StartingEntry;
 using Gamebook.Domain.Entries;
 using Gamebook.Editor.BookSelection;
 using Gamebook.Editor.Dialogs;

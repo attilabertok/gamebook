@@ -1,8 +1,7 @@
 using Avalonia;
 using Avalonia.Headless;
-using Gamebook.Desktop.Testing.Common.Properties;
 
-namespace Gamebook.Desktop.Testing.Common;
+namespace Gamebook.Desktop.Testing.Common.Headless;
 
 public static class AvaloniaTestApplicationBuilder
 {

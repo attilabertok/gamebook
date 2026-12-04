@@ -4,7 +4,7 @@ using Gamebook.Domain.Entries;
 using Gamebook.Domain.Errors;
 using Gamebook.Domain.Foundation;
 
-namespace Gamebook.Desktop.Testing.Common;
+namespace Gamebook.Desktop.Testing.Common.Reading;
 
 internal sealed class FakeEntrySource : IEntrySource
 {
