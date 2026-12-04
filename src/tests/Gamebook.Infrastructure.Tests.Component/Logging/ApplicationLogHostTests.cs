@@ -6,6 +6,7 @@ using GameBook.Common.Logging;
 using Gamebook.Infrastructure.BookFiles.Upgrades;
 using Gamebook.Infrastructure.Logging;
 using Gamebook.Infrastructure.Persistence;
+using Gamebook.Infrastructure.Tests.Component.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Serilog;
