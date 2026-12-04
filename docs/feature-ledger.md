@@ -28,7 +28,7 @@ automatic reflection of implementation or feature-flag state.
 | GBT-005: OpenTelemetry | Planned | [Task](tasks/GBT-005.md) · [Design](superpowers/specs/2026-11-26-opentelemetry-design.md) | Design approved; implementation plan follows spec and user review. |
 | GBT-006: Aspire host | Open | [Task](tasks/GBT-006.md) | Wrap the reader and editor in an Aspire host; coordinate with OpenTelemetry work. |
 | GBT-007: Humanizer for user-facing counts | Planned | [Task](tasks/GBT-007.md) · [Design](superpowers/specs/2026-12-04-humanizer-user-facing-text-design.md) · [Implementation plan](superpowers/plans/2026-12-04-humanizer-user-facing-text.md) | Design covers editor count wording and an output-preserving excerpt evaluation. |
-| GBT-008: Keep Add choice visible | Open | [Task](tasks/GBT-008.md) · [Design](superpowers/specs/2026-12-04-add-choice-visibility-design.md) | Responsive stacked layout designed; implementation plan pending. |
+| GBT-008: Keep Add choice visible | Planned | [Task](tasks/GBT-008.md) · [Design](superpowers/specs/2026-12-04-add-choice-visibility-design.md) · [Implementation plan](superpowers/plans/2026-12-04-add-choice-visibility.md) | Responsive stacked layout with independently scrolling choices and safe focus after adding. |
 
 ## Statuses
 
