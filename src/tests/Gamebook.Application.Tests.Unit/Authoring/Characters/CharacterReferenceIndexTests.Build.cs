@@ -108,5 +108,24 @@ public partial class CharacterReferenceIndexTests
 
             reference.Excerpt.Should().Be("hi");
         }
+
+        [Theory]
+        [InlineData("@[X](opening)\n[Ann]: hi @[Mira](the captain)", "hi the captain")]
+        [InlineData("@@[X]\n[Ann]: hi @[Mira]", "hi Mira")]
+        [InlineData("@[X](open\n[@[Ann]: hi) @[Mira]", "hi) Mira")]
+        [InlineData("@[X](open\n[@[Ann]: hi) @[Mira](the captain)", "hi) the captain")]
+        public void Should_KeepParagraphScannerContextWhenMappingRenderedSpeakerExcerpts(
+            string text,
+            string expectedExcerpt)
+        {
+            var entry = CreateEntry("1", paragraphs: [new Paragraph(text)]);
+
+            var reference = CharacterReferenceIndex.Build([entry], MentionSyntax.Aliases)
+                .ForName("Mira")
+                .Should().ContainSingle().Which;
+
+            reference.Location.Should().Be(new CharacterReferenceLocation(entry.Id, 0, 1));
+            reference.Excerpt.Should().Be(expectedExcerpt);
+        }
     }
 }

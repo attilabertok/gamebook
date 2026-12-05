@@ -25,24 +25,25 @@ public static class CharacterMentionParser
     public static string RenderText(string text, MentionSyntax syntax)
     {
         var tokens = Scan(text, syntax);
-        var rendered = new StringBuilder(text.Length);
-        foreach (var token in tokens)
-        {
-            switch (token.Kind)
-            {
-                case TokenKind.Literal:
-                    rendered.Append(text, token.Start, token.Length);
-                    break;
-                case TokenKind.Mention:
-                    rendered.Append(token.Occurrence!.DisplayText);
-                    break;
-                case TokenKind.Escaped:
-                    rendered.Append(text, token.Start + 1, token.Length - 1);
-                    break;
-            }
-        }
+        return RenderText(text, tokens, null);
+    }
 
-        return rendered.ToString();
+    public static (
+        string Text,
+        ImmutableArray<CharacterMentionOccurrence> Mentions,
+        ImmutableArray<int> SourceToRenderedOffsets) RenderTextWithSourceOffsets(string text, MentionSyntax syntax)
+    {
+        var tokens = Scan(text, syntax);
+        var sourceToRenderedOffsets = new int[text.Length + 1];
+        var rendered = RenderText(text, tokens, sourceToRenderedOffsets);
+        var mentions = tokens
+            .Where(token => token.Kind == TokenKind.Mention)
+            .Select(token => token.Occurrence!)
+            .ToImmutableArray();
+        return (
+            Text: rendered,
+            Mentions: mentions,
+            SourceToRenderedOffsets: ImmutableArray.CreateRange(sourceToRenderedOffsets));
     }
 
     public static (string Text, int Count) Rename(string text, string oldName, string newName)
@@ -80,6 +81,67 @@ public static class CharacterMentionParser
 
     internal static (string Text, int Count) Rename(string text, CharacterReferenceRename rename, MentionSyntax syntax) =>
         Rename(text, rename.From.Value, rename.To.Value, syntax);
+
+    private static string RenderText(
+        string text,
+        ImmutableArray<ScannedToken> tokens,
+        int[]? sourceToRenderedOffsets)
+    {
+        var rendered = new StringBuilder(text.Length);
+        var renderedOffset = 0;
+        foreach (var token in tokens)
+        {
+            if (sourceToRenderedOffsets is not null)
+            {
+                sourceToRenderedOffsets[token.Start] = renderedOffset;
+            }
+
+            switch (token.Kind)
+            {
+                case TokenKind.Literal:
+                    rendered.Append(text, token.Start, token.Length);
+                    if (sourceToRenderedOffsets is not null)
+                    {
+                        for (var index = 1; index <= token.Length; index++)
+                        {
+                            sourceToRenderedOffsets[token.Start + index] = renderedOffset + index;
+                        }
+                    }
+
+                    renderedOffset += token.Length;
+                    break;
+                case TokenKind.Mention:
+                    var displayText = token.Occurrence!.DisplayText;
+                    rendered.Append(displayText);
+                    if (sourceToRenderedOffsets is not null)
+                    {
+                        for (var index = 1; index < token.Length; index++)
+                        {
+                            sourceToRenderedOffsets[token.Start + index] = renderedOffset;
+                        }
+
+                        sourceToRenderedOffsets[token.Start + token.Length] = renderedOffset + displayText.Length;
+                    }
+
+                    renderedOffset += displayText.Length;
+                    break;
+                case TokenKind.Escaped:
+                    rendered.Append(text, token.Start + 1, token.Length - 1);
+                    if (sourceToRenderedOffsets is not null)
+                    {
+                        for (var index = 1; index <= token.Length; index++)
+                        {
+                            sourceToRenderedOffsets[token.Start + index] = renderedOffset + index - 1;
+                        }
+                    }
+
+                    renderedOffset += token.Length - 1;
+                    break;
+            }
+        }
+
+        return rendered.ToString();
+    }
 
     private static ImmutableArray<ScannedToken> Scan(string text, MentionSyntax syntax)
     {

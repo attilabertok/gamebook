@@ -34,8 +34,9 @@ public sealed record CharacterReferenceIndex(ImmutableArray<CharacterReference> 
     {
         var normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
         var lines = normalized.Split('\n');
-        var mentions = CharacterMentionParser.Find(normalized, syntax);
-        var renderedLines = CharacterMentionParser.RenderText(normalized, syntax).Split('\n');
+        var (renderedText, mentions, sourceToRenderedOffsets) =
+            CharacterMentionParser.RenderTextWithSourceOffsets(normalized, syntax);
+        var renderedLines = renderedText.Split('\n');
         var references = ImmutableArray.CreateBuilder<CharacterReference>();
         var mentionIndex = 0;
         var lineStart = 0;
@@ -48,8 +49,9 @@ public sealed record CharacterReferenceIndex(ImmutableArray<CharacterReference> 
             var line = SpeakerTagParser.Parse(lineText)[0];
             var sourceDisplayStart = line.Speaker is null ? 0 : lineText.Length - line.Text.Length;
             var renderedLine = renderedLines[lineIndex];
-            var displayStart = CharacterMentionParser.RenderText(lineText[..sourceDisplayStart], syntax).Length;
-            var display = renderedLine[Math.Min(displayStart, renderedLine.Length)..];
+            var renderedLineStart = sourceToRenderedOffsets[lineStart];
+            var displayStart = sourceToRenderedOffsets[lineStart + sourceDisplayStart] - renderedLineStart;
+            var display = renderedLine[displayStart..];
             var excerpt = display.Length > 120 ? display[..117] + "…" : display;
 
             if (line.Speaker is { } speaker)
