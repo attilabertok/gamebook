@@ -1,0 +1,9 @@
+# Store text as LF and use LF in working copies on every platform.
+* text=auto eol=lf
+
+# Windows batch files use CRLF in working copies.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+*.png binary
+*.db binary
