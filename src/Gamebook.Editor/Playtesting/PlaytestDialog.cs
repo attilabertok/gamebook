@@ -127,7 +127,11 @@ public sealed class PlaytestDialog : Window
         story.Children.Clear();
         foreach (var paragraph in model.Story)
         {
-            story.Children.Add(PreviewParagraphRenderer.Create(paragraph, model.Palette, name => Close(new EditorNavigationIntentBase.OpenCharacter(name))));
+            story.Children.Add(PreviewParagraphRenderer.Create(
+                paragraph,
+                model.Palette,
+                name => Close(new EditorNavigationIntentBase.OpenCharacter(name)),
+                model.Syntax));
         }
 
         choices.Children.Clear();
@@ -137,6 +141,7 @@ public sealed class PlaytestDialog : Window
             {
                 ChoiceText = choice.Text,
                 Palette = model.Palette,
+                Syntax = model.Syntax,
                 HorizontalAlignment = HorizontalAlignment.Left,
             };
             button.Click += async (_, _) =>

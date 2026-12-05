@@ -1,6 +1,7 @@
 using AutoFixture;
 using FluentAssertions;
 using Gamebook.Desktop.Testing.Common.Editor;
+using Gamebook.Domain.Characters;
 using Gamebook.Domain.Entries;
 using Gamebook.Editor.Playtesting;
 using Gamebook.UI.Story;
@@ -47,5 +48,28 @@ public sealed class EditorPlaytestTests
 
         model.CurrentEntryId.Should().Be(first.Id);
         model.ErrorMessage.Should().Contain(missing.Code.Value);
+    }
+
+    [Fact]
+    public async Task Saved_playtest_uses_an_explicit_alias_syntax_and_keeps_legacy_as_the_default()
+    {
+        var fixture = new EditorFixture();
+        var character = fixture.Create<Character>();
+        var prose = $"@[{character.Name.Value}](the captain)";
+        var choiceText = $"Meet @[{character.Name.Value}](the captain)";
+        var entry = fixture.Create<Entry>() with
+        {
+            Paragraphs = [new Paragraph(prose)],
+            Choices = [new Choice(choiceText, fixture.Create<EntryId>())],
+        };
+        var model = new PlaytestViewModel([entry], new CharacterPalette([character]), MentionSyntax.Aliases);
+        var legacy = new PlaytestViewModel([entry]);
+
+        await model.StartAsync(entry.Id, TestContext.Current.CancellationToken);
+
+        model.Syntax.Should().Be(MentionSyntax.Aliases);
+        model.Story.SelectMany(paragraph => paragraph).Should().ContainSingle(line => line.Text == prose);
+        model.Choices.Single().Text.Should().Be(choiceText);
+        legacy.Syntax.Should().Be(MentionSyntax.Legacy);
     }
 }

@@ -1,4 +1,5 @@
 using AutoFixture;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -32,6 +33,26 @@ public sealed class SharedStoryRendererTests
         };
         var peer = ControlAutomationPeer.CreatePeerForElement(block)!;
         peer.GetName().Should().Contain(speaker.Name.Value).And.Contain(mentioned.Name.Value).And.NotContain("@[");
+    }
+
+    [AvaloniaFact]
+    public void Reader_story_accessibility_identifies_a_known_alias_target()
+    {
+        var fixture = new GamebookFixture();
+        var character = fixture.Create<Character>();
+        var block = new StoryTextBlock
+        {
+            Item = new StoryItemViewModel(false, [new StoryLineViewModel(null, $"@[{character.Name.Value}](the captain)", null)])
+            {
+                Palette = new CharacterPalette([character]),
+                Syntax = MentionSyntax.Aliases,
+            },
+        };
+
+        block.Inlines!.Text.Should().Be("the captain");
+        AutomationProperties.GetName(block).Should().Contain(character.Name.Value);
+        ControlAutomationPeer.CreatePeerForElement(block)!.GetName()
+            .Should().Contain("the captain").And.Contain(character.Name.Value);
     }
 
     [AvaloniaTheory]

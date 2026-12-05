@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Avalonia.Controls.Documents;
+using Gamebook.Domain.Characters;
 
 namespace Gamebook.UI.Story;
 
@@ -9,7 +10,8 @@ public static class StoryParagraphRenderer
         InlineCollection inlines,
         ImmutableArray<StoryLinePresentation> lines,
         CharacterPalette palette,
-        Action<string>? openCharacter = null)
+        Action<string>? openCharacter = null,
+        MentionSyntax syntax = MentionSyntax.Legacy)
     {
         ArgumentNullException.ThrowIfNull(inlines);
         ArgumentNullException.ThrowIfNull(palette);
@@ -21,7 +23,7 @@ public static class StoryParagraphRenderer
             }
 
             AppendSpeaker(inlines, line);
-            CharacterTextRenderer.Append(inlines, line.Text, palette, openCharacter);
+            CharacterTextRenderer.Append(inlines, line.Text, palette, openCharacter, syntax);
         }
     }
 

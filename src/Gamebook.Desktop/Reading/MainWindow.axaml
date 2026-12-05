@@ -108,6 +108,7 @@
                             <sharedStory:ChoiceButton Tag="{Binding}"
                                                       ChoiceText="{Binding Text}"
                                                       Palette="{Binding $parent[Window].DataContext.Palette}"
+                                                      Syntax="{Binding $parent[Window].DataContext.MentionSyntax}"
                                                       HorizontalAlignment="Stretch"
                                                       HorizontalContentAlignment="Left"
                                                       Margin="0,0,0,8"

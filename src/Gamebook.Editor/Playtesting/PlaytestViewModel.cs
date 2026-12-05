@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.ComponentModel;
 using Gamebook.Application.Reading;
+using Gamebook.Domain.Characters;
 using Gamebook.Domain.Entries;
 using Gamebook.Domain.Reading.Messages;
 using Gamebook.Editor.Preview;
@@ -14,16 +15,22 @@ public sealed class PlaytestViewModel : INotifyPropertyChanged
     private readonly ReaderController controller;
     private readonly CharacterPalette palette;
 
-    public PlaytestViewModel(IEnumerable<Entry> entries, CharacterPalette? palette = null)
+    public PlaytestViewModel(
+        IEnumerable<Entry> entries,
+        CharacterPalette? palette = null,
+        MentionSyntax syntax = MentionSyntax.Legacy)
     {
         source = new SavedStoryEntrySource(entries);
         controller = new ReaderController(source);
         this.palette = palette ?? CharacterPalette.Empty;
+        Syntax = syntax;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public CharacterPalette Palette => palette;
+
+    public MentionSyntax Syntax { get; }
 
     public EntryId? CurrentEntryId => controller.State.Current.Trail.IsEmpty ? null : controller.State.Current.Trail[^1].Id;
 

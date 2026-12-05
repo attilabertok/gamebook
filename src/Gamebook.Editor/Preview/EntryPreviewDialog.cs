@@ -33,7 +33,11 @@ public sealed class EntryPreviewDialog : Window
 
         foreach (var paragraph in GetParagraphLines(preview))
         {
-            content.Children.Add(PreviewParagraphRenderer.Create(paragraph, preview.Palette, name => dialog.Close(new EditorNavigationIntentBase.OpenCharacter(name))));
+            content.Children.Add(PreviewParagraphRenderer.Create(
+                paragraph,
+                preview.Palette,
+                name => dialog.Close(new EditorNavigationIntentBase.OpenCharacter(name)),
+                preview.Syntax));
         }
 
         if (!preview.Choices.IsEmpty)
@@ -47,6 +51,7 @@ public sealed class EntryPreviewDialog : Window
             {
                 ChoiceText = $"Edit target: {choice.Text}",
                 Palette = preview.Palette,
+                Syntax = preview.Syntax,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 IsEnabled = choice.Target is not null,
             };

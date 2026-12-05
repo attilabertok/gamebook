@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -7,15 +8,16 @@ namespace Gamebook.UI.Story;
 
 internal sealed class CharacterMentionButton : Button
 {
-    public CharacterMentionButton(string name, Action<string> openCharacter)
+    public CharacterMentionButton(string displayText, string targetName, Action<string> openCharacter)
     {
-        Content = name;
+        Content = displayText;
         Padding = new Thickness(0);
         BorderThickness = new Thickness(0);
         Background = Brushes.Transparent;
         VerticalContentAlignment = VerticalAlignment.Top;
-        ToolTip.SetTip(this, $"Open character: {name}");
-        Click += (_, _) => openCharacter(name);
+        AutomationProperties.SetName(this, targetName);
+        ToolTip.SetTip(this, $"Open character: {targetName}");
+        Click += (_, _) => openCharacter(targetName);
     }
 
     protected override Type StyleKeyOverride => typeof(Button);
