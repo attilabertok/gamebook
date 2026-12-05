@@ -29,8 +29,8 @@
 
 **Files** — `src/Gamebook.Domain/Characters/CharacterMentionParser.cs`, `src/Gamebook.Domain/Characters/CharacterMentionOccurrence.cs` and `src/Gamebook.Domain/Characters/CharacterReferenceRename.cs`. Extend `CharacterMentionParserTests.Find.cs` and `CharacterMentionParserTests.Rename.cs` under `src/tests/Gamebook.Domain.Tests.Unit/Characters/`. Add `CharacterMentionParserTests.RenderText.cs` for the new render cases.
 
-- [ ] Introduce the temporary Domain enum `MentionSyntax` (`Legacy`, `Aliases`) in `src/Gamebook.Domain/Characters/MentionSyntax.cs`. Add mode-taking overloads for `Find(text, syntax)`, `RenderText(text, syntax)` and `Rename(text, oldName, newName, syntax)`. Initially delegate to the current behavior. Keep the existing signatures on legacy semantics until retirement. Extend an occurrence with optional alias text and derived `DisplayText`. Retain `Name`, `Start`, `Length` and the distinction between an absent alias and one equal to `Name`.
-- [ ] Add failing `Aliases` tests alongside passing `Legacy` controls. In `P @[Atalides](Captain) Q @[Mira]` the two `(Start, Length)` pairs are `(2, 20)` and `(25, 7)`. In `@[Name](a\r\nb) X @[Mira]` only Mira is recognized, at index 16 (use an actual CRLF). With syntax disabled, `@[Mira]()` still finds Mira and renders `Mira()`. Pin the enabled results below for `Find`, `RenderText` and `Rename` as applicable.
+- [x] Introduced `MentionSyntax` (`Legacy`, `Aliases`), syntax-taking parser overloads and occurrence alias/display metadata while preserving the original signatures' legacy behavior. Verified by `CharacterMentionParserTests`.
+- [x] Added failing alias cases and legacy controls. Coverage includes the exact source spans, a CRLF alias, absent versus equal aliases, whitespace preservation, mention-like alias text, escapes, malformed aliases, later source offsets and target-only rename behavior.
 
   | Enabled input | Visible text | References or rename result |
   | --- | --- | --- |
@@ -40,13 +40,13 @@
   | `@@[Mira](captain)` | `@[Mira](captain)` | Zero references and replacements |
   | `@[Mira]()`, `@[Mira](open`, `@[Mira](a(b))`, or an alias containing CR/LF | Original source | Zero partial matches or replacements |
 
-- [ ] Run the command below and verify that the new alias cases fail on legacy behavior. Implement a single-pass scanner retaining original source spans for mentions, escapes and literal text. Share its output across all three operations. Preserve case-insensitive target matching, multiword names, unrelated mentions, and rename counts. Use the same mode for the mention part of `CharacterReferenceRename.Apply` and retain the existing speaker rename.
+- [x] Verified the new alias cases failed while the mode overloads still used legacy behavior, then implemented a single-pass scanner that shares source-span tokens across `Find`, `RenderText` and `Rename`. It preserves case-insensitive matching, multiword names, escapes, unrelated mentions and rename counts. `CharacterReferenceRename.Apply` accepts the same syntax while retaining speaker renames.
 
   ```powershell
   dotnet test src/tests/Gamebook.Domain.Tests.Unit --filter 'FullyQualifiedName~CharacterMentionParserTests'
   ```
 
-- [ ] Rerun the same filter. Both modes must pass. Commit the scanner and its tests as one slice.
+- [x] Reran `dotnet test src/tests/Gamebook.Domain.Tests.Unit --filter 'FullyQualifiedName~CharacterMentionParserTests'`: 18 passed. Full Domain unit project: 94 passed. Scanner, focused tests and this task's progress records are committed as one slice.
 
 ## 2. Carry the syntax through saved-book operations
 

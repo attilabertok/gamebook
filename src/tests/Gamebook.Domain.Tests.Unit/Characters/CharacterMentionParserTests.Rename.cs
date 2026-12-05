@@ -21,5 +21,42 @@ public partial class CharacterMentionParserTests
             renamed.Count.Should().Be(1);
             text.Should().Be(original);
         }
+
+        [Fact]
+        public void Should_RenameTheReferenceAndPreserveItsAlias_When_AliasesAreEnabled()
+        {
+            var renamed = CharacterMentionParser.Rename(
+                "@[Mira]( captain )",
+                "mira",
+                "Ada",
+                MentionSyntax.Aliases);
+
+            renamed.Text.Should().Be("@[Ada]( captain )");
+            renamed.Count.Should().Be(1);
+        }
+
+        [Fact]
+        public void Should_NotRenameEscapedOrUnrelatedAliasedMentions_When_AliasesAreEnabled()
+        {
+            const string text = "@@[Mira](captain) @[Ivo](scout)";
+
+            var renamed = CharacterMentionParser.Rename(text, "Mira", "Ada", MentionSyntax.Aliases);
+
+            renamed.Text.Should().Be(text);
+            renamed.Count.Should().Be(0);
+        }
+
+        [Fact]
+        public void Should_ApplyTheSelectedMentionSyntaxAndKeepSpeakerRenames()
+        {
+            var rename = new CharacterReferenceRename(
+                CharacterName.Create("Mira").Match(name => name, error => throw new InvalidOperationException(error.ToString())),
+                CharacterName.Create("Ada").Match(name => name, error => throw new InvalidOperationException(error.ToString())));
+
+            var renamed = rename.Apply("[Mira]: @[Mira]( captain )", MentionSyntax.Aliases);
+
+            renamed.Text.Should().Be("[Ada]: @[Ada]( captain )");
+            renamed.Count.Should().Be(2);
+        }
     }
 }
