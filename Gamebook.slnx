@@ -6,7 +6,7 @@
   </Configurations>
   <Folder Name="/src/">
     <File Path="stylecop.json" />
-    <Project Path="Common/Common.csproj" />
+    <Project Path="src/Common/Common.csproj" />
     <Project Path="src/Gamebook.Application/Gamebook.Application.csproj" />
     <Project Path="src/Gamebook.Desktop/Gamebook.Desktop.csproj" />
     <Project Path="src/Gamebook.UI/Gamebook.UI.csproj" />
