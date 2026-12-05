@@ -19,6 +19,7 @@ using Gamebook.Application.Authoring.BookValidation;
 using Gamebook.Application.Authoring.Characters;
 using Gamebook.Application.BookSwitching;
 using Gamebook.Desktop.Reading;
+using Gamebook.Desktop.StartingEntry;
 using Gamebook.Desktop.Startup;
 using Gamebook.Desktop.StoryPresentation;
 using Gamebook.Desktop.Testing.Common.BookSwitching;
@@ -48,6 +49,137 @@ namespace Gamebook.Desktop.Tests.Acceptance.FeatureFlags;
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class PermanentMentionCompositionTests
 {
+    [AvaloniaFact]
+    public async Task Reader_host_switches_to_saved_alias_book_and_follows_choice()
+    {
+        using var directory = new FeatureFlagCompositionFixture();
+        var opening = await directory.CreateMentionBookAsync(TestContext.Current.CancellationToken);
+        using var theme = new ApplicationThemeScope(new FluentTheme());
+        var lifetime = new SafeLifetime();
+        var app = new Gamebook.Desktop.Startup.App(
+            new DesktopComposition(ApplicationLogHost.Silent),
+            NullLogger<Gamebook.Desktop.Startup.App>.Instance,
+            directory.Path)
+        {
+            ApplicationLifetime = lifetime,
+        };
+        app.OnFrameworkInitializationCompleted();
+        var original = lifetime.MainWindow.Should().BeOfType<MainWindow>().Which;
+        try
+        {
+            original.Show();
+            Dispatcher.UIThread.RunJobs();
+            original.OwnedWindows.OfType<EntryPickerDialog>().Single().Close();
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            await original.FindControl<Gamebook.UI.BookSelection.RecentBooksMenuItem>("RecentBooksMenu")!
+                .OpenBookAsync!(directory.SelectedBookPath).WaitAsync(TimeSpan.FromSeconds(30));
+
+            var replacement = lifetime.MainWindow.Should().BeOfType<MainWindow>().Which;
+            replacement.Should().NotBeSameAs(original);
+            original.IsVisible.Should().BeFalse();
+            var reader = replacement.DataContext.Should().BeOfType<MainWindowViewModel>().Which;
+            reader.Transcript.Should().Equal(opening.Paragraphs);
+            reader.Palette.Resolve("Mira").Should().Be(NameColor.FromRgb(12, 34, 56));
+            new StoryTextBlock { Item = reader.Story[0] }.Inlines!.Text.Should().Be("the captain");
+            reader.CurrentChoices.Single().Text.Should().Be("@[Mira](the captain)");
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            replacement.UpdateLayout();
+            var choice = replacement.GetVisualDescendants().OfType<ChoiceButton>().Single();
+            AutomationProperties.GetName(choice).Should().Be("the captain");
+            var followed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            void OnReaderChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+            {
+                if (reader.CurrentReadingFrame.Trail.Length == 2)
+                {
+                    followed.TrySetResult();
+                }
+            }
+
+            reader.PropertyChanged += OnReaderChanged;
+            try
+            {
+                choice.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await followed.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            }
+            finally
+            {
+                reader.PropertyChanged -= OnReaderChanged;
+            }
+
+            reader.CurrentReadingFrame.Trail[^1].Id.Should().Be(opening.Choices.Single().Target);
+            reader.Story.Single(item => item.IsChoice).SourceText.Should().Be("@[Mira](the captain)");
+        }
+        finally
+        {
+            lifetime.MainWindow?.Close();
+            await lifetime.ShutdownCalled.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Editor_host_cancels_dirty_switch_then_opens_saved_alias_book()
+    {
+        using var directory = new FeatureFlagCompositionFixture();
+        var opening = await directory.CreateMentionBookAsync(TestContext.Current.CancellationToken);
+        using var theme = new ApplicationThemeScope(new FluentTheme());
+        var confirmation = new SwitchConfirmation();
+        var lifetime = new SafeLifetime();
+        var app = new Gamebook.Editor.Startup.App(
+            new EditorComposition(
+                ApplicationLogHost.Silent,
+                null,
+                null,
+                services => services.AddSingleton<IEditorDraftConfirmationService>(confirmation)),
+            NullLogger<Gamebook.Editor.Startup.App>.Instance,
+            directory.Path)
+        {
+            ApplicationLifetime = lifetime,
+        };
+        app.OnFrameworkInitializationCompleted();
+        var original = lifetime.MainWindow.Should().BeOfType<Gamebook.Editor.Workspace.MainWindow>().Which;
+        try
+        {
+            await original.PrepareForDatabaseReplacementAsync(TestContext.Current.CancellationToken);
+            original.Show();
+            var editor = original.DataContext.Should().BeOfType<Gamebook.Editor.Workspace.MainWindowViewModel>().Which;
+            editor.EntryEditor.Prose = "Unsaved @[Mira](draft)";
+            editor.EntryEditor.HasUnsavedChanges.Should().BeTrue();
+            var open = original.FindControl<Gamebook.UI.BookSelection.RecentBooksMenuItem>("RecentBooksMenu")!.OpenBookAsync!;
+            await open(directory.SelectedBookPath).WaitAsync(TimeSpan.FromSeconds(30));
+            lifetime.MainWindow.Should().BeSameAs(original);
+            editor.EntryEditor.Prose.Should().Be("Unsaved @[Mira](draft)");
+            editor.EntryEditor.HasUnsavedChanges.Should().BeTrue();
+            confirmation.PromptCount.Should().Be(1);
+            confirmation.Decision = UnsavedChangesDecision.Discard;
+            await open(directory.SelectedBookPath).WaitAsync(TimeSpan.FromSeconds(30));
+            confirmation.PromptCount.Should().Be(2);
+
+            var replacement = lifetime.MainWindow.Should().BeOfType<Gamebook.Editor.Workspace.MainWindow>().Which;
+            replacement.Should().NotBeSameAs(original);
+            original.IsVisible.Should().BeFalse();
+            var newEditor = replacement.DataContext.Should().BeOfType<Gamebook.Editor.Workspace.MainWindowViewModel>().Which;
+            (await newEditor.SelectEntryAsync(opening.Id, TestContext.Current.CancellationToken)).Should().BeTrue();
+            var preview = await newEditor.EntryEditor.CreatePreviewAsync(TestContext.Current.CancellationToken);
+            preview.Paragraphs.Should().Equal(opening.Paragraphs.Select(paragraph => paragraph.Text));
+            await AssertPreviewMentionOpensCharacterAsync(preview, "the captain", NameColor.FromRgb(12, 34, 56));
+            await AssertPreviewChoiceNavigatesAsync(preview, "Edit target: the captain", opening.Choices.Single().Target);
+            var playtest = (await newEditor.CreatePlaytestAsync(TestContext.Current.CancellationToken)).Match(
+                static value => value,
+                error => throw new InvalidOperationException(error.ToString()));
+            await playtest.StartAsync(opening.Id, TestContext.Current.CancellationToken);
+            playtest.StorySourceTexts.Should().Contain("@[Mira](the captain)");
+            await AssertPlaytestMentionOpensCharacterAsync(playtest, "the captain", NameColor.FromRgb(12, 34, 56));
+            await AssertPlaytestChoiceNavigatesAsync(playtest, "the captain", opening.Choices.Single().Target);
+        }
+        finally
+        {
+            confirmation.Decision = UnsavedChangesDecision.Discard;
+            lifetime.MainWindow?.Close();
+            await lifetime.ShutdownCalled.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+    }
+
     [AvaloniaFact]
     public async Task Aliases_work_in_reader_preview_and_playtest_after_book_switch()
     {
@@ -402,5 +534,34 @@ public sealed class PermanentMentionCompositionTests
         }
 
         public void Dispose() => application.Styles.Remove(style);
+    }
+
+    private sealed class SwitchConfirmation : IEditorDraftConfirmationService
+    {
+        public UnsavedChangesDecision Decision { get; set; } = UnsavedChangesDecision.Cancel;
+
+        public int PromptCount { get; private set; }
+
+        public Task<UnsavedChangesDecision> ConfirmUnsavedChangesAsync(Window? owner, CancellationToken cancellationToken = default)
+        {
+            PromptCount++;
+            return Task.FromResult(Decision);
+        }
+
+        public Task<bool> ConfirmDiscardDraftAsync(Window? owner, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Decision == UnsavedChangesDecision.Discard);
+    }
+
+    private sealed class SafeLifetime : ClassicDesktopStyleApplicationLifetime, IClassicDesktopStyleApplicationLifetime
+    {
+        public TaskCompletionSource ShutdownCalled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        void IControlledApplicationLifetime.Shutdown(int exitCode) => ShutdownCalled.TrySetResult();
+
+        bool IClassicDesktopStyleApplicationLifetime.TryShutdown(int exitCode)
+        {
+            ShutdownCalled.TrySetResult();
+            return true;
+        }
     }
 }

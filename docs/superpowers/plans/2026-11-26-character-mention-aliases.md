@@ -144,12 +144,33 @@ the real-lifetime host and its ready-window shutdown and disposal tests were
 retained and adapted. No native application launch was performed.
 
 The new no-opt-in parser test first failed with `Mira(the captain)` rather than
-`the captain`, then passed with the scanner enabled. The permanent headless
-host regression opened and switched books in both applications, checked reader,
-preview and playtest rendering, colour, keyboard character activation, choice
-actions, raw saved text, malformed/escaped mentions, reference excerpts,
-validation and saved rename. Existing tests also retain dirty-draft and saved
-paragraph-boundary regressions.
+`the captain`, then passed with the scanner enabled. A permanent headless
+composition regression opens a saved book in both applications and checks
+reader, preview and playtest rendering, colour, keyboard character activation,
+choice actions, raw saved text, malformed/escaped mentions, reference excerpts,
+validation and saved rename. It does not itself exercise the host switch.
+Separate host-coordinator tests now invoke the installed recent-book action in
+each `App`, prepare and promote the replacement, and wait for shutdown after
+closing it. The editor test cancels a dirty draft, verifies it remains intact,
+then discards it and switches; the reader follows the replacement's aliased
+choice, and editor preview/playtest activate the bracketed character and choice
+targets after switching. These are headless tests with a safe lifetime, not a
+native launch. Existing tests retain saved paragraph-boundary regressions.
+
+Review of `35e5987^` confirms synchronous startup, root replacement and
+provider cleanup match the pre-flag behavior; remaining startup differences
+are internal test seams with baseline defaults. Ready-window process tests
+independently verify that both real desktop lifetimes await tracked work and
+provider disposal. No new startup regression was identified.
+
+The reader has no character navigation destination: `StoryTextBlock` renders
+without an open-character callback, as before. Its accessible prose includes
+the target; editor preview and playtest provide keyboard-navigable character
+links. The design's broad “navigable as Character name” wording is therefore
+verified only where a destination exists, not as a reader navigation feature.
+`ChoiceButton` exposes the rendered label as its accessible name and its
+action follows the entry choice; prose links instead identify the character
+target. The switched-reader test verifies the choice name and action.
 
 An intermediate run exposed a test-isolation error: both choice-layout cases
 used the process-wide default composition, which retained the first snapshot.
@@ -161,12 +182,13 @@ states pass without modifying process environment variables.
 | .NET SDK | 11.0.100, targeting net10.0 |
 | `dotnet build Gamebook.slnx -warnaserror` | Passed; zero warnings and errors |
 | `pwsh -NoProfile -File src/tests/Verify-UnitTestStructure.ps1` | Passed; 162 unit methods across 66 groups and 36 fixtures |
-| `pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1 -TimeoutSeconds 720` | Passed; 943 discovered and executed, zero failures or skips: Application component 28, Application unit 46, Desktop acceptance 143, Desktop component 400, Desktop unit 48, Domain unit 106, Infrastructure component 160, Infrastructure unit 12 |
+| `pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1 -TimeoutSeconds 720` | Passed; 945 discovered and executed, zero failures or skips: Application component 28, Application unit 46, Desktop acceptance 145, Desktop component 400, Desktop unit 48, Domain unit 106, Infrastructure component 160, Infrastructure unit 12 |
+| Actual `App` host switch acceptance | Passed 2: reader choice and editor cancel/discard, preview and playtest actions |
 | Focused host/choice/playtest/rename/flag acceptance | Passed 37 |
 | Focused renderer/startup component tests | Passed 30 |
 | `StartupLifetimeProcessTests` | Passed 4: both apps exit on ready-window close and wait for tracked operations and provider disposal |
 | `git diff --check` | Passed |
-| Search of `src`, `README.md` and `.github` for `CHARACTER_MENTION_ALIASES`, its environment variable and `MentionSyntax.Legacy`/`MentionSyntax.Aliases` | No active references |
+| Search of `src`, `README.md` and `.github` for `CHARACTER_MENTION_ALIASES`, its environment variable and the `MentionSyntax` identifier | No active references |
 
 The temporary-flag and startup-lifetime evidence above is historical and does
 not describe the retired startup implementation.
