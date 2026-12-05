@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Gamebook.Domain.Entries;
 using Gamebook.Domain.Foundation;
 
 namespace Gamebook.Application.Authoring.Entries;
@@ -45,6 +46,20 @@ public sealed record SaveEntryCommand
         init
         {
             ValidateItems(value, nameof(value));
+            field = value;
+        }
+    }
+
+    public ImmutableArray<Paragraph>? Paragraphs
+    {
+        get;
+        init
+        {
+            if (value is { } paragraphs)
+            {
+                ValidateItems(paragraphs, nameof(Paragraphs));
+            }
+
             field = value;
         }
     }

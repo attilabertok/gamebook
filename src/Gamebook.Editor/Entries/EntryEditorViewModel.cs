@@ -663,14 +663,19 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(IdentityDisplay));
     }
 
-    private SaveEntryCommand CaptureDraft() =>
-        new(
+    private SaveEntryCommand CaptureDraft()
+    {
+        var command = new SaveEntryCommand(
             new EntryDraftIdentity(Act, Chapter, Scene, Code),
             Prose,
             [
                 .. choices
                     .Select(choice => new SaveChoiceCommand(choice.Text, choice.Target))
             ]);
+        return string.Equals(Prose, savedDraft.Text, StringComparison.Ordinal)
+            ? command with { Paragraphs = [.. savedParagraphTexts.Select(text => new Paragraph(text))] }
+            : command;
+    }
 
     private void SetSavedDraft(SaveEntryCommand savedDraft, DraftState previousState)
     {

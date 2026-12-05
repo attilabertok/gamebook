@@ -108,6 +108,14 @@ public sealed class EditorPlaytestTests
         editor.Prose = "First edited paragraph\n\nSecond edited paragraph";
         var editedPreview = await editor.CreatePreviewAsync(TestContext.Current.CancellationToken);
         editedPreview.Paragraphs.Should().Equal("First edited paragraph", "Second edited paragraph");
+
+        (await editor.SaveAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
+        var saved = (await store.LoadEntry(entry.Id, TestContext.Current.CancellationToken)).Match(
+            static value => value,
+            static _ => throw new InvalidOperationException("The edited entry could not be reloaded."));
+        saved.Paragraphs.Should().Equal(
+            new Paragraph("First edited paragraph"),
+            new Paragraph("Second edited paragraph"));
     }
 
     [Fact]

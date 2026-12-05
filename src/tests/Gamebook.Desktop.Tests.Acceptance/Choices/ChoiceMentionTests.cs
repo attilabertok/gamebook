@@ -363,6 +363,53 @@ public sealed class ChoiceMentionTests
     }
 
     [AvaloniaFact]
+    public async Task Choice_only_save_and_reload_preserve_preview_paragraph_and_reference_semantics()
+    {
+        var fixtureData = new GamebookFixture();
+        var mira = fixtureData.Create<Character>() with
+        {
+            Name = CharacterName.Create("Mira").Match(static name => name, static _ => throw new InvalidOperationException()),
+        };
+        var ivo = fixtureData.Create<Character>() with
+        {
+            Name = CharacterName.Create("Ivo").Match(static name => name, static _ => throw new InvalidOperationException()),
+        };
+        var malformedParagraph = $"@[{mira.Name.Value}](a\n\n@[{ivo.Name.Value}])";
+        var entry = opening with
+        {
+            Paragraphs = [new Paragraph(malformedParagraph)],
+            Choices = [new Choice("Original choice", ending.Id)],
+        };
+        var store = new FakeGamebookStore(entry);
+        store.Characters.Add(mira);
+        store.Characters.Add(ivo);
+        var editorFixture = new EditorFixture(store, mentionSyntax: MentionSyntax.Aliases);
+        var editor = editorFixture.Create<EntryEditorViewModel>();
+        await editor.LoadAsync(entry.Id, TestContext.Current.CancellationToken);
+
+        var preview = await editor.CreatePreviewAsync(TestContext.Current.CancellationToken);
+        preview.Paragraphs.Should().Equal(malformedParagraph);
+        await AssertNoFalseAliasActionInPreview(preview, $"@[{ivo.Name.Value}])", ivo.Name.Value);
+
+        editor.Choices.Single().Text = "Updated choice";
+        (await editor.SaveAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
+
+        var saved = (await store.LoadEntry(entry.Id, TestContext.Current.CancellationToken)).Match(
+            static value => value,
+            static _ => throw new InvalidOperationException("The saved entry could not be reloaded."));
+        saved.Paragraphs.Should().Equal(new Paragraph(malformedParagraph));
+        await editor.LoadAsync(entry.Id, TestContext.Current.CancellationToken);
+        var reloadedPreview = await editor.CreatePreviewAsync(TestContext.Current.CancellationToken);
+        reloadedPreview.Paragraphs.Should().Equal(malformedParagraph);
+        await AssertNoFalseAliasActionInPreview(reloadedPreview, $"@[{ivo.Name.Value}])", ivo.Name.Value);
+
+        var index = (await editor.AuthoringService.LoadCharacterReferencesAsync(TestContext.Current.CancellationToken)).Match(
+            static value => value,
+            static _ => throw new InvalidOperationException("Character references could not be reloaded."));
+        index.ForName(ivo.Name.Value).Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
     public async Task Draft_preview_keeps_edit_target_action_on_aliased_choices()
     {
         var owner = new Window();
@@ -603,6 +650,36 @@ public sealed class ChoiceMentionTests
 
     private static string AccessibleName(Button button) =>
         ControlAutomationPeer.CreatePeerForElement(button)?.GetName() ?? string.Empty;
+
+    private async Task AssertNoFalseAliasActionInPreview(
+        EntryPreview preview,
+        string visibleLiteral,
+        string targetName)
+    {
+        var owner = new Window();
+        var dialog = new EntryPreviewDialog();
+        dialog.Styles.Add(new FluentTheme());
+        owner.Show();
+        try
+        {
+            var result = dialog.ShowNavigationAsync(owner, preview, TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+            dialog.UpdateLayout();
+            dialog.GetVisualDescendants().OfType<Button>()
+                .Should().NotContain(button => AccessibleName(button) == targetName);
+            var renderedLiteral = dialog.GetVisualDescendants().OfType<TextBlock>()
+                .Select(block => block.Inlines?.Text)
+                .Any(text => text?.Contains(visibleLiteral, StringComparison.Ordinal) == true);
+            renderedLiteral.Should().BeTrue();
+            dialog.Close();
+            await result.WaitAsync(TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            dialog.Close();
+            owner.Close();
+        }
+    }
 
     private void ReadAndActivateChoice(
         Window window,

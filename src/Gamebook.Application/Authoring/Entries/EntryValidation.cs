@@ -38,13 +38,20 @@ public static class EntryValidation
             return Result<Entry, EditorErrorBase>.Failure(new InvalidEntryDraft(issues.ToImmutable()));
         }
 
+        var paragraphs = command.Paragraphs is { } storedParagraphs &&
+            string.Equals(
+                EntryDraftParser.FormatParagraphs(storedParagraphs),
+                command.Text,
+                StringComparison.Ordinal)
+                ? storedParagraphs
+                : EntryDraftParser.ParseParagraphs(command.Text);
         var entry = new Entry(
             new EntryId(
                 new ActId(command.Identity.Act),
                 new ChapterId(command.Identity.Chapter),
                 new SceneId(command.Identity.Scene),
                 new EntryCode(command.Identity.Code)),
-            EntryDraftParser.ParseParagraphs(command.Text),
+            paragraphs,
             [
                 .. command.Choices
                     .Select(choice => new Choice(choice.Text, choice.Target!.Value))
