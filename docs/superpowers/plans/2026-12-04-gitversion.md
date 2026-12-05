@@ -259,9 +259,9 @@ Add the recommended git-cliff version/install reference, rationale, configuratio
 
 ## Final acceptance and feature-ledger updates
 
-- [ ] Run `pwsh -NoProfile -File .\src\tests\Verify-GitVersion.ps1 -PolicyFilePath .\GitVersion.yml`.
-- [ ] Run `dotnet build Gamebook.slnx` and `dotnet test Gamebook.slnx --no-build`; record every result and compare with baseline.
-- [ ] Run `tools\Publish-Release.ps1` for the current alpha and a disposable stable tag; verify archive contents and assembly metadata.
+- [x] Run `pwsh -NoProfile -File .\src\tests\Verify-GitVersion.ps1 -PolicyFilePath .\GitVersion.yml`; Task 1 verification record contains the passing run.
+- [x] Run `dotnet build Gamebook.slnx` and `dotnet test Gamebook.slnx --no-build`; Task 2 records the successful build and test results against baseline.
+- [x] Run `tools\Publish-Release.ps1` for the current alpha and a disposable stable tag; Task 3 records archive contents and assembly metadata verification.
 - [ ] Verify `cliff.toml` against the real history and disposable tag range.
 - [ ] Update both versioning entries in `docs/feature-ledger.md` to Complete only after all corresponding acceptance checks pass. Record the review date and link this plan's verification record.
 - [ ] Commit the verification record and ledger update. Do not delete the worktree until the branch is integrated or the user requests cleanup.
