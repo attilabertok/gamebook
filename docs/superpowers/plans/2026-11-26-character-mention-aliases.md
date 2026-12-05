@@ -85,14 +85,35 @@
 
 **Files** — `src/Gamebook.UI/FeatureFlags/FeatureFlagRegistry.cs`, `src/Gamebook.Desktop/Startup/DesktopComposition.cs` and `src/Gamebook.Editor/Startup/EditorComposition.cs`. Use the existing `FeatureFlags/FeatureFlagCompositionTests.cs` fixtures in the Desktop component and acceptance projects. Keep the feature guide in `README.md` and the verification record in `docs/feature-ledger.md`.
 
-- [ ] Register `CHARACTER_MENTION_ALIASES` with GBT-004 as the owning item and the checks below as its removal condition. Document the temporary `GAMEBOOK_FEATURE_CHARACTER_MENTION_ALIASES` variable. In each app’s startup path, await `IVariantFeatureManager.IsEnabledAsync` against the existing captured definitions before composing alias-sensitive operations. Pass the resulting immutable `MentionSyntax` through the session. Use the same value after a book switch. Keep pure methods and synchronous render callbacks independent of services and environment variables.
-- [ ] Exercise the host wiring with a saved book containing `@[Mira](the captain)`, `@@[Mira](the captain)` and `@[Missing]()`. With the variable unset or false, verify the existing `Mira(the captain)` display, legacy reference spans, validation and rename behavior. With it true, verify the alias display, target colour/activation, index excerpt, malformed fallback and saved rename. Run both states through the reader, preview and playtest entry points above. Opening and switching books must preserve the authored text and captured setting. Use the composition fixtures’ controllable provider to isolate the two states.
-- [ ] Run both flag fixtures and the focused commands from tasks 1–3. Record per-state results, then commit the verified opt-in. If the two host states produce identical results for the distinguishing examples, correct the wiring before retirement.
+- [x] Register `CHARACTER_MENTION_ALIASES` with GBT-004 as the owning item and the checks below as its removal condition. Document the temporary `GAMEBOOK_FEATURE_CHARACTER_MENTION_ALIASES` variable. In each app’s startup path, await `IVariantFeatureManager.IsEnabledAsync` against the existing captured definitions before composing alias-sensitive operations. Pass the resulting immutable `MentionSyntax` through the session. Use the same value after a book switch. Keep pure methods and synchronous render callbacks independent of services and environment variables.
+- [x] Exercise the host wiring with a saved book containing `@[Mira](the captain)`, `@@[Mira](the captain)` and `@[Missing]()`. With the variable unset or false, verify the existing `Mira(the captain)` display, legacy reference spans, validation and rename behavior. With it true, verify the alias display, target colour/activation, index excerpt, malformed fallback and saved rename. Run both states through the reader, preview and playtest entry points above. Opening and switching books must preserve the authored text and captured setting. Use the composition fixtures’ controllable provider to isolate the two states.
+- [x] Run both flag fixtures and the focused commands from tasks 1–3. Record per-state results, then commit the verified opt-in. If the two host states produce identical results for the distinguishing examples, correct the wiring before retirement.
 
   ```powershell
   dotnet test src/tests/Gamebook.Desktop.Tests.Component --filter 'FullyQualifiedName~FeatureFlagCompositionTests'
   dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~FeatureFlagCompositionTests'
   ```
+
+### Task 4 temporary-flag verification
+
+On 2026-12-05, the acceptance test first failed for the enabled setting because reader composition still supplied `MentionSyntax.Legacy`; after registering and resolving the flag, all three cases passed: unset, explicit `false`, and `true`. Both host compositions retained the captured setting after the provider’s source value changed and a second book was opened, and the saved paragraph source stayed unchanged before rename.
+
+- **Unset / false:** Reader, preview, and playtest rendered `@[Mira](the captain)` as `Mira(the captain)`. The escaped mention remained literal; the malformed `@[Missing]()` followed legacy rendering/reference behavior, contributed one reference excerpt, and produced one unknown-character validation issue. Renaming Mira to Ada saved `@[Ada](the captain)` while leaving the escaped and malformed source unchanged. Reader and preview/playtest targets resolved Mira with the configured character color; preview and playtest keyboard activation opened Mira.
+- **True:** Reader, preview, and playtest displayed `the captain`. The escaped mention remained literal; malformed `@[Missing]()` remained literal, contributed no reference, and produced no unknown-character validation issue. The Mira index excerpt was `the captain`; saved rename preserved the alias and left escaped/malformed source unchanged. Reader and preview/playtest targets resolved Mira with the configured character color; preview and playtest keyboard activation opened Mira.
+
+Verification:
+
+| Command | Result |
+| --- | --- |
+| `dotnet test src/tests/Gamebook.Desktop.Tests.Component --filter 'FullyQualifiedName~FeatureFlagCompositionTests'` | Passed 1 |
+| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~FeatureFlagCompositionTests'` | Passed 10 (including unset/false/true host cases) |
+| `dotnet test src/tests/Gamebook.Domain.Tests.Unit --filter 'FullyQualifiedName~CharacterMentionParserTests'` | Passed 27 |
+| `dotnet test src/tests/Gamebook.Application.Tests.Unit --filter 'FullyQualifiedName~CharacterReferenceIndexTests|FullyQualifiedName~GamebookValidationTests'` | Passed 24 |
+| `dotnet test src/tests/Gamebook.Infrastructure.Tests.Component --filter 'FullyQualifiedName~EfGamebookStoreTests'` | Passed 22 |
+| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~CharacterRenameSynchronizationTests'` | Passed 8 |
+| `dotnet test src/tests/Gamebook.Desktop.Tests.Component --filter 'FullyQualifiedName~CharacterTextRendererTests|FullyQualifiedName~SharedStoryRendererTests|FullyQualifiedName~EntryMentionLayoutTests'` | Passed 21 |
+| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~ChoiceMentionTests|FullyQualifiedName~EditorPlaytestTests'` | Passed 22 |
+| `dotnet build Gamebook.slnx -warnaserror --no-restore` | Succeeded; zero warnings and errors |
 
 - [ ] In a separate commit, make the verified scanner permanent. Remove the flag registration, host branches, temporary mode/overloads, regex-only path, opt-in documentation and flag-specific test setup together. Retain legacy **syntax**, escaped/malformed cases, saved-book regressions and UI behavior tests. Document the permanent authoring syntax in `README.md`.
 - [ ] Build and run the complete solution. Verify test discovery, no analyzer regressions, and no remaining alias-flag references in active code or configuration. Record the results and mark GBT-004 **Complete** only after these checks pass.

@@ -187,6 +187,16 @@ dotnet run --project .\src\Gamebook.Editor
 Remove-Item Env:\GAMEBOOK_FEATURE_CHOICE_LAYOUT
 ```
 
+The reader and editor temporarily register `CHARACTER_MENTION_ALIASES` for GBT-004. Aliased mentions render the supplied display text and use the bracketed character name for references and navigation. Enable the opt-in from PowerShell before starting either app:
+
+```powershell
+$env:GAMEBOOK_FEATURE_CHARACTER_MENTION_ALIASES = 'true'
+dotnet run --project .\src\Gamebook.Desktop
+# Or: dotnet run --project .\src\Gamebook.Editor
+# To restore legacy mention syntax for later launches
+Remove-Item Env:\GAMEBOOK_FEATURE_CHARACTER_MENTION_ALIASES
+```
+
 The following example will enable `BOOK_METADATA` **once the metadata feature registers it**. Use the same shell to launch either app.
 
 ```powershell

@@ -4,12 +4,14 @@ using Gamebook.Desktop.Dialogs;
 using Gamebook.Desktop.Navigation;
 using Gamebook.Desktop.Reading;
 using Gamebook.Desktop.StartingEntry;
+using Gamebook.Domain.Characters;
 using Gamebook.Infrastructure;
 using Gamebook.Infrastructure.BookFiles.Creation;
 using Gamebook.Infrastructure.BookFiles.Startup;
 using Gamebook.Infrastructure.BookFiles.Upgrades;
 using Gamebook.Infrastructure.BookPreferences.RecentBooks;
 using Gamebook.Infrastructure.Persistence;
+using Gamebook.UI.FeatureFlags;
 using Gamebook.UI.Operations;
 using Gamebook.UI.Windowing;
 using Microsoft.Data.Sqlite;
@@ -69,6 +71,18 @@ internal sealed partial class DesktopComposition
             static _ => { },
             static serviceProvider => serviceProvider.GetRequiredService<MainWindow>());
 
+    private static async Task<MentionSyntax> ResolveMentionSyntaxAsync(IFeatureDefinitionProvider definitions)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(definitions);
+        services.AddFeatureManagement();
+        await using var provider = services.BuildServiceProvider();
+        var enabled = await provider.GetRequiredService<IVariantFeatureManager>()
+            .IsEnabledAsync(FeatureFlagRegistry.CharacterMentionAliases, CancellationToken.None)
+            .ConfigureAwait(false);
+        return enabled ? MentionSyntax.Aliases : MentionSyntax.Legacy;
+    }
+
     private DesktopStartupResultBase<TWindow> StartBook<TWindow>(
         Func<ServiceProvider> createServiceProvider,
         Action<IServiceProvider> initializeDatabase,
@@ -117,10 +131,13 @@ internal sealed partial class DesktopComposition
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
 
+        var capturedFeatureFlags = featureFlags.Value;
+        var mentionSyntax = ResolveMentionSyntaxAsync(capturedFeatureFlags).GetAwaiter().GetResult();
         var connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ConnectionString;
         var services = new ServiceCollection();
         services.AddSingleton(RecentBooks);
-        services.AddSingleton(featureFlags.Value);
+        services.AddSingleton(capturedFeatureFlags);
+        services.AddSingleton(typeof(MentionSyntax), mentionSyntax);
         services.AddFeatureManagement();
         services.AddSingleton(new ReaderSessionContext(databasePath));
         logging.RegisterBookLogging(services, databasePath);

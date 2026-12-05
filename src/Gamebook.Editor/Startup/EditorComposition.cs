@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Entries;
+using Gamebook.Domain.Characters;
 using Gamebook.Editor.BookSelection;
 using Gamebook.Editor.Characters;
 using Gamebook.Editor.Dialogs;
@@ -14,6 +15,7 @@ using Gamebook.Infrastructure.BookFiles.Startup;
 using Gamebook.Infrastructure.BookFiles.Upgrades;
 using Gamebook.Infrastructure.BookPreferences.RecentBooks;
 using Gamebook.Infrastructure.Persistence;
+using Gamebook.UI.FeatureFlags;
 using Gamebook.UI.Windowing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -74,6 +76,18 @@ public sealed partial class EditorComposition
             () => BuildBookProvider(databasePath),
             static _ => { },
             ConfigureMainWindow);
+
+    private static async Task<MentionSyntax> ResolveMentionSyntaxAsync(IFeatureDefinitionProvider definitions)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(definitions);
+        services.AddFeatureManagement();
+        await using var provider = services.BuildServiceProvider();
+        var enabled = await provider.GetRequiredService<IVariantFeatureManager>()
+            .IsEnabledAsync(FeatureFlagRegistry.CharacterMentionAliases, CancellationToken.None)
+            .ConfigureAwait(false);
+        return enabled ? MentionSyntax.Aliases : MentionSyntax.Legacy;
+    }
 
     private static MainWindow ConfigureMainWindow(IServiceProvider serviceProvider)
     {
@@ -139,10 +153,13 @@ public sealed partial class EditorComposition
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
 
+        var capturedFeatureFlags = featureFlags.Value;
+        var mentionSyntax = ResolveMentionSyntaxAsync(capturedFeatureFlags).GetAwaiter().GetResult();
         var connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ConnectionString;
         var services = new ServiceCollection();
         services.AddSingleton(RecentBooks);
-        services.AddSingleton(featureFlags.Value);
+        services.AddSingleton(capturedFeatureFlags);
+        services.AddSingleton(typeof(MentionSyntax), mentionSyntax);
         services.AddFeatureManagement();
         logging.RegisterBookLogging(services, databasePath);
         services.AddSingleton(new EditorSessionContext(Path.GetFullPath(databasePath)));
