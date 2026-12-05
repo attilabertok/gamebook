@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using AutoFixture;
 using FluentAssertions;
@@ -51,8 +52,16 @@ public sealed class CharacterReferenceNavigationTests
 
         model.ReferenceStatus.Should().NotBe("Loading references…");
         model.IsBusy.Should().BeFalse();
-        GetReferenceNotificationGroups(notifications).Should().Equal("Loading references…", "References not loaded");
         (await model.RefreshReferencesAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
+        model.IsBusy.Should().BeFalse();
+        notifications.Should().BeEquivalentTo(
+            [
+                .. ReferenceNotificationGroup(new(string.Empty, "0 scenes · 0 entries", false, true, "Loading references…", string.Empty)),
+                .. ReferenceNotificationGroup(new(string.Empty, "0 scenes · 0 entries", false, true, "References not loaded", string.Empty)),
+                .. ReferenceNotificationGroup(new(string.Empty, "0 scenes · 0 entries", false, true, "Loading references…", string.Empty)),
+                .. ReferenceNotificationGroup(new(string.Empty, "0 scenes · 0 entries", true, false, "Saved content", string.Empty)),
+            ],
+            options => options.WithStrictOrdering());
     }
 
     [Fact]
@@ -60,8 +69,8 @@ public sealed class CharacterReferenceNavigationTests
     {
         var fixture = new EditorFixture();
         var character = fixture.Create<Character>();
-        var oldEntry = fixture.Create<Entry>() with { Paragraphs = [new Paragraph($"[{character.Name.Value}]: old reference")] };
-        var newEntry = fixture.Create<Entry>() with { Paragraphs = [new Paragraph($"[{character.Name.Value}]: new reference")] };
+        var oldEntry = Entry("1", $"[{character.Name.Value}]: old reference");
+        var newEntry = Entry("2", $"[{character.Name.Value}]: new reference");
         fixture.Store.Characters.Add(character);
         fixture.Store.Replace(oldEntry);
         var model = fixture.Create<CharactersViewModel>();
@@ -87,11 +96,18 @@ public sealed class CharacterReferenceNavigationTests
         model.IsReferenceIndexStale.Should().BeFalse();
         model.ReferenceStatus.Should().Be("Saved content");
         model.IsBusy.Should().BeFalse();
-        GetReferenceNotificationGroups(notifications).Should().Equal(
-            "Loading references…",
-            "References not loaded",
-            "Loading references…",
-            "Saved content");
+        var oldReferences = ReferenceScenes(oldEntry, "old reference");
+        var newReferences = ReferenceScenes(newEntry, "new reference");
+        notifications.Should().BeEquivalentTo(
+            [
+                .. ReferenceNotificationGroup(new(oldReferences, "1 scene · 1 entry", false, false, "Loading references…", string.Empty)),
+                ExpectedNotification(nameof(CharactersViewModel.IsReferenceIndexStale), new(oldReferences, "1 scene · 1 entry", false, true, "Loading references…", string.Empty)),
+                ExpectedNotification(nameof(CharactersViewModel.ReferenceStatus), new(oldReferences, "1 scene · 1 entry", false, true, "Loading references…", string.Empty)),
+                .. ReferenceNotificationGroup(new(oldReferences, "1 scene · 1 entry", false, true, "References not loaded", string.Empty)),
+                .. ReferenceNotificationGroup(new(oldReferences, "1 scene · 1 entry", false, true, "Loading references…", string.Empty)),
+                .. ReferenceNotificationGroup(new(newReferences, "1 scene · 1 entry", false, false, "Saved content", string.Empty)),
+            ],
+            options => options.WithStrictOrdering());
     }
 
     [Fact]
@@ -109,13 +125,20 @@ public sealed class CharacterReferenceNavigationTests
 
         var failureNotification = notifications.FindIndex(notification =>
             notification.Property == nameof(CharactersViewModel.ReferenceStatus) &&
-            notification.Status == "Could not load references. Use Refresh to retry.");
+            notification.ReferenceStatus == "Could not load references. Use Refresh to retry.");
         var errorNotification = notifications.FindIndex(notification =>
             notification.Property == nameof(CharactersViewModel.ErrorMessage) &&
-            notification.Error == "reference load failed");
+            notification.ErrorMessage == "reference load failed");
         errorNotification.Should().BeGreaterThanOrEqualTo(0).And.BeLessThan(failureNotification);
-        notifications[failureNotification].Error.Should().Be("reference load failed");
-        GetReferenceNotificationGroups(notifications).Should().Equal("Loading references…", "Could not load references. Use Refresh to retry.");
+        notifications[failureNotification].ErrorMessage.Should().Be("reference load failed");
+        notifications.Should().BeEquivalentTo(
+            [
+                ExpectedNotification(nameof(CharactersViewModel.ErrorMessage), new(string.Empty, "0 scenes · 0 entries", true, false, "Saved content", string.Empty)),
+                .. ReferenceNotificationGroup(new(string.Empty, "0 scenes · 0 entries", false, false, "Loading references…", string.Empty)),
+                ExpectedNotification(nameof(CharactersViewModel.ErrorMessage), new(string.Empty, "0 scenes · 0 entries", false, false, "Loading references…", "reference load failed")),
+                .. ReferenceNotificationGroup(new(string.Empty, "0 scenes · 0 entries", false, false, "Could not load references. Use Refresh to retry.", "reference load failed")),
+            ],
+            options => options.WithStrictOrdering());
         model.IsBusy.Should().BeFalse();
     }
 
@@ -158,28 +181,68 @@ public sealed class CharacterReferenceNavigationTests
         groups.All(group => group.Entries.Length == 1).Should().BeTrue();
     }
 
-    private static List<(string? Property, string Status, string Error)> TrackReferenceNotifications(CharactersViewModel model)
+    private static List<ReferenceNotification> TrackReferenceNotifications(CharactersViewModel model)
     {
-        var notifications = new List<(string? Property, string Status, string Error)>();
-        model.PropertyChanged += (_, args) => notifications.Add((args.PropertyName, model.ReferenceStatus, model.ErrorMessage));
+        var notifications = new List<ReferenceNotification>();
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is nameof(CharactersViewModel.ReferenceScenes) or
+                nameof(CharactersViewModel.ReferenceSummary) or
+                nameof(CharactersViewModel.HasNoReferences) or
+                nameof(CharactersViewModel.IsReferenceIndexStale) or
+                nameof(CharactersViewModel.ReferenceStatus) or
+                nameof(CharactersViewModel.ErrorMessage))
+            {
+                notifications.Add(CaptureNotification(args.PropertyName, model));
+            }
+        };
         return notifications;
     }
 
-    private static IEnumerable<string> GetReferenceNotificationGroups(List<(string? Property, string Status, string Error)> notifications)
-    {
-        string[] group =
-        [
-            nameof(CharactersViewModel.ReferenceScenes),
-            nameof(CharactersViewModel.ReferenceSummary),
-            nameof(CharactersViewModel.HasNoReferences),
-            nameof(CharactersViewModel.IsReferenceIndexStale),
-            nameof(CharactersViewModel.ReferenceStatus),
-        ];
+    private static ImmutableArray<ReferenceNotification> ReferenceNotificationGroup(ReferenceSnapshot snapshot) =>
+    [
+        ExpectedNotification(nameof(CharactersViewModel.ReferenceScenes), snapshot),
+        ExpectedNotification(nameof(CharactersViewModel.ReferenceSummary), snapshot),
+        ExpectedNotification(nameof(CharactersViewModel.HasNoReferences), snapshot),
+        ExpectedNotification(nameof(CharactersViewModel.IsReferenceIndexStale), snapshot),
+        ExpectedNotification(nameof(CharactersViewModel.ReferenceStatus), snapshot),
+    ];
 
-        return notifications
-            .Select((notification, index) => (Notification: notification, Index: index))
-            .Where(item => item.Index >= group.Length - 1 &&
-                group.SequenceEqual(notifications.Skip(item.Index - group.Length + 1).Take(group.Length).Select(notification => notification.Property)))
-            .Select(item => item.Notification.Status);
-    }
+    private static ReferenceNotification CaptureNotification(string? property, CharactersViewModel model) =>
+        ExpectedNotification(property, new(
+            ReferenceScenes(model),
+            model.ReferenceSummary,
+            model.HasNoReferences,
+            model.IsReferenceIndexStale,
+            model.ReferenceStatus,
+            model.ErrorMessage));
+
+    private static ReferenceNotification ExpectedNotification(string? property, ReferenceSnapshot snapshot) =>
+        new(property, snapshot.Scenes, snapshot.Summary, snapshot.HasNoReferences, snapshot.IsStale, snapshot.Status, snapshot.ErrorMessage);
+
+    private static string ReferenceScenes(CharactersViewModel model) =>
+        string.Join(
+            "; ",
+            model.ReferenceScenes.SelectMany(scene => scene.Entries.Select(entry =>
+                $"{scene.Path} | {entry.EntryId.Format()} | {entry.Kinds} | {entry.Excerpt}")));
+
+    private static string ReferenceScenes(Entry entry, string excerpt) =>
+        $"{entry.Id.Act.Value} / {entry.Id.Chapter.Value} / {entry.Id.Scene.Value} | {entry.Id.Format()} | Speaking | {excerpt}";
+
+    private static Entry Entry(string code, string prose) =>
+        new(
+            new EntryId(new ActId("Act A"), new ChapterId("Chapter 1"), new SceneId("Scene East"), new EntryCode(code)),
+            [new Paragraph(prose)],
+            ImmutableArray<Choice>.Empty);
+
+    private sealed record ReferenceSnapshot(string Scenes, string Summary, bool HasNoReferences, bool IsStale, string Status, string ErrorMessage);
+
+    private sealed record ReferenceNotification(
+        string? Property,
+        string Scenes,
+        string Summary,
+        bool HasNoReferences,
+        bool IsStale,
+        string ReferenceStatus,
+        string ErrorMessage);
 }
