@@ -57,7 +57,7 @@ public class StartupLifetimeProcessTests : IDisposable
     [InlineData("editor")]
     public async Task Closing_the_startup_window_waits_for_the_late_ready_host_disposal(string application)
     {
-        StartHost(application, "hold-disposal");
+        StartHost(application, "hold-disposal", "probe-disposal");
         await WaitForMarkerAsync("init-started");
         Mark("close");
         await WaitForMarkerAsync("close-posted");
@@ -69,7 +69,7 @@ public class StartupLifetimeProcessTests : IDisposable
         ReadEvents().Should().NotContain("1005").And.NotContain("1003");
 
         Mark("dispose-release");
-        await WaitForExitAsync();
+        await AssertProviderDisposalIsAwaitedAsync();
 
         host.ExitCode.Should().Be(0);
         ReadEvents().Should().Contain("1005").And.NotContain("1003");
@@ -80,7 +80,7 @@ public class StartupLifetimeProcessTests : IDisposable
     [InlineData("editor")]
     public async Task Closing_the_ready_window_waits_for_host_disposal(string application)
     {
-        StartHost(application, "hold-disposal");
+        StartHost(application, "hold-disposal", "probe-disposal");
         await WaitForMarkerAsync("init-started");
         Mark("release");
         await WaitForEventAsync("1001");
@@ -91,7 +91,7 @@ public class StartupLifetimeProcessTests : IDisposable
         host!.HasExited.Should().BeFalse("host disposal has not completed");
 
         Mark("dispose-release");
-        await WaitForExitAsync();
+        await AssertProviderDisposalIsAwaitedAsync();
 
         host.ExitCode.Should().Be(0);
         ReadEvents().Should().NotContain("1003");
@@ -113,7 +113,8 @@ public class StartupLifetimeProcessTests : IDisposable
         await WaitForExitAsync();
 
         host.ExitCode.Should().Be(0);
-        ReadEvents().Should().NotContain("1001").And.NotContain("1004");
+        ReadEvents().Should().NotContain("1001");
+        ReadWindows().Should().Equal(["Window"], "only the startup progress window was ever opened");
     }
 
     [Theory]
@@ -133,6 +134,7 @@ public class StartupLifetimeProcessTests : IDisposable
 
         host.ExitCode.Should().Be(0);
         ReadEvents().Should().NotContain("1001");
+        ReadWindows().Should().Equal(["Window", "MessageDialog"]);
     }
 
     public void Dispose()
@@ -195,12 +197,42 @@ public class StartupLifetimeProcessTests : IDisposable
         host = Process.Start(startInfo)!;
     }
 
+    private async Task AssertProviderDisposalIsAwaitedAsync()
+    {
+        await WaitForMarkerAsync("probe-dispose-started");
+        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        host!.HasExited.Should().BeFalse("service provider disposal has not completed");
+        ReadEvents().Should().NotContain("1005").And.NotContain("1003");
+        File.Exists(Path.Combine(controlDirectory, "probe-disposed")).Should().BeFalse();
+
+        Mark("probe-release");
+        await WaitForExitAsync();
+        File.Exists(Path.Combine(controlDirectory, "probe-disposed")).Should().BeTrue("the provider disposal finished before the process exited");
+    }
+
+    private string[] ReadWindows()
+    {
+        return ReadLines(Path.Combine(controlDirectory, "windows.log"));
+    }
+
+    // The host appends to these logs while they are read, so open them without excluding the writer.
+    private string[] ReadLines(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return [];
+        }
+
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+    }
+
     private void Mark(string name) => File.WriteAllText(Path.Combine(controlDirectory, name), string.Empty);
 
     private string[] ReadEvents()
     {
-        var path = Path.Combine(controlDirectory, "events.log");
-        return File.Exists(path) ? File.ReadAllLines(path) : [];
+        return ReadLines(Path.Combine(controlDirectory, "events.log"));
     }
 
     private Task WaitForMarkerAsync(string name) =>

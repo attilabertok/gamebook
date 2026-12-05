@@ -28,6 +28,7 @@ public sealed partial class EditorComposition
 {
     private readonly Lazy<IFeatureDefinitionProvider> featureFlags;
     private readonly Action<IServiceProvider> databaseInitializer;
+    private readonly Action<IServiceCollection>? configureServices;
     private readonly Lazy<Task<MentionSyntax>> mentionSyntax;
 
     internal RecentBookHistory RecentBooks { get; }
@@ -222,6 +223,7 @@ public sealed partial class EditorComposition
         services.AddSingleton<IWindowOperationLifetime, WindowOperationLifetime>();
         services.AddTransient<MainWindow>();
 
+        configureServices?.Invoke(services);
         return services.BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateOnBuild = true,

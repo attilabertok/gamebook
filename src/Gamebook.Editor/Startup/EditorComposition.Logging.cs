@@ -1,6 +1,7 @@
 using Gamebook.Infrastructure.BookPreferences.RecentBooks;
 using Gamebook.Infrastructure.Logging;
 using Gamebook.UI.FeatureFlags;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.FeatureManagement;
 
@@ -21,9 +22,11 @@ public sealed partial class EditorComposition
     internal EditorComposition(
         ApplicationLogHost logging,
         Func<IFeatureDefinitionProvider>? captureFeatureFlags = null,
-        Action<IServiceProvider>? initializeDatabase = null)
+        Action<IServiceProvider>? initializeDatabase = null,
+        Action<IServiceCollection>? configureServices = null)
     {
         databaseInitializer = initializeDatabase ?? InitializeDatabase;
+        this.configureServices = configureServices;
         this.logging = logging;
         logger = logging.LoggerFactory.CreateLogger<EditorComposition>();
         RecentBooks = new RecentBookHistory(RecentBookApplication.Editor, logging.LoggerFactory.CreateLogger<RecentBookHistory>());

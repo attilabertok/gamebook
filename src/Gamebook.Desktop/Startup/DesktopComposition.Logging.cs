@@ -1,6 +1,7 @@
 using Gamebook.Infrastructure.BookPreferences.RecentBooks;
 using Gamebook.Infrastructure.Logging;
 using Gamebook.UI.FeatureFlags;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.FeatureManagement;
 
@@ -21,9 +22,11 @@ internal sealed partial class DesktopComposition
     internal DesktopComposition(
         ApplicationLogHost logging,
         Func<IFeatureDefinitionProvider>? captureFeatureFlags = null,
-        Action<IServiceProvider>? initializeDatabase = null)
+        Action<IServiceProvider>? initializeDatabase = null,
+        Action<IServiceCollection>? configureServices = null)
     {
         databaseInitializer = initializeDatabase ?? InitializeDatabase;
+        this.configureServices = configureServices;
         this.logging = logging;
         logger = logging.LoggerFactory.CreateLogger<DesktopComposition>();
         RecentBooks = new RecentBookHistory(RecentBookApplication.Reader, logging.LoggerFactory.CreateLogger<RecentBookHistory>());

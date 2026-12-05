@@ -25,6 +25,7 @@ internal sealed partial class DesktopComposition
 {
     private readonly Lazy<IFeatureDefinitionProvider> featureFlags;
     private readonly Action<IServiceProvider> databaseInitializer;
+    private readonly Action<IServiceCollection>? configureServices;
     private readonly Lazy<Task<MentionSyntax>> mentionSyntax;
 
     internal RecentBookHistory RecentBooks { get; }
@@ -202,6 +203,7 @@ internal sealed partial class DesktopComposition
         services.AddSingleton<IWindowOperationLifetime, WindowOperationLifetime>();
         services.AddTransient<MainWindow>();
 
+        configureServices?.Invoke(services);
         return services.BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateOnBuild = true,

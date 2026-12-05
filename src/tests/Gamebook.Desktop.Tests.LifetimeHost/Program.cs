@@ -14,7 +14,8 @@ namespace Gamebook.Desktop.Tests.LifetimeHost;
 // Runs the real reader or editor App on a real classic desktop lifetime (headless platform) so a parent test can
 // observe process-level shutdown. Arguments: reader|editor <control directory>. The parent drives the process by
 // creating the "release" and "close" marker files; the host reports progress through marker files and events.log.
-// Optional modes: "fail-init" makes initialization throw after release; "hold-disposal" keeps host disposal pending
+// Optional modes: "probe-disposal" registers a provider-owned service whose disposal waits for "probe-release";
+// "fail-init" makes initialization throw after release; "hold-disposal" keeps host disposal pending
 // (through a tracked window operation) until the "dispose-release" marker exists.
 internal static class Program
 {
@@ -51,6 +52,12 @@ internal static class Program
                 EditorComposition.InitializeDatabase(serviceProvider);
             }
 
+            if (modes.Contains("probe-disposal"))
+            {
+                // Resolving creates the probe, so the container owns and disposes it with the provider.
+                _ = serviceProvider.GetRequiredService<DisposalProbe>();
+            }
+
             if (modes.Contains("hold-disposal"))
             {
                 _ = serviceProvider.GetRequiredService<IWindowOperationLifetime>().TrackAsync(token => HoldDisposalAsync(controlDirectory, token));
@@ -59,21 +66,31 @@ internal static class Program
             Mark(controlDirectory, "init-finished");
         };
 
+        Action<IServiceCollection>? configureServices = modes.Contains("probe-disposal")
+            ? services => services.AddSingleton(_ => new DisposalProbe(controlDirectory))
+            : null;
+
         Func<Avalonia.Application> createApp = kind == "reader"
             ? () => new Gamebook.Desktop.Startup.App(
-                new DesktopComposition(ApplicationLogHost.Silent, null, initializeDatabase),
+                new DesktopComposition(ApplicationLogHost.Silent, null, initializeDatabase, configureServices),
                 events.For<Gamebook.Desktop.Startup.App>(),
                 baseDirectory)
             : () => new Gamebook.Editor.Startup.App(
-                new EditorComposition(ApplicationLogHost.Silent, null, initializeDatabase),
+                new EditorComposition(ApplicationLogHost.Silent, null, initializeDatabase, configureServices),
                 events.For<Gamebook.Editor.Startup.App>(),
                 baseDirectory);
 
         StartCloseWatcher(controlDirectory);
         return AppBuilder.Configure(createApp)
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = true })
+            .AfterSetup(_ => RecordOpenedWindows(controlDirectory))
             .StartWithClassicDesktopLifetime([]);
     }
+
+    // Records every window as it opens, synchronously on the UI thread, independent of the close watcher.
+    private static void RecordOpenedWindows(string controlDirectory) =>
+        Avalonia.Controls.Window.WindowOpenedEvent.AddClassHandler<Avalonia.Controls.Window>((window, _) =>
+            AppendLine(Path.Combine(controlDirectory, "windows.log"), window.GetType().Name));
 
     private static async Task HoldDisposalAsync(string controlDirectory, CancellationToken shutdownToken)
     {
@@ -117,6 +134,13 @@ internal static class Program
         })
         { IsBackground = true }.Start();
 
+    private static void AppendLine(string path, string line)
+    {
+        using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        using var writer = new StreamWriter(stream);
+        writer.WriteLine(line);
+    }
+
     private static void Mark(string controlDirectory, string name) =>
         File.WriteAllText(Path.Combine(controlDirectory, name), string.Empty);
 
@@ -135,6 +159,21 @@ internal static class Program
         }
     }
 
+    // Disposal completes only after the parent releases it, so the parent can tell that the provider disposal was awaited.
+    private sealed class DisposalProbe(string controlDirectory) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            Mark(controlDirectory, "probe-dispose-started");
+            while (!File.Exists(Path.Combine(controlDirectory, "probe-release")))
+            {
+                await Task.Delay(25);
+            }
+
+            Mark(controlDirectory, "probe-disposed");
+        }
+    }
+
     private sealed class EventLog(string path)
     {
         private readonly object gate = new();
@@ -145,7 +184,7 @@ internal static class Program
         {
             lock (gate)
             {
-                File.AppendAllText(path, id + Environment.NewLine);
+                AppendLine(path, id.ToString());
             }
         }
 
