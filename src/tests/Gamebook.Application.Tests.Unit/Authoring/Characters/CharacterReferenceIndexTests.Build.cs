@@ -65,5 +65,24 @@ public partial class CharacterReferenceIndexTests
             CharacterReferenceIndex.Build([entry], MentionSyntax.Aliases).ForName("Missing").Should().BeEmpty();
             CharacterReferenceIndex.Build([entry]).ForName("Missing").Should().ContainSingle();
         }
+
+        [Fact]
+        public void Should_NotIndexMentionsInsideAMalformedAliasThatCrossesLines()
+        {
+            var entry = CreateEntry(
+                "1",
+                paragraphs: [new Paragraph("@[Ann](open\n@[Bob](captain)) and @[Mira](the captain)")]);
+
+            var index = CharacterReferenceIndex.Build([entry], MentionSyntax.Aliases);
+
+            index.ForName("Ann").Should().BeEmpty();
+            index.ForName("Bob").Should().BeEmpty();
+            index.ForName("Mira").Should().ContainSingle()
+                .Which.Should().Be(new CharacterReference(
+                    "Mira",
+                    new CharacterReferenceLocation(entry.Id, 0, 1),
+                    CharacterReferenceKind.Mention,
+                    "@[Bob](captain)) and the captain"));
+        }
     }
 }

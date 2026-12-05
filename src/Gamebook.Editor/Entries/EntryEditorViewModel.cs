@@ -190,8 +190,8 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
     public void ApplyCharacterRename(CharacterReferenceRename rename)
     {
         var previousState = CurrentDraftState;
-        savedDraft = savedDraft with { Text = rename.Apply(savedDraft.Text).Text };
-        SetProperty(ref prose, rename.Apply(Prose).Text, nameof(Prose));
+        savedDraft = savedDraft with { Text = RenameParagraphs(savedDraft.Text, rename) };
+        SetProperty(ref prose, RenameParagraphs(Prose, rename), nameof(Prose));
         RevalidateFields();
         NotifyDirtyStateChange(previousState);
     }
@@ -421,6 +421,20 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
 
     private static bool DraftsMatch(SaveEntryCommand left, SaveEntryCommand right) =>
         left.Identity == right.Identity && left.Text == right.Text && left.Choices.SequenceEqual(right.Choices);
+
+    private static string RenameParagraphs(string text, CharacterReferenceRename rename)
+    {
+        var rewrittenParagraphs = ImmutableArray.CreateBuilder<Paragraph>();
+        var changed = false;
+        foreach (var paragraph in EntryDraftParser.ParseParagraphs(text))
+        {
+            var (rewritten, count) = rename.Apply(paragraph.Text);
+            changed |= count > 0;
+            rewrittenParagraphs.Add(new Paragraph(rewritten));
+        }
+
+        return changed ? EntryDraftParser.FormatParagraphs(rewrittenParagraphs.ToImmutable()) : text;
+    }
 
     private void LoadExistingEntry(Entry entry)
     {

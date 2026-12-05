@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Gamebook.Domain.Characters;
 using Gamebook.Domain.Entries;
 using Humanizer;
@@ -8,18 +9,37 @@ public sealed record EntrySearchItem(EntryId Id, string Excerpt, bool IsPlacehol
 {
     public const int MaximumExcerptLength = 120;
 
+    public ImmutableArray<string> ParagraphTexts { get; init; } = default;
+
     public string Identity => Id.FormatForDisplay();
 
     public static EntrySearchItem From(Entry entry)
     {
-        var prose = string.Join(Environment.NewLine, entry.Paragraphs.Select(paragraph => paragraph.Text));
-        return new(entry.Id, ExcerptFrom(prose), entry.Paragraphs.IsEmpty, prose);
+        var paragraphs = entry.Paragraphs.Select(paragraph => paragraph.Text).ToImmutableArray();
+        var prose = string.Join(Environment.NewLine, paragraphs);
+        return new(entry.Id, ExcerptFrom(prose), entry.Paragraphs.IsEmpty, prose)
+        {
+            ParagraphTexts = paragraphs,
+        };
     }
 
     public EntrySearchItem RenameCharacter(CharacterReferenceRename rename)
     {
-        var content = rename.Apply(SearchContent).Text;
-        return this with { SearchContent = content, Excerpt = ExcerptFrom(content) };
+        var paragraphs = ParagraphTexts.IsDefault
+            ? ImmutableArray.Create(SearchContent)
+            : ParagraphTexts;
+        var rewrittenParagraphs = paragraphs
+            .Select(paragraph => rename.Apply(paragraph).Text)
+            .ToImmutableArray();
+        var content = ParagraphTexts.IsDefault
+            ? rewrittenParagraphs[0]
+            : string.Join(Environment.NewLine, rewrittenParagraphs);
+        return this with
+        {
+            SearchContent = content,
+            Excerpt = ExcerptFrom(content),
+            ParagraphTexts = rewrittenParagraphs,
+        };
     }
 
     public bool Matches(string query) => string.IsNullOrWhiteSpace(query)

@@ -13,8 +13,7 @@ public sealed record CharacterReferenceIndex(ImmutableArray<CharacterReference> 
     public static CharacterReferenceIndex Build(IEnumerable<Entry> entries, MentionSyntax syntax) => new(
         [.. entries.OrderBy(entry => entry.Id.Format(), StringComparer.Ordinal)
             .SelectMany(entry => entry.Paragraphs.SelectMany((paragraph, paragraphIndex) =>
-                paragraph.Text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n')
-                    .SelectMany((line, lineIndex) => ReferencesForLine(new CharacterReferenceLocation(entry.Id, paragraphIndex, lineIndex), line, syntax))))]);
+                ReferencesForParagraph(entry.Id, paragraphIndex, paragraph.Text, syntax)))]);
 
     public ImmutableArray<CharacterReference> ForName(string name) =>
         [.. References.Where(reference => string.Equals(reference.CharacterName, name, StringComparison.OrdinalIgnoreCase))];
@@ -27,18 +26,52 @@ public sealed record CharacterReferenceIndex(ImmutableArray<CharacterReference> 
             references.Count(reference => reference.Kind == CharacterReferenceKind.Mention));
     }
 
-    private static ImmutableArray<CharacterReference> ReferencesForLine(
-        CharacterReferenceLocation location,
+    private static ImmutableArray<CharacterReference> ReferencesForParagraph(
+        EntryId entryId,
+        int paragraphIndex,
         string text,
         MentionSyntax syntax)
     {
-        var line = SpeakerTagParser.Parse(text)[0];
-        var display = CharacterMentionParser.RenderText(line.Text, syntax);
-        var excerpt = display.Length > 120 ? display[..117] + "…" : display;
-        var speaker = line.Speaker is { } name
-            ? ImmutableArray.Create(new CharacterReference(name, location, CharacterReferenceKind.Speaker, excerpt))
-            : [];
-        return [.. speaker, .. CharacterMentionParser.Find(line.Text, syntax).Select(mention =>
-            new CharacterReference(mention.Name, location, CharacterReferenceKind.Mention, excerpt))];
+        var normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal);
+        var lines = normalized.Split('\n');
+        var mentions = CharacterMentionParser.Find(normalized, syntax);
+        var renderedLines = CharacterMentionParser.RenderText(normalized, syntax).Split('\n');
+        var references = ImmutableArray.CreateBuilder<CharacterReference>();
+        var mentionIndex = 0;
+        var lineStart = 0;
+
+        for (var lineIndex = 0; lineIndex < lines.Length; lineIndex++)
+        {
+            var lineText = lines[lineIndex];
+            var lineEnd = lineStart + lineText.Length;
+            var location = new CharacterReferenceLocation(entryId, paragraphIndex, lineIndex);
+            var line = SpeakerTagParser.Parse(lineText)[0];
+            var display = SpeakerTagParser.Parse(renderedLines[lineIndex])[0].Text;
+            var excerpt = display.Length > 120 ? display[..117] + "…" : display;
+
+            if (line.Speaker is { } speaker)
+            {
+                references.Add(new CharacterReference(speaker, location, CharacterReferenceKind.Speaker, excerpt));
+            }
+
+            while (mentionIndex < mentions.Length && mentions[mentionIndex].Start < lineStart)
+            {
+                mentionIndex++;
+            }
+
+            while (mentionIndex < mentions.Length && mentions[mentionIndex].Start < lineEnd)
+            {
+                references.Add(new CharacterReference(
+                    mentions[mentionIndex].Name,
+                    location,
+                    CharacterReferenceKind.Mention,
+                    excerpt));
+                mentionIndex++;
+            }
+
+            lineStart = lineEnd + 1;
+        }
+
+        return references.ToImmutable();
     }
 }

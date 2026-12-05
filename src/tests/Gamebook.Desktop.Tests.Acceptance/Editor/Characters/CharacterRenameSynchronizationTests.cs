@@ -40,16 +40,22 @@ public sealed class CharacterRenameSynchronizationTests
         fixture.Store.SavedEntries.Last().Paragraphs.Select(paragraph => paragraph.Text).Should().OnlyContain(text => !text.Contains($"@[{character.Name.Value}]", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public async Task Rename_with_alias_syntax_keeps_saved_and_open_draft_content_in_sync()
+    [Theory]
+    [InlineData(MentionSyntax.Legacy, 2, "@[Anna](open", "@[Anna](captain)) @@[Ann] @[Bob](friend)")]
+    [InlineData(MentionSyntax.Aliases, 1, "@[Ann](open", "@[Anna](captain)) @@[Ann] @[Bob](friend)")]
+    public async Task Rename_keeps_paragraph_boundaries_across_saved_and_open_draft_content(
+        MentionSyntax syntax,
+        int expectedCount,
+        string expectedFirstParagraph,
+        string expectedSecondParagraph)
     {
-        const string original = "@[Ann](captain) @@[Ann] @[Bob](friend) @[Ann](open";
-        const string renamed = "@[Anna](captain) @@[Ann] @[Bob](friend) @[Ann](open";
+        string[] originalParagraphs = ["@[Ann](open", "@[Ann](captain)) @@[Ann] @[Bob](friend)"];
+        string[] expectedParagraphs = [expectedFirstParagraph, expectedSecondParagraph];
         var dialogs = new RecordingDialogService { Answer = true };
-        var fixture = new EditorFixture(dialogs: dialogs, mentionSyntax: MentionSyntax.Aliases);
+        var fixture = new EditorFixture(dialogs: dialogs, mentionSyntax: syntax);
         var character = CharacterName.Create("Ann").Match(name => name, _ => throw new InvalidOperationException());
         var target = CharacterName.Create("Anna").Match(name => name, _ => throw new InvalidOperationException());
-        var entry = fixture.Create<Entry>() with { Paragraphs = [new Paragraph(original)] };
+        var entry = fixture.Create<Entry>() with { Paragraphs = [.. originalParagraphs.Select(text => new Paragraph(text))] };
         fixture.Store.Characters.Add(new Character(character, NameColor.Default));
         fixture.Store.Replace(entry);
         var model = fixture.Create<MainWindowViewModel>();
@@ -60,15 +66,15 @@ public sealed class CharacterRenameSynchronizationTests
 
         (await model.Characters.RenameAsync(model.Characters.Items.Single(), target.Value, TestContext.Current.CancellationToken)).Should().BeTrue();
 
-        dialogs.RenameConfirmations.Should().Equal(1);
+        dialogs.RenameConfirmations.Should().Equal(expectedCount);
         var saved = await fixture.Store.LoadEntry(entry.Id, TestContext.Current.CancellationToken);
         saved.Match(
-            onSuccess: loaded => loaded.Paragraphs[0].Text.Should().Be(renamed),
+            onSuccess: loaded => loaded.Paragraphs.Select(paragraph => paragraph.Text).Should().Equal(expectedParagraphs),
             onFailure: error => throw new InvalidOperationException(error.ToString()));
-        model.EntryEditor.Prose.Should().Be(renamed + " draft edit");
+        model.EntryEditor.Prose.Should().Be(string.Join("\n\n", expectedParagraphs) + " draft edit");
         model.EntryEditor.IsDirty.Should().BeTrue();
         model.SearchText = "Anna";
         model.SearchResults.Should().ContainSingle()
-            .Which.SearchContent.Should().Be(renamed);
+            .Which.SearchContent.Should().Be(string.Join(Environment.NewLine, expectedParagraphs));
     }
 }
