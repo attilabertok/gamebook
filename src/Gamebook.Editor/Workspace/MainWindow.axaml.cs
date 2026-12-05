@@ -33,7 +33,7 @@ public partial class MainWindow : Window
     private readonly EditorNavigationContext navigationContext;
     private readonly EditorDatabaseReplacementCloseAuthorization databaseReplacementCloseAuthorization;
     private readonly IClassicDesktopStyleApplicationLifetime? desktopLifetime;
-    private readonly SemaphoreSlim saveGate = new(1, 1);
+    private readonly EditorSaveCoordinator saveCoordinator;
     private IVariantFeatureManager? featureManager;
     private Task? shutdownTask;
     private Task? closeConfirmationTask;
@@ -50,6 +50,7 @@ public partial class MainWindow : Window
         dialogService = null!;
         uiOperationGuard = null!;
         windowOperationLifetime = new WindowOperationLifetime();
+        saveCoordinator = null!;
         bookSelection = null!;
         draftConfirmationService = null!;
         editorNavigationService = null!;
@@ -109,6 +110,7 @@ public partial class MainWindow : Window
         this.uiOperationGuard = uiOperationGuard ?? throw new ArgumentNullException(nameof(uiOperationGuard));
         this.windowOperationLifetime = windowOperationLifetime ??
                                        throw new ArgumentNullException(nameof(windowOperationLifetime));
+        saveCoordinator = new EditorSaveCoordinator(this.windowOperationLifetime, this.uiOperationGuard);
         ArgumentNullException.ThrowIfNull(createBookSelection);
         bookSelection = createBookSelection(StorageProvider);
         this.draftConfirmationService = draftConfirmationService
@@ -273,56 +275,25 @@ public partial class MainWindow : Window
 
     private async void SaveAndNewButton_Click(object? sender, RoutedEventArgs e) => await SaveEntryAsync(AfterSaveAction.CreateNextEntry);
 
-    private async Task SaveEntryAsync(AfterSaveAction afterSave = AfterSaveAction.StayOnEntry)
-    {
-        if (!CanEditEntry())
-        {
-            return;
-        }
-
-        using var editingLock = viewModel.EntryEditor.DisableEditing();
-
-        try
-        {
-            await windowOperationLifetime.TrackAsync(
-                async ct =>
+    private Task SaveEntryAsync(AfterSaveAction afterSave = AfterSaveAction.StayOnEntry) =>
+        saveCoordinator.SaveAsync(
+            viewModel.EntryEditor,
+            CanEditEntry,
+            async cancellationToken =>
+            {
+                if (await viewModel.SaveAsync(cancellationToken))
                 {
-                    var saveLockAcquired = false;
-                    try
+                    if (afterSave == AfterSaveAction.CreateNextEntry)
                     {
-                        await saveGate.WaitAsync(ct);
-                        saveLockAcquired = true;
-                        await uiOperationGuard.RunAsync(
-                            async innerCt =>
-                            {
-                                if (await viewModel.SaveAsync(innerCt))
-                                {
-                                    if (afterSave == AfterSaveAction.CreateNextEntry)
-                                    {
-                                        viewModel.NewEntry();
-                                        EntryEditor.FocusEntryCode();
-                                    }
-                                }
-                                else
-                                {
-                                    EntryEditor.FocusFirstError();
-                                }
-                            },
-                            cancellationToken: ct);
+                        viewModel.NewEntry();
+                        EntryEditor.FocusEntryCode();
                     }
-                    finally
-                    {
-                        if (saveLockAcquired)
-                        {
-                            saveGate.Release();
-                        }
-                    }
-                });
-        }
-        catch (OperationCanceledException) when (IsShuttingDown())
-        {
-        }
-    }
+                }
+                else
+                {
+                    EntryEditor.FocusFirstError();
+                }
+            });
 
     private async void DeleteButton_Click(object? sender, RoutedEventArgs e)
     {

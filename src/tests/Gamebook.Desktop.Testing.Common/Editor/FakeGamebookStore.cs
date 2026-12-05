@@ -18,13 +18,22 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
     private TaskCompletionSource? delayedLoadReleased;
     private TaskCompletionSource? delayedSaveStarted;
     private TaskCompletionSource? delayedSaveReleased;
+    private TaskCompletionSource? delayedSaveCancellationObserved;
     private TaskCompletionSource? delayedEntriesLoadStarted;
     private TaskCompletionSource? delayedEntriesLoadReleased;
     private TaskCompletionSource? delayedCharactersLoadStarted;
     private TaskCompletionSource? delayedCharactersLoadReleased;
     private int delayNextEntriesLoad;
+    private int saveCallCount;
+    private int activeSaveCount;
+    private int maximumConcurrentSaveCount;
+    private bool ignoreDelayedSaveCancellation;
 
     public List<Entry> SavedEntries { get; } = [];
+
+    public int SaveCallCount => Volatile.Read(ref saveCallCount);
+
+    public int MaximumConcurrentSaveCount => Volatile.Read(ref maximumConcurrentSaveCount);
 
     public List<EntryId> DeletedEntries { get; } = [];
 
@@ -99,10 +108,24 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
     {
         delayedSaveStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         delayedSaveReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        delayedSaveCancellationObserved = null;
+        ignoreDelayedSaveCancellation = false;
+    }
+
+    public void DelaySaveIgnoringCancellation()
+    {
+        delayedSaveStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        delayedSaveReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        delayedSaveCancellationObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        ignoreDelayedSaveCancellation = true;
     }
 
     public Task WaitForDelayedSaveToStartAsync(CancellationToken cancellationToken = default) =>
         (delayedSaveStarted ?? throw new InvalidOperationException("No delayed save was configured."))
+        .Task.WaitAsync(cancellationToken);
+
+    public Task WaitForDelayedSaveCancellationAsync(CancellationToken cancellationToken = default) =>
+        (delayedSaveCancellationObserved ?? throw new InvalidOperationException("Cancellation-resistant save was not configured."))
         .Task.WaitAsync(cancellationToken);
 
     public void ReleaseDelayedSave() =>
@@ -134,21 +157,39 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
 
     public async Task<Result<Unit, EditorErrorBase>> SaveEntry(Entry entry, CancellationToken cancellationToken = default)
     {
-        SavedEntries.Add(entry);
-
-        if (delayedSaveStarted is not null && delayedSaveReleased is not null)
+        Interlocked.Increment(ref saveCallCount);
+        var activeSaves = Interlocked.Increment(ref activeSaveCount);
+        RecordMaximumConcurrentSaves(activeSaves);
+        try
         {
-            delayedSaveStarted.TrySetResult();
-            await delayedSaveReleased.Task.WaitAsync(cancellationToken);
-        }
+            SavedEntries.Add(entry);
 
-        if (SaveResult is { } result)
+            if (delayedSaveStarted is not null && delayedSaveReleased is not null)
+            {
+                delayedSaveStarted.TrySetResult();
+                if (ignoreDelayedSaveCancellation)
+                {
+                    using var registration = cancellationToken.Register(() => delayedSaveCancellationObserved!.TrySetResult());
+                    await delayedSaveReleased.Task;
+                }
+                else
+                {
+                    await delayedSaveReleased.Task.WaitAsync(cancellationToken);
+                }
+            }
+
+            if (SaveResult is { } result)
+            {
+                return result;
+            }
+
+            entries[entry.Id] = entry;
+            return Result<Unit, EditorErrorBase>.Success(Unit.Value);
+        }
+        finally
         {
-            return result;
+            Interlocked.Decrement(ref activeSaveCount);
         }
-
-        entries[entry.Id] = entry;
-        return Result<Unit, EditorErrorBase>.Success(Unit.Value);
     }
 
     public Task<Result<Unit, EditorErrorBase>> DeleteEntry(EntryId id, CancellationToken cancellationToken = default)
@@ -273,4 +314,19 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
     public Task<Result<int, EditorErrorBase>> CountCharacterLines(CharacterName name, CancellationToken cancellationToken = default) =>
         Task.FromResult(Result<int, EditorErrorBase>.Success(
             entries.Values.Sum(entry => entry.Paragraphs.Sum(paragraph => SpeakerTagParser.CountLines(paragraph.Text, name.Value)))));
+
+    private void RecordMaximumConcurrentSaves(int activeSaves)
+    {
+        var currentMaximum = Volatile.Read(ref maximumConcurrentSaveCount);
+        while (activeSaves > currentMaximum)
+        {
+            var observedMaximum = Interlocked.CompareExchange(ref maximumConcurrentSaveCount, activeSaves, currentMaximum);
+            if (observedMaximum == currentMaximum)
+            {
+                return;
+            }
+
+            currentMaximum = observedMaximum;
+        }
+    }
 }
