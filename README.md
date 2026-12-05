@@ -54,6 +54,92 @@ To validate that stale legacy project-local `bin` or `obj` sources cannot re-ent
 powershell -ExecutionPolicy Bypass -File .\src\tests\Verify-LegacyProjectArtifacts.ps1
 ```
 
+## Product versions
+
+The reader and editor use GitVersion to derive one product version from Git
+history. Use Conventional Commit messages to request version changes:
+
+```text
+fix(reader): correct back navigation
+feat(editor): add entry search
+feat(reader)!: change the saved-book format
+```
+
+Breaking changes can also use a multiline footer:
+
+```text
+refactor(storage): replace the entry persistence contract
+
+BREAKING CHANGE: custom entry sources must implement the new contract.
+```
+
+Inspect the calculated version and the complete informational value with the
+local GitVersion tool:
+
+```powershell
+dotnet tool restore
+dotnet gitversion --show-variable SemVer
+dotnet gitversion --show-variable InformationalVersion
+```
+
+After a Release build, inspect the embedded assembly metadata with PowerShell:
+
+```powershell
+$path = '.\bin\Gamebook.Desktop\Release\net10.0\Gamebook.Desktop.dll'
+$assembly = [Reflection.Assembly]::LoadFrom((Resolve-Path $path))
+$assembly.GetCustomAttributes([Reflection.AssemblyInformationalVersionAttribute], $false).InformationalVersion
+```
+
+The assembly informational version includes the calculated SemVer and source
+commit. The reader and editor built from the same commit should report matching
+values. Maintainers publish releases by tagging the chosen release commit
+`vX.Y.Z`; a build of that tag reports the exact stable `X.Y.Z`. The transition
+to `v1.0.0` is maintainer-controlled. Product versions are independent of the
+SQLite schema version and do not trigger database migrations.
+
+Package both applications from any working directory with:
+
+```powershell
+pwsh -NoProfile -File .\tools\Publish-Release.ps1
+```
+
+When running outside the repository root, pass the script's full path; it
+resolves the repository root from its own location.
+
+The command calculates `SemVer` with the repository's local GitVersion tool,
+checks out the clean commit into an isolated temporary snapshot, publishes
+Desktop and Editor from that snapshot in Release configuration, and writes
+`release\<SemVer>\Gamebook.Desktop-<SemVer>.zip` and
+`release\<SemVer>\Gamebook.Editor-<SemVer>.zip`. Re-running replaces only those
+two archives. Packaging does not create or move Git tags and does not generate
+release notes; notes are handled separately.
+
+Packaging requires a clean working tree, including no untracked files, so the
+published binaries correspond to the reported commit. It rechecks the source
+branch, commit, and working tree before promotion. Promotion is locked across
+Windows sessions per repository and version. If either archive cannot be placed
+or validated, the previous named archive pair is restored (or newly created
+names are removed); other files in the version directory are left untouched.
+
+## Release notes
+
+Release notes are generated separately from app versioning and packaging with
+[git-cliff](https://git-cliff.org/). The configuration was evaluated with
+git-cliff 2.14.2; install using the
+[official instructions](https://git-cliff.org/docs/installation/) and verify
+the installed version with `git-cliff --version`.
+
+The root `cliff.toml` groups features, fixes, performance changes, and breaking
+changes while omitting neutral documentation, test, refactor, and maintenance
+commits. Generate notes for an explicit tag range:
+
+```powershell
+git-cliff v0.1.0..v0.2.0 --config .\cliff.toml
+```
+
+git-cliff does not calculate Gamebook versions, create or move tags, or run as
+part of release packaging.
+
 ## Run the desktop apps
 
 ### Reader
