@@ -93,5 +93,18 @@ public partial class CharacterMentionParserTests
             mentions.Select(mention => (mention.Name, mention.Start))
                 .Should().Equal(("Ada", candidate.Length * candidateCount));
         }
+
+        [Fact]
+        public void Should_KeepTheOriginalThreeValueOccurrenceDeconstruction()
+        {
+            var occurrence = new CharacterMentionOccurrence("Mira", 2, 7);
+            var (name, start, length) = occurrence;
+
+            name.Should().Be("Mira");
+            start.Should().Be(2);
+            length.Should().Be(7);
+            occurrence.Alias.Should().BeNull();
+            occurrence.DisplayText.Should().Be("Mira");
+        }
     }
 }

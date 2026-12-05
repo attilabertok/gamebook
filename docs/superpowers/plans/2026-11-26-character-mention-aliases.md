@@ -40,13 +40,13 @@
   | `@@[Mira](captain)` | `@[Mira](captain)` | Zero references and replacements |
   | `@[Mira]()`, `@[Mira](open`, `@[Mira](a(b))`, or an alias containing CR/LF | Original source | Zero partial matches or replacements |
 
-- [x] Verified the new alias cases failed while the mode overloads still used legacy behavior, then implemented a scanner that shares source-span tokens across `Find`, `RenderText` and `Rename`. Balanced malformed candidates (nested parentheses or line breaks) remain literal through their matching close. An unmatched alias recovers at the next mention opener, or at end of text, so later mentions remain discoverable. A single forward index-building pass records parenthesis pairs and ordered mention starts; recovery consumes those records monotonically rather than rescanning the remaining suffix. `CharacterReferenceRename.Apply` accepts the same syntax while retaining speaker renames.
+- [x] Verified the new alias cases failed while the mode overloads still used legacy behavior, then implemented a single-pass source scanner that records mention candidates and parenthesis state as it advances. It resolves spans from those records without a whole-input pre-index or suffix rescans. Balanced malformed candidates (nested parentheses or line breaks) remain literal through their matching close. An unmatched alias recovers at the next mention opener, or at end of text, so later mentions remain discoverable. `CharacterReferenceRename.Apply` accepts the same syntax while retaining speaker renames.
 
   ```powershell
   dotnet test src/tests/Gamebook.Domain.Tests.Unit --filter 'FullyQualifiedName~CharacterMentionParserTests'
   ```
 
-- [x] Follow-up regressions first reproduced four failures for nested, LF/CRLF and escaped malformed candidates. A deterministic stress case scans 8,000 repeated unmatched candidates without a wall-clock assertion. After recovery was fixed, `dotnet test src/tests/Gamebook.Domain.Tests.Unit --filter 'FullyQualifiedName~CharacterMentionParserTests'` passed all 25 cases, and the full Domain unit project passed all 101.
+- [x] Follow-up regressions first reproduced four failures for nested, LF/CRLF and escaped malformed candidates. A deterministic stress case scans 8,000 repeated unmatched candidates without a wall-clock assertion. The `CharacterMentionOccurrence` retains its 3-argument constructor and 3-value deconstruction. `dotnet test src/tests/Gamebook.Domain.Tests.Unit --filter 'FullyQualifiedName~CharacterMentionParserTests'` passed all 26 cases; the full Domain unit project passed all 102.
 
 ## 2. Carry the syntax through saved-book operations
 

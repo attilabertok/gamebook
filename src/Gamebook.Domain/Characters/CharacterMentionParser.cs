@@ -89,13 +89,19 @@ public static class CharacterMentionParser
             throw new ArgumentOutOfRangeException(nameof(syntax));
         }
 
-        var scanIndex = syntax == MentionSyntax.Aliases ? new ScanIndex(text) : null;
+        return syntax == MentionSyntax.Aliases
+            ? ScanAliases(text)
+            : ScanLegacy(text);
+    }
+
+    private static ImmutableArray<ScannedToken> ScanLegacy(string text)
+    {
         var tokens = ImmutableArray.CreateBuilder<ScannedToken>();
         var textIndex = 0;
         var literalStart = 0;
         while (textIndex < text.Length)
         {
-            if (!TryReadMention(text, textIndex, syntax, scanIndex, out var token, out var nextIndex))
+            if (!TryReadLegacyMention(text, textIndex, out var token, out var nextIndex))
             {
                 textIndex = nextIndex;
                 continue;
@@ -119,11 +125,148 @@ public static class CharacterMentionParser
         return tokens.ToImmutable();
     }
 
-    private static bool TryReadMention(
+    private static ImmutableArray<ScannedToken> ScanAliases(string text)
+    {
+        var candidates = new List<MentionCandidate>();
+        var aliasCandidates = new List<MentionCandidate>();
+        var mentionStarts = new List<int>();
+        var parentheses = new Stack<ParenthesisFrame>();
+        var lineBreakCount = 0;
+
+        // Alias candidates are source-ordered, so this pointer binds each opener once.
+        var aliasCandidateIndex = 0;
+
+        for (var index = 0; index < text.Length; index++)
+        {
+            if (IsMentionStart(text, index))
+            {
+                mentionStarts.Add(index);
+                if (TryReadCandidate(text, index, out var candidate))
+                {
+                    candidates.Add(candidate);
+                    if (candidate.OpenParenthesis >= 0)
+                    {
+                        aliasCandidates.Add(candidate);
+                    }
+                }
+            }
+
+            if (text[index] == '(')
+            {
+                if (parentheses.TryPeek(out var parent))
+                {
+                    parent.HasNestedParenthesis = true;
+                }
+
+                var frame = new ParenthesisFrame(lineBreakCount);
+                while (aliasCandidateIndex < aliasCandidates.Count &&
+                    aliasCandidates[aliasCandidateIndex].OpenParenthesis < index)
+                {
+                    aliasCandidateIndex++;
+                }
+
+                while (aliasCandidateIndex < aliasCandidates.Count &&
+                    aliasCandidates[aliasCandidateIndex].OpenParenthesis == index)
+                {
+                    aliasCandidates[aliasCandidateIndex].Parenthesis = frame;
+                    aliasCandidateIndex++;
+                }
+
+                parentheses.Push(frame);
+            }
+            else if (text[index] == ')' && parentheses.TryPop(out var frame))
+            {
+                frame.CloseIndex = index;
+                frame.HasLineBreak = lineBreakCount > frame.LineBreakCountAtOpen;
+            }
+
+            if (text[index] is '\r' or '\n')
+            {
+                lineBreakCount++;
+            }
+        }
+
+        var tokens = ImmutableArray.CreateBuilder<ScannedToken>();
+        var sourceIndex = 0;
+        var mentionStartIndex = 0;
+        foreach (var candidate in candidates)
+        {
+            if (candidate.Start < sourceIndex)
+            {
+                continue;
+            }
+
+            if (sourceIndex < candidate.Start)
+            {
+                tokens.Add(new ScannedToken(sourceIndex, candidate.Start - sourceIndex, TokenKind.Literal));
+            }
+
+            var length = candidate.BaseEnd - candidate.Start;
+            var kind = candidate.IsEscaped ? TokenKind.Escaped : TokenKind.Mention;
+            CharacterMentionOccurrence? occurrence = candidate.IsEscaped
+                ? null
+                : new CharacterMentionOccurrence(candidate.Name, candidate.Start, length);
+
+            if (candidate.OpenParenthesis >= 0)
+            {
+                var aliasStart = candidate.OpenParenthesis + 1;
+                var parenthesis = candidate.Parenthesis!;
+                if (parenthesis.CloseIndex < 0)
+                {
+                    while (mentionStartIndex < mentionStarts.Count &&
+                        mentionStarts[mentionStartIndex] < aliasStart)
+                    {
+                        mentionStartIndex++;
+                    }
+
+                    var boundary = mentionStartIndex < mentionStarts.Count
+                        ? mentionStarts[mentionStartIndex]
+                        : text.Length;
+                    length = boundary - candidate.Start;
+                    kind = candidate.IsEscaped ? TokenKind.Escaped : TokenKind.Literal;
+                    occurrence = null;
+                }
+                else
+                {
+                    length = parenthesis.CloseIndex + 1 - candidate.Start;
+                    var aliasIsValid =
+                        parenthesis.CloseIndex > aliasStart &&
+                        !parenthesis.HasNestedParenthesis &&
+                        !parenthesis.HasLineBreak;
+                    if (aliasIsValid)
+                    {
+                        kind = candidate.IsEscaped ? TokenKind.Escaped : TokenKind.Mention;
+                        occurrence = candidate.IsEscaped
+                            ? null
+                            : new CharacterMentionOccurrence(
+                                candidate.Name,
+                                candidate.Start,
+                                length,
+                                text[aliasStart..parenthesis.CloseIndex]);
+                    }
+                    else
+                    {
+                        kind = candidate.IsEscaped ? TokenKind.Escaped : TokenKind.Literal;
+                        occurrence = null;
+                    }
+                }
+            }
+
+            tokens.Add(new ScannedToken(candidate.Start, length, kind, occurrence));
+            sourceIndex = candidate.Start + length;
+        }
+
+        if (sourceIndex < text.Length)
+        {
+            tokens.Add(new ScannedToken(sourceIndex, text.Length - sourceIndex, TokenKind.Literal));
+        }
+
+        return tokens.ToImmutable();
+    }
+
+    private static bool TryReadLegacyMention(
         string text,
         int start,
-        MentionSyntax syntax,
-        ScanIndex? scanIndex,
         out ScannedToken token,
         out int nextIndex)
     {
@@ -155,30 +298,8 @@ public static class CharacterMentionParser
         }
 
         var length = closeBracket - start + 1;
-        string? alias = null;
-        if (syntax == MentionSyntax.Aliases &&
-            closeBracket + 1 < text.Length &&
-            text[closeBracket + 1] == '(')
-        {
-            var suffix = ReadAliasSuffix(text, closeBracket + 1, scanIndex!);
-            if (suffix.IsValid)
-            {
-                alias = suffix.Alias;
-                length = suffix.End - start;
-            }
-            else
-            {
-                token = new ScannedToken(
-                    start,
-                    suffix.End - start,
-                    escaped ? TokenKind.Escaped : TokenKind.Literal);
-                nextIndex = suffix.End;
-                return true;
-            }
-        }
-
         var name = text[nameStart..closeBracket];
-        var occurrence = escaped ? null : new CharacterMentionOccurrence(name, start, length, alias);
+        var occurrence = escaped ? null : new CharacterMentionOccurrence(name, start, length);
         token = new ScannedToken(
             start,
             length,
@@ -188,26 +309,44 @@ public static class CharacterMentionParser
         return true;
     }
 
-    private static AliasSuffix ReadAliasSuffix(string text, int openParenthesis, ScanIndex index)
+    private static bool IsMentionStart(string text, int index) =>
+        text[index] == '@' &&
+        ((index + 1 < text.Length && text[index + 1] == '[') ||
+            (index + 2 < text.Length && text[index + 1] == '@' && text[index + 2] == '['));
+
+    private static bool TryReadCandidate(string text, int start, out MentionCandidate candidate)
     {
-        var aliasStart = openParenthesis + 1;
-        var closeParenthesis = index.MatchingCloseAt(openParenthesis);
-        if (closeParenthesis < 0)
+        candidate = null!;
+        var escaped = start + 1 < text.Length && text[start + 1] == '@';
+        var bracketStart = start + (escaped ? 2 : 1);
+        if (bracketStart >= text.Length || text[bracketStart] != '[')
         {
-            return new AliasSuffix(false, index.NextMentionStart(aliasStart), null);
+            return false;
         }
 
-        var isValid = closeParenthesis > aliasStart;
-        for (var aliasIndex = aliasStart; aliasIndex < closeParenthesis; aliasIndex++)
+        var nameStart = bracketStart + 1;
+        var closeBracket = nameStart;
+        while (closeBracket < text.Length &&
+            text[closeBracket] is not '[' and not ']' and not '\r' and not '\n')
         {
-            if (text[aliasIndex] is '(' or '\r' or '\n')
-            {
-                isValid = false;
-            }
+            closeBracket++;
         }
 
-        var alias = isValid ? text[aliasStart..closeParenthesis] : null;
-        return new AliasSuffix(isValid, closeParenthesis + 1, alias);
+        if (closeBracket == nameStart || closeBracket >= text.Length || text[closeBracket] != ']')
+        {
+            return false;
+        }
+
+        var openParenthesis = closeBracket + 1 < text.Length && text[closeBracket + 1] == '('
+            ? closeBracket + 1
+            : -1;
+        candidate = new MentionCandidate(
+            start,
+            text[nameStart..closeBracket],
+            closeBracket + 1,
+            escaped,
+            openParenthesis);
+        return true;
     }
 
     private readonly record struct ScannedToken(
@@ -216,56 +355,34 @@ public static class CharacterMentionParser
         TokenKind Kind,
         CharacterMentionOccurrence? Occurrence = null);
 
-    private readonly record struct AliasSuffix(bool IsValid, int End, string? Alias);
-
-    private sealed class ScanIndex
+    private sealed class MentionCandidate(
+        int start,
+        string name,
+        int baseEnd,
+        bool isEscaped,
+        int openParenthesis)
     {
-        private readonly int[] matchingClose;
-        private readonly ImmutableArray<int> mentionStarts;
-        private int mentionStartIndex;
+        public int Start { get; } = start;
 
-        public ScanIndex(string text)
-        {
-            // Build delimiter boundaries and mention starts once for linear recovery.
-            matchingClose = new int[text.Length];
-            Array.Fill(matchingClose, -1);
-            var openParentheses = new Stack<int>();
-            var starts = ImmutableArray.CreateBuilder<int>();
-            for (var index = 0; index < text.Length; index++)
-            {
-                if (text[index] == '(')
-                {
-                    openParentheses.Push(index);
-                }
-                else if (text[index] == ')' && openParentheses.TryPop(out var openParenthesis))
-                {
-                    matchingClose[openParenthesis] = index;
-                }
+        public string Name { get; } = name;
 
-                if (text[index] == '@' &&
-                    ((index + 1 < text.Length && text[index + 1] == '[') ||
-                        (index + 2 < text.Length && text[index + 1] == '@' && text[index + 2] == '[')))
-                {
-                    starts.Add(index);
-                }
-            }
+        public int BaseEnd { get; } = baseEnd;
 
-            mentionStarts = starts.ToImmutable();
-        }
+        public bool IsEscaped { get; } = isEscaped;
 
-        public int MatchingCloseAt(int openParenthesis) => matchingClose[openParenthesis];
+        public int OpenParenthesis { get; } = openParenthesis;
 
-        public int NextMentionStart(int start)
-        {
-            while (mentionStartIndex < mentionStarts.Length &&
-                mentionStarts[mentionStartIndex] < start)
-            {
-                mentionStartIndex++;
-            }
+        public ParenthesisFrame? Parenthesis { get; set; }
+    }
 
-            return mentionStartIndex < mentionStarts.Length
-                ? mentionStarts[mentionStartIndex]
-                : matchingClose.Length;
-        }
+    private sealed class ParenthesisFrame(int lineBreakCountAtOpen)
+    {
+        public int CloseIndex { get; set; } = -1;
+
+        public bool HasNestedParenthesis { get; set; }
+
+        public bool HasLineBreak { get; set; }
+
+        public int LineBreakCountAtOpen { get; } = lineBreakCountAtOpen;
     }
 }
