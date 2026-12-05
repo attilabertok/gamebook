@@ -40,13 +40,13 @@
   | `@@[Mira](captain)` | `@[Mira](captain)` | Zero references and replacements |
   | `@[Mira]()`, `@[Mira](open`, `@[Mira](a(b))`, or an alias containing CR/LF | Original source | Zero partial matches or replacements |
 
-- [x] Verified the new alias cases failed while the mode overloads still used legacy behavior, then implemented a single-pass scanner that shares source-span tokens across `Find`, `RenderText` and `Rename`. It preserves case-insensitive matching, multiword names, escapes, unrelated mentions and rename counts. `CharacterReferenceRename.Apply` accepts the same syntax while retaining speaker renames.
+- [x] Verified the new alias cases failed while the mode overloads still used legacy behavior, then implemented a single-pass scanner that shares source-span tokens across `Find`, `RenderText` and `Rename`. Balanced malformed candidates (nested parentheses or line breaks) remain literal through their matching close. An unmatched alias recovers at the next mention opener, or at end of text, so later mentions remain discoverable. `CharacterReferenceRename.Apply` accepts the same syntax while retaining speaker renames.
 
   ```powershell
   dotnet test src/tests/Gamebook.Domain.Tests.Unit --filter 'FullyQualifiedName~CharacterMentionParserTests'
   ```
 
-- [x] Reran `dotnet test src/tests/Gamebook.Domain.Tests.Unit --filter 'FullyQualifiedName~CharacterMentionParserTests'`: 18 passed. Full Domain unit project: 94 passed. Scanner, focused tests and this task's progress records are committed as one slice.
+- [x] Follow-up regression first reproduced four failures for nested, LF/CRLF and escaped malformed candidates. After recovery was fixed, `dotnet test src/tests/Gamebook.Domain.Tests.Unit --filter 'FullyQualifiedName~CharacterMentionParserTests'` passed all 24 cases, and the full Domain unit project passed all 100. Unmatched candidates recover before later mentions.
 
 ## 2. Carry the syntax through saved-book operations
 

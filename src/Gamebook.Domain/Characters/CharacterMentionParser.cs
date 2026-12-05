@@ -158,23 +158,20 @@ public static class CharacterMentionParser
             closeBracket + 1 < text.Length &&
             text[closeBracket + 1] == '(')
         {
-            var aliasStart = closeBracket + 2;
-            var aliasEnd = aliasStart;
-            while (aliasEnd < text.Length &&
-                text[aliasEnd] is not '(' and not ')' and not '\r' and not '\n')
+            var suffix = ReadAliasSuffix(text, closeBracket + 1);
+            if (suffix.IsValid)
             {
-                aliasEnd++;
+                alias = suffix.Alias;
+                length = suffix.End - start;
             }
-
-            if (aliasEnd > aliasStart && aliasEnd < text.Length && text[aliasEnd] == ')')
+            else
             {
-                alias = text[aliasStart..aliasEnd];
-                length = aliasEnd - start + 1;
-            }
-            else if (!escaped)
-            {
-                nextIndex = closeBracket + 2;
-                return false;
+                token = new ScannedToken(
+                    start,
+                    suffix.End - start,
+                    escaped ? TokenKind.Escaped : TokenKind.Literal);
+                nextIndex = suffix.End;
+                return true;
             }
         }
 
@@ -189,9 +186,60 @@ public static class CharacterMentionParser
         return true;
     }
 
+    private static AliasSuffix ReadAliasSuffix(string text, int openParenthesis)
+    {
+        var aliasStart = openParenthesis + 1;
+        var depth = 1;
+        var isValid = true;
+        for (var index = aliasStart; index < text.Length; index++)
+        {
+            switch (text[index])
+            {
+                case '(':
+                    depth++;
+                    isValid = false;
+                    break;
+                case ')':
+                    depth--;
+                    if (depth == 0)
+                    {
+                        isValid &= index > aliasStart;
+                        var alias = isValid ? text[aliasStart..index] : null;
+                        return new AliasSuffix(isValid, index + 1, alias);
+                    }
+
+                    break;
+                case '\r':
+                case '\n':
+                    isValid = false;
+                    break;
+            }
+        }
+
+        // An unmatched suffix yields to the next mention opener, or remains literal through end of text.
+        return new AliasSuffix(false, FindNextMentionStart(text, aliasStart), null);
+    }
+
+    private static int FindNextMentionStart(string text, int start)
+    {
+        for (var index = start; index < text.Length; index++)
+        {
+            if (text[index] == '@' &&
+                ((index + 1 < text.Length && text[index + 1] == '[') ||
+                    (index + 2 < text.Length && text[index + 1] == '@' && text[index + 2] == '[')))
+            {
+                return index;
+            }
+        }
+
+        return text.Length;
+    }
+
     private readonly record struct ScannedToken(
         int Start,
         int Length,
         TokenKind Kind,
         CharacterMentionOccurrence? Occurrence = null);
+
+    private readonly record struct AliasSuffix(bool IsValid, int End, string? Alias);
 }
