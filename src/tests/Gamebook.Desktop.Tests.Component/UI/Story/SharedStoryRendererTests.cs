@@ -55,6 +55,39 @@ public sealed class SharedStoryRendererTests
             .Should().Contain("the captain").And.Contain(character.Name.Value);
     }
 
+    [AvaloniaFact]
+    public void Reader_keeps_an_inner_mention_literal_when_its_paragraph_alias_is_malformed()
+    {
+        var fixture = new GamebookFixture();
+        var mira = fixture.Create<Character>();
+        var ivo = fixture.Create<Character>();
+        var block = new StoryTextBlock
+        {
+            Item = new StoryItemViewModel(
+                false,
+                [
+                    new StoryLineViewModel(mira.Name.Value, $"@[{mira.Name.Value}](a", mira.Color),
+                    new StoryLineViewModel(ivo.Name.Value, $"@[{ivo.Name.Value}])", ivo.Color),
+                ])
+            {
+                Palette = new CharacterPalette([mira, ivo]),
+                Syntax = MentionSyntax.Aliases,
+            },
+        };
+        var inlines = block.Inlines!;
+        var runs = inlines.OfType<Run>().Where(run => !string.IsNullOrEmpty(run.Text)).ToArray();
+
+        runs.Select(run => run.Text).Should().Equal(
+            $"[{mira.Name.Value}]: ",
+            $"@[{mira.Name.Value}](a",
+            $"[{ivo.Name.Value}]: ",
+            $"@[{ivo.Name.Value}])");
+        runs.Where(run => run.Text!.Contains("](", StringComparison.Ordinal) || run.Text!.Contains("])", StringComparison.Ordinal))
+            .Should().OnlyContain(run => !run.IsSet(TextElement.ForegroundProperty));
+        inlines.OfType<LineBreak>().Should().ContainSingle();
+        AutomationProperties.GetName(block).Should().Be(inlines.Text);
+    }
+
     [AvaloniaTheory]
     [InlineData("李 Éva")]
     [InlineData("Renée del Río")]

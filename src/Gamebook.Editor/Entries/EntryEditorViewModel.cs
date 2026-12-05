@@ -309,7 +309,11 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
                     .Parse(paragraph)
                     .Select(line => new PreviewLine(line.Speaker, line.Text, palette.Resolve(line.Speaker)))
                     .ToImmutableArray())
-            ]) { Palette = palette };
+            ])
+        {
+            Palette = palette,
+            Syntax = authoringService.MentionSyntax,
+        };
     }
 
     public ChoiceDraftViewModel AddChoice()

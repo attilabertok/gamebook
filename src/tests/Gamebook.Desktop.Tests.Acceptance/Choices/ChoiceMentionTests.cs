@@ -1,5 +1,6 @@
 using AutoFixture;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -123,6 +124,46 @@ public sealed class ChoiceMentionTests
     }
 
     [AvaloniaFact]
+    public async Task Reader_keeps_an_inner_mention_literal_when_a_multiline_alias_is_malformed()
+    {
+        var fixtureData = new GamebookFixture();
+        var ivo = fixtureData.Create<Character>();
+        var malformed = $"[{character.Name.Value}]: @[{character.Name.Value}](a\n[{ivo.Name.Value}]: @[{ivo.Name.Value}])";
+        var entry = opening with { Paragraphs = [new Paragraph(malformed)], Choices = [] };
+        using var fixture = new ReaderFixture(entry);
+        fixture.Inject<ICharacterSource>(new FakeCharacterSource(character, ivo));
+        fixture.Inject<MentionSyntax>(MentionSyntax.Aliases);
+        fixture.Store.SetPersistedStart(entry.Id);
+        var theme = new FluentTheme();
+        Avalonia.Application.Current!.Styles.Add(theme);
+        var window = fixture.CreateWindow();
+        try
+        {
+            await window.PrepareForDatabaseReplacementAsync(TestContext.Current.CancellationToken);
+            window.SizeToContent = SizeToContent.Manual;
+            window.Width = 640;
+            window.Height = 480;
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            var paragraph = window.GetVisualDescendants().OfType<StoryTextBlock>()
+                .Single(block => !block.Item!.IsChoice && block.Item.Lines.Length == 2);
+            var inlines = paragraph.Inlines!;
+            inlines.OfType<InlineUIContainer>().Should().BeEmpty();
+            inlines.OfType<Run>().Where(run => !string.IsNullOrEmpty(run.Text)).Select(run => run.Text)
+                .Should().Equal($"[{character.Name.Value}]: ", $"@[{character.Name.Value}](a", $"[{ivo.Name.Value}]: ", $"@[{ivo.Name.Value}])");
+            AutomationProperties.GetName(paragraph).Should().Be(inlines.Text);
+        }
+        finally
+        {
+            await fixture.Lifetime.ShutdownAsync();
+            window.Close();
+            Avalonia.Application.Current.Styles.Remove(theme);
+        }
+    }
+
+    [AvaloniaFact]
     public async Task Draft_preview_renders_mentions_and_edits_the_choice_target()
     {
         var owner = new Window();
@@ -222,6 +263,48 @@ public sealed class ChoiceMentionTests
     }
 
     [AvaloniaFact]
+    public async Task Draft_preview_keeps_inner_mentions_literal_across_malformed_alias_lines()
+    {
+        var fixtureData = new GamebookFixture();
+        var ivo = fixtureData.Create<Character>();
+        var malformed = $"@[{character.Name.Value}](a\n@[{ivo.Name.Value}])";
+        var owner = new Window();
+        var dialog = new EntryPreviewDialog();
+        dialog.Styles.Add(new FluentTheme());
+        owner.Show();
+        try
+        {
+            var preview = new EntryPreview(
+                [malformed],
+                [],
+                [[new PreviewLine(null, $"@[{character.Name.Value}](a", null), new PreviewLine(null, $"@[{ivo.Name.Value}])", null)]])
+            {
+                Palette = new CharacterPalette([character, ivo]),
+                Syntax = MentionSyntax.Aliases,
+            };
+            var result = dialog.ShowNavigationAsync(owner, preview, TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+            dialog.UpdateLayout();
+
+            var paragraph = dialog.GetVisualDescendants().OfType<TextBlock>()
+                .Single(block => block.Inlines?.OfType<LineBreak>().Any() == true);
+            var inlines = paragraph.Inlines!;
+            inlines.OfType<InlineUIContainer>().Should().BeEmpty();
+            inlines.OfType<Run>().Where(run => !string.IsNullOrEmpty(run.Text)).Select(run => run.Text)
+                .Should().Equal($"@[{character.Name.Value}](a", $"@[{ivo.Name.Value}])");
+            inlines.OfType<Run>().Should().OnlyContain(run => !run.IsSet(TextElement.ForegroundProperty));
+            inlines.OfType<LineBreak>().Should().ContainSingle();
+            dialog.Close();
+            await result.WaitAsync(TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            dialog.Close();
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task Playtest_renders_mentions_and_follows_the_choice()
     {
         var model = new PlaytestViewModel([opening, ending], new CharacterPalette([character]), MentionSyntax.Legacy);
@@ -272,6 +355,43 @@ public sealed class ChoiceMentionTests
             (await result.WaitAsync(TestContext.Current.CancellationToken)).Match(
                 intent => intent.Should().BeOfType<EditorNavigationIntentBase.OpenCharacter>().Which.Name,
                 () => throw new InvalidOperationException()).Should().Be(character.Name.Value);
+        }
+        finally
+        {
+            dialog.Close();
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Saved_playtest_keeps_inner_mentions_literal_across_malformed_alias_lines()
+    {
+        var fixtureData = new GamebookFixture();
+        var ivo = fixtureData.Create<Character>();
+        var malformed = $"@[{character.Name.Value}](a\n@[{ivo.Name.Value}])";
+        var entry = opening with { Paragraphs = [new Paragraph(malformed)], Choices = [] };
+        var model = new PlaytestViewModel([entry], new CharacterPalette([character, ivo]), MentionSyntax.Aliases);
+        await model.StartAsync(entry.Id, TestContext.Current.CancellationToken);
+        var owner = new Window();
+        var dialog = new PlaytestDialog();
+        dialog.Styles.Add(new FluentTheme());
+        owner.Show();
+        try
+        {
+            var result = dialog.ShowNavigationAsync(owner, model, TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+            dialog.UpdateLayout();
+
+            var paragraph = dialog.GetVisualDescendants().OfType<TextBlock>()
+                .Single(block => block.Inlines?.OfType<LineBreak>().Any() == true);
+            var inlines = paragraph.Inlines!;
+            inlines.OfType<InlineUIContainer>().Should().BeEmpty();
+            inlines.OfType<Run>().Where(run => !string.IsNullOrEmpty(run.Text)).Select(run => run.Text)
+                .Should().Equal($"@[{character.Name.Value}](a", $"@[{ivo.Name.Value}])");
+            inlines.OfType<Run>().Should().OnlyContain(run => !run.IsSet(TextElement.ForegroundProperty));
+            inlines.OfType<LineBreak>().Should().ContainSingle();
+            dialog.Close();
+            await result.WaitAsync(TestContext.Current.CancellationToken);
         }
         finally
         {

@@ -3,7 +3,10 @@ using FluentAssertions;
 using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Domain.Characters;
 using Gamebook.Domain.Entries;
+using Gamebook.Editor.Entries;
 using Gamebook.Editor.Playtesting;
+using Gamebook.Editor.Workspace;
+using Gamebook.Testing.Common;
 using Gamebook.UI.Story;
 
 namespace Gamebook.Desktop.Tests.Acceptance.Editor.Playtesting;
@@ -71,5 +74,40 @@ public sealed class EditorPlaytestTests
         model.Story.SelectMany(paragraph => paragraph).Should().ContainSingle(line => line.Text == prose);
         model.Choices.Single().Text.Should().Be(choiceText);
         legacy.Syntax.Should().Be(MentionSyntax.Legacy);
+    }
+
+    [Fact]
+    public async Task Draft_preview_entry_point_uses_the_authoring_session_syntax()
+    {
+        var fixture = new GamebookFixture();
+        var character = fixture.Create<Character>();
+        var store = new FakeGamebookStore();
+        store.Characters.Add(character);
+        var editorFixture = new EditorFixture(store, mentionSyntax: MentionSyntax.Aliases);
+        var editor = editorFixture.Create<EntryEditorViewModel>();
+        editor.Prose = $"@[{character.Name.Value}](the captain)";
+
+        var preview = await editor.CreatePreviewAsync(TestContext.Current.CancellationToken);
+
+        preview.Syntax.Should().Be(MentionSyntax.Aliases);
+    }
+
+    [Fact]
+    public async Task Saved_playtest_entry_point_uses_the_authoring_session_syntax()
+    {
+        var fixture = new GamebookFixture();
+        var character = fixture.Create<Character>();
+        var entry = fixture.Create<Entry>();
+        var store = new FakeGamebookStore(entry);
+        store.Characters.Add(character);
+        var editorFixture = new EditorFixture(store, mentionSyntax: MentionSyntax.Aliases);
+        var mainWindow = editorFixture.Create<MainWindowViewModel>();
+
+        var playtestResult = await mainWindow.CreatePlaytestAsync(TestContext.Current.CancellationToken);
+        var playtest = playtestResult.Match(
+            static value => value,
+            static _ => throw new InvalidOperationException("The saved playtest could not be created."));
+
+        playtest.Syntax.Should().Be(MentionSyntax.Aliases);
     }
 }

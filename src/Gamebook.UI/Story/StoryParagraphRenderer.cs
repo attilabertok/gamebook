@@ -15,6 +15,10 @@ public static class StoryParagraphRenderer
     {
         ArgumentNullException.ThrowIfNull(inlines);
         ArgumentNullException.ThrowIfNull(palette);
+        var paragraphText = string.Join("\n", lines.Select(line => line.Text));
+        var rendered = CharacterMentionParser.RenderTextWithSourceOffsets(paragraphText, syntax);
+        var sourceStart = 0;
+        var mentionIndex = 0;
         foreach (var (line, index) in lines.Select((line, index) => (Line: line, Index: index)))
         {
             if (index > 0)
@@ -23,7 +27,18 @@ public static class StoryParagraphRenderer
             }
 
             AppendSpeaker(inlines, line);
-            CharacterTextRenderer.Append(inlines, line.Text, palette, openCharacter, syntax);
+            var sourceEnd = sourceStart + line.Text.Length;
+            mentionIndex = CharacterTextRenderer.AppendParagraphLine(
+                inlines,
+                rendered.Text,
+                sourceStart,
+                sourceEnd,
+                rendered.Mentions,
+                rendered.SourceToRenderedOffsets,
+                mentionIndex,
+                palette,
+                openCharacter);
+            sourceStart = sourceEnd + 1;
         }
     }
 

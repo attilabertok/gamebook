@@ -48,8 +48,8 @@ public sealed class StoryTextBlock : TextBlock
                 item.Palette,
                 syntax: item.Syntax);
 
-            var targets = item.Lines
-                .SelectMany(line => CharacterMentionParser.Find(line.Text, item.Syntax))
+            var paragraphText = string.Join("\n", item.Lines.Select(line => line.Text));
+            var targets = CharacterMentionParser.Find(paragraphText, item.Syntax)
                 .Where(mention => mention.Alias is not null && item.Palette.Resolve(mention.Name) is not null)
                 .Select(mention => mention.Name);
             var accessibleName = string.Join(" ", new[] { inlines.Text }.Concat(targets));
