@@ -89,25 +89,26 @@ public static class CharacterMentionParser
             throw new ArgumentOutOfRangeException(nameof(syntax));
         }
 
+        var scanIndex = syntax == MentionSyntax.Aliases ? new ScanIndex(text) : null;
         var tokens = ImmutableArray.CreateBuilder<ScannedToken>();
-        var index = 0;
+        var textIndex = 0;
         var literalStart = 0;
-        while (index < text.Length)
+        while (textIndex < text.Length)
         {
-            if (!TryReadMention(text, index, syntax, out var token, out var nextIndex))
+            if (!TryReadMention(text, textIndex, syntax, scanIndex, out var token, out var nextIndex))
             {
-                index = nextIndex;
+                textIndex = nextIndex;
                 continue;
             }
 
-            if (literalStart < index)
+            if (literalStart < textIndex)
             {
-                tokens.Add(new ScannedToken(literalStart, index - literalStart, TokenKind.Literal));
+                tokens.Add(new ScannedToken(literalStart, textIndex - literalStart, TokenKind.Literal));
             }
 
             tokens.Add(token);
-            index += token.Length;
-            literalStart = index;
+            textIndex += token.Length;
+            literalStart = textIndex;
         }
 
         if (literalStart < text.Length)
@@ -122,6 +123,7 @@ public static class CharacterMentionParser
         string text,
         int start,
         MentionSyntax syntax,
+        ScanIndex? scanIndex,
         out ScannedToken token,
         out int nextIndex)
     {
@@ -158,7 +160,7 @@ public static class CharacterMentionParser
             closeBracket + 1 < text.Length &&
             text[closeBracket + 1] == '(')
         {
-            var suffix = ReadAliasSuffix(text, closeBracket + 1);
+            var suffix = ReadAliasSuffix(text, closeBracket + 1, scanIndex!);
             if (suffix.IsValid)
             {
                 alias = suffix.Alias;
@@ -186,53 +188,26 @@ public static class CharacterMentionParser
         return true;
     }
 
-    private static AliasSuffix ReadAliasSuffix(string text, int openParenthesis)
+    private static AliasSuffix ReadAliasSuffix(string text, int openParenthesis, ScanIndex index)
     {
         var aliasStart = openParenthesis + 1;
-        var depth = 1;
-        var isValid = true;
-        for (var index = aliasStart; index < text.Length; index++)
+        var closeParenthesis = index.MatchingCloseAt(openParenthesis);
+        if (closeParenthesis < 0)
         {
-            switch (text[index])
-            {
-                case '(':
-                    depth++;
-                    isValid = false;
-                    break;
-                case ')':
-                    depth--;
-                    if (depth == 0)
-                    {
-                        isValid &= index > aliasStart;
-                        var alias = isValid ? text[aliasStart..index] : null;
-                        return new AliasSuffix(isValid, index + 1, alias);
-                    }
+            return new AliasSuffix(false, index.NextMentionStart(aliasStart), null);
+        }
 
-                    break;
-                case '\r':
-                case '\n':
-                    isValid = false;
-                    break;
+        var isValid = closeParenthesis > aliasStart;
+        for (var aliasIndex = aliasStart; aliasIndex < closeParenthesis; aliasIndex++)
+        {
+            if (text[aliasIndex] is '(' or '\r' or '\n')
+            {
+                isValid = false;
             }
         }
 
-        // An unmatched suffix yields to the next mention opener, or remains literal through end of text.
-        return new AliasSuffix(false, FindNextMentionStart(text, aliasStart), null);
-    }
-
-    private static int FindNextMentionStart(string text, int start)
-    {
-        for (var index = start; index < text.Length; index++)
-        {
-            if (text[index] == '@' &&
-                ((index + 1 < text.Length && text[index + 1] == '[') ||
-                    (index + 2 < text.Length && text[index + 1] == '@' && text[index + 2] == '[')))
-            {
-                return index;
-            }
-        }
-
-        return text.Length;
+        var alias = isValid ? text[aliasStart..closeParenthesis] : null;
+        return new AliasSuffix(isValid, closeParenthesis + 1, alias);
     }
 
     private readonly record struct ScannedToken(
@@ -242,4 +217,55 @@ public static class CharacterMentionParser
         CharacterMentionOccurrence? Occurrence = null);
 
     private readonly record struct AliasSuffix(bool IsValid, int End, string? Alias);
+
+    private sealed class ScanIndex
+    {
+        private readonly int[] matchingClose;
+        private readonly ImmutableArray<int> mentionStarts;
+        private int mentionStartIndex;
+
+        public ScanIndex(string text)
+        {
+            // Build delimiter boundaries and mention starts once for linear recovery.
+            matchingClose = new int[text.Length];
+            Array.Fill(matchingClose, -1);
+            var openParentheses = new Stack<int>();
+            var starts = ImmutableArray.CreateBuilder<int>();
+            for (var index = 0; index < text.Length; index++)
+            {
+                if (text[index] == '(')
+                {
+                    openParentheses.Push(index);
+                }
+                else if (text[index] == ')' && openParentheses.TryPop(out var openParenthesis))
+                {
+                    matchingClose[openParenthesis] = index;
+                }
+
+                if (text[index] == '@' &&
+                    ((index + 1 < text.Length && text[index + 1] == '[') ||
+                        (index + 2 < text.Length && text[index + 1] == '@' && text[index + 2] == '[')))
+                {
+                    starts.Add(index);
+                }
+            }
+
+            mentionStarts = starts.ToImmutable();
+        }
+
+        public int MatchingCloseAt(int openParenthesis) => matchingClose[openParenthesis];
+
+        public int NextMentionStart(int start)
+        {
+            while (mentionStartIndex < mentionStarts.Length &&
+                mentionStarts[mentionStartIndex] < start)
+            {
+                mentionStartIndex++;
+            }
+
+            return mentionStartIndex < mentionStarts.Length
+                ? mentionStarts[mentionStartIndex]
+                : matchingClose.Length;
+        }
+    }
 }

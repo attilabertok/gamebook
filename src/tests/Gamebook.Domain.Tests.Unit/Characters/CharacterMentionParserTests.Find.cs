@@ -80,5 +80,18 @@ public partial class CharacterMentionParserTests
             mentions.Select(mention => (mention.Name, mention.Start))
                 .Should().Equal(("Ivo", text.IndexOf("@[Ivo]", StringComparison.Ordinal)));
         }
+
+        [Fact]
+        public void Should_FindTheLaterMentionAfterManyUnmatchedAliases()
+        {
+            const int candidateCount = 8_000;
+            const string candidate = "@[x](";
+            var text = string.Concat(Enumerable.Repeat(candidate, candidateCount)) + "@[Ada]";
+
+            var mentions = CharacterMentionParser.Find(text, MentionSyntax.Aliases);
+
+            mentions.Select(mention => (mention.Name, mention.Start))
+                .Should().Equal(("Ada", candidate.Length * candidateCount));
+        }
     }
 }
