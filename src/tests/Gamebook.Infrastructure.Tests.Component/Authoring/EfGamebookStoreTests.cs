@@ -10,6 +10,7 @@ using Gamebook.Infrastructure.Authoring;
 using Gamebook.Infrastructure.Persistence;
 using Gamebook.Infrastructure.Persistence.Entities;
 using Gamebook.Infrastructure.Tests.Component.Persistence;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
@@ -398,6 +399,57 @@ public sealed class EfGamebookStoreTests
     }
 
     [Fact]
+    public async Task RenameCharacter_rolls_back_saved_paragraphs_when_provider_fails_before_character_update()
+    {
+        using var database = new SqliteTestDatabase(nameof(RenameCharacter_rolls_back_saved_paragraphs_when_provider_fails_before_character_update));
+        await MigrateAsync(database);
+        var normalStore = new EfGamebookStore(database.CreateFactory());
+        var entry = CreateEntry("1", [new Paragraph("[Ann]: hello")]);
+        AssertSuccess(await normalStore.CreateEntryIfAbsent(entry, TestContext.Current.CancellationToken));
+        AssertSuccess(await normalStore.AddCharacter(CreateCharacter("Ann", "#FF0000"), TestContext.Current.CancellationToken));
+        var interceptor = new AfterParagraphSaveInterceptor(() => throw new SqliteException("Controlled failure", 5));
+        var store = CreateInterceptedStore(database, interceptor);
+
+        var result = await store.RenameCharacter(
+            new CharacterReferenceRename(CreateName("Ann"), CreateName("Anna")),
+            TestContext.Current.CancellationToken);
+
+        AssertFailure(result).Should().BeOfType<EditorDatabaseFailure>();
+        interceptor.SavedParagraph.Should().Be("[Anna]: hello");
+        interceptor.CharacterAtBoundary.Should().Be("Ann");
+        var verificationStore = new EfGamebookStore(database.CreateFactory());
+        AssertSuccess(await verificationStore.LoadEntry(entry.Id, TestContext.Current.CancellationToken)).Should().Be(entry);
+        AssertSuccess(await verificationStore.LoadCharacters(TestContext.Current.CancellationToken))
+            .Should().Equal(CreateCharacter("Ann", "#FF0000"));
+    }
+
+    [Fact]
+    public async Task RenameCharacter_rolls_back_saved_paragraphs_when_cancelled_before_character_update()
+    {
+        using var database = new SqliteTestDatabase(nameof(RenameCharacter_rolls_back_saved_paragraphs_when_cancelled_before_character_update));
+        await MigrateAsync(database);
+        var normalStore = new EfGamebookStore(database.CreateFactory());
+        var entry = CreateEntry("1", [new Paragraph("[Ann]: hello")]);
+        AssertSuccess(await normalStore.CreateEntryIfAbsent(entry, TestContext.Current.CancellationToken));
+        AssertSuccess(await normalStore.AddCharacter(CreateCharacter("Ann", "#FF0000"), TestContext.Current.CancellationToken));
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var interceptor = new AfterParagraphSaveInterceptor(cancellation.Cancel);
+        var store = CreateInterceptedStore(database, interceptor);
+
+        var act = async () => await store.RenameCharacter(
+            new CharacterReferenceRename(CreateName("Ann"), CreateName("Anna")),
+            cancellation.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        interceptor.SavedParagraph.Should().Be("[Anna]: hello");
+        interceptor.CharacterAtBoundary.Should().Be("Ann");
+        var verificationStore = new EfGamebookStore(database.CreateFactory());
+        AssertSuccess(await verificationStore.LoadEntry(entry.Id, TestContext.Current.CancellationToken)).Should().Be(entry);
+        AssertSuccess(await verificationStore.LoadCharacters(TestContext.Current.CancellationToken))
+            .Should().Equal(CreateCharacter("Ann", "#FF0000"));
+    }
+
+    [Fact]
     public async Task DeleteCharacter_removes_row_keeps_paragraph_text_and_returns_line_count()
     {
         using var database = new SqliteTestDatabase(nameof(DeleteCharacter_removes_row_keeps_paragraph_text_and_returns_line_count));
@@ -455,6 +507,34 @@ public sealed class EfGamebookStoreTests
         result.Match(
             onSuccess: _ => throw new Xunit.Sdk.XunitException("Expected failure but received success."),
             onFailure: static error => error);
+
+    private static EfGamebookStore CreateInterceptedStore(SqliteTestDatabase database, SaveChangesInterceptor interceptor)
+    {
+        var options = new DbContextOptionsBuilder<GamebookDbContext>()
+            .UseSqlite(database.ConnectionString)
+            .AddInterceptors(interceptor)
+            .Options;
+        return new EfGamebookStore(new TestDbContextFactory(options));
+    }
+
+    private sealed class AfterParagraphSaveInterceptor(Action interrupt) : SaveChangesInterceptor
+    {
+        public string? SavedParagraph { get; private set; }
+
+        public string? CharacterAtBoundary { get; private set; }
+
+        public override async ValueTask<int> SavedChangesAsync(
+            SaveChangesCompletedEventData eventData,
+            int result,
+            CancellationToken cancellationToken = default)
+        {
+            var context = (GamebookDbContext)eventData.Context!;
+            SavedParagraph = await context.Paragraphs.AsNoTracking().Select(paragraph => paragraph.Text).SingleAsync(cancellationToken);
+            CharacterAtBoundary = await context.Characters.AsNoTracking().Select(character => character.Name).SingleAsync(cancellationToken);
+            interrupt();
+            return result;
+        }
+    }
 
     private sealed class MissingTargetChoiceInterceptor : SaveChangesInterceptor
     {

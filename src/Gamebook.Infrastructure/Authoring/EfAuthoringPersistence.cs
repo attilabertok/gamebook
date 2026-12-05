@@ -309,24 +309,13 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
                 return Result<int, EditorErrorBase>.Failure(new CharacterAlreadyExists(rename.To));
             }
 
-            var rewrittenLines = 0;
             var paragraphs = await context.Paragraphs
                 .Where(paragraph => paragraph.Text.Contains('['))
                 .ToListAsync(cancellationToken);
-            foreach (var paragraph in paragraphs)
+            var rewriteResult = RewriteParagraphs(paragraphs, rename);
+            if (rewriteResult.Match(_ => false, _ => true))
             {
-                var (text, referenceCount) = rename.Apply(paragraph.Text);
-                if (referenceCount > 0)
-                {
-                    if (text.Length > ParagraphEntity.TextMaxLength)
-                    {
-                        return Result<int, EditorErrorBase>.Failure(new InvalidCharacter(
-                            $"Renaming would make a paragraph in entry {paragraph.Act}/{paragraph.Chapter}/{paragraph.Scene}/{paragraph.EntryCode} longer than {ParagraphEntity.TextMaxLength} characters."));
-                    }
-
-                    paragraph.Text = text;
-                    rewrittenLines += referenceCount;
-                }
+                return rewriteResult;
             }
 
             await context.SaveChangesAsync(cancellationToken);
@@ -335,7 +324,7 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
                 .ExecuteUpdateAsync(setters => setters.SetProperty(character => character.Name, rename.To.Value), cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
-            return Result<int, EditorErrorBase>.Success(rewrittenLines);
+            return rewriteResult;
         }
         catch (SqliteException exception) when (IsUniqueConstraintViolation(exception))
         {
@@ -375,6 +364,30 @@ internal sealed class EfAuthoringPersistence(IDbContextFactory<GamebookDbContext
 
         await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         return Result<int, EditorErrorBase>.Success(await CountLinesAsync(context, name, cancellationToken));
+    }
+
+    private static Result<int, EditorErrorBase> RewriteParagraphs(
+        IEnumerable<ParagraphEntity> paragraphs,
+        CharacterReferenceRename rename)
+    {
+        var rewrittenLines = 0;
+        foreach (var paragraph in paragraphs)
+        {
+            var (text, referenceCount) = rename.Apply(paragraph.Text);
+            if (referenceCount > 0)
+            {
+                if (text.Length > ParagraphEntity.TextMaxLength)
+                {
+                    return Result<int, EditorErrorBase>.Failure(new InvalidCharacter(
+                        $"Renaming would make a paragraph in entry {paragraph.Act}/{paragraph.Chapter}/{paragraph.Scene}/{paragraph.EntryCode} longer than {ParagraphEntity.TextMaxLength} characters."));
+                }
+
+                paragraph.Text = text;
+                rewrittenLines += referenceCount;
+            }
+        }
+
+        return Result<int, EditorErrorBase>.Success(rewrittenLines);
     }
 
     // SQLite NOCASE folds ASCII only, while CharacterName uses OrdinalIgnoreCase (full Unicode),
