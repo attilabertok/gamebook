@@ -8,6 +8,7 @@ namespace Gamebook.Desktop.Tests.Acceptance.FeatureFlags;
 public class StartupLifetimeProcessTests : IDisposable
 {
     private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan MaximumWait = TimeSpan.FromMinutes(5);
     private readonly string controlDirectory = Path.Combine(AppContext.BaseDirectory, "lifetime-" + Guid.NewGuid().ToString("N"));
     private Process? host;
 
@@ -147,19 +148,32 @@ public class StartupLifetimeProcessTests : IDisposable
 
     private Task WaitForEventAsync(string id) => WaitUntilAsync(() => ReadEvents().Contains(id), "event " + id);
 
-    private async Task WaitForExitAsync()
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        timeout.CancelAfter(StepTimeout);
-        await host!.WaitForExitAsync(timeout.Token);
-    }
+    private Task WaitForExitAsync() => WaitUntilAsync(() => host!.HasExited, "host exit");
 
+    // Startup (database creation, migration, JIT) is CPU-bound, so its wall-clock time grows with machine load. The
+    // host is only considered stuck when it stops consuming CPU for a whole step, or exits without reaching the
+    // awaited state; MaximumWait only backstops a host that spins forever.
     private async Task WaitUntilAsync(Func<bool> condition, string description)
     {
-        var deadline = DateTime.UtcNow + StepTimeout;
+        var started = DateTime.UtcNow;
+        var lastProgress = started;
+        var lastCpu = host!.TotalProcessorTime;
         while (!condition())
         {
-            if (DateTime.UtcNow > deadline)
+            var now = DateTime.UtcNow;
+            if (host.HasExited)
+            {
+                throw new InvalidOperationException($"Host exited with code {host.ExitCode} while waiting for {description}");
+            }
+
+            var cpu = host.TotalProcessorTime;
+            if (cpu > lastCpu)
+            {
+                lastCpu = cpu;
+                lastProgress = now;
+            }
+
+            if (now - lastProgress > StepTimeout || now - started > MaximumWait)
             {
                 throw new TimeoutException("Timed out waiting for " + description);
             }

@@ -61,3 +61,11 @@ previews and when saving, without changing edited-draft behavior.
 - `dotnet build Gamebook.slnx --nologo`: succeeded, **0 warnings, 0 errors**.
 - First `dotnet test Gamebook.slnx --nologo`: **946 passed, 2 failed**; reader and editor startup lifetime tests timed out waiting for event 1001 while another independent solution test run was active. Cause not established. The isolated `StartupLifetimeProcessTests` filter subsequently passed **4 of 4**.
 - Repeated `dotnet test Gamebook.slnx --nologo`: **948 passed, 0 failed, 0 skipped** (Domain unit 106, Application component 28, Application unit 46, Infrastructure unit 12, Infrastructure component 160, Desktop unit 48, Desktop component 403, Desktop acceptance 145).
+
+### Startup lifetime test timeout (root cause and fix)
+
+- Cause: `StartupLifetimeProcessTests` spawns a real host whose startup (database creation, migration, JIT) is CPU-bound: about 5 s idle, 19-25 s under 16 busy-loop processes on an 8-core machine. A fixed 30 s wall-clock wait therefore expired whenever the machine was starved. The earlier "cause not established" entry above was this.
+- Reproduction (before): 40 busy-loop PowerShell processes plus `dotnet test src\tests\Gamebook.Desktop.Tests.Acceptance --no-build --filter "FullyQualifiedName~StartupLifetimeProcessTests"`: **4 failed**, `Timed out waiting for event 1001` after 36-38 s.
+- Fix: `WaitUntilAsync` now fails when the host stops consuming CPU for 30 s or exits before reaching the awaited state (reporting its exit code). A 5-minute backstop covers a host that spins forever. Assertions are unchanged.
+- After, same load: **4 passed** (4 m 33 s). Without load: 4 passed (36 s).
+- `dotnet test Gamebook.slnx --no-build` afterwards: **948 passed, 0 failed** (Desktop acceptance 145, Desktop component 403, Infrastructure component 160, Domain 106, Desktop unit 48, Application unit 46, Application component 28, Infrastructure unit 12). The unloaded baseline run before the change also passed; the failure was not reproduced without synthetic load.
