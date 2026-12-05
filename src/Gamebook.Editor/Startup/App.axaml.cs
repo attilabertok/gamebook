@@ -19,6 +19,7 @@ public partial class App : Avalonia.Application
     private readonly TaskCompletionSource startupCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool startupBegun;
     private bool startupWindowRetired;
+    private bool shutdownWhenStartupEnds;
     private Window? activeWindow;
     private SessionRootSwitchCoordinator<WindowRoot>? rootSwitcher;
 
@@ -35,15 +36,10 @@ public partial class App : Avalonia.Application
         {
             var startupWindow = CreateStartupProgressWindow();
             desktop.MainWindow = startupWindow;
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             desktop.Exit += (_, _) => CancelPendingStartup();
             startupWindow.Opened += (_, _) => BeginStartup(desktop, startupWindow);
-            startupWindow.Closed += (_, _) =>
-            {
-                if (!startupWindowRetired)
-                {
-                    CancelPendingStartup();
-                }
-            };
+            startupWindow.Closed += (_, _) => OnStartupWindowClosed(desktop);
         }
         else
         {
@@ -77,6 +73,22 @@ public partial class App : Avalonia.Application
         },
     };
 
+    // Closing the startup window must not end the process until startup work has been cleaned up.
+    private void OnStartupWindowClosed(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        if (startupWindowRetired)
+        {
+            return;
+        }
+
+        shutdownWhenStartupEnds = true;
+        CancelPendingStartup();
+        if (!startupBegun)
+        {
+            desktop.Shutdown();
+        }
+    }
+
     private void BeginStartup(IClassicDesktopStyleApplicationLifetime desktop, Window startupWindow)
     {
         if (startupBegun || startupCancellation.IsCancellationRequested)
@@ -102,6 +114,11 @@ public partial class App : Avalonia.Application
         }
         finally
         {
+            if (shutdownWhenStartupEnds)
+            {
+                desktop.Shutdown();
+            }
+
             startupCompletion.TrySetResult();
         }
     }

@@ -114,8 +114,10 @@ Verification:
 | `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~FeatureFlagCompositionTests'` | Passed 26 (unset/false/true host states, cached syntax, delayed startup success/failure, shutdown, off-UI-thread composition, late-ready disposal and promotion-failure handling) |
 | `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~App_|FullyQualifiedName~Startup_awaits_asynchronous_feature_definition_resolution'` | Passed 16 for both reader and editor |
 | `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~FeatureFlagCompositionTests|FullyQualifiedName~DefaultDatabaseStartupTests|FullyQualifiedName~CharacterRenameSynchronizationTests|FullyQualifiedName~ChoiceMentionTests|FullyQualifiedName~EditorPlaytestTests'` | Passed 65 |
-| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance` | Passed 158 |
-| `dotnet test Gamebook.slnx --no-build --no-restore` | Passed 960 across all solution test projects |
+| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~FeatureFlagCompositionTests|FullyQualifiedName~StartupLifetimeProcessTests'` | Passed 30 |
+| `StartupLifetimeProcessTests` (reader and editor) | Passed 4. Each launches `Gamebook.Desktop.Tests.LifetimeHost` as a separate headless process running the real App on a real classic desktop lifetime and drives it with marker files. Blocked database initialization → user closes the startup window → the process is still alive after 2 s and `init-finished` is absent → initialization is released → it finishes, the late ready host is discarded (event 1005) and the process exits 0. A second case releases first, then closes the ready window and expects exit 0. Red first: against the previous App code the close-during-initialization cases failed (process exited before initialization finished). Only the started process is killed on cleanup. |
+| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance` | Passed 162 |
+| `dotnet test Gamebook.slnx --no-build --no-restore` | Passed 964 across all solution test projects |
 | `dotnet test src/tests/Gamebook.Domain.Tests.Unit --filter 'FullyQualifiedName~CharacterMentionParserTests'` | Passed 27 |
 | `dotnet test src/tests/Gamebook.Application.Tests.Unit --filter 'FullyQualifiedName~CharacterReferenceIndexTests|FullyQualifiedName~GamebookValidationTests'` | Passed 24 |
 | `dotnet test src/tests/Gamebook.Infrastructure.Tests.Component --filter 'FullyQualifiedName~EfGamebookStoreTests'` | Passed 22 |
@@ -132,3 +134,4 @@ Verification:
   git diff --check
   ```
 
+Known limit: closing the startup window defers shutdown until initialization and cleanup finish, but an external `Shutdown` call or OS-level termination during database initialization is not deferred.

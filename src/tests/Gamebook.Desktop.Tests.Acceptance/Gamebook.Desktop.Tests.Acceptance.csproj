@@ -13,5 +13,6 @@
     <ProjectReference Include="..\..\Gamebook.Domain\Gamebook.Domain.csproj" />
     <ProjectReference Include="..\Gamebook.Testing.Common\Gamebook.Testing.Common.csproj" />
     <ProjectReference Include="..\Gamebook.Desktop.Testing.Common\Gamebook.Desktop.Testing.Common.csproj" />
+    <ProjectReference Include="..\Gamebook.Desktop.Tests.LifetimeHost\Gamebook.Desktop.Tests.LifetimeHost.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

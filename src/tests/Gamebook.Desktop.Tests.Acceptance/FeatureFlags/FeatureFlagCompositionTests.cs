@@ -467,8 +467,11 @@ public sealed class FeatureFlagCompositionTests
         initialization.RanOnUiThread.Should().BeFalse();
 
         startupWindow.Close();
+        lifetime.ShutdownCalled.Task.IsCompleted.Should().BeFalse();
         initialization.Release();
         await GetAppStartupTask(app).WaitAsync(TestContext.Current.CancellationToken);
+        await lifetime.ShutdownCalled.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        lifetime.ShutdownExitCode.Should().Be(0);
 
         events.Ids.Should().Contain(StartupEventRecorder.StartupDiscarded);
         lifetime.MainWindow.Should().BeSameAs(startupWindow);
