@@ -16,16 +16,22 @@ namespace Gamebook.Desktop.Tests.LifetimeHost;
 // creating the "release" and "close" marker files; the host reports progress through marker files and events.log.
 // Optional modes: "probe-disposal" registers a provider-owned service whose disposal waits for "probe-release";
 // "hold-disposal" keeps host disposal pending (through a tracked window operation) until the
-// "dispose-release" marker exists.
+// "dispose-release" marker exists. "marker-timeout=<seconds>" bounds every wait on the parent; the parent passes a value\n// beyond its own deadline so that the parent, not this host, decides and reports a stalled run. The host writes\n// "close-processed" once the main window close request has been handled, so the parent can tell a close-driven exit.
 internal static class Program
 {
-    private static readonly TimeSpan MarkerTimeout = TimeSpan.FromSeconds(60);
+    private static TimeSpan markerTimeout = TimeSpan.FromMinutes(5);
 
     public static int Main(string[] args)
     {
         var kind = args[0];
         var controlDirectory = args[1];
         var modes = args.Skip(2).ToHashSet();
+        var timeoutMode = modes.SingleOrDefault(mode => mode.StartsWith("marker-timeout=", StringComparison.Ordinal));
+        if (timeoutMode is not null)
+        {
+            markerTimeout = TimeSpan.FromSeconds(int.Parse(timeoutMode["marker-timeout=".Length..]));
+        }
+
         var baseDirectory = Path.Combine(controlDirectory, "base");
         Directory.CreateDirectory(baseDirectory);
         var events = new EventLog(Path.Combine(controlDirectory, "events.log"));
@@ -103,8 +109,12 @@ internal static class Program
 
             Dispatcher.UIThread.Post(() =>
             {
-                Lifetime()?.MainWindow?.Close();
-                Mark(controlDirectory, "close-posted");
+                var window = Lifetime()?.MainWindow;
+                if (window is not null)
+                {
+                    window.Close();
+                    Mark(controlDirectory, "close-processed");
+                }
             });
         })
         { IsBackground = true }.Start();
@@ -122,7 +132,7 @@ internal static class Program
     private static void WaitForMarker(string controlDirectory, string name)
     {
         var path = Path.Combine(controlDirectory, name);
-        var deadline = DateTime.UtcNow + MarkerTimeout;
+        var deadline = DateTime.UtcNow + markerTimeout;
         while (!File.Exists(path))
         {
             if (DateTime.UtcNow > deadline)

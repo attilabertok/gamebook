@@ -7,10 +7,16 @@ namespace Gamebook.Desktop.Tests.Acceptance.FeatureFlags;
 // shared headless test session cannot survive a real lifetime shutdown. Only the process started here is touched.
 public class StartupLifetimeProcessTests : IDisposable
 {
-    private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan MaximumWait = TimeSpan.FromMinutes(5);
+    // Startup (database creation, migration, JIT) is CPU-bound and slows under machine load, so it gets a generous
+    // wall-clock phase deadline. Phases that only react to a marker are bounded tightly. The whole test is bounded by
+    // TestBudget, and the host is told to wait longer than that so the parent always reports the failure first.
+    private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(90);
+    private static readonly TimeSpan ResponsiveTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan TestBudget = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan HostMarkerTimeout = TestBudget + TimeSpan.FromMinutes(1);
     private readonly string controlDirectory = Path.Combine(AppContext.BaseDirectory, "lifetime-" + Guid.NewGuid().ToString("N"));
     private Process? host;
+    private HostPhaseWaiter? waiter;
 
     [Theory]
     [InlineData("reader")]
@@ -18,11 +24,12 @@ public class StartupLifetimeProcessTests : IDisposable
     public async Task Closing_the_ready_window_after_startup_exits_the_process(string application)
     {
         StartHost(application);
-        await WaitForMarkerAsync("init-started");
+        await WaitForMarkerAsync("init-started", StartupTimeout);
 
         Mark("release");
-        await WaitForEventAsync("1001");
+        await WaitForEventAsync("1001", StartupTimeout);
         Mark("close");
+        await WaitForMarkerAsync("close-processed", ResponsiveTimeout);
         await WaitForExitAsync();
 
         host!.ExitCode.Should().Be(0);
@@ -34,12 +41,13 @@ public class StartupLifetimeProcessTests : IDisposable
     public async Task Closing_the_ready_window_waits_for_host_disposal(string application)
     {
         StartHost(application, "hold-disposal", "probe-disposal");
-        await WaitForMarkerAsync("init-started");
+        await WaitForMarkerAsync("init-started", StartupTimeout);
         Mark("release");
-        await WaitForEventAsync("1001");
+        await WaitForEventAsync("1001", StartupTimeout);
 
         Mark("close");
-        await WaitForMarkerAsync("dispose-started");
+        await WaitForMarkerAsync("close-processed", ResponsiveTimeout);
+        await WaitForMarkerAsync("dispose-started", ResponsiveTimeout);
         await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         host!.HasExited.Should().BeFalse("host disposal has not completed");
 
@@ -102,17 +110,19 @@ public class StartupLifetimeProcessTests : IDisposable
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        foreach (var argument in new[] { HostAssemblyPath(), application, controlDirectory }.Concat(modes))
+        foreach (var argument in new[] { HostAssemblyPath(), application, controlDirectory, $"marker-timeout={(int)HostMarkerTimeout.TotalSeconds}" }.Concat(modes))
         {
             startInfo.ArgumentList.Add(argument);
         }
 
         host = Process.Start(startInfo)!;
+        var startedHost = host;
+        waiter = new HostPhaseWaiter(() => startedHost.HasExited ? startedHost.ExitCode : null, TestBudget);
     }
 
     private async Task AssertProviderDisposalIsAwaitedAsync()
     {
-        await WaitForMarkerAsync("probe-dispose-started");
+        await WaitForMarkerAsync("probe-dispose-started", ResponsiveTimeout);
         await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         host!.HasExited.Should().BeFalse("service provider disposal has not completed");
         ReadEvents().Should().NotContain("1003");
@@ -143,42 +153,14 @@ public class StartupLifetimeProcessTests : IDisposable
         return ReadLines(Path.Combine(controlDirectory, "events.log"));
     }
 
-    private Task WaitForMarkerAsync(string name) =>
-        WaitUntilAsync(() => File.Exists(Path.Combine(controlDirectory, name)), name);
+    private Task WaitForMarkerAsync(string name, TimeSpan timeout) =>
+        WaitUntilAsync(() => File.Exists(Path.Combine(controlDirectory, name)), "marker " + name, timeout);
 
-    private Task WaitForEventAsync(string id) => WaitUntilAsync(() => ReadEvents().Contains(id), "event " + id);
+    private Task WaitForEventAsync(string id, TimeSpan timeout) =>
+        WaitUntilAsync(() => ReadEvents().Contains(id), "event " + id, timeout);
 
-    private Task WaitForExitAsync() => WaitUntilAsync(() => host!.HasExited, "host exit");
+    private Task WaitForExitAsync() => WaitUntilAsync(() => host!.HasExited, "host exit", ResponsiveTimeout);
 
-    // Startup (database creation, migration, JIT) is CPU-bound, so its wall-clock time grows with machine load. The
-    // host is only considered stuck when it stops consuming CPU for a whole step, or exits without reaching the
-    // awaited state; MaximumWait only backstops a host that spins forever.
-    private async Task WaitUntilAsync(Func<bool> condition, string description)
-    {
-        var started = DateTime.UtcNow;
-        var lastProgress = started;
-        var lastCpu = host!.TotalProcessorTime;
-        while (!condition())
-        {
-            var now = DateTime.UtcNow;
-            if (host.HasExited)
-            {
-                throw new InvalidOperationException($"Host exited with code {host.ExitCode} while waiting for {description}");
-            }
-
-            var cpu = host.TotalProcessorTime;
-            if (cpu > lastCpu)
-            {
-                lastCpu = cpu;
-                lastProgress = now;
-            }
-
-            if (now - lastProgress > StepTimeout || now - started > MaximumWait)
-            {
-                throw new TimeoutException("Timed out waiting for " + description);
-            }
-
-            await Task.Delay(50, TestContext.Current.CancellationToken);
-        }
-    }
+    private Task WaitUntilAsync(Func<bool> condition, string description, TimeSpan timeout) =>
+        waiter!.WaitAsync(condition, description, timeout, TestContext.Current.CancellationToken);
 }
