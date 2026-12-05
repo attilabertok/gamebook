@@ -177,5 +177,39 @@ public partial class GamebookValidationTests
             issue.EntryId!.Value.Code.Value.Should().Be("1");
             issue.Message.Should().Contain("9");
         }
+
+        [Fact]
+        public void Should_ValidateTheBracketedNameRatherThanAnAlias()
+        {
+            var characters = new[]
+            {
+                new Character(CharacterName.Create("Mira").Match(n => n, _ => throw new InvalidOperationException()), NameColor.Default),
+                new Character(CharacterName.Create("Ivo").Match(n => n, _ => throw new InvalidOperationException()), NameColor.Default),
+            };
+            var issues = GamebookValidation.Validate(
+                CreateEntryId("1"),
+                [CreateEntry("1", paragraphs: [new Paragraph("@[Missing](Mira)\n@[Mira](Missing)")])],
+                [.. characters],
+                MentionSyntax.Aliases);
+
+            var warning = issues.Should().ContainSingle(issue => issue.Code == "unknown-character-mention").Which;
+            warning.Message.Should().Contain("'Missing'");
+        }
+
+        [Fact]
+        public void Should_LeaveAnEmptyAliasLiteralOnlyWhenAliasesAreEnabled()
+        {
+            var characters = new[]
+            {
+                new Character(CharacterName.Create("Mira").Match(n => n, _ => throw new InvalidOperationException()), NameColor.Default),
+            };
+            var entry = CreateEntry("1", paragraphs: [new Paragraph("@[Missing]()")]);
+
+            GamebookValidation.Validate(CreateEntryId("1"), [entry], [.. characters], MentionSyntax.Aliases)
+                .Should().NotContain(issue => issue.Code == "unknown-character-mention");
+            GamebookValidation.Validate(CreateEntryId("1"), [entry], [.. characters])
+                .Should().ContainSingle(issue => issue.Code == "unknown-character-mention")
+                .Which.Message.Should().Contain("'Missing'");
+        }
     }
 }

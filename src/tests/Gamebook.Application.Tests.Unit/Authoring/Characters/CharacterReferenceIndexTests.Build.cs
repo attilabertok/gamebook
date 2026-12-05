@@ -1,7 +1,9 @@
 using FluentAssertions;
 using Gamebook.Application.Authoring.Characters;
+using Gamebook.Domain.Characters;
 using Gamebook.Domain.Entries;
 using Gamebook.Testing.Common.AutoData;
+using static Gamebook.Application.Testing.Common.Authoring.AuthoringTestData;
 
 namespace Gamebook.Application.Tests.Unit.Authoring.Characters;
 
@@ -36,6 +38,32 @@ public partial class CharacterReferenceIndexTests
                 new CharacterReferenceLocation(id, 0, 0), new CharacterReferenceLocation(id, 1, 0));
             references.Should().Contain(reference => reference.Location == new CharacterReferenceLocation(id, 0, 1));
             index.ForName("Cara").Should().BeEmpty();
+        }
+
+        [Fact]
+        public void Should_IndexTheBracketedNameAndRenderTheAlias()
+        {
+            var entry = CreateEntry("1", paragraphs: [new Paragraph("@[Mira](Ivo)")]);
+
+            var index = CharacterReferenceIndex.Build([entry], MentionSyntax.Aliases);
+            var mention = index.ForName("Mira").Should().ContainSingle().Which;
+
+            mention.Kind.Should().Be(CharacterReferenceKind.Mention);
+            mention.Location.Should().Be(new CharacterReferenceLocation(entry.Id, 0, 0));
+            mention.Excerpt.Should().Be("Ivo");
+            index.ForName("Ivo").Should().BeEmpty();
+
+            var legacy = CharacterReferenceIndex.Build([entry]);
+            legacy.ForName("Mira").Should().ContainSingle().Which.Excerpt.Should().Be("Mira(Ivo)");
+        }
+
+        [Fact]
+        public void Should_IgnoreMalformedEmptyAliasOnlyWhenAliasesAreEnabled()
+        {
+            var entry = CreateEntry("1", paragraphs: [new Paragraph("@[Missing]()")]);
+
+            CharacterReferenceIndex.Build([entry], MentionSyntax.Aliases).ForName("Missing").Should().BeEmpty();
+            CharacterReferenceIndex.Build([entry]).ForName("Missing").Should().ContainSingle();
         }
     }
 }

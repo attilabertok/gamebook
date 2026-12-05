@@ -1,9 +1,9 @@
 namespace Gamebook.Domain.Characters;
 
-public sealed record CharacterReferenceRename(CharacterName From, CharacterName To)
+public sealed record CharacterReferenceRename(CharacterName From, CharacterName To, MentionSyntax Syntax = MentionSyntax.Legacy)
 {
     public (string Text, int Count) Apply(string text) =>
-        Apply(text, MentionSyntax.Legacy);
+        Apply(text, Syntax);
 
     public (string Text, int Count) Apply(string text, MentionSyntax syntax)
     {

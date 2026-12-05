@@ -313,7 +313,7 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
         return await usage.Match(
             async counts =>
             {
-                var rename = new CharacterReferenceRename(item.Name, target);
+                var rename = new CharacterReferenceRename(item.Name, target, authoringService.MentionSyntax);
                 if (!await dialogService.ConfirmRenameCharacterAsync(rename, counts, cancellationToken))
                 {
                     return false;

@@ -52,9 +52,9 @@
 
 **Files** — `src/Gamebook.Application/Authoring/EditorAuthoringService.cs`, `src/Gamebook.Application/Authoring/Characters/CharacterReferenceIndex.cs` and `src/Gamebook.Application/Authoring/BookValidation/GamebookValidation.cs`. Follow `CharacterReferenceRename` through `src/Gamebook.Infrastructure/Authoring/EfAuthoringPersistence.cs` and `src/Gamebook.Editor/Characters/CharactersViewModel.cs` into the existing draft and search refresh paths.
 
-- [ ] Extend `Authoring/Characters/CharacterReferenceIndexTests.Build.cs` and `Authoring/BookValidation/GamebookValidationTests.Validate.cs` in `src/tests/Gamebook.Application.Tests.Unit/`. Given known Mira and Ivo, `@[Mira](Ivo)` adds one mention to Mira’s scene and displays Ivo in its excerpt. `@[Missing](Mira)` reports `unknown-character-mention` for Missing. `@[Mira](Missing)` raises no such warning. Enabled `@[Missing]()` stays literal and produces no warning or index entry. Its legacy control still references Missing. Keep existing excerpt truncation, location and speaker counts.
-- [ ] Run the Application filter below. Treat passing target-identity cases as regression evidence. Use the differing excerpt and malformed-suffix cases to drive the wiring. Pass the session syntax into `Build`, `Validate` and the rename request. Use the same setting for the editor’s rename confirmation counts, persisted paragraphs and post-save draft synchronization. Keep flag lookups out of Domain and storage.
-- [ ] Extend `src/tests/Gamebook.Infrastructure.Tests.Component/Authoring/EfGamebookStoreTests.cs` and `src/tests/Gamebook.Desktop.Tests.Acceptance/Editor/Characters/CharacterRenameSynchronizationTests.cs`. Rename a target in a saved paragraph and an open draft containing an alias, an escape and an unrelated reference. Check the replacement count, the exact text after reloading the saved paragraph, and the draft’s dirty state while it is still open. Include a malformed suffix to distinguish the two modes.
+- [x] Extended `Authoring/Characters/CharacterReferenceIndexTests.Build.cs` and `Authoring/BookValidation/GamebookValidationTests.Validate.cs` in `src/tests/Gamebook.Application.Tests.Unit/`. With known Mira and Ivo, `@[Mira](Ivo)` adds one mention to Mira’s scene and displays Ivo in its excerpt. `@[Missing](Mira)` reports `unknown-character-mention` for Missing, while `@[Mira](Missing)` raises no such warning. Enabled `@[Missing]()` stays literal and produces no warning or index entry; the legacy control still references Missing. Existing excerpt truncation, location and speaker counts remain covered.
+- [x] Ran the Application filter. The differing excerpt and malformed-suffix cases drove the wiring. The session syntax now reaches `Build`, `Validate` and the rename request. The editor uses it for rename confirmation counts, persisted paragraphs and post-save draft synchronization. Flag lookups remain out of Domain and storage.
+- [x] Extended `src/tests/Gamebook.Infrastructure.Tests.Component/Authoring/EfGamebookStoreTests.cs` and `src/tests/Gamebook.Desktop.Tests.Acceptance/Editor/Characters/CharacterRenameSynchronizationTests.cs`. Renaming a target in a saved paragraph and open draft checks the replacement count, exact text after reload, and dirty draft state; both modes exercise an alias, escape, unrelated reference and malformed suffix.
 
   ```powershell
   dotnet test src/tests/Gamebook.Application.Tests.Unit --filter 'FullyQualifiedName~CharacterReferenceIndexTests|FullyQualifiedName~GamebookValidationTests'
@@ -62,7 +62,7 @@
   dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~CharacterRenameSynchronizationTests'
   ```
 
-- [ ] Verify all three filters and commit the saved-book slice. A schema migration is unnecessary.
+- [x] Verified all three filters and committed the saved-book slice. No schema migration was needed. Application unit tests: 17 passed; Infrastructure component tests: 21 passed; Desktop acceptance tests: 3 passed.
 
 ## 3. Render aliases and preserve the intended action
 
