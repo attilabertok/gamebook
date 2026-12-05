@@ -15,8 +15,10 @@ public sealed class FeatureFlagCompositionTests
         using var reader = DesktopComposition.CreateServiceProvider(directory.Path);
         using var editor = EditorComposition.CreateServiceProvider(directory.Path);
 
-        FeatureFlagRegistry.Definitions.Should().BeEmpty();
+        FeatureFlagRegistry.Definitions.Select(definition => definition.Name).Should().ContainSingle().Which.Should().Be("CHOICE_LAYOUT");
         (await FeatureFlagCompositionFixture.IsExampleEnabledAsync(reader)).Should().BeFalse();
         (await FeatureFlagCompositionFixture.IsExampleEnabledAsync(editor)).Should().BeFalse();
+        (await FeatureFlagCompositionFixture.IsChoiceLayoutEnabledAsync(reader)).Should().BeFalse();
+        (await FeatureFlagCompositionFixture.IsChoiceLayoutEnabledAsync(editor)).Should().BeFalse();
     }
 }

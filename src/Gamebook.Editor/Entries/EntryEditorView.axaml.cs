@@ -14,8 +14,13 @@ namespace Gamebook.Editor.Entries;
 
 public partial class EntryEditorView : UserControl
 {
+    private const int MaximumChoiceFocusRetries = 3;
+
     private Option<MentionCompletionSpan> mentionSpan;
     private TextPresenter? preeditPresenter;
+    private bool choiceLayoutEnabled;
+    private bool choiceLayoutInitialized = true;
+    private long choiceAddRequestId;
 
     public EntryEditorView()
     {
@@ -79,6 +84,35 @@ public partial class EntryEditorView : UserControl
             control.BringIntoView();
             control.Focus();
         });
+    }
+
+    internal bool IsChoiceLayoutEnabled() => choiceLayoutEnabled;
+
+    internal void SetChoiceLayoutPending()
+    {
+        choiceLayoutInitialized = false;
+        AddChoiceButton.IsEnabled = false;
+    }
+
+    internal void ConfigureChoiceLayout(bool enabled)
+    {
+        if (enabled && !choiceLayoutEnabled)
+        {
+            LegacyContent.Children.Remove(UpperContent);
+            LegacyContent.Children.Remove(ChoicesHeading);
+            LegacyContent.Children.Remove(ChoicesControl);
+            LegacyContent.Children.Remove(AddChoiceButton);
+            UpperContentPresenter.Content = UpperContent;
+            ChoicesHeader.Children.Add(ChoicesHeading);
+            ChoicesHeader.Children.Add(AddChoiceButton);
+            ChoicesContentPresenter.Content = ChoicesControl;
+        }
+
+        choiceLayoutEnabled = enabled;
+        choiceLayoutInitialized = true;
+        AddChoiceButton.IsEnabled = true;
+        LegacyLayoutHost.IsVisible = !enabled;
+        ResponsiveLayoutHost.IsVisible = enabled;
     }
 
     private static bool IsChoiceControl(Control control, ChoiceDraftViewModel? choice, string name) =>
@@ -236,11 +270,53 @@ public partial class EntryEditorView : UserControl
 
     private void AddChoiceButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is EntryEditorViewModel editor)
+        if (choiceLayoutInitialized && DataContext is EntryEditorViewModel editor)
         {
             var choice = editor.AddChoice();
-            Dispatcher.UIThread.Post(() => this.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => box.DataContext == choice)?.Focus());
+            var requestId = ++choiceAddRequestId;
+            QueueChoiceFocus(editor, choice, requestId, choiceLayoutEnabled, 0);
         }
+    }
+
+    private void QueueChoiceFocus(
+        EntryEditorViewModel editor,
+        ChoiceDraftViewModel choice,
+        long requestId,
+        bool reveal,
+        int retry)
+    {
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (requestId != choiceAddRequestId
+                    || TopLevel.GetTopLevel(this) is null
+                    || !ReferenceEquals(DataContext, editor)
+                    || !editor.Choices.Contains(choice))
+                {
+                    return;
+                }
+
+                UpdateLayout();
+                var textBox = this.GetVisualDescendants().OfType<TextBox>()
+                    .FirstOrDefault(control => IsChoiceControl(control, choice, "ChoiceTextBox"));
+                if (textBox is null)
+                {
+                    if (retry < MaximumChoiceFocusRetries)
+                    {
+                        QueueChoiceFocus(editor, choice, requestId, reveal, retry + 1);
+                    }
+
+                    return;
+                }
+
+                if (reveal)
+                {
+                    textBox.BringIntoView();
+                }
+
+                textBox.Focus();
+            },
+            DispatcherPriority.Background);
     }
 
     private void RemoveChoiceButton_Click(object? sender, RoutedEventArgs e)

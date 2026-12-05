@@ -5,8 +5,10 @@
              x:CompileBindings="False">
     <DockPanel>
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding ErrorMessage}" Foreground="IndianRed" TextWrapping="Wrap" Margin="0,8,0,0" />
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Spacing="8" Margin="0,0,12,12">
+        <Grid>
+            <ScrollViewer x:Name="LegacyLayoutHost" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="LegacyContent" Spacing="8" Margin="0,0,12,12">
+                    <StackPanel x:Name="UpperContent" Spacing="8">
                 <TextBlock Text="{Binding IdentityDisplay}" IsVisible="{Binding IsExistingEntry}" FontWeight="SemiBold" TextWrapping="Wrap" />
                 <StackPanel IsVisible="{Binding !IsExistingEntry}" Spacing="8">
                     <TextBlock Text="Choose existing locations or type new names. A new chapter or scene appears after its first entry is saved." TextWrapping="Wrap" />
@@ -49,8 +51,9 @@
                         <ListBox x:Name="MentionList" AutomationProperties.Name="Character suggestions" MaxHeight="{Binding #ProseBox.Bounds.Height}" DoubleTapped="MentionList_DoubleTapped" />
                     </StackPanel>
                 </Border>
-                <TextBlock Text="Choices" FontWeight="SemiBold" Margin="0,8,0,0" />
-                <ItemsControl ItemsSource="{Binding Choices}">
+                    </StackPanel>
+                    <TextBlock x:Name="ChoicesHeading" Text="Choices" FontWeight="SemiBold" Margin="0,8,0,0" />
+                    <ItemsControl x:Name="ChoicesControl" ItemsSource="{Binding Choices}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border BorderThickness="1" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" CornerRadius="4" Padding="8" Margin="0,0,0,8">
@@ -83,11 +86,25 @@
                             </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Button AutomationProperties.Name="Add choice" HorizontalAlignment="Left" Click="AddChoiceButton_Click">
-                    <icons:IconLabel Symbol="Add" Label="Add choice" />
-                </Button>
-            </StackPanel>
-        </ScrollViewer>
+                    </ItemsControl>
+                    <Button x:Name="AddChoiceButton" AutomationProperties.Name="Add choice" HorizontalAlignment="Left" Click="AddChoiceButton_Click">
+                        <icons:IconLabel Symbol="Add" Label="Add choice" />
+                    </Button>
+                </StackPanel>
+            </ScrollViewer>
+            <Grid x:Name="ResponsiveLayoutHost" IsVisible="False" RowDefinitions="*,Auto,*" RowSpacing="8">
+                <ScrollViewer x:Name="UpperFormViewport" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Border Margin="0,0,12,0">
+                        <ContentPresenter x:Name="UpperContentPresenter" />
+                    </Border>
+                </ScrollViewer>
+                <StackPanel x:Name="ChoicesHeader" Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,0,12,0" VerticalAlignment="Center" />
+                <ScrollViewer x:Name="ChoiceListViewport" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Border Margin="0,0,12,12">
+                        <ContentPresenter x:Name="ChoicesContentPresenter" />
+                    </Border>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
     </DockPanel>
 </UserControl>

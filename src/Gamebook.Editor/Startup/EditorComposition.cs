@@ -67,13 +67,20 @@ public sealed partial class EditorComposition
         StartBook(
             () => BuildDefaultProvider(baseDirectory),
             InitializeDatabase,
-            static serviceProvider => (Window)serviceProvider.GetRequiredService<MainWindow>());
+            serviceProvider => (Window)ConfigureMainWindow(serviceProvider));
 
     internal EditorStartupResultBase<MainWindow> OpenBook(string databasePath) =>
         StartBook(
             () => BuildBookProvider(databasePath),
             static _ => { },
-            static serviceProvider => serviceProvider.GetRequiredService<MainWindow>());
+            ConfigureMainWindow);
+
+    private static MainWindow ConfigureMainWindow(IServiceProvider serviceProvider)
+    {
+        var window = serviceProvider.GetRequiredService<MainWindow>();
+        window.ConfigureFeatureManager(serviceProvider.GetRequiredService<IVariantFeatureManager>());
+        return window;
+    }
 
     private EditorStartupResultBase<TWindow> StartBook<TWindow>(
         Func<ServiceProvider> createServiceProvider,
