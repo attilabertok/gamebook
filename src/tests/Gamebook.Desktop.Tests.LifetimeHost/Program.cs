@@ -5,6 +5,8 @@ using Avalonia.Threading;
 using Gamebook.Desktop.Startup;
 using Gamebook.Editor.Startup;
 using Gamebook.Infrastructure.Logging;
+using Gamebook.UI.Windowing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Gamebook.Desktop.Tests.LifetimeHost;
@@ -12,22 +14,34 @@ namespace Gamebook.Desktop.Tests.LifetimeHost;
 // Runs the real reader or editor App on a real classic desktop lifetime (headless platform) so a parent test can
 // observe process-level shutdown. Arguments: reader|editor <control directory>. The parent drives the process by
 // creating the "release" and "close" marker files; the host reports progress through marker files and events.log.
+// Optional modes: "fail-init" makes initialization throw after release; "hold-disposal" keeps host disposal pending
+// (through a tracked window operation) until the "dispose-release" marker exists.
 internal static class Program
 {
     private static readonly TimeSpan MarkerTimeout = TimeSpan.FromSeconds(60);
+
+    // The progress window is the main window when initialization starts, before any release can replace it.
+    private static volatile Avalonia.Controls.Window? startupWindow;
 
     public static int Main(string[] args)
     {
         var kind = args[0];
         var controlDirectory = args[1];
+        var modes = args.Skip(2).ToHashSet();
         var baseDirectory = Path.Combine(controlDirectory, "base");
         Directory.CreateDirectory(baseDirectory);
         var events = new EventLog(Path.Combine(controlDirectory, "events.log"));
 
         Action<IServiceProvider> initializeDatabase = serviceProvider =>
         {
+            startupWindow = Lifetime()?.MainWindow;
             Mark(controlDirectory, "init-started");
             WaitForMarker(controlDirectory, "release");
+            if (modes.Contains("fail-init"))
+            {
+                throw new InvalidOperationException("Simulated initialization failure.");
+            }
+
             if (kind == "reader")
             {
                 DesktopComposition.InitializeDatabase(serviceProvider);
@@ -35,6 +49,11 @@ internal static class Program
             else
             {
                 EditorComposition.InitializeDatabase(serviceProvider);
+            }
+
+            if (modes.Contains("hold-disposal"))
+            {
+                _ = serviceProvider.GetRequiredService<IWindowOperationLifetime>().TrackAsync(token => HoldDisposalAsync(controlDirectory, token));
             }
 
             Mark(controlDirectory, "init-finished");
@@ -56,13 +75,43 @@ internal static class Program
             .StartWithClassicDesktopLifetime([]);
     }
 
+    private static async Task HoldDisposalAsync(string controlDirectory, CancellationToken shutdownToken)
+    {
+        await Task.Delay(Timeout.Infinite, shutdownToken).ContinueWith(_ => { }, TaskScheduler.Default);
+        Mark(controlDirectory, "dispose-started");
+        while (!File.Exists(Path.Combine(controlDirectory, "dispose-release")))
+        {
+            await Task.Delay(25);
+        }
+    }
+
+    private static IClassicDesktopStyleApplicationLifetime? Lifetime() =>
+        Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
+
+    // Emulates the user: reports when the displayed window changes, and closes the current window on request.
     private static void StartCloseWatcher(string controlDirectory) =>
         new Thread(() =>
         {
-            WaitForMarker(controlDirectory, "close");
+            // Touching the dispatcher before the app is running would bind it to this thread.
+            WaitForMarker(controlDirectory, "init-started");
+            var reportedChange = false;
+            while (!File.Exists(Path.Combine(controlDirectory, "close")))
+            {
+                Dispatcher.UIThread.Invoke(() =>
+                {
+                    var current = Lifetime()?.MainWindow;
+                    if (!reportedChange && current is { IsVisible: true } && !ReferenceEquals(current, startupWindow))
+                    {
+                        reportedChange = true;
+                        Mark(controlDirectory, "window-changed");
+                    }
+                });
+                Thread.Sleep(25);
+            }
+
             Dispatcher.UIThread.Post(() =>
             {
-                (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow?.Close();
+                Lifetime()?.MainWindow?.Close();
                 Mark(controlDirectory, "close-posted");
             });
         })

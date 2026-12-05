@@ -52,14 +52,109 @@ public class StartupLifetimeProcessTests : IDisposable
         ReadEvents().Should().NotContain("1005");
     }
 
+    [Theory]
+    [InlineData("reader")]
+    [InlineData("editor")]
+    public async Task Closing_the_startup_window_waits_for_the_late_ready_host_disposal(string application)
+    {
+        StartHost(application, "hold-disposal");
+        await WaitForMarkerAsync("init-started");
+        Mark("close");
+        await WaitForMarkerAsync("close-posted");
+        Mark("release");
+
+        await WaitForMarkerAsync("dispose-started");
+        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        host!.HasExited.Should().BeFalse("host disposal has not completed");
+        ReadEvents().Should().NotContain("1005").And.NotContain("1003");
+
+        Mark("dispose-release");
+        await WaitForExitAsync();
+
+        host.ExitCode.Should().Be(0);
+        ReadEvents().Should().Contain("1005").And.NotContain("1003");
+    }
+
+    [Theory]
+    [InlineData("reader")]
+    [InlineData("editor")]
+    public async Task Closing_the_ready_window_waits_for_host_disposal(string application)
+    {
+        StartHost(application, "hold-disposal");
+        await WaitForMarkerAsync("init-started");
+        Mark("release");
+        await WaitForEventAsync("1001");
+
+        Mark("close");
+        await WaitForMarkerAsync("dispose-started");
+        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        host!.HasExited.Should().BeFalse("host disposal has not completed");
+
+        Mark("dispose-release");
+        await WaitForExitAsync();
+
+        host.ExitCode.Should().Be(0);
+        ReadEvents().Should().NotContain("1003");
+    }
+
+    [Theory]
+    [InlineData("reader")]
+    [InlineData("editor")]
+    public async Task Closing_the_startup_window_waits_for_a_failing_initialization_to_finish(string application)
+    {
+        StartHost(application, "fail-init");
+        await WaitForMarkerAsync("init-started");
+        Mark("close");
+        await WaitForMarkerAsync("close-posted");
+        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        host!.HasExited.Should().BeFalse("initialization is still running");
+
+        Mark("release");
+        await WaitForExitAsync();
+
+        host.ExitCode.Should().Be(0);
+        ReadEvents().Should().NotContain("1001").And.NotContain("1004");
+    }
+
+    [Theory]
+    [InlineData("reader")]
+    [InlineData("editor")]
+    public async Task Closing_the_displayed_startup_failure_window_exits_the_process(string application)
+    {
+        StartHost(application, "fail-init");
+        await WaitForMarkerAsync("init-started");
+        Mark("release");
+        await WaitForMarkerAsync("window-changed");
+        await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+        host!.HasExited.Should().BeFalse("the failure window keeps the process alive until the user closes it");
+
+        Mark("close");
+        await WaitForExitAsync();
+
+        host.ExitCode.Should().Be(0);
+        ReadEvents().Should().NotContain("1001");
+    }
+
     public void Dispose()
     {
-        if (host is { HasExited: false })
+        if (host is not null)
         {
-            host.Kill(entireProcessTree: true);
+            try
+            {
+                if (!host.HasExited)
+                {
+                    host.Kill(entireProcessTree: true);
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                // The child exited between the check and Kill.
+            }
+
+            host.WaitForExit(TimeSpan.FromSeconds(10));
+            host.Dispose();
         }
 
-        host?.Dispose();
         if (Directory.Exists(controlDirectory))
         {
             Directory.Delete(controlDirectory, recursive: true);
@@ -84,15 +179,20 @@ public class StartupLifetimeProcessTests : IDisposable
         return path;
     }
 
-    private void StartHost(string application)
+    private void StartHost(string application, params string[] modes)
     {
         Directory.CreateDirectory(controlDirectory);
-        host = Process.Start(new ProcessStartInfo("dotnet")
+        var startInfo = new ProcessStartInfo("dotnet")
         {
-            ArgumentList = { HostAssemblyPath(), application, controlDirectory },
             UseShellExecute = false,
             CreateNoWindow = true,
-        })!;
+        };
+        foreach (var argument in new[] { HostAssemblyPath(), application, controlDirectory }.Concat(modes))
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        host = Process.Start(startInfo)!;
     }
 
     private void Mark(string name) => File.WriteAllText(Path.Combine(controlDirectory, name), string.Empty);
