@@ -34,7 +34,7 @@ internal sealed class FeatureFlagCompositionFixture : IDisposable
 
     public async Task<Entry> CreateMentionBookAsync(CancellationToken cancellationToken = default)
     {
-        await using var services = EditorComposition.CreateServiceProviderForDatabase(SelectedBookPath);
+        await using var services = await EditorComposition.CreateServiceProviderForDatabaseAsync(SelectedBookPath);
         var created = await services.GetRequiredService<GamebookDatabaseCreator>().Create(SelectedBookPath, cancellationToken);
         created.Should().BeOfType<GamebookDatabaseCreationResultBase.Created>();
 
@@ -77,7 +77,7 @@ internal sealed class FeatureFlagCompositionFixture : IDisposable
 
     public async Task<Entry> CreateSelectedBookAsync(CancellationToken cancellationToken = default)
     {
-        await using var services = EditorComposition.CreateServiceProviderForDatabase(SelectedBookPath);
+        await using var services = await EditorComposition.CreateServiceProviderForDatabaseAsync(SelectedBookPath);
         var created = await services.GetRequiredService<GamebookDatabaseCreator>().Create(SelectedBookPath, cancellationToken);
         created.Should().BeOfType<GamebookDatabaseCreationResultBase.Created>();
 

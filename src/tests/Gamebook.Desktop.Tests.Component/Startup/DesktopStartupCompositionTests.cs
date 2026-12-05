@@ -13,7 +13,7 @@ namespace Gamebook.Desktop.Tests.Component.Startup;
 public sealed class DesktopStartupCompositionTests
 {
     [Fact]
-    public void CreateServiceProvider_registers_short_lived_reader_services_and_uses_the_data_database_path()
+    public async Task CreateServiceProvider_registers_short_lived_reader_services_and_uses_the_data_database_path()
     {
         var baseDirectory = Path.Combine(
             AppContext.BaseDirectory,
@@ -22,7 +22,7 @@ public sealed class DesktopStartupCompositionTests
 
         try
         {
-            using (var serviceProvider = DesktopComposition.CreateServiceProvider(baseDirectory))
+            await using (var serviceProvider = await DesktopComposition.CreateServiceProviderAsync(baseDirectory))
             {
                 Directory.Exists(Path.Combine(baseDirectory, "data")).Should().BeTrue();
                 serviceProvider.GetRequiredService<IDbContextFactory<GamebookDbContext>>().Should().NotBeSameAs(serviceProvider.GetRequiredService<IDbContextFactory<GamebookDbContext>>());
@@ -60,7 +60,7 @@ public sealed class DesktopStartupCompositionTests
 
         try
         {
-            using (var serviceProvider = DesktopComposition.CreateServiceProvider(baseDirectory))
+            await using (var serviceProvider = await DesktopComposition.CreateServiceProviderAsync(baseDirectory))
             {
                 DesktopComposition.InitializeDatabase(serviceProvider);
 
@@ -90,9 +90,9 @@ public sealed class DesktopStartupCompositionTests
     }
 
     [Fact]
-    public void CreateStartupResult_surfaces_service_provider_creation_failures_in_a_startup_window()
+    public async Task CreateStartupResult_surfaces_service_provider_creation_failures_in_a_startup_window()
     {
-        var startup = DesktopComposition.CreateStartupResult<string>(
+        var startup = await DesktopComposition.CreateStartupResultAsync<string>(
             createServiceProvider: () => throw new InvalidOperationException("directory denied"),
             initializeDatabase: static _ => { },
             resolveMainWindow: static _ => "unused");
@@ -101,11 +101,11 @@ public sealed class DesktopStartupCompositionTests
     }
 
     [Fact]
-    public void CreateStartupResult_surfaces_main_window_resolution_failures_in_a_startup_window()
+    public async Task CreateStartupResult_surfaces_main_window_resolution_failures_in_a_startup_window()
     {
         using var serviceProvider = new ServiceCollection().BuildServiceProvider();
 
-        var startup = DesktopComposition.CreateStartupResult<string>(
+        var startup = await DesktopComposition.CreateStartupResultAsync<string>(
             createServiceProvider: () => serviceProvider,
             initializeDatabase: static _ => { },
             resolveMainWindow: static _ => throw new InvalidOperationException("main window failed"));

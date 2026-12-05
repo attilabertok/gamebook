@@ -22,6 +22,7 @@ public sealed partial class EditorComposition
         logger = logging.LoggerFactory.CreateLogger<EditorComposition>();
         RecentBooks = new RecentBookHistory(RecentBookApplication.Editor, logging.LoggerFactory.CreateLogger<RecentBookHistory>());
         featureFlags = new(captureFeatureFlags ?? CaptureProcessFeatureFlags);
+        mentionSyntax = new(() => ResolveMentionSyntaxAsync(featureFlags.Value));
     }
 
     internal static EditorComposition Default { get; } = new(ApplicationLogHost.Silent);

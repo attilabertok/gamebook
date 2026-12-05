@@ -96,7 +96,7 @@
 
 ### Task 4 temporary-flag verification
 
-On 2026-12-05, the acceptance test first failed for the enabled setting because reader composition still supplied `MentionSyntax.Legacy`; after registering and resolving the flag, all three cases passed: unset, explicit `false`, and `true`. Both host compositions retained the captured setting after the provider’s source value changed and a second book was opened, and the saved paragraph source stayed unchanged before rename.
+On 2026-12-05, follow-up review found synchronous waits in startup, per-book syntax reevaluation, and missing host-level choice actions. Both app startup paths now await feature resolution without blocking and cache `MentionSyntax` once for the composition lifetime. A mutable provider test changes the same captured provider after startup and proves both applications keep the original syntax after opening another book. The host acceptance now activates the reader’s composed choice, checks its selected transcript and raw saved text, activates the preview’s Edit target action, and follows the playtest choice. All three alias settings pass: unset, explicit `false`, and `true`.
 
 - **Unset / false:** Reader, preview, and playtest rendered `@[Mira](the captain)` as `Mira(the captain)`. The escaped mention remained literal; the malformed `@[Missing]()` followed legacy rendering/reference behavior, contributed one reference excerpt, and produced one unknown-character validation issue. Renaming Mira to Ada saved `@[Ada](the captain)` while leaving the escaped and malformed source unchanged. Reader and preview/playtest targets resolved Mira with the configured character color; preview and playtest keyboard activation opened Mira.
 - **True:** Reader, preview, and playtest displayed `the captain`. The escaped mention remained literal; malformed `@[Missing]()` remained literal, contributed no reference, and produced no unknown-character validation issue. The Mira index excerpt was `the captain`; saved rename preserved the alias and left escaped/malformed source unchanged. Reader and preview/playtest targets resolved Mira with the configured character color; preview and playtest keyboard activation opened Mira.
@@ -105,14 +105,15 @@ Verification:
 
 | Command | Result |
 | --- | --- |
-| `dotnet test src/tests/Gamebook.Desktop.Tests.Component --filter 'FullyQualifiedName~FeatureFlagCompositionTests'` | Passed 1 |
-| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~FeatureFlagCompositionTests'` | Passed 10 (including unset/false/true host cases) |
+| `$env:GAMEBOOK_FEATURE_CHARACTER_MENTION_ALIASES = 'true'; dotnet test src/tests/Gamebook.Desktop.Tests.Component --filter 'FullyQualifiedName~FeatureFlagCompositionTests'` | Passed 1; environment restored by test |
+| `dotnet test src/tests/Gamebook.Desktop.Tests.Component` | Passed 399 |
+| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~FeatureFlagCompositionTests'` | Passed 12 (including unset/false/true host cases and asynchronous-startup/cache checks) |
+| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~FeatureFlagCompositionTests|FullyQualifiedName~DefaultDatabaseStartupTests|FullyQualifiedName~CharacterRenameSynchronizationTests|FullyQualifiedName~ChoiceMentionTests|FullyQualifiedName~EditorPlaytestTests'` | Passed 51 |
+| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance` | Passed 144 |
 | `dotnet test src/tests/Gamebook.Domain.Tests.Unit --filter 'FullyQualifiedName~CharacterMentionParserTests'` | Passed 27 |
 | `dotnet test src/tests/Gamebook.Application.Tests.Unit --filter 'FullyQualifiedName~CharacterReferenceIndexTests|FullyQualifiedName~GamebookValidationTests'` | Passed 24 |
 | `dotnet test src/tests/Gamebook.Infrastructure.Tests.Component --filter 'FullyQualifiedName~EfGamebookStoreTests'` | Passed 22 |
-| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~CharacterRenameSynchronizationTests'` | Passed 8 |
 | `dotnet test src/tests/Gamebook.Desktop.Tests.Component --filter 'FullyQualifiedName~CharacterTextRendererTests|FullyQualifiedName~SharedStoryRendererTests|FullyQualifiedName~EntryMentionLayoutTests'` | Passed 21 |
-| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~ChoiceMentionTests|FullyQualifiedName~EditorPlaytestTests'` | Passed 22 |
 | `dotnet build Gamebook.slnx -warnaserror --no-restore` | Succeeded; zero warnings and errors |
 
 - [ ] In a separate commit, make the verified scanner permanent. Remove the flag registration, host branches, temporary mode/overloads, regex-only path, opt-in documentation and flag-specific test setup together. Retain legacy **syntax**, escaped/malformed cases, saved-book regressions and UI behavior tests. Document the permanent authoring syntax in `README.md`.

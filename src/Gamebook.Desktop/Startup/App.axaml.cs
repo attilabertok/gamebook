@@ -20,11 +20,11 @@ public partial class App : Avalonia.Application
         AvaloniaXamlLoader.Load(this);
     }
 
-    public override void OnFrameworkInitializationCompleted()
+    public override async void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var startup = composition.StartDefaultBook(AppContext.BaseDirectory);
+            var startup = await composition.StartDefaultBookAsync(AppContext.BaseDirectory);
 
             if (startup is DesktopStartupResultBase<Window>.Ready ready)
             {
@@ -43,9 +43,9 @@ public partial class App : Avalonia.Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private WindowRoot CreateCandidateRoot(string databasePath)
+    private async Task<WindowRoot> CreateCandidateRootAsync(string databasePath)
     {
-        var startup = composition.OpenBook(databasePath);
+        var startup = await composition.OpenBookAsync(databasePath);
         if (startup is DesktopStartupResultBase<MainWindow>.Failed failure)
         {
             throw DescribeStartupFailure(new InvalidOperationException(failure.Message));
@@ -88,7 +88,7 @@ public partial class App : Avalonia.Application
             ?? throw new InvalidOperationException(ErrorMessage.DatabaseSwitchingIsNotAvailable);
 
         await rootSwitcher.SwitchAsync(
-            _ => Task.FromResult(CreateCandidateRoot(databasePath)),
+            _ => CreateCandidateRootAsync(databasePath),
             cancellationToken);
     }
 

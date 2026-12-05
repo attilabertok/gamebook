@@ -16,11 +16,11 @@ namespace Gamebook.Desktop.Tests.Component.Editor.Workspace;
 public sealed class EditorSessionStatusTests
 {
     [Fact]
-    public void Composition_exposes_the_actual_database_identity()
+    public async Task Composition_exposes_the_actual_database_identity()
     {
         var fixture = new GamebookFixture();
         var path = Path.Combine(Path.GetTempPath(), $"{fixture.Create<EntryCode>().Value}.db");
-        using var services = EditorComposition.CreateServiceProviderForDatabase(path);
+        await using var services = await EditorComposition.CreateServiceProviderForDatabaseAsync(path);
         var model = services.GetRequiredService<MainWindowViewModel>();
 
         model.DatabasePath.Should().Be(Path.GetFullPath(path));

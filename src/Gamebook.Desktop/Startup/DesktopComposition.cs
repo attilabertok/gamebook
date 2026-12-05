@@ -24,10 +24,11 @@ namespace Gamebook.Desktop.Startup;
 internal sealed partial class DesktopComposition
 {
     private readonly Lazy<IFeatureDefinitionProvider> featureFlags;
+    private readonly Lazy<Task<MentionSyntax>> mentionSyntax;
 
     internal RecentBookHistory RecentBooks { get; }
 
-    public static ServiceProvider CreateServiceProvider(string baseDirectory) => Default.BuildDefaultProvider(baseDirectory);
+    public static Task<ServiceProvider> CreateServiceProviderAsync(string baseDirectory) => Default.BuildDefaultProviderAsync(baseDirectory);
 
     public static void InitializeDatabase(IServiceProvider serviceProvider)
     {
@@ -37,10 +38,11 @@ internal sealed partial class DesktopComposition
         serviceProvider.GetRequiredService<GamebookStartupDatabase>().Initialize(databasePath);
     }
 
-    public static DesktopStartupResultBase<Window> CreateStartupResult(string baseDirectory) => Default.StartDefaultBook(baseDirectory);
+    public static Task<DesktopStartupResultBase<Window>> CreateStartupResultAsync(string baseDirectory) =>
+        Default.StartDefaultBookAsync(baseDirectory);
 
-    public static DesktopStartupResultBase<MainWindow> CreateOpenedDatabaseStartupResult(string databasePath) =>
-        Default.OpenBook(databasePath);
+    public static Task<DesktopStartupResultBase<MainWindow>> CreateOpenedDatabaseStartupResultAsync(string databasePath) =>
+        Default.OpenBookAsync(databasePath);
 
     public static Window CreateStartupFailureWindow(string message)
     {
@@ -54,20 +56,35 @@ internal sealed partial class DesktopComposition
         return window;
     }
 
-    internal static DesktopStartupResultBase<TWindow> CreateStartupResult<TWindow>(
+    internal static Task<ServiceProvider> CreateServiceProviderAsync(
+        string baseDirectory,
+        Func<IFeatureDefinitionProvider> captureFeatureFlags)
+    {
+        ArgumentNullException.ThrowIfNull(captureFeatureFlags);
+        return new DesktopComposition(captureFeatureFlags).BuildDefaultProviderAsync(baseDirectory);
+    }
+
+    internal static Task<DesktopStartupResultBase<TWindow>> CreateStartupResultAsync<TWindow>(
         Func<ServiceProvider> createServiceProvider,
         Action<IServiceProvider> initializeDatabase,
-        Func<IServiceProvider, TWindow> resolveMainWindow) => Default.StartBook(createServiceProvider, initializeDatabase, resolveMainWindow);
+        Func<IServiceProvider, TWindow> resolveMainWindow)
+    {
+        ArgumentNullException.ThrowIfNull(createServiceProvider);
+        return Default.StartBookAsync(
+            () => Task.FromResult(createServiceProvider()),
+            initializeDatabase,
+            resolveMainWindow);
+    }
 
-    internal DesktopStartupResultBase<Window> StartDefaultBook(string baseDirectory) =>
-        StartBook(
-            () => BuildDefaultProvider(baseDirectory),
+    internal Task<DesktopStartupResultBase<Window>> StartDefaultBookAsync(string baseDirectory) =>
+        StartBookAsync(
+            () => BuildDefaultProviderAsync(baseDirectory),
             InitializeDatabase,
             static Window (serviceProvider) => serviceProvider.GetRequiredService<MainWindow>());
 
-    internal DesktopStartupResultBase<MainWindow> OpenBook(string databasePath) =>
-        StartBook(
-            () => BuildBookProvider(databasePath),
+    internal Task<DesktopStartupResultBase<MainWindow>> OpenBookAsync(string databasePath) =>
+        StartBookAsync(
+            () => BuildBookProviderAsync(databasePath),
             static _ => { },
             static serviceProvider => serviceProvider.GetRequiredService<MainWindow>());
 
@@ -83,8 +100,8 @@ internal sealed partial class DesktopComposition
         return enabled ? MentionSyntax.Aliases : MentionSyntax.Legacy;
     }
 
-    private DesktopStartupResultBase<TWindow> StartBook<TWindow>(
-        Func<ServiceProvider> createServiceProvider,
+    private async Task<DesktopStartupResultBase<TWindow>> StartBookAsync<TWindow>(
+        Func<Task<ServiceProvider>> createServiceProvider,
         Action<IServiceProvider> initializeDatabase,
         Func<IServiceProvider, TWindow> resolveMainWindow)
     {
@@ -96,7 +113,7 @@ internal sealed partial class DesktopComposition
 
         try
         {
-            serviceProvider = createServiceProvider();
+            serviceProvider = await createServiceProvider();
             initializeDatabase(serviceProvider);
             var window = resolveMainWindow(serviceProvider);
             var windowLifetime = serviceProvider.GetRequiredService<IWindowOperationLifetime>();
@@ -109,12 +126,23 @@ internal sealed partial class DesktopComposition
         catch (Exception exception)
         {
             LogStartupFailure(exception);
-            serviceProvider?.Dispose();
+            try
+            {
+                if (serviceProvider is not null)
+                {
+                    await serviceProvider.DisposeAsync();
+                }
+            }
+            catch (Exception cleanupException)
+            {
+                LogStartupCleanupFailure(cleanupException);
+            }
+
             return new DesktopStartupResultBase<TWindow>.Failed(exception.GetBaseException().Message);
         }
     }
 
-    private ServiceProvider BuildDefaultProvider(string baseDirectory)
+    private async Task<ServiceProvider> BuildDefaultProviderAsync(string baseDirectory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(baseDirectory);
 
@@ -124,20 +152,20 @@ internal sealed partial class DesktopComposition
 
         Directory.CreateDirectory(dataDirectory);
 
-        return BuildBookProvider(databasePath);
+        return await BuildBookProviderAsync(databasePath);
     }
 
-    private ServiceProvider BuildBookProvider(string databasePath)
+    private async Task<ServiceProvider> BuildBookProviderAsync(string databasePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
 
         var capturedFeatureFlags = featureFlags.Value;
-        var mentionSyntax = ResolveMentionSyntaxAsync(capturedFeatureFlags).GetAwaiter().GetResult();
+        var capturedMentionSyntax = await mentionSyntax.Value;
         var connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ConnectionString;
         var services = new ServiceCollection();
         services.AddSingleton(RecentBooks);
         services.AddSingleton(capturedFeatureFlags);
-        services.AddSingleton(typeof(MentionSyntax), mentionSyntax);
+        services.AddSingleton(typeof(MentionSyntax), capturedMentionSyntax);
         services.AddFeatureManagement();
         services.AddSingleton(new ReaderSessionContext(databasePath));
         logging.RegisterBookLogging(services, databasePath);

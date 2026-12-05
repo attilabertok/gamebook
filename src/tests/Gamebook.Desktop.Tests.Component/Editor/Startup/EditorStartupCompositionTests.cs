@@ -18,13 +18,13 @@ namespace Gamebook.Desktop.Tests.Component.Editor.Startup;
 public sealed class EditorStartupCompositionTests
 {
     [Fact]
-    public void CreateServiceProvider_registers_editor_services_and_uses_the_executable_data_database_path()
+    public async Task CreateServiceProvider_registers_editor_services_and_uses_the_executable_data_database_path()
     {
         var baseDirectory = CreateBaseDirectory();
 
         try
         {
-            using var serviceProvider = EditorComposition.CreateServiceProvider(baseDirectory);
+            await using var serviceProvider = await EditorComposition.CreateServiceProviderAsync(baseDirectory);
 
             Directory.Exists(Path.Combine(baseDirectory, "data")).Should().BeTrue();
             serviceProvider.GetRequiredService<IDbContextFactory<GamebookDbContext>>().Should().NotBeSameAs(serviceProvider.GetRequiredService<IDbContextFactory<GamebookDbContext>>());
@@ -56,7 +56,7 @@ public sealed class EditorStartupCompositionTests
 
         try
         {
-            using var serviceProvider = EditorComposition.CreateServiceProvider(baseDirectory);
+            await using var serviceProvider = await EditorComposition.CreateServiceProviderAsync(baseDirectory);
             EditorComposition.InitializeDatabase(serviceProvider);
 
             using var context = serviceProvider
@@ -80,14 +80,14 @@ public sealed class EditorStartupCompositionTests
     }
 
     [Fact]
-    public void CreateStartupResult_surfaces_initialization_errors()
+    public async Task CreateStartupResult_surfaces_initialization_errors()
     {
         DisposableService? disposable = null;
         var serviceProvider = new ServiceCollection()
             .AddSingleton<DisposableService>()
             .BuildServiceProvider();
 
-        var startup = EditorComposition.CreateStartupResult<string>(
+        var startup = await EditorComposition.CreateStartupResultAsync<string>(
             createServiceProvider: () => serviceProvider,
             initializeDatabase: provider =>
             {
@@ -101,14 +101,14 @@ public sealed class EditorStartupCompositionTests
     }
 
     [Fact]
-    public void CreateStartupResult_async_disposes_async_only_services_without_masking_the_startup_error()
+    public async Task CreateStartupResult_async_disposes_async_only_services_without_masking_the_startup_error()
     {
         AsyncOnlyDisposableService? disposable = null;
         var serviceProvider = new ServiceCollection()
             .AddSingleton<AsyncOnlyDisposableService>()
             .BuildServiceProvider();
 
-        var startup = EditorComposition.CreateStartupResult<string>(
+        var startup = await EditorComposition.CreateStartupResultAsync<string>(
             createServiceProvider: () => serviceProvider,
             initializeDatabase: provider =>
             {

@@ -22,6 +22,7 @@ internal sealed partial class DesktopComposition
         logger = logging.LoggerFactory.CreateLogger<DesktopComposition>();
         RecentBooks = new RecentBookHistory(RecentBookApplication.Reader, logging.LoggerFactory.CreateLogger<RecentBookHistory>());
         featureFlags = new(captureFeatureFlags ?? CaptureProcessFeatureFlags);
+        mentionSyntax = new(() => ResolveMentionSyntaxAsync(featureFlags.Value));
     }
 
     internal static DesktopComposition Default { get; } = new(ApplicationLogHost.Silent);
