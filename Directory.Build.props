@@ -7,6 +7,10 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);$(MSBuildProjectDirectory)\bin\**;$(MSBuildProjectDirectory)\obj\**</DefaultItemExcludes>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Gamebook.Desktop' Or '$(MSBuildProjectName)' == 'Gamebook.Editor'">
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="GitVersion.MsBuild" PrivateAssets="all" Condition="'$(MSBuildProjectName)' == 'Gamebook.Desktop' Or '$(MSBuildProjectName)' == 'Gamebook.Editor'" />
     <PackageReference Include="StyleCop.Analyzers" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />

@@ -177,6 +177,13 @@ Task 2 verification (SDK `11.0.100`):
 - `dotnet test Gamebook.slnx --no-build`: 834 passed and 2 failed, the same two unrelated `GamebookDatabaseCreatorTests` failures as baseline. No unrelated code or tests were changed.
 - Verified `GitVersion.MsBuild/7.0.1` is present in Desktop and Editor assets and absent from Domain, Infrastructure, and a unit-test project's assets.
 
+Code-review follow-up: prevent a second SDK-added source revision (SDK `11.0.100`):
+
+- `Directory.Build.props` sets `IncludeSourceRevisionInInformationalVersion=false` only for `Gamebook.Desktop` and `Gamebook.Editor`. `dotnet msbuild <project> -getProperty:IncludeSourceRevisionInInformationalVersion` reported `false` for both apps and `true` for Domain and Infrastructure.
+- At pre-follow-up commit `f5219cf2aac38b73475cdb1c4be3b67370e0e51c`, `dotnet gitversion --show-variable SemVer` returned `0.1.0-alpha.229`, and `dotnet gitversion --show-variable InformationalVersion` returned `0.1.0-alpha.229+Branch.feature-versioned-release.Sha.f5219cf2aac38b73475cdb1c4be3b67370e0e51c`.
+- Built and published both apps using `dotnet build .\src\Gamebook.<App>\Gamebook.<App>.csproj --configuration Release` and `dotnet publish .\src\Gamebook.<App>\Gamebook.<App>.csproj --configuration Release --output <unique-app-directory>`. Reflection checks ran in separate PowerShell processes against each DLL and asserted that the embedded value exactly equals GitVersion's `InformationalVersion`, starts with SemVer plus `+`, and contains the full commit exactly once.
+- Desktop and Editor build/publish outputs all matched GitVersion's informational value exactly; both builds and publishes succeeded. Temporary publish output was removed.
+
 ## Chunk 3: Produce versioned release archives
 
 ### Task 3: Add the repeatable packaging command
