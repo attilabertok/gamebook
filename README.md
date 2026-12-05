@@ -107,17 +107,19 @@ When running outside the repository root, pass the script's full path; it
 resolves the repository root from its own location.
 
 The command calculates `SemVer` with the repository's local GitVersion tool,
-publishes Desktop and Editor in Release configuration, and writes
+checks out the clean commit into an isolated temporary snapshot, publishes
+Desktop and Editor from that snapshot in Release configuration, and writes
 `release\<SemVer>\Gamebook.Desktop-<SemVer>.zip` and
 `release\<SemVer>\Gamebook.Editor-<SemVer>.zip`. Re-running replaces only those
 two archives. Packaging does not create or move Git tags and does not generate
 release notes; notes are handled separately.
 
 Packaging requires a clean working tree, including no untracked files, so the
-published binaries correspond to the reported commit. Promotion is locked per
-repository and version. If either archive cannot be placed or validated, the
-previous named archive pair is restored (or newly created names are removed);
-other files in the version directory are left untouched.
+published binaries correspond to the reported commit. It rechecks the source
+branch, commit, and working tree before promotion. Promotion is locked across
+Windows sessions per repository and version. If either archive cannot be placed
+or validated, the previous named archive pair is restored (or newly created
+names are removed); other files in the version directory are left untouched.
 
 ## Run the desktop apps
 

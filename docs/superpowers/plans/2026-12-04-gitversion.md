@@ -21,6 +21,7 @@
 | `Directory.Packages.props` | Centrally pin `GitVersion.MsBuild` 7.0.1. |
 | `Directory.Build.props` | Apply GitVersion only to `Gamebook.Desktop` and `Gamebook.Editor`, privately. |
 | `src/tests/Verify-GitVersion.ps1` | Create disposable Git histories and assert policy behavior with GitVersion.Tool. |
+| `src/tests/Verify-ReleasePackaging.ps1` | Verify packaging lock collisions and immutable source-snapshot behavior with a disposable fixture. |
 | `tools/Publish-Release.ps1` | Publish both apps and create only the two versioned ZIPs for the calculated SemVer. |
 | `.gitignore` | Exclude generated root `release/` output. |
 | `cliff.toml` | Keep notes grouping/filtering separate from version calculation and packaging. |
@@ -35,6 +36,7 @@
 - A `vX.Y.Z` tag on HEAD is authoritative and yields stable `X.Y.Z`. The maintainer chooses when to tag `v1.0.0`; tags are never created or moved by scripts.
 - Both app assemblies and publish outputs carry the same SemVer and commit for a given commit. SQLite schema versions are unrelated.
 - `tools/Publish-Release.ps1` writes `Gamebook.Desktop-<SemVer>.zip` and `Gamebook.Editor-<SemVer>.zip` to `release/<SemVer>/`. Re-running replaces only those named archives. It neither generates notes nor changes tags.
+- Packaging requires a clean working tree, builds from a full isolated snapshot of the captured commit, and rechecks the source branch, commit and working tree before promotion. Its per-repository/version lock is shared across Windows sessions.
 - git-cliff is optional and separate. Notes group features/fixes, retain breaking changes, and omit neutral-only docs/tests/refactors where appropriate.
 - Use full history and disposable repositories for GitVersion behavior tests. Never add fixture tags or commits to the Gamebook checkout.
 
@@ -190,6 +192,7 @@ Code-review follow-up: prevent a second SDK-added source revision (SDK `11.0.100
 
 **Files:**
 - Create: `tools/Publish-Release.ps1`
+- Create: `src/tests/Verify-ReleasePackaging.ps1`
 - Modify: `.gitignore`
 - Modify: `README.md`
 - Modify: `docs/superpowers/specs/2026-12-04-gitversion-design.md`
@@ -205,6 +208,8 @@ Publish Desktop and Editor in Release configuration to separate, uniquely named 
 - [x] **Step 3: Create only the two versioned archives**
 
 Create `release\<SemVer>` under the repository root. Compress each publish folder's contents to a non-empty, valid ZIP before promotion. Serialize promotion per repository/version. Back up the existing named pair and restore it if either final placement or validation fails; if a name had no prior archive, remove any newly created file on rollback. Re-running may replace those two archive files only; preserve unrelated files. Clean only the script's unique temporary publish directory in `finally`, restore the caller's working directory, and retain primary failures while surfacing cleanup or rollback errors.
+
+Capture the clean commit and branch, build from a full isolated clone checked out at that commit, calculate SemVer for that snapshot, and recheck the original branch, commit and working tree before promotion. Use a named mutex shared across Windows sessions.
 
 - [x] **Step 4: Ignore and exercise generated output**
 
@@ -243,6 +248,7 @@ Document the invocation, expected output paths, Release configuration, and the f
 - Clean stable: a disposable full clone of that commit tagged `v1.0.0` produced exactly the two `1.0.0` archives; both informational versions matched tagged commit `d0d33753273a385af66a432b3eb25043763c1c2a`, and the tag/actual checkout tags remained unchanged.
 - Dirty preflight: an untracked-file clone failed with the commit-correspondence message before publishing; no release directory or script temp directory was created.
 - Lock collision: holding the matching repository/version mutex made the clean clone fail clearly before publishing; no artifacts or temp directory remained.
+- Regression harness: `pwsh -NoProfile -File .\src\tests\Verify-ReleasePackaging.ps1` verifies dirty preflight, cross-process same-version lock collision, persistent source-edit and branch-movement rejection before promotion, and that a temporary source edit during Desktop publish cannot affect the Editor archive built from the immutable snapshot.
 - Second-placement rollback: injected Editor placement failure exited nonzero with no success message. SHA-256 checks confirmed both prior archives were restored byte-for-byte; a second run with no prior archives confirmed newly created ZIPs were removed. The sibling sentinel remained, temp directories were removed, and the mutex was released.
 - Cleanup failures: a harness injected a Desktop publish failure plus failures in temp removal and `Pop-Location`. The output retained the publish error and surfaced both cleanup errors; both cleanup paths ran and the mutex was released. The harness removed its deliberately retained temp directory.
 

@@ -51,9 +51,11 @@ configuration and creates `Gamebook.Desktop-<SemVer>.zip` and
 version from the current Git history and requires a clean working tree,
 including no untracked files, so packaged artifacts correspond to the reported
 commit. It does not create or move tags and does not generate release notes.
-Re-running it for the same version replaces only the two named archives.
-Promotion is serialized per repository and version; the existing named archive
-pair is backed up and restored if either replacement or its validation fails.
+It builds from an isolated snapshot of that commit and rechecks the source
+branch, commit and working tree before promotion. Re-running it for the same
+version replaces only the two named archives. Promotion is serialized across
+Windows sessions per repository and version; the existing named archive pair
+is backed up and restored if either replacement or its validation fails.
 Unrelated files in the release directory are preserved. Generated release
 output is ignored by Git.
 

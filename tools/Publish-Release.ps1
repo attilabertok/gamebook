@@ -41,7 +41,7 @@ function Get-ReleasePromotionMutexName {
         $hasher.Dispose()
     }
 
-    return "Local\GamebookReleasePromotion-$token"
+    return "Global\GamebookReleasePromotion-$token"
 }
 
 function Restore-PreviousReleaseArchive {
@@ -114,7 +114,52 @@ try {
         throw "Cannot package from a dirty working tree. Commit or remove all tracked and untracked changes so release artifacts correspond to the reported commit. git status reported: $statusDetails"
     }
 
-    $semVerOutput = & dotnet gitversion --show-variable SemVer
+    $sourceCommitOutput = & git -C $repositoryRoot rev-parse HEAD 2>&1
+    $sourceCommitExitCode = $LASTEXITCODE
+    if ($sourceCommitExitCode -ne 0) {
+        throw "Cannot capture the source commit (git exited with code $sourceCommitExitCode): $($sourceCommitOutput -join ' ')"
+    }
+
+    $sourceCommit = ($sourceCommitOutput -join '').Trim()
+    $sourceBranchOutput = & git -C $repositoryRoot branch --show-current 2>&1
+    $sourceBranchExitCode = $LASTEXITCODE
+    if ($sourceBranchExitCode -ne 0) {
+        throw "Cannot capture the source branch (git exited with code $sourceBranchExitCode): $($sourceBranchOutput -join ' ')"
+    }
+
+    $sourceBranch = ($sourceBranchOutput -join '').Trim()
+    New-Item -ItemType Directory -Path $temporaryRoot | Out-Null
+    $temporaryRootCreated = $true
+
+    $sourceSnapshot = Join-Path $temporaryRoot 'Source'
+    $cloneOutput = & git clone --no-local --no-hardlinks --no-checkout $repositoryRoot $sourceSnapshot 2>&1
+    $cloneExitCode = $LASTEXITCODE
+    if ($cloneExitCode -ne 0) {
+        throw "Could not create an immutable source snapshot (git exited with code $cloneExitCode): $($cloneOutput -join ' ')"
+    }
+
+    if ([string]::IsNullOrWhiteSpace($sourceBranch)) {
+        $checkoutOutput = & git -C $sourceSnapshot checkout --detach $sourceCommit 2>&1
+    }
+    else {
+        $checkoutOutput = & git -C $sourceSnapshot checkout -B $sourceBranch $sourceCommit 2>&1
+    }
+    $checkoutExitCode = $LASTEXITCODE
+    if ($checkoutExitCode -ne 0) {
+        throw "Could not check out source commit '$sourceCommit' in the immutable snapshot (git exited with code $checkoutExitCode): $($checkoutOutput -join ' ')"
+    }
+
+    $snapshotCommitOutput = & git -C $sourceSnapshot rev-parse HEAD 2>&1
+    $snapshotCommitExitCode = $LASTEXITCODE
+    if ($snapshotCommitExitCode -ne 0) {
+        throw "Cannot verify the immutable snapshot commit (git exited with code $snapshotCommitExitCode): $($snapshotCommitOutput -join ' ')"
+    }
+    $snapshotCommit = ($snapshotCommitOutput -join '').Trim()
+    if ($snapshotCommit -cne $sourceCommit) {
+        throw "The immutable source snapshot resolved to '$snapshotCommit' instead of '$sourceCommit'."
+    }
+
+    $semVerOutput = & dotnet gitversion --show-variable SemVer --target-path $sourceSnapshot
     $gitVersionExitCode = $LASTEXITCODE
     if ($gitVersionExitCode -ne 0) {
         throw "GitVersion SemVer calculation failed (dotnet exited with code $gitVersionExitCode). Ensure the local GitVersion.Tool is restored."
@@ -138,15 +183,12 @@ try {
         throw "Another release packaging process owns the promotion lock for '$semVer' in '$repositoryRoot'. Try again after that process finishes."
     }
 
-    New-Item -ItemType Directory -Path $temporaryRoot | Out-Null
-    $temporaryRootCreated = $true
-
     $desktopPublishPath = Join-Path $temporaryRoot 'Desktop'
     $editorPublishPath = Join-Path $temporaryRoot 'Editor'
     $stagingDesktopArchive = Join-Path $temporaryRoot "Gamebook.Desktop-$semVer.zip"
     $stagingEditorArchive = Join-Path $temporaryRoot "Gamebook.Editor-$semVer.zip"
 
-    $desktopProject = Join-Path $repositoryRoot 'src\Gamebook.Desktop\Gamebook.Desktop.csproj'
+    $desktopProject = Join-Path $sourceSnapshot 'src\Gamebook.Desktop\Gamebook.Desktop.csproj'
     $desktopPublishOutput = & dotnet publish $desktopProject --configuration Release --output $desktopPublishPath 2>&1
     $desktopPublishExitCode = $LASTEXITCODE
     if ($desktopPublishExitCode -ne 0) {
@@ -154,7 +196,7 @@ try {
         throw "Publishing Gamebook.Desktop failed (dotnet exited with code $desktopPublishExitCode)."
     }
 
-    $editorProject = Join-Path $repositoryRoot 'src\Gamebook.Editor\Gamebook.Editor.csproj'
+    $editorProject = Join-Path $sourceSnapshot 'src\Gamebook.Editor\Gamebook.Editor.csproj'
     $editorPublishOutput = & dotnet publish $editorProject --configuration Release --output $editorPublishPath 2>&1
     $editorPublishExitCode = $LASTEXITCODE
     if ($editorPublishExitCode -ne 0) {
@@ -180,6 +222,36 @@ try {
     }
     if (-not (Test-ReleaseArchive -ArchivePath $stagingEditorArchive)) {
         throw "Creating the Editor archive failed: '$stagingEditorArchive' is missing, empty, or not a valid ZIP."
+    }
+
+    $currentCommitOutput = & git -C $repositoryRoot rev-parse HEAD 2>&1
+    $currentCommitExitCode = $LASTEXITCODE
+    if ($currentCommitExitCode -ne 0) {
+        throw "Cannot re-verify the source commit before promotion (git exited with code $currentCommitExitCode): $($currentCommitOutput -join ' ')"
+    }
+    $currentCommit = ($currentCommitOutput -join '').Trim()
+    if ($currentCommit -cne $sourceCommit) {
+        throw "The source checkout moved from '$sourceCommit' to '$currentCommit' during packaging; refusing to promote artifacts."
+    }
+
+    $currentBranchOutput = & git -C $repositoryRoot branch --show-current 2>&1
+    $currentBranchExitCode = $LASTEXITCODE
+    if ($currentBranchExitCode -ne 0) {
+        throw "Cannot re-verify the source branch before promotion (git exited with code $currentBranchExitCode): $($currentBranchOutput -join ' ')"
+    }
+    $currentBranch = ($currentBranchOutput -join '').Trim()
+    if ($currentBranch -cne $sourceBranch) {
+        throw "The source branch changed from '$sourceBranch' to '$currentBranch' during packaging; refusing to promote artifacts."
+    }
+
+    $currentWorkingTreeStatus = @(& git -C $repositoryRoot status --porcelain --untracked-files=all)
+    $currentStatusExitCode = $LASTEXITCODE
+    if ($currentStatusExitCode -ne 0) {
+        throw "Cannot re-verify the working tree before promotion (git status exited with code $currentStatusExitCode)."
+    }
+    if ($currentWorkingTreeStatus.Count -gt 0) {
+        $statusDetails = $currentWorkingTreeStatus -join [Environment]::NewLine
+        throw "The source working tree changed during packaging; refusing to promote artifacts. git status reported: $statusDetails"
     }
 
     $releaseDirectory = Join-Path (Join-Path $repositoryRoot 'release') $semVer
