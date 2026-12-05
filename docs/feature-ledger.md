@@ -36,7 +36,13 @@ automatic reflection of implementation or feature-flag state.
 | GBT-010: Entry preview projection | Planned | [Task](tasks/GBT-010.md) · [Design](superpowers/specs/2026-12-04-entry-preview-projection-design.md) · [Plan](superpowers/plans/2026-12-04-entry-preview-projection.md) | Isolate preview transformation from draft coordination. |
 | GBT-011: Character rename rewriting | Planned | [Task](tasks/GBT-011.md) · [Design](superpowers/specs/2026-12-04-character-rename-rewrite-design.md) · [Plan](superpowers/plans/2026-12-04-character-rename-rewrite.md) | Isolate rewrite and length checks while preserving transaction behavior. |
 | GBT-012: Character reference loading | Planned | [Task](tasks/GBT-012.md) · [Design](superpowers/specs/2026-12-04-character-reference-loading-design.md) · [Plan](superpowers/plans/2026-12-04-character-reference-loading.md) | Separate reference-load state coordination from character editing. |
-| GBT-013: Book validation checks | Planned | [Task](tasks/GBT-013.md) · [Design](superpowers/specs/2026-12-04-book-validation-checks-design.md) · [Plan](superpowers/plans/2026-12-04-book-validation-checks.md) | Separate local and graph checks while preserving issue ordering. |
+| GBT-013: Book validation checks | Complete | [Task](tasks/GBT-013.md) · [Design](superpowers/specs/2026-12-04-book-validation-checks-design.md) · [Verification](superpowers/plans/2026-12-04-book-validation-checks.md#verification-record) | Separate local and graph checks while preserving issue ordering; exact mixed-issue ordering and all acceptance checks passed. |
+
+**Recommended order:** GBT-013, GBT-011, GBT-012, GBT-004, GBT-010,
+then GBT-009. This stabilizes validation, rename transactions and reference
+loading before aliases, while leaving independent preview and save refactoring
+until afterward. The refactorings are not prerequisites; if aliases are urgent,
+GBT-004 can go first and the refactoring tests can be adapted afterward.
 
 ## Statuses
 

@@ -11,6 +11,36 @@ public partial class GamebookValidationTests
     public sealed class Validate : GamebookValidationTests
     {
         [Fact]
+        public void Should_PreserveIssueOrderingAcrossLocalAndGraphChecks()
+        {
+            var issues = GamebookValidation.Validate(
+                CreateEntryId("1"),
+                [
+                    CreateEntry(
+                        "2",
+                        paragraphs: [new Paragraph("[Bob]: hi\n[BOB]: again\n@[Cid] @[CID]")]),
+                    CreateEntry(
+                        "1",
+                        paragraphs: [new Paragraph("Start.")],
+                        choices: [CreateChoice(string.Empty, "9")]),
+                ]);
+
+            var actual = issues.Select(issue => (issue.Severity, issue.Code, issue.Message, issue.EntryId));
+            var expected = new[]
+            {
+                (ValidationSeverity.Error, "invalid-choice", "Choice 1 in entry 1/2/3/1 must have text.", (EntryId?)CreateEntryId("1")),
+                (ValidationSeverity.Error, "broken-target", "Choice 1 in entry 1/2/3/1 targets missing entry 1/2/3/9.", (EntryId?)CreateEntryId("1")),
+                (ValidationSeverity.Warning, "unknown-character-mention", "Entry 1/2/3/2 mentions 'Cid', which is not a defined character.", (EntryId?)CreateEntryId("2")),
+                (ValidationSeverity.Warning, "unknown-speaker", "Entry 1/2/3/2 has lines spoken by [Bob], which is not a defined character.", (EntryId?)CreateEntryId("2")),
+                (ValidationSeverity.Info, "ending", "Entry 1/2/3/2 has no choices.", (EntryId?)CreateEntryId("2")),
+                (ValidationSeverity.Warning, "unreachable-entry", "Entry 1/2/3/2 cannot be reached from the configured start 1/2/3/1.", (EntryId?)CreateEntryId("2")),
+                (ValidationSeverity.Warning, "no-inbound-reference", "Entry 1/2/3/2 has no inbound references.", (EntryId?)CreateEntryId("2")),
+            };
+
+            actual.Should().Equal(expected);
+        }
+
+        [Fact]
         public void Should_WarnOncePerUnknownSpeakerIgnoringCaseWithinEachEntry()
         {
             var known = new Character(CharacterName.Create("Ann").Match(n => n, _ => throw new InvalidOperationException()), NameColor.Default);

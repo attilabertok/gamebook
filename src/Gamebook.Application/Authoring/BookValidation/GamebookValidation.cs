@@ -55,6 +55,17 @@ public static class GamebookValidation
         var inboundReferences = BuildInboundReferenceSet(entryMap);
         var issues = ImmutableArray.CreateBuilder<ValidationIssue>();
 
+        AddEntryLocalIssues(entryMap, knownSpeakers, issues);
+        AddGraphIssues(startEntryId, entryMap, reachable, inboundReferences, issues);
+
+        return issues.ToImmutable();
+    }
+
+    private static void AddEntryLocalIssues(
+        ImmutableDictionary<EntryId, Entry> entryMap,
+        HashSet<string> knownSpeakers,
+        ImmutableArray<ValidationIssue>.Builder issues)
+    {
         foreach (var entry in OrderEntries(entryMap.Values))
         {
             AddInvalidChoiceIssues(entry, entryMap, issues);
@@ -78,7 +89,15 @@ public static class GamebookValidation
                     entry.Id));
             }
         }
+    }
 
+    private static void AddGraphIssues(
+        EntryId startEntryId,
+        ImmutableDictionary<EntryId, Entry> entryMap,
+        ImmutableHashSet<EntryId> reachable,
+        ImmutableHashSet<EntryId> inboundReferences,
+        ImmutableArray<ValidationIssue>.Builder issues)
+    {
         foreach (var entry in OrderEntries(entryMap.Values))
         {
             if (!reachable.Contains(entry.Id))
@@ -99,8 +118,6 @@ public static class GamebookValidation
                     entry.Id));
             }
         }
-
-        return issues.ToImmutable();
     }
 
     private static void AddUnknownSpeakerIssues(
