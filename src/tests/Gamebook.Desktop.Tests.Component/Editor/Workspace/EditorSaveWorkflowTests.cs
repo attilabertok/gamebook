@@ -175,6 +175,38 @@ public sealed class EditorSaveWorkflowTests
         FindEntryControl<TextBox>(harness.Window, "CodeBox").IsFocused.Should().BeTrue();
     }
 
+    [AvaloniaFact]
+    public async Task Shutdown_cancels_the_delayed_save_releases_editing_and_does_not_create_a_new_entry()
+    {
+        var store = new FakeGamebookStore();
+        await using var harness = await WindowHarness.CreateAsync(store);
+        store.DelaySave();
+        var editor = harness.Model.EntryEditor;
+        var originalEntryId = editor.CurrentEntryId;
+        editor.Prose = "Unsaved prose.";
+        var editingLockReleased = WaitForEditingLockReleaseAsync(editor);
+        var saveAndNew = harness.Window.FindControl<Button>("SaveAndNewEntryButton")!;
+        saveAndNew.Focus();
+
+        saveAndNew.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await store.WaitForDelayedSaveToStartAsync(TestContext.Current.CancellationToken);
+        editor.IsEditingEnabled.Should().BeFalse();
+
+        var shutdown = harness.Lifetime.ShutdownAsync();
+        await store.WaitForDelayedSaveCancellationAsync(TestContext.Current.CancellationToken);
+        await shutdown.WaitAsync(TestContext.Current.CancellationToken);
+        await editingLockReleased.WaitAsync(TestContext.Current.CancellationToken);
+
+        editor.IsEditingEnabled.Should().BeTrue();
+        editor.CurrentEntryId.Should().Be(originalEntryId);
+        editor.Prose.Should().Be("Unsaved prose.");
+        editor.IsDirty.Should().BeTrue();
+        harness.Model.IsSaving.Should().BeFalse();
+        store.SaveCallCount.Should().Be(1);
+        FlushPostedUiWork(harness.Window);
+        FindEntryControl<TextBox>(harness.Window, "CodeBox").IsFocused.Should().BeFalse();
+    }
+
     private static Task WaitForEditingLockReleaseAsync(EntryEditorViewModel editor)
     {
         var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -70,3 +70,15 @@ dotnet test src\tests\Gamebook.Desktop.Tests.Acceptance\Gamebook.Desktop.Tests.A
 ```
 
 Actual-window tests drive both save buttons and Ctrl+S, assert saved/fresh-draft state and posted focus, dirty-draft error focus on validation and persistence failure, lock release, edit disablement and rejection of concurrent save actions, and shutdown waiting for a cancellation-resistant save before the existing save-and-new follow-up completes. The operation log retains `OperationName=SaveEntryAsync`.
+
+### Cancellation review follow-up
+
+Verified 2026-12-05 with .NET SDK 11.0.100. A separate actual-window save-and-new test waits for the delayed save to throw `OperationCanceledException` on shutdown, then confirms the editing lock is released, the original dirty draft remains, and no new-entry or code-focus follow-up occurs. The fake signals cancellation from its exception handler, not merely from token cancellation.
+
+| Check | Result |
+| --- | --- |
+| New cancellation test against the original pre-extraction `MainWindow.axaml.cs` | Passed: 1, failed: 0. The current window source was restored immediately afterward. |
+| Component characterization filter above, current implementation | Passed: 38, failed: 0. |
+| Acceptance navigation filter above, current implementation | Passed: 19, failed: 0. |
+| `dotnet build Gamebook.slnx --nologo` | Succeeded: 0 warnings, 0 errors. |
+| `dotnet test Gamebook.slnx --nologo` | Passed: 964, failed: 0, skipped: 0 across all solution test projects. |

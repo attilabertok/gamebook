@@ -108,7 +108,7 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
     {
         delayedSaveStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         delayedSaveReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        delayedSaveCancellationObserved = null;
+        delayedSaveCancellationObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         ignoreDelayedSaveCancellation = false;
     }
 
@@ -125,7 +125,7 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
         .Task.WaitAsync(cancellationToken);
 
     public Task WaitForDelayedSaveCancellationAsync(CancellationToken cancellationToken = default) =>
-        (delayedSaveCancellationObserved ?? throw new InvalidOperationException("Cancellation-resistant save was not configured."))
+        (delayedSaveCancellationObserved ?? throw new InvalidOperationException("No delayed save was configured."))
         .Task.WaitAsync(cancellationToken);
 
     public void ReleaseDelayedSave() =>
@@ -174,7 +174,15 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
                 }
                 else
                 {
-                    await delayedSaveReleased.Task.WaitAsync(cancellationToken);
+                    try
+                    {
+                        await delayedSaveReleased.Task.WaitAsync(cancellationToken);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        delayedSaveCancellationObserved!.TrySetResult();
+                        throw;
+                    }
                 }
             }
 
