@@ -83,11 +83,13 @@ public class HostPhaseWaiterTests
     }
 
     [Fact]
-    public async Task A_fixed_pause_counts_against_the_budget()
+    public async Task A_fixed_pause_is_cut_short_and_fails_when_it_would_exceed_the_budget()
     {
         var waiter = new HostPhaseWaiter(() => null, Short);
+        using var guard = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        guard.CancelAfter(TimeSpan.FromSeconds(30));
 
-        var act = () => waiter.PauseAsync(Short * 2, TestContext.Current.CancellationToken);
+        var act = () => waiter.PauseAsync(Long, guard.Token);
 
         await act.Should().ThrowAsync<TimeoutException>();
     }

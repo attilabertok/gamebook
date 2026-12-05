@@ -45,7 +45,12 @@ internal sealed class HostPhaseWaiter(Func<int?> exitCode, TimeSpan overallBudge
     // Fixed pauses count against the same budget as the waits.
     public async Task PauseAsync(TimeSpan duration, CancellationToken cancellationToken)
     {
-        await Task.Delay(duration, cancellationToken);
+        var remaining = overallBudget - overall.Elapsed;
+        if (remaining > TimeSpan.Zero)
+        {
+            await Task.Delay(duration < remaining ? duration : remaining, cancellationToken);
+        }
+
         EnsureWithinBudget();
     }
 

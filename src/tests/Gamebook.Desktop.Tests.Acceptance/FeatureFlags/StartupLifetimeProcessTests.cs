@@ -41,8 +41,8 @@ public class StartupLifetimeProcessTests : IDisposable
     {
         hostMarkerTimeout = TimeSpan.FromSeconds(3);
         StartHost("reader");
-        await WaitForMarkerAsync("init-started", StartupTimeout);
 
+        // The watchdog starts with the host and does not depend on how far startup has progressed.
         await WaitForExitAsync();
 
         host!.ExitCode.Should().Be(3);
