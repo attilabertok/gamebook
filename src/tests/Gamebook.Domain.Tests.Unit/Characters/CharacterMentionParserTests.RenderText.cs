@@ -8,27 +8,33 @@ public partial class CharacterMentionParserTests
     public sealed class RenderText : CharacterMentionParserTests
     {
         [Fact]
-        public void Should_RenderTheAliasVerbatim_When_AliasesAreEnabled()
+        public void Should_RenderAliasesWithoutOptIn()
+        {
+            CharacterMentionParser.RenderText("@[Mira](the captain)").Should().Be("the captain");
+        }
+
+        [Fact]
+        public void Should_RenderTheAliasVerbatim()
         {
             const string spacedAlias = "@[Mira]( captain )";
             const string spaceAlias = "@[Mira]( )";
 
-            CharacterMentionParser.RenderText(spacedAlias, MentionSyntax.Aliases)
+            CharacterMentionParser.RenderText(spacedAlias)
                 .Should().Be(" captain ");
 
-            CharacterMentionParser.Find(spaceAlias, MentionSyntax.Aliases)
+            CharacterMentionParser.Find(spaceAlias)
                 .Select(mention => mention.Name).Should().Equal("Mira");
-            CharacterMentionParser.RenderText(spaceAlias, MentionSyntax.Aliases)
+            CharacterMentionParser.RenderText(spaceAlias)
                 .Should().Be(" ");
         }
 
         [Fact]
-        public void Should_RenderAnEscapedAliasedMentionAsLiteralText_When_AliasesAreEnabled()
+        public void Should_RenderAnEscapedAliasedMentionAsLiteralText()
         {
             const string text = "@@[Mira](captain)";
 
-            CharacterMentionParser.Find(text, MentionSyntax.Aliases).Should().BeEmpty();
-            CharacterMentionParser.RenderText(text, MentionSyntax.Aliases)
+            CharacterMentionParser.Find(text).Should().BeEmpty();
+            CharacterMentionParser.RenderText(text)
                 .Should().Be("@[Mira](captain)");
         }
 
@@ -38,11 +44,11 @@ public partial class CharacterMentionParserTests
         [InlineData("@[Mira](a(b))")]
         [InlineData("@[Mira](a\rb)")]
         [InlineData("@[Mira](a\nb)")]
-        public void Should_PreserveMalformedAliasTextWithoutPartialReferences_When_AliasesAreEnabled(string text)
+        public void Should_PreserveMalformedAliasTextWithoutPartialReferences(string text)
         {
-            CharacterMentionParser.Find(text, MentionSyntax.Aliases).Should().BeEmpty();
-            CharacterMentionParser.RenderText(text, MentionSyntax.Aliases).Should().Be(text);
-            var renamed = CharacterMentionParser.Rename(text, "Mira", "Ada", MentionSyntax.Aliases);
+            CharacterMentionParser.Find(text).Should().BeEmpty();
+            CharacterMentionParser.RenderText(text).Should().Be(text);
+            var renamed = CharacterMentionParser.Rename(text, "Mira", "Ada");
             renamed.Text.Should().Be(text);
             renamed.Count.Should().Be(0);
         }
@@ -56,17 +62,17 @@ public partial class CharacterMentionParserTests
             string text,
             string expectedRender)
         {
-            var mentions = CharacterMentionParser.Find(text, MentionSyntax.Aliases);
+            var mentions = CharacterMentionParser.Find(text);
 
             mentions.Select(mention => (mention.Name, mention.Start))
                 .Should().Equal(("Ada", text.IndexOf("@[Ada]", StringComparison.Ordinal)));
-            CharacterMentionParser.RenderText(text, MentionSyntax.Aliases).Should().Be(expectedRender);
+            CharacterMentionParser.RenderText(text).Should().Be(expectedRender);
 
-            var innerRename = CharacterMentionParser.Rename(text, "Ivo", "Ivan", MentionSyntax.Aliases);
+            var innerRename = CharacterMentionParser.Rename(text, "Ivo", "Ivan");
             innerRename.Text.Should().Be(text);
             innerRename.Count.Should().Be(0);
 
-            var laterRename = CharacterMentionParser.Rename(text, "Ada", "Zara", MentionSyntax.Aliases);
+            var laterRename = CharacterMentionParser.Rename(text, "Ada", "Zara");
             laterRename.Text.Should().Be(text.Replace("@[Ada]", "@[Zara]", StringComparison.Ordinal));
             laterRename.Count.Should().Be(1);
         }
@@ -79,25 +85,15 @@ public partial class CharacterMentionParserTests
             string expectedRender,
             string expectedRename)
         {
-            var mentions = CharacterMentionParser.Find(text, MentionSyntax.Aliases);
+            var mentions = CharacterMentionParser.Find(text);
 
             mentions.Select(mention => (mention.Name, mention.Start))
                 .Should().Equal(("Ivo", text.IndexOf("@[Ivo]", StringComparison.Ordinal)));
-            CharacterMentionParser.RenderText(text, MentionSyntax.Aliases).Should().Be(expectedRender);
+            CharacterMentionParser.RenderText(text).Should().Be(expectedRender);
 
-            var renamed = CharacterMentionParser.Rename(text, "Ivo", "Ada", MentionSyntax.Aliases);
+            var renamed = CharacterMentionParser.Rename(text, "Ivo", "Ada");
             renamed.Text.Should().Be(expectedRename);
             renamed.Count.Should().Be(1);
-        }
-
-        [Fact]
-        public void Should_KeepLegacyEmptySuffixBehavior_When_AliasesAreDisabled()
-        {
-            const string text = "@[Mira]()";
-
-            CharacterMentionParser.Find(text, MentionSyntax.Legacy)
-                .Select(mention => mention.Name).Should().Equal("Mira");
-            CharacterMentionParser.RenderText(text, MentionSyntax.Legacy).Should().Be("Mira()");
         }
     }
 }

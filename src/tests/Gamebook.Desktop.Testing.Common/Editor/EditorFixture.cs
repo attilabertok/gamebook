@@ -20,8 +20,7 @@ internal sealed class EditorFixture : GamebookFixture
 {
     public EditorFixture(
         FakeGamebookStore? store = null,
-        IDialogService? dialogs = null,
-        MentionSyntax mentionSyntax = MentionSyntax.Legacy)
+        IDialogService? dialogs = null)
     {
         Store = store ?? new FakeGamebookStore();
         var fixture = (IFixture)this;
@@ -31,7 +30,7 @@ internal sealed class EditorFixture : GamebookFixture
         fixture.Inject<IGamebookStore>(Store);
         var startEntryStore = new FakeStartEntryStore();
         fixture.Inject<IGamebookStartEntryStore>(startEntryStore);
-        var authoringService = new EditorAuthoringService(Store, startEntryStore, mentionSyntax);
+        var authoringService = new EditorAuthoringService(Store, startEntryStore);
         fixture.Inject<EditorAuthoringService>(authoringService);
         fixture.Inject<IDialogService>(dialogs ?? new RecordingDialogService());
         fixture.Register<IEntryWriter>(() => fixture.Create<LoggingEntryWriter>());

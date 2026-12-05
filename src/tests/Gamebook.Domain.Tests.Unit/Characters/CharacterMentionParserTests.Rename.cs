@@ -23,37 +23,36 @@ public partial class CharacterMentionParserTests
         }
 
         [Fact]
-        public void Should_RenameTheReferenceAndPreserveItsAlias_When_AliasesAreEnabled()
+        public void Should_RenameTheReferenceAndPreserveItsAlias()
         {
             var renamed = CharacterMentionParser.Rename(
                 "@[Mira]( captain )",
                 "mira",
-                "Ada",
-                MentionSyntax.Aliases);
+                "Ada");
 
             renamed.Text.Should().Be("@[Ada]( captain )");
             renamed.Count.Should().Be(1);
         }
 
         [Fact]
-        public void Should_NotRenameEscapedOrUnrelatedAliasedMentions_When_AliasesAreEnabled()
+        public void Should_NotRenameEscapedOrUnrelatedAliasedMentions()
         {
             const string text = "@@[Mira](captain) @[Ivo](scout)";
 
-            var renamed = CharacterMentionParser.Rename(text, "Mira", "Ada", MentionSyntax.Aliases);
+            var renamed = CharacterMentionParser.Rename(text, "Mira", "Ada");
 
             renamed.Text.Should().Be(text);
             renamed.Count.Should().Be(0);
         }
 
         [Fact]
-        public void Should_ApplyTheSelectedMentionSyntaxAndKeepSpeakerRenames()
+        public void Should_RenameAliasedMentionsAndSpeakers()
         {
             var rename = new CharacterReferenceRename(
                 CharacterName.Create("Mira").Match(name => name, error => throw new InvalidOperationException(error.ToString())),
                 CharacterName.Create("Ada").Match(name => name, error => throw new InvalidOperationException(error.ToString())));
 
-            var renamed = rename.Apply("[Mira]: @[Mira]( captain )", MentionSyntax.Aliases);
+            var renamed = rename.Apply("[Mira]: @[Mira]( captain )");
 
             renamed.Text.Should().Be("[Ada]: @[Ada]( captain )");
             renamed.Count.Should().Be(2);
@@ -65,8 +64,7 @@ public partial class CharacterMentionParserTests
             const string original = "@[Bob](open\n[Ann]: @[Ann](nested))";
             var rename = new CharacterReferenceRename(
                 CharacterName.Create("Ann").Match(name => name, error => throw new InvalidOperationException(error.ToString())),
-                CharacterName.Create("A)").Match(name => name, error => throw new InvalidOperationException(error.ToString())),
-                MentionSyntax.Aliases);
+                CharacterName.Create("A)").Match(name => name, error => throw new InvalidOperationException(error.ToString())));
 
             var renamed = rename.Apply(original);
 

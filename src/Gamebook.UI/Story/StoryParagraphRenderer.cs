@@ -11,13 +11,12 @@ public static class StoryParagraphRenderer
         ImmutableArray<StoryLinePresentation> lines,
         CharacterPalette palette,
         Action<string>? openCharacter = null,
-        MentionSyntax syntax = MentionSyntax.Legacy,
         string? sourceText = null)
     {
         ArgumentNullException.ThrowIfNull(inlines);
         ArgumentNullException.ThrowIfNull(palette);
         var paragraphText = sourceText ?? string.Join("\n", lines.Select(line => line.Text));
-        var rendered = CharacterMentionParser.RenderTextWithSourceOffsets(paragraphText, syntax);
+        var rendered = CharacterMentionParser.RenderTextWithSourceOffsets(paragraphText);
         var sourceLines = SpeakerTagParser.ParseWithOffsets(paragraphText);
         var nextSourceStart = 0;
         var mentionIndex = 0;

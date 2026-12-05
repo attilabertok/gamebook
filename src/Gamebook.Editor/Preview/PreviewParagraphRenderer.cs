@@ -12,7 +12,6 @@ internal static class PreviewParagraphRenderer
         ImmutableArray<PreviewLine> lines,
         CharacterPalette palette,
         Action<string>? openCharacter = null,
-        MentionSyntax syntax = MentionSyntax.Legacy,
         string? sourceText = null)
     {
         var block = new TextBlock { TextWrapping = TextWrapping.Wrap };
@@ -21,7 +20,6 @@ internal static class PreviewParagraphRenderer
             [.. lines.Select(line => new StoryLinePresentation(line.Speaker, line.Text, line.Color))],
             palette,
             openCharacter,
-            syntax,
             sourceText);
         return block;
     }

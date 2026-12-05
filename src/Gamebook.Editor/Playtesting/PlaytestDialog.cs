@@ -133,7 +133,6 @@ public sealed class PlaytestDialog : Window
                 paragraphs[index],
                 model.Palette,
                 name => Close(new EditorNavigationIntentBase.OpenCharacter(name)),
-                model.Syntax,
                 index < sourceTexts.Length ? sourceTexts[index] : null));
         }
 
@@ -144,7 +143,6 @@ public sealed class PlaytestDialog : Window
             {
                 ChoiceText = choice.Text,
                 Palette = model.Palette,
-                Syntax = model.Syntax,
                 HorizontalAlignment = HorizontalAlignment.Left,
             };
             button.Click += async (_, _) =>

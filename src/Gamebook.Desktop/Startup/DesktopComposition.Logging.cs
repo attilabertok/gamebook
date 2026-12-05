@@ -12,10 +12,8 @@ internal sealed partial class DesktopComposition
     private readonly ApplicationLogHost logging;
     private readonly ILogger<DesktopComposition> logger;
 
-    internal DesktopComposition(
-        Func<IFeatureDefinitionProvider> captureFeatureFlags,
-        Action<IServiceProvider>? initializeDatabase = null)
-        : this(ApplicationLogHost.Silent, captureFeatureFlags, initializeDatabase)
+    internal DesktopComposition(Func<IFeatureDefinitionProvider> captureFeatureFlags)
+        : this(ApplicationLogHost.Silent, captureFeatureFlags)
     {
     }
 
@@ -31,7 +29,6 @@ internal sealed partial class DesktopComposition
         logger = logging.LoggerFactory.CreateLogger<DesktopComposition>();
         RecentBooks = new RecentBookHistory(RecentBookApplication.Reader, logging.LoggerFactory.CreateLogger<RecentBookHistory>());
         featureFlags = new(captureFeatureFlags ?? CaptureProcessFeatureFlags);
-        mentionSyntax = new(() => ResolveMentionSyntaxAsync(featureFlags.Value));
     }
 
     internal static DesktopComposition Default { get; } = new(ApplicationLogHost.Silent);

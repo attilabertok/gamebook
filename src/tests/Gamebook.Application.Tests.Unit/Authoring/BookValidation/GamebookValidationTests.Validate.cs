@@ -189,15 +189,14 @@ public partial class GamebookValidationTests
             var issues = GamebookValidation.Validate(
                 CreateEntryId("1"),
                 [CreateEntry("1", paragraphs: [new Paragraph("@[Missing](Mira)\n@[Mira](Missing)")])],
-                [.. characters],
-                MentionSyntax.Aliases);
+                [.. characters]);
 
             var warning = issues.Should().ContainSingle(issue => issue.Code == "unknown-character-mention").Which;
             warning.Message.Should().Contain("'Missing'");
         }
 
         [Fact]
-        public void Should_LeaveAnEmptyAliasLiteralOnlyWhenAliasesAreEnabled()
+        public void Should_LeaveAnEmptyAliasLiteral()
         {
             var characters = new[]
             {
@@ -205,11 +204,8 @@ public partial class GamebookValidationTests
             };
             var entry = CreateEntry("1", paragraphs: [new Paragraph("@[Missing]()")]);
 
-            GamebookValidation.Validate(CreateEntryId("1"), [entry], [.. characters], MentionSyntax.Aliases)
-                .Should().NotContain(issue => issue.Code == "unknown-character-mention");
             GamebookValidation.Validate(CreateEntryId("1"), [entry], [.. characters])
-                .Should().ContainSingle(issue => issue.Code == "unknown-character-mention")
-                .Which.Message.Should().Contain("'Missing'");
+                .Should().NotContain(issue => issue.Code == "unknown-character-mention");
         }
     }
 }

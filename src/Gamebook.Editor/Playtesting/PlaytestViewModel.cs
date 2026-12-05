@@ -17,20 +17,16 @@ public sealed class PlaytestViewModel : INotifyPropertyChanged
 
     public PlaytestViewModel(
         IEnumerable<Entry> entries,
-        CharacterPalette? palette = null,
-        MentionSyntax syntax = MentionSyntax.Legacy)
+        CharacterPalette? palette = null)
     {
         source = new SavedStoryEntrySource(entries);
         controller = new ReaderController(source);
         this.palette = palette ?? CharacterPalette.Empty;
-        Syntax = syntax;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public CharacterPalette Palette => palette;
-
-    public MentionSyntax Syntax { get; }
 
     public EntryId? CurrentEntryId => controller.State.Current.Trail.IsEmpty ? null : controller.State.Current.Trail[^1].Id;
 

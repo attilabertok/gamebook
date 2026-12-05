@@ -1,4 +1,3 @@
-using Gamebook.Domain.Characters;
 using Gamebook.Domain.Foundation;
 using Gamebook.Domain.Reading;
 using Gamebook.UI.Story;
@@ -9,8 +8,7 @@ public static class ReaderStoryProjection
 {
     public static ReaderStoryPresentation Build(
         ReadingFrame frame,
-        CharacterPalette palette,
-        MentionSyntax syntax = MentionSyntax.Legacy) =>
+        CharacterPalette palette) =>
         new(
             [.. frame.Story.Select(item => new StoryItemViewModel(
                 item.IsChoice,
@@ -18,7 +16,6 @@ public static class ReaderStoryProjection
             {
                 SourceText = item.Text,
                 Palette = palette,
-                Syntax = syntax,
             })],
             CurrentPassageStart(frame));
 

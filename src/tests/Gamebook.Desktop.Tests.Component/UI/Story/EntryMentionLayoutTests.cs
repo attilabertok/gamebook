@@ -80,7 +80,6 @@ public sealed class EntryMentionLayoutTests
             var preview = new EntryPreview([aliasText], [], [])
             {
                 Palette = new CharacterPalette([character]),
-                Syntax = MentionSyntax.Aliases,
             };
             var result = dialog.ShowNavigationAsync(owner, preview, TestContext.Current.CancellationToken);
             var link = VerifyLayout(dialog, scale, "the captain");
@@ -140,7 +139,7 @@ public sealed class EntryMentionLayoutTests
     {
         var aliasText = $"{character.Name.Value}  @[{character.Name.Value}](the captain)  {character.Name.Value}";
         var entry = fixture.Create<Entry>() with { Paragraphs = [new Paragraph(aliasText)], Choices = [] };
-        var model = new PlaytestViewModel([entry], new CharacterPalette([character]), MentionSyntax.Aliases);
+        var model = new PlaytestViewModel([entry], new CharacterPalette([character]));
         await model.StartAsync(entry.Id, TestContext.Current.CancellationToken);
         var owner = new Window();
         var dialog = new PlaytestDialog();

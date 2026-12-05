@@ -45,25 +45,21 @@ public partial class CharacterReferenceIndexTests
         {
             var entry = CreateEntry("1", paragraphs: [new Paragraph("@[Mira](Ivo)")]);
 
-            var index = CharacterReferenceIndex.Build([entry], MentionSyntax.Aliases);
+            var index = CharacterReferenceIndex.Build([entry]);
             var mention = index.ForName("Mira").Should().ContainSingle().Which;
 
             mention.Kind.Should().Be(CharacterReferenceKind.Mention);
             mention.Location.Should().Be(new CharacterReferenceLocation(entry.Id, 0, 0));
             mention.Excerpt.Should().Be("Ivo");
             index.ForName("Ivo").Should().BeEmpty();
-
-            var legacy = CharacterReferenceIndex.Build([entry]);
-            legacy.ForName("Mira").Should().ContainSingle().Which.Excerpt.Should().Be("Mira(Ivo)");
         }
 
         [Fact]
-        public void Should_IgnoreMalformedEmptyAliasOnlyWhenAliasesAreEnabled()
+        public void Should_IgnoreMalformedEmptyAlias()
         {
             var entry = CreateEntry("1", paragraphs: [new Paragraph("@[Missing]()")]);
 
-            CharacterReferenceIndex.Build([entry], MentionSyntax.Aliases).ForName("Missing").Should().BeEmpty();
-            CharacterReferenceIndex.Build([entry]).ForName("Missing").Should().ContainSingle();
+            CharacterReferenceIndex.Build([entry]).ForName("Missing").Should().BeEmpty();
         }
 
         [Fact]
@@ -73,7 +69,7 @@ public partial class CharacterReferenceIndexTests
                 "1",
                 paragraphs: [new Paragraph("@[Ann](open\n@[Bob](captain)) and @[Mira](the captain)")]);
 
-            var index = CharacterReferenceIndex.Build([entry], MentionSyntax.Aliases);
+            var index = CharacterReferenceIndex.Build([entry]);
 
             index.ForName("Ann").Should().BeEmpty();
             index.ForName("Bob").Should().BeEmpty();
@@ -90,7 +86,7 @@ public partial class CharacterReferenceIndexTests
         {
             var entry = CreateEntry("1", paragraphs: [new Paragraph("@[Mira]([Ann]: hi)")]);
 
-            var reference = CharacterReferenceIndex.Build([entry], MentionSyntax.Aliases)
+            var reference = CharacterReferenceIndex.Build([entry])
                 .ForName("Mira")
                 .Should().ContainSingle().Which;
 
@@ -120,7 +116,7 @@ public partial class CharacterReferenceIndexTests
         {
             var entry = CreateEntry("1", paragraphs: [new Paragraph(text)]);
 
-            var reference = CharacterReferenceIndex.Build([entry], MentionSyntax.Aliases)
+            var reference = CharacterReferenceIndex.Build([entry])
                 .ForName("Mira")
                 .Should().ContainSingle().Which;
 

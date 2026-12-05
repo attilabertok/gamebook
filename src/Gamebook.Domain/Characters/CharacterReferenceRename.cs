@@ -2,12 +2,9 @@ using System.Text;
 
 namespace Gamebook.Domain.Characters;
 
-public sealed record CharacterReferenceRename(CharacterName From, CharacterName To, MentionSyntax Syntax = MentionSyntax.Legacy)
+public sealed record CharacterReferenceRename(CharacterName From, CharacterName To)
 {
-    public (string Text, int Count) Apply(string text) =>
-        Apply(text, Syntax);
-
-    public (string Text, int Count) Apply(string text, MentionSyntax syntax)
+    public (string Text, int Count) Apply(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
 
@@ -15,7 +12,7 @@ public sealed record CharacterReferenceRename(CharacterName From, CharacterName 
         var speakerSpans = SpeakerTagParser.FindRenameSpans(text, this);
         replacements.AddRange(speakerSpans.Select(span => new Replacement(span.Start, span.Length, To.Value)));
 
-        foreach (var mention in CharacterMentionParser.Find(text, syntax))
+        foreach (var mention in CharacterMentionParser.Find(text))
         {
             if (string.Equals(mention.Name, From.Value, StringComparison.OrdinalIgnoreCase))
             {

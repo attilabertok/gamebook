@@ -15,14 +15,11 @@ namespace Gamebook.Desktop.Tests.LifetimeHost;
 // observe process-level shutdown. Arguments: reader|editor <control directory>. The parent drives the process by
 // creating the "release" and "close" marker files; the host reports progress through marker files and events.log.
 // Optional modes: "probe-disposal" registers a provider-owned service whose disposal waits for "probe-release";
-// "fail-init" makes initialization throw after release; "hold-disposal" keeps host disposal pending
-// (through a tracked window operation) until the "dispose-release" marker exists.
+// "hold-disposal" keeps host disposal pending (through a tracked window operation) until the
+// "dispose-release" marker exists.
 internal static class Program
 {
     private static readonly TimeSpan MarkerTimeout = TimeSpan.FromSeconds(60);
-
-    // The progress window is the main window when initialization starts, before any release can replace it.
-    private static volatile Avalonia.Controls.Window? startupWindow;
 
     public static int Main(string[] args)
     {
@@ -35,14 +32,8 @@ internal static class Program
 
         Action<IServiceProvider> initializeDatabase = serviceProvider =>
         {
-            startupWindow = Lifetime()?.MainWindow;
             Mark(controlDirectory, "init-started");
             WaitForMarker(controlDirectory, "release");
-            if (modes.Contains("fail-init"))
-            {
-                throw new InvalidOperationException("Simulated initialization failure.");
-            }
-
             if (kind == "reader")
             {
                 DesktopComposition.InitializeDatabase(serviceProvider);
@@ -83,14 +74,8 @@ internal static class Program
         StartCloseWatcher(controlDirectory);
         return AppBuilder.Configure(createApp)
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = true })
-            .AfterSetup(_ => RecordOpenedWindows(controlDirectory))
             .StartWithClassicDesktopLifetime([]);
     }
-
-    // Records every window as it opens, synchronously on the UI thread, independent of the close watcher.
-    private static void RecordOpenedWindows(string controlDirectory) =>
-        Avalonia.Controls.Window.WindowOpenedEvent.AddClassHandler<Avalonia.Controls.Window>((window, _) =>
-            AppendLine(Path.Combine(controlDirectory, "windows.log"), window.GetType().Name));
 
     private static async Task HoldDisposalAsync(string controlDirectory, CancellationToken shutdownToken)
     {
@@ -105,24 +90,14 @@ internal static class Program
     private static IClassicDesktopStyleApplicationLifetime? Lifetime() =>
         Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
 
-    // Emulates the user: reports when the displayed window changes, and closes the current window on request.
+    // Emulates the user closing the ready window on request.
     private static void StartCloseWatcher(string controlDirectory) =>
         new Thread(() =>
         {
             // Touching the dispatcher before the app is running would bind it to this thread.
             WaitForMarker(controlDirectory, "init-started");
-            var reportedChange = false;
             while (!File.Exists(Path.Combine(controlDirectory, "close")))
             {
-                Dispatcher.UIThread.Invoke(() =>
-                {
-                    var current = Lifetime()?.MainWindow;
-                    if (!reportedChange && current is { IsVisible: true } && !ReferenceEquals(current, startupWindow))
-                    {
-                        reportedChange = true;
-                        Mark(controlDirectory, "window-changed");
-                    }
-                });
                 Thread.Sleep(25);
             }
 

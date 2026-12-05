@@ -314,7 +314,6 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
             ])
         {
             Palette = palette,
-            Syntax = authoringService.MentionSyntax,
         };
     }
 

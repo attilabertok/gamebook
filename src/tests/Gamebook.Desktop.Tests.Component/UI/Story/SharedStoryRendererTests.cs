@@ -45,7 +45,6 @@ public sealed class SharedStoryRendererTests
             Item = new StoryItemViewModel(false, [new StoryLineViewModel(null, $"@[{character.Name.Value}](the captain)", null)])
             {
                 Palette = new CharacterPalette([character]),
-                Syntax = MentionSyntax.Aliases,
             },
         };
 
@@ -71,7 +70,6 @@ public sealed class SharedStoryRendererTests
                 ])
             {
                 Palette = new CharacterPalette([mira, ivo]),
-                Syntax = MentionSyntax.Aliases,
             },
         };
         var inlines = block.Inlines!;

@@ -22,11 +22,11 @@ public partial class CharacterMentionParserTests
         }
 
         [Fact]
-        public void Should_FindAliasesWithOriginalSourceSpans_When_AliasesAreEnabled()
+        public void Should_FindAliasesWithOriginalSourceSpans()
         {
             const string text = "P @[Atalides](Captain) Q @[Mira]";
 
-            var mentions = CharacterMentionParser.Find(text, MentionSyntax.Aliases);
+            var mentions = CharacterMentionParser.Find(text);
 
             mentions.Select(mention => (mention.Start, mention.Length)).Should()
                 .Equal((2, 20), (25, 7));
@@ -38,7 +38,7 @@ public partial class CharacterMentionParserTests
         [Fact]
         public void Should_DistinguishAnAbsentAliasFromAnAliasEqualToTheName()
         {
-            var mentions = CharacterMentionParser.Find("@[Mira] @[Mira](Mira)", MentionSyntax.Aliases);
+            var mentions = CharacterMentionParser.Find("@[Mira] @[Mira](Mira)");
 
             mentions[0].Alias.Should().BeNull();
             mentions[0].DisplayText.Should().Be("Mira");
@@ -51,7 +51,7 @@ public partial class CharacterMentionParserTests
         {
             const string text = "@[Name](a\r\nb) X @[Mira]";
 
-            var mentions = CharacterMentionParser.Find(text, MentionSyntax.Aliases);
+            var mentions = CharacterMentionParser.Find(text);
 
             mentions.Select(mention => (mention.Name, mention.Start)).Should().Equal(("Mira", 16));
         }
@@ -61,11 +61,11 @@ public partial class CharacterMentionParserTests
         {
             const string text = "@[Mira](ask @[Ivo])";
 
-            var mentions = CharacterMentionParser.Find(text, MentionSyntax.Aliases);
+            var mentions = CharacterMentionParser.Find(text);
 
             mentions.Select(mention => mention.Name).Should().Equal("Mira");
             mentions[0].DisplayText.Should().Be("ask @[Ivo]");
-            var renamed = CharacterMentionParser.Rename(text, "Ivo", "Ada", MentionSyntax.Aliases);
+            var renamed = CharacterMentionParser.Rename(text, "Ivo", "Ada");
             renamed.Text.Should().Be(text);
             renamed.Count.Should().Be(0);
         }
@@ -75,7 +75,7 @@ public partial class CharacterMentionParserTests
         {
             const string text = "@[Mira](a(b)) @[Ivo]";
 
-            var mentions = CharacterMentionParser.Find(text, MentionSyntax.Aliases);
+            var mentions = CharacterMentionParser.Find(text);
 
             mentions.Select(mention => (mention.Name, mention.Start))
                 .Should().Equal(("Ivo", text.IndexOf("@[Ivo]", StringComparison.Ordinal)));
@@ -88,7 +88,7 @@ public partial class CharacterMentionParserTests
             const string candidate = "@[x](";
             var text = string.Concat(Enumerable.Repeat(candidate, candidateCount)) + "@[Ada]";
 
-            var mentions = CharacterMentionParser.Find(text, MentionSyntax.Aliases);
+            var mentions = CharacterMentionParser.Find(text);
 
             mentions.Select(mention => (mention.Name, mention.Start))
                 .Should().Equal(("Ada", candidate.Length * candidateCount));

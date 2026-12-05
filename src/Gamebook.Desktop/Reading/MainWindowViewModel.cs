@@ -21,7 +21,6 @@ public sealed partial class MainWindowViewModel :
     private readonly ReaderController controller;
     private readonly ReaderStartupWorkflow startup;
     private readonly ICharacterSource characterSource;
-    private readonly MentionSyntax mentionSyntax;
     private CancellationTokenRegistration operationCancellationRegistration;
     private bool isOperationCancellationRequested;
 
@@ -31,14 +30,12 @@ public sealed partial class MainWindowViewModel :
         ICharacterSource characterSource,
         IBusyStateCapabilityFactory busyStateCapabilityFactory,
         IWindowOperationLifetime? windowOperationLifetime = null,
-        ILogger<MainWindowViewModel>? logger = null,
-        MentionSyntax mentionSyntax = MentionSyntax.Legacy)
+        ILogger<MainWindowViewModel>? logger = null)
         : base(logger)
     {
         this.controller = controller ?? throw new ArgumentNullException(nameof(controller));
         this.startup = startup ?? throw new ArgumentNullException(nameof(startup));
         this.characterSource = characterSource ?? throw new ArgumentNullException(nameof(characterSource));
-        this.mentionSyntax = mentionSyntax;
         ArgumentNullException.ThrowIfNull(busyStateCapabilityFactory);
         Busy = busyStateCapabilityFactory.Create(nameof(MainWindowViewModel), NotifyBusyChanged);
         if (windowOperationLifetime is not null)
@@ -56,9 +53,7 @@ public sealed partial class MainWindowViewModel :
 
     public CharacterPalette Palette { get; private set; } = CharacterPalette.Empty;
 
-    public MentionSyntax MentionSyntax => mentionSyntax;
-
-    public ReaderStoryPresentation StoryPresentation => ReaderStoryProjection.Build(controller.State.Current, Palette, mentionSyntax);
+    public ReaderStoryPresentation StoryPresentation => ReaderStoryProjection.Build(controller.State.Current, Palette);
 
     public ImmutableArray<StoryItemViewModel> Story => StoryPresentation.Items;
 

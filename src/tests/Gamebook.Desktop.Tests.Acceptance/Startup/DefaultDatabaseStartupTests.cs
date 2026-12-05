@@ -42,7 +42,7 @@ public sealed class DefaultDatabaseStartupTests
         book.AddProse(prose);
         var originalHistory = DefaultBook.AppliedMigrations(book.DatabasePath);
 
-        var startup = await StartDefaultAsync(application, book.BaseDirectory);
+        var startup = StartDefault(application, book.BaseDirectory);
         await using var host = startup.Host;
 
         startup.Failure.Should().BeNull();
@@ -67,7 +67,7 @@ public sealed class DefaultDatabaseStartupTests
         book.ApplyUnrecognizedMigration();
         var original = File.ReadAllBytes(book.DatabasePath);
 
-        var startup = await StartDefaultAsync(application, book.BaseDirectory);
+        var startup = StartDefault(application, book.BaseDirectory);
         await using var host = startup.Host;
 
         startup.Window.Should().BeNull();
@@ -94,7 +94,7 @@ public sealed class DefaultDatabaseStartupTests
         using var book = new DefaultBook();
         await book.CreateAsync();
 
-        var startup = await StartDefaultAsync(application, book.BaseDirectory);
+        var startup = StartDefault(application, book.BaseDirectory);
         await using var host = startup.Host;
 
         startup.Failure.Should().BeNull();
@@ -109,7 +109,7 @@ public sealed class DefaultDatabaseStartupTests
         using var book = new DefaultBook();
         await book.CreateAsync();
 
-        var startup = (await EditorComposition.CreateOpenedDatabaseStartupResultAsync(book.DatabasePath))
+        var startup = EditorComposition.CreateOpenedDatabaseStartupResult(book.DatabasePath)
             .Should().BeOfType<EditorStartupResultBase<MainWindow>.Ready>().Which;
         await using var host = startup.ServiceProviderHost;
 
@@ -118,19 +118,19 @@ public sealed class DefaultDatabaseStartupTests
         book.Backups().Should().BeEmpty();
     }
 
-    private static async Task<(Window? Window, ServiceProviderHost? Host, string? Failure)> StartDefaultAsync(
+    private static (Window? Window, ServiceProviderHost? Host, string? Failure) StartDefault(
         ApplicationKind application,
         string baseDirectory)
     {
         switch (application)
         {
             case ApplicationKind.Reader:
-                var reader = await DesktopComposition.CreateStartupResultAsync(baseDirectory);
+                var reader = DesktopComposition.CreateStartupResult(baseDirectory);
                 return reader is DesktopStartupResultBase<Window>.Ready ready
                     ? (ready.Window, ready.ServiceProviderHost, null)
                     : (null, null, ((DesktopStartupResultBase<Window>.Failed)reader).Message);
             case ApplicationKind.Editor:
-                var editor = await EditorComposition.CreateStartupResultAsync(baseDirectory);
+                var editor = EditorComposition.CreateStartupResult(baseDirectory);
                 return editor is EditorStartupResultBase<Window>.Ready prepared
                     ? (prepared.Window, prepared.ServiceProviderHost, null)
                     : (null, null, ((EditorStartupResultBase<Window>.Failed)editor).Message);

@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Entries;
-using Gamebook.Domain.Characters;
 using Gamebook.Editor.BookSelection;
 using Gamebook.Editor.Characters;
 using Gamebook.Editor.Dialogs;
@@ -15,7 +14,6 @@ using Gamebook.Infrastructure.BookFiles.Startup;
 using Gamebook.Infrastructure.BookFiles.Upgrades;
 using Gamebook.Infrastructure.BookPreferences.RecentBooks;
 using Gamebook.Infrastructure.Persistence;
-using Gamebook.UI.FeatureFlags;
 using Gamebook.UI.Windowing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -29,14 +27,12 @@ public sealed partial class EditorComposition
     private readonly Lazy<IFeatureDefinitionProvider> featureFlags;
     private readonly Action<IServiceProvider> databaseInitializer;
     private readonly Action<IServiceCollection>? configureServices;
-    private readonly Lazy<Task<MentionSyntax>> mentionSyntax;
 
     internal RecentBookHistory RecentBooks { get; }
 
-    public static Task<ServiceProvider> CreateServiceProviderAsync(string baseDirectory) => Default.BuildDefaultProviderAsync(baseDirectory);
+    public static ServiceProvider CreateServiceProvider(string baseDirectory) => Default.BuildDefaultProvider(baseDirectory);
 
-    public static Task<ServiceProvider> CreateServiceProviderForDatabaseAsync(string databasePath) =>
-        Default.BuildBookProviderAsync(databasePath);
+    public static ServiceProvider CreateServiceProviderForDatabase(string databasePath) => Default.BuildBookProvider(databasePath);
 
     public static void InitializeDatabase(IServiceProvider serviceProvider)
     {
@@ -46,23 +42,16 @@ public sealed partial class EditorComposition
         serviceProvider.GetRequiredService<GamebookStartupDatabase>().Initialize(databasePath);
     }
 
-    public static Task<EditorStartupResultBase<Window>> CreateStartupResultAsync(string baseDirectory) =>
-        Default.StartDefaultBookAsync(baseDirectory);
+    public static EditorStartupResultBase<Window> CreateStartupResult(string baseDirectory) =>
+        Default.StartDefaultBook(baseDirectory);
 
-    public static Task<EditorStartupResultBase<MainWindow>> CreateOpenedDatabaseStartupResultAsync(string databasePath) =>
-        Default.OpenBookAsync(databasePath);
+    public static EditorStartupResultBase<MainWindow> CreateOpenedDatabaseStartupResult(string databasePath) =>
+        Default.OpenBook(databasePath);
 
-    public static Task<EditorStartupResultBase<TWindow>> CreateStartupResultAsync<TWindow>(
+    public static EditorStartupResultBase<TWindow> CreateStartupResult<TWindow>(
         Func<ServiceProvider> createServiceProvider,
         Action<IServiceProvider> initializeDatabase,
-        Func<IServiceProvider, TWindow> resolveMainWindow)
-    {
-        ArgumentNullException.ThrowIfNull(createServiceProvider);
-        return Default.StartBookAsync(
-            () => Task.FromResult(createServiceProvider()),
-            initializeDatabase,
-            resolveMainWindow);
-    }
+        Func<IServiceProvider, TWindow> resolveMainWindow) => Default.StartBook(createServiceProvider, initializeDatabase, resolveMainWindow);
 
     public static Window CreateStartupFailureWindow(string message)
     {
@@ -76,40 +65,28 @@ public sealed partial class EditorComposition
         return window;
     }
 
-    internal static Task<ServiceProvider> CreateServiceProviderAsync(
-        string baseDirectory,
-        Func<IFeatureDefinitionProvider> captureFeatureFlags)
-    {
-        ArgumentNullException.ThrowIfNull(captureFeatureFlags);
-        return new EditorComposition(captureFeatureFlags).BuildDefaultProviderAsync(baseDirectory);
-    }
-
-    internal Task<EditorStartupResultBase<Window>> StartDefaultBookAsync(
-        string baseDirectory,
-        CancellationToken cancellationToken = default) =>
-        StartBookAsync(
-            () => BuildDefaultProviderAsync(baseDirectory, cancellationToken),
+    internal EditorStartupResultBase<Window> StartDefaultBook(string baseDirectory) =>
+        StartBook(
+            () => BuildDefaultProvider(baseDirectory),
             databaseInitializer,
             serviceProvider => (Window)ConfigureMainWindow(serviceProvider));
 
-    internal Task<EditorStartupResultBase<MainWindow>> OpenBookAsync(
-        string databasePath,
-        CancellationToken cancellationToken = default) =>
-        StartBookAsync(
-            () => BuildBookProviderAsync(databasePath, cancellationToken),
+    internal EditorStartupResultBase<MainWindow> OpenBook(string databasePath) =>
+        StartBook(
+            () => BuildBookProvider(databasePath),
             static _ => { },
             ConfigureMainWindow);
 
-    private static async Task<MentionSyntax> ResolveMentionSyntaxAsync(IFeatureDefinitionProvider definitions)
+    internal ServiceProvider BuildDefaultProvider(string baseDirectory)
     {
-        var services = new ServiceCollection();
-        services.AddSingleton(definitions);
-        services.AddFeatureManagement();
-        await using var provider = services.BuildServiceProvider();
-        var enabled = await provider.GetRequiredService<IVariantFeatureManager>()
-            .IsEnabledAsync(FeatureFlagRegistry.CharacterMentionAliases, CancellationToken.None)
-            .ConfigureAwait(false);
-        return enabled ? MentionSyntax.Aliases : MentionSyntax.Legacy;
+        ArgumentException.ThrowIfNullOrWhiteSpace(baseDirectory);
+
+        var databasePath = Path.Combine(baseDirectory, "data", "gamebook.db");
+        var dataDirectory = Path.GetDirectoryName(databasePath)
+            ?? throw new InvalidOperationException("Could not determine the editor data directory.");
+        Directory.CreateDirectory(dataDirectory);
+
+        return BuildBookProvider(databasePath);
     }
 
     private static MainWindow ConfigureMainWindow(IServiceProvider serviceProvider)
@@ -119,8 +96,8 @@ public sealed partial class EditorComposition
         return window;
     }
 
-    private async Task<EditorStartupResultBase<TWindow>> StartBookAsync<TWindow>(
-        Func<Task<ServiceProvider>> createServiceProvider,
+    private EditorStartupResultBase<TWindow> StartBook<TWindow>(
+        Func<ServiceProvider> createServiceProvider,
         Action<IServiceProvider> initializeDatabase,
         Func<IServiceProvider, TWindow> resolveMainWindow)
     {
@@ -132,10 +109,8 @@ public sealed partial class EditorComposition
 
         try
         {
-            // Provider construction and database initialization block, so keep them off the UI thread.
-            var created = await Task.Run(createServiceProvider);
-            serviceProvider = created;
-            await Task.Run(() => initializeDatabase(created));
+            serviceProvider = createServiceProvider();
+            initializeDatabase(serviceProvider);
             var window = resolveMainWindow(serviceProvider);
             var windowLifetime = serviceProvider.GetRequiredService<IWindowOperationLifetime>();
             LogStartupCompleted();
@@ -149,10 +124,7 @@ public sealed partial class EditorComposition
             LogStartupFailure(exception);
             try
             {
-                if (serviceProvider is not null)
-                {
-                    await serviceProvider.DisposeAsync();
-                }
+                serviceProvider?.DisposeAsync().AsTask().GetAwaiter().GetResult();
             }
             catch (Exception cleanupException)
             {
@@ -165,34 +137,14 @@ public sealed partial class EditorComposition
         }
     }
 
-    private async Task<ServiceProvider> BuildDefaultProviderAsync(
-        string baseDirectory,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(baseDirectory);
-
-        var databasePath = Path.Combine(baseDirectory, "data", "gamebook.db");
-        var dataDirectory = Path.GetDirectoryName(databasePath)
-            ?? throw new InvalidOperationException("Could not determine the editor data directory.");
-        Directory.CreateDirectory(dataDirectory);
-
-        return await BuildBookProviderAsync(databasePath, cancellationToken);
-    }
-
-    private async Task<ServiceProvider> BuildBookProviderAsync(
-        string databasePath,
-        CancellationToken cancellationToken = default)
+    private ServiceProvider BuildBookProvider(string databasePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
 
-        var capturedFeatureFlags = featureFlags.Value;
-        var capturedMentionSyntax = await mentionSyntax.Value.WaitAsync(cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
         var connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ConnectionString;
         var services = new ServiceCollection();
         services.AddSingleton(RecentBooks);
-        services.AddSingleton(capturedFeatureFlags);
-        services.AddSingleton(typeof(MentionSyntax), capturedMentionSyntax);
+        services.AddSingleton(featureFlags.Value);
         services.AddFeatureManagement();
         logging.RegisterBookLogging(services, databasePath);
         services.AddSingleton(new EditorSessionContext(Path.GetFullPath(databasePath)));

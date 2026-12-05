@@ -117,12 +117,8 @@ public sealed partial class EditorAuthoringServiceTests
             warning.Message.Should().Contain("Bob");
         }
 
-        [Theory]
-        [InlineData(MentionSyntax.Legacy, 2)]
-        [InlineData(MentionSyntax.Aliases, 0)]
-        public async Task Should_ValidateTheWholeParagraphUsingTheSelectedMentionSyntax(
-            MentionSyntax syntax,
-            int expectedMentionWarnings)
+        [Fact]
+        public async Task Should_ValidateTheWholeParagraphUsingPermanentMentionSyntax()
         {
             var store = new FakeGamebookStore()
                 .WithEntries(CreateEntry(
@@ -130,18 +126,13 @@ public sealed partial class EditorAuthoringServiceTests
                     paragraphs: [new Paragraph("@[Ann](open\n@[Bob](captain))")]));
             var startStore = new FakeStartEntryStore()
                 .WithLoadedStart(Option<EntryId>.Some(CreateEntryId("1")));
-            var service = new EditorAuthoringService(store, startStore, syntax);
+            var service = new EditorAuthoringService(store, startStore);
 
             var issues = AssertSuccess(
                 await service.ValidateGamebookAsync(Option<EntryId>.None(), TestContext.Current.CancellationToken));
 
             var warnings = issues.Where(issue => issue.Code == "unknown-character-mention").ToArray();
-            warnings.Should().HaveCount(expectedMentionWarnings);
-            if (syntax == MentionSyntax.Legacy)
-            {
-                warnings.Select(issue => issue.Message).Should().Contain(message => message.Contains("'Ann'", StringComparison.Ordinal));
-                warnings.Select(issue => issue.Message).Should().Contain(message => message.Contains("'Bob'", StringComparison.Ordinal));
-            }
+            warnings.Should().BeEmpty();
         }
     }
 }

@@ -124,8 +124,8 @@ Verification:
 | `dotnet test src/tests/Gamebook.Desktop.Tests.Component --filter 'FullyQualifiedName~CharacterTextRendererTests|FullyQualifiedName~SharedStoryRendererTests|FullyQualifiedName~EntryMentionLayoutTests'` | Passed 21 |
 | `dotnet build Gamebook.slnx -warnaserror --no-restore` | Succeeded; zero warnings and errors |
 
-- [ ] In a separate commit, make the verified scanner permanent. Remove the flag registration, host branches, temporary mode/overloads, regex-only path, opt-in documentation and flag-specific test setup together. Retain legacy **syntax**, escaped/malformed cases, saved-book regressions and UI behavior tests. Document the permanent authoring syntax in `README.md`.
-- [ ] Build and run the complete solution. Verify test discovery, no analyzer regressions, and no remaining alias-flag references in active code or configuration. Record the results and mark GBT-004 **Complete** only after these checks pass.
+- [x] In a separate commit, make the verified scanner permanent. Remove the flag registration, host branches, temporary mode/overloads, regex-only path, opt-in documentation and flag-specific test setup together. Retain legacy **syntax**, escaped/malformed cases, saved-book regressions and UI behavior tests. Document the permanent authoring syntax in `README.md`.
+- [x] Build and run the complete solution. Verify test discovery, no analyzer regressions, and no remaining alias-flag references in active code or configuration. Record the results and mark GBT-004 **Complete** only after these checks pass.
 
   ```powershell
   dotnet build Gamebook.slnx -warnaserror
@@ -134,4 +134,39 @@ Verification:
   git diff --check
   ```
 
-Known limit: closing the startup window defers shutdown until initialization and cleanup finish, but an external `Shutdown` call or OS-level termination during database initialization is not deferred.
+### Flag retirement verification
+
+On 2026-12-05, the permanent scanner replaced both syntax modes. The temporary
+asynchronous startup/progress-window existed to evaluate the flag, so both apps
+were restored to synchronous startup; existing book-switch and window-operation
+lifetime handling remains. Progress-window-only process scenarios were removed;
+the real-lifetime host and its ready-window shutdown and disposal tests were
+retained and adapted. No native application launch was performed.
+
+The new no-opt-in parser test first failed with `Mira(the captain)` rather than
+`the captain`, then passed with the scanner enabled. The permanent headless
+host regression opened and switched books in both applications, checked reader,
+preview and playtest rendering, colour, keyboard character activation, choice
+actions, raw saved text, malformed/escaped mentions, reference excerpts,
+validation and saved rename. Existing tests also retain dirty-draft and saved
+paragraph-boundary regressions.
+
+An intermediate run exposed a test-isolation error: both choice-layout cases
+used the process-wide default composition, which retained the first snapshot.
+The test now creates independent compositions with controlled providers; both
+states pass without modifying process environment variables.
+
+| Check | Result |
+| --- | --- |
+| .NET SDK | 11.0.100, targeting net10.0 |
+| `dotnet build Gamebook.slnx -warnaserror` | Passed; zero warnings and errors |
+| `pwsh -NoProfile -File src/tests/Verify-UnitTestStructure.ps1` | Passed; 162 unit methods across 66 groups and 36 fixtures |
+| `pwsh -NoProfile -File src/tests/Invoke-BoundedTests.ps1 -TimeoutSeconds 720` | Passed; 943 discovered and executed, zero failures or skips: Application component 28, Application unit 46, Desktop acceptance 143, Desktop component 400, Desktop unit 48, Domain unit 106, Infrastructure component 160, Infrastructure unit 12 |
+| Focused host/choice/playtest/rename/flag acceptance | Passed 37 |
+| Focused renderer/startup component tests | Passed 30 |
+| `StartupLifetimeProcessTests` | Passed 4: both apps exit on ready-window close and wait for tracked operations and provider disposal |
+| `git diff --check` | Passed |
+| Search of `src`, `README.md` and `.github` for `CHARACTER_MENTION_ALIASES`, its environment variable and `MentionSyntax.Legacy`/`MentionSyntax.Aliases` | No active references |
+
+The temporary-flag and startup-lifetime evidence above is historical and does
+not describe the retired startup implementation.

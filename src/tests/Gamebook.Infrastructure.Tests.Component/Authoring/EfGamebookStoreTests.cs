@@ -338,15 +338,10 @@ public sealed class EfGamebookStoreTests
         AssertSuccess(await store.LoadEntry(entry.Id, TestContext.Current.CancellationToken)).Paragraphs[0].Text.Should().Be("[Anna]: Hello. Find @[Anna]. Ann @@[Ann].");
     }
 
-    [Theory]
-    [InlineData(MentionSyntax.Aliases, 1, "@[Anna](captain) @@[Ann] @[Bob](friend) @[Ann](open")]
-    [InlineData(MentionSyntax.Legacy, 2, "@[Anna](captain) @@[Ann] @[Bob](friend) @[Anna](open")]
-    public async Task RenameCharacter_uses_the_requested_mention_syntax_for_saved_paragraphs(
-        MentionSyntax syntax,
-        int expectedCount,
-        string expectedText)
+    [Fact]
+    public async Task RenameCharacter_preserves_aliases_and_malformed_saved_mentions()
     {
-        using var database = new SqliteTestDatabase(nameof(RenameCharacter_uses_the_requested_mention_syntax_for_saved_paragraphs) + syntax);
+        using var database = new SqliteTestDatabase(nameof(RenameCharacter_preserves_aliases_and_malformed_saved_mentions));
         await MigrateAsync(database);
         var store = new EfGamebookStore(database.CreateFactory());
         var entry = CreateEntry("1", [new Paragraph("@[Ann](captain) @@[Ann] @[Bob](friend) @[Ann](open")]);
@@ -354,12 +349,12 @@ public sealed class EfGamebookStoreTests
         AssertSuccess(await store.AddCharacter(CreateCharacter("Ann", "#FF0000"), TestContext.Current.CancellationToken));
 
         var count = AssertSuccess(await store.RenameCharacter(
-            new CharacterReferenceRename(CreateName("Ann"), CreateName("Anna"), syntax),
+            new CharacterReferenceRename(CreateName("Ann"), CreateName("Anna")),
             TestContext.Current.CancellationToken));
 
-        count.Should().Be(expectedCount);
+        count.Should().Be(1);
         AssertSuccess(await store.LoadEntry(entry.Id, TestContext.Current.CancellationToken))
-            .Paragraphs[0].Text.Should().Be(expectedText);
+            .Paragraphs[0].Text.Should().Be("@[Anna](captain) @@[Ann] @[Bob](friend) @[Ann](open");
     }
 
     [Fact]
@@ -374,7 +369,7 @@ public sealed class EfGamebookStoreTests
         AssertSuccess(await store.AddCharacter(CreateCharacter("Ann", "#FF0000"), TestContext.Current.CancellationToken));
 
         var count = AssertSuccess(await store.RenameCharacter(
-            new CharacterReferenceRename(CreateName("Ann"), CreateName("Anna"), MentionSyntax.Aliases),
+            new CharacterReferenceRename(CreateName("Ann"), CreateName("Anna")),
             TestContext.Current.CancellationToken));
 
         count.Should().Be(0);

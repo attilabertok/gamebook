@@ -29,12 +29,9 @@ internal sealed class FeatureFlagCompositionFixture : IDisposable
     public static ValueTask<bool> IsChoiceLayoutEnabledAsync(IServiceProvider services) =>
         services.GetRequiredService<IVariantFeatureManager>().IsEnabledAsync("CHOICE_LAYOUT", TestContext.Current.CancellationToken);
 
-    public static ValueTask<bool> IsMentionAliasesEnabledAsync(IServiceProvider services) =>
-        services.GetRequiredService<IVariantFeatureManager>().IsEnabledAsync("CHARACTER_MENTION_ALIASES", TestContext.Current.CancellationToken);
-
     public async Task<Entry> CreateMentionBookAsync(CancellationToken cancellationToken = default)
     {
-        await using var services = await EditorComposition.CreateServiceProviderForDatabaseAsync(SelectedBookPath);
+        await using var services = EditorComposition.CreateServiceProviderForDatabase(SelectedBookPath);
         var created = await services.GetRequiredService<GamebookDatabaseCreator>().Create(SelectedBookPath, cancellationToken);
         created.Should().BeOfType<GamebookDatabaseCreationResultBase.Created>();
 
@@ -77,7 +74,7 @@ internal sealed class FeatureFlagCompositionFixture : IDisposable
 
     public async Task<Entry> CreateSelectedBookAsync(CancellationToken cancellationToken = default)
     {
-        await using var services = await EditorComposition.CreateServiceProviderForDatabaseAsync(SelectedBookPath);
+        await using var services = EditorComposition.CreateServiceProviderForDatabase(SelectedBookPath);
         var created = await services.GetRequiredService<GamebookDatabaseCreator>().Create(SelectedBookPath, cancellationToken);
         created.Should().BeOfType<GamebookDatabaseCreationResultBase.Created>();
 

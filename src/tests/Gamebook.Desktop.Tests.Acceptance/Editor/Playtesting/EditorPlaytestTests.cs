@@ -54,7 +54,7 @@ public sealed class EditorPlaytestTests
     }
 
     [Fact]
-    public async Task Saved_playtest_uses_an_explicit_alias_syntax_and_keeps_legacy_as_the_default()
+    public async Task Saved_playtest_preserves_alias_source_text()
     {
         var fixture = new EditorFixture();
         var character = fixture.Create<Character>();
@@ -65,31 +65,28 @@ public sealed class EditorPlaytestTests
             Paragraphs = [new Paragraph(prose)],
             Choices = [new Choice(choiceText, fixture.Create<EntryId>())],
         };
-        var model = new PlaytestViewModel([entry], new CharacterPalette([character]), MentionSyntax.Aliases);
-        var legacy = new PlaytestViewModel([entry]);
+        var model = new PlaytestViewModel([entry], new CharacterPalette([character]));
 
         await model.StartAsync(entry.Id, TestContext.Current.CancellationToken);
 
-        model.Syntax.Should().Be(MentionSyntax.Aliases);
         model.Story.SelectMany(paragraph => paragraph).Should().ContainSingle(line => line.Text == prose);
         model.Choices.Single().Text.Should().Be(choiceText);
-        legacy.Syntax.Should().Be(MentionSyntax.Legacy);
     }
 
     [Fact]
-    public async Task Draft_preview_entry_point_uses_the_authoring_session_syntax()
+    public async Task Draft_preview_entry_point_preserves_alias_source_text()
     {
         var fixture = new GamebookFixture();
         var character = fixture.Create<Character>();
         var store = new FakeGamebookStore();
         store.Characters.Add(character);
-        var editorFixture = new EditorFixture(store, mentionSyntax: MentionSyntax.Aliases);
+        var editorFixture = new EditorFixture(store);
         var editor = editorFixture.Create<EntryEditorViewModel>();
         editor.Prose = $"@[{character.Name.Value}](the captain)";
 
         var preview = await editor.CreatePreviewAsync(TestContext.Current.CancellationToken);
 
-        preview.Syntax.Should().Be(MentionSyntax.Aliases);
+        preview.Paragraphs.Should().Equal($"@[{character.Name.Value}](the captain)");
     }
 
     [Fact]
@@ -99,7 +96,7 @@ public sealed class EditorPlaytestTests
         var savedParagraph = "@[Mira](a\n\n@[Ivo])";
         var entry = fixture.Create<Entry>() with { Paragraphs = [new Paragraph(savedParagraph)] };
         var store = new FakeGamebookStore(entry);
-        var editor = new EditorFixture(store, mentionSyntax: MentionSyntax.Aliases).Create<EntryEditorViewModel>();
+        var editor = new EditorFixture(store).Create<EntryEditorViewModel>();
         await editor.LoadAsync(entry.Id, TestContext.Current.CancellationToken);
 
         var unchangedPreview = await editor.CreatePreviewAsync(TestContext.Current.CancellationToken);
@@ -119,14 +116,14 @@ public sealed class EditorPlaytestTests
     }
 
     [Fact]
-    public async Task Saved_playtest_entry_point_uses_the_authoring_session_syntax()
+    public async Task Saved_playtest_entry_point_uses_saved_entries()
     {
         var fixture = new GamebookFixture();
         var character = fixture.Create<Character>();
         var entry = fixture.Create<Entry>();
         var store = new FakeGamebookStore(entry);
         store.Characters.Add(character);
-        var editorFixture = new EditorFixture(store, mentionSyntax: MentionSyntax.Aliases);
+        var editorFixture = new EditorFixture(store);
         var mainWindow = editorFixture.Create<MainWindowViewModel>();
 
         var playtestResult = await mainWindow.CreatePlaytestAsync(TestContext.Current.CancellationToken);
@@ -134,6 +131,7 @@ public sealed class EditorPlaytestTests
             static value => value,
             static _ => throw new InvalidOperationException("The saved playtest could not be created."));
 
-        playtest.Syntax.Should().Be(MentionSyntax.Aliases);
+        await playtest.StartAsync(entry.Id, TestContext.Current.CancellationToken);
+        playtest.CurrentEntryId.Should().Be(entry.Id);
     }
 }

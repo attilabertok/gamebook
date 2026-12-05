@@ -1,4 +1,4 @@
-﻿using System.Collections.Immutable;
+using System.Collections.Immutable;
 using Gamebook.Domain.Characters;
 using Gamebook.UI.Story;
 
@@ -10,6 +10,4 @@ public sealed record EntryPreview(
     ImmutableArray<ImmutableArray<PreviewLine>> Lines)
 {
     public CharacterPalette Palette { get; init; } = CharacterPalette.Empty;
-
-    public MentionSyntax Syntax { get; init; } = MentionSyntax.Legacy;
 }

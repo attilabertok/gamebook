@@ -14,30 +14,6 @@ public class StartupLifetimeProcessTests : IDisposable
     [Theory]
     [InlineData("reader")]
     [InlineData("editor")]
-    public async Task Closing_the_startup_window_keeps_the_process_alive_until_initialization_is_cleaned_up(string application)
-    {
-        StartHost(application);
-        await WaitForMarkerAsync("init-started");
-
-        Mark("close");
-        await WaitForMarkerAsync("close-posted");
-        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
-
-        host!.HasExited.Should().BeFalse("the lifetime must not end while database initialization is still running");
-        File.Exists(Path.Combine(controlDirectory, "init-finished")).Should().BeFalse();
-
-        Mark("release");
-        await WaitForExitAsync();
-
-        host.ExitCode.Should().Be(0);
-        File.Exists(Path.Combine(controlDirectory, "init-finished")).Should().BeTrue();
-        ReadEvents().Should().Contain("1005", "the late ready host is disposed before the process exits");
-        ReadEvents().Should().NotContain("1001");
-    }
-
-    [Theory]
-    [InlineData("reader")]
-    [InlineData("editor")]
     public async Task Closing_the_ready_window_after_startup_exits_the_process(string application)
     {
         StartHost(application);
@@ -49,30 +25,6 @@ public class StartupLifetimeProcessTests : IDisposable
         await WaitForExitAsync();
 
         host!.ExitCode.Should().Be(0);
-        ReadEvents().Should().NotContain("1005");
-    }
-
-    [Theory]
-    [InlineData("reader")]
-    [InlineData("editor")]
-    public async Task Closing_the_startup_window_waits_for_the_late_ready_host_disposal(string application)
-    {
-        StartHost(application, "hold-disposal", "probe-disposal");
-        await WaitForMarkerAsync("init-started");
-        Mark("close");
-        await WaitForMarkerAsync("close-posted");
-        Mark("release");
-
-        await WaitForMarkerAsync("dispose-started");
-        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
-        host!.HasExited.Should().BeFalse("host disposal has not completed");
-        ReadEvents().Should().NotContain("1005").And.NotContain("1003");
-
-        Mark("dispose-release");
-        await AssertProviderDisposalIsAwaitedAsync();
-
-        host.ExitCode.Should().Be(0);
-        ReadEvents().Should().Contain("1005").And.NotContain("1003");
     }
 
     [Theory]
@@ -95,46 +47,6 @@ public class StartupLifetimeProcessTests : IDisposable
 
         host.ExitCode.Should().Be(0);
         ReadEvents().Should().NotContain("1003");
-    }
-
-    [Theory]
-    [InlineData("reader")]
-    [InlineData("editor")]
-    public async Task Closing_the_startup_window_waits_for_a_failing_initialization_to_finish(string application)
-    {
-        StartHost(application, "fail-init");
-        await WaitForMarkerAsync("init-started");
-        Mark("close");
-        await WaitForMarkerAsync("close-posted");
-        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
-        host!.HasExited.Should().BeFalse("initialization is still running");
-
-        Mark("release");
-        await WaitForExitAsync();
-
-        host.ExitCode.Should().Be(0);
-        ReadEvents().Should().NotContain("1001");
-        ReadWindows().Should().Equal(["Window"], "only the startup progress window was ever opened");
-    }
-
-    [Theory]
-    [InlineData("reader")]
-    [InlineData("editor")]
-    public async Task Closing_the_displayed_startup_failure_window_exits_the_process(string application)
-    {
-        StartHost(application, "fail-init");
-        await WaitForMarkerAsync("init-started");
-        Mark("release");
-        await WaitForMarkerAsync("window-changed");
-        await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
-        host!.HasExited.Should().BeFalse("the failure window keeps the process alive until the user closes it");
-
-        Mark("close");
-        await WaitForExitAsync();
-
-        host.ExitCode.Should().Be(0);
-        ReadEvents().Should().NotContain("1001");
-        ReadWindows().Should().Equal(["Window", "MessageDialog"]);
     }
 
     public void Dispose()
@@ -202,17 +114,12 @@ public class StartupLifetimeProcessTests : IDisposable
         await WaitForMarkerAsync("probe-dispose-started");
         await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         host!.HasExited.Should().BeFalse("service provider disposal has not completed");
-        ReadEvents().Should().NotContain("1005").And.NotContain("1003");
+        ReadEvents().Should().NotContain("1003");
         File.Exists(Path.Combine(controlDirectory, "probe-disposed")).Should().BeFalse();
 
         Mark("probe-release");
         await WaitForExitAsync();
         File.Exists(Path.Combine(controlDirectory, "probe-disposed")).Should().BeTrue("the provider disposal finished before the process exited");
-    }
-
-    private string[] ReadWindows()
-    {
-        return ReadLines(Path.Combine(controlDirectory, "windows.log"));
     }
 
     // The host appends to these logs while they are read, so open them without excluding the writer.

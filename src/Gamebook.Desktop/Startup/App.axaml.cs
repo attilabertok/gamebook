@@ -1,6 +1,4 @@
-using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Gamebook.Application.BookSwitching;
 using Gamebook.Desktop.Reading;
@@ -11,19 +9,12 @@ namespace Gamebook.Desktop.Startup;
 public partial class App : Avalonia.Application
 {
     private readonly DesktopComposition composition;
+    private readonly string startupBaseDirectory;
     private readonly Dictionary<Window, ServiceProviderHost> serviceProviderHosts = [];
     private readonly Dictionary<Window, TaskCompletionSource> windowClosedCompletions = [];
     private readonly HashSet<Window> replacementWindows = [];
-    private readonly CancellationTokenSource startupCancellation = new();
-    private readonly string startupBaseDirectory;
-    private readonly TaskCompletionSource startupCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private bool startupBegun;
-    private bool startupWindowRetired;
-    private bool shutdownWhenStartupEnds;
     private Window? activeWindow;
     private SessionRootSwitchCoordinator<WindowRoot>? rootSwitcher;
-
-    internal Task StartupTask => startupCompletion.Task;
 
     public override void Initialize()
     {
@@ -34,225 +25,28 @@ public partial class App : Avalonia.Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var startupWindow = CreateStartupProgressWindow();
-            desktop.MainWindow = startupWindow;
-            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            desktop.Exit += (_, _) => CancelPendingStartup();
-            startupWindow.Opened += (_, _) => BeginStartup(desktop, startupWindow);
-            startupWindow.Closed += (_, _) => OnStartupWindowClosed(desktop);
-        }
-        else
-        {
-            startupCompletion.TrySetResult();
+            var startup = composition.StartDefaultBook(startupBaseDirectory);
+
+            if (startup is DesktopStartupResultBase<Window>.Ready ready)
+            {
+                desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                rootSwitcher = new SessionRootSwitchCoordinator<WindowRoot>(
+                    ActivateWindow(ready.Window, ready.ServiceProviderHost, desktop), new WindowLifecycle(this, desktop));
+                LogWindowReady();
+            }
+            else if (startup is DesktopStartupResultBase<Window>.Failed failure)
+            {
+                desktop.MainWindow = DesktopComposition.CreateStartupFailureWindow(
+                    failure.Message);
+            }
         }
 
         base.OnFrameworkInitializationCompleted();
     }
 
-    internal void CancelPendingStartup()
+    private WindowRoot CreateCandidateRoot(string databasePath)
     {
-        startupCancellation.Cancel();
-        if (!startupBegun)
-        {
-            startupCompletion.TrySetResult();
-        }
-    }
-
-    private static Window CreateStartupProgressWindow() => new()
-    {
-        Title = "Gamebook Reader",
-        Width = 360,
-        Height = 120,
-        CanResize = false,
-        WindowStartupLocation = WindowStartupLocation.CenterScreen,
-        Content = new TextBlock
-        {
-            Text = "Starting Gamebook Reader…",
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        },
-    };
-
-    // Closing the startup window must not end the process until startup work has been cleaned up.
-    private void OnStartupWindowClosed(IClassicDesktopStyleApplicationLifetime desktop)
-    {
-        if (startupWindowRetired)
-        {
-            return;
-        }
-
-        shutdownWhenStartupEnds = true;
-        CancelPendingStartup();
-        if (!startupBegun)
-        {
-            desktop.Shutdown();
-        }
-    }
-
-    private void BeginStartup(IClassicDesktopStyleApplicationLifetime desktop, Window startupWindow)
-    {
-        if (startupBegun || startupCancellation.IsCancellationRequested)
-        {
-            return;
-        }
-
-        startupBegun = true;
-        _ = RunStartupAsync(desktop, startupWindow);
-    }
-
-    private async Task RunStartupAsync(IClassicDesktopStyleApplicationLifetime desktop, Window startupWindow)
-    {
-        try
-        {
-            await CompleteStartupAsync(desktop, startupWindow);
-        }
-        catch (Exception exception)
-        {
-            LogWindowPromotionFailure(exception);
-            RetireStartupWindow(startupWindow);
-            desktop.Shutdown(1);
-        }
-        finally
-        {
-            if (shutdownWhenStartupEnds)
-            {
-                desktop.Shutdown();
-            }
-
-            startupCompletion.TrySetResult();
-        }
-    }
-
-    private async Task CompleteStartupAsync(IClassicDesktopStyleApplicationLifetime desktop, Window startupWindow)
-    {
-        DesktopStartupResultBase<Window> startup;
-        try
-        {
-            startup = await composition.StartDefaultBookAsync(startupBaseDirectory, startupCancellation.Token);
-        }
-        catch (Exception exception)
-        {
-            startup = new DesktopStartupResultBase<Window>.Failed(exception.GetBaseException().Message);
-        }
-
-        if (startupCancellation.IsCancellationRequested)
-        {
-            if (startup is DesktopStartupResultBase<Window>.Ready cancelled)
-            {
-                await DiscardReadyWindowAsync(cancelled);
-            }
-
-            return;
-        }
-
-        if (startup is DesktopStartupResultBase<Window>.Ready ready)
-        {
-            try
-            {
-                PromoteStartupWindow(desktop, startupWindow, ready);
-                return;
-            }
-            catch (Exception exception)
-            {
-                LogWindowPromotionFailure(exception);
-                await DiscardReadyWindowAsync(ready);
-                startup = new DesktopStartupResultBase<Window>.Failed(exception.GetBaseException().Message);
-            }
-        }
-
-        ShowStartupFailure(desktop, startupWindow, ((DesktopStartupResultBase<Window>.Failed)startup).Message);
-    }
-
-    private void PromoteStartupWindow(
-        IClassicDesktopStyleApplicationLifetime desktop,
-        Window startupWindow,
-        DesktopStartupResultBase<Window>.Ready ready)
-    {
-        if (ready.Window is not MainWindow window)
-        {
-            throw new InvalidOperationException(ErrorMessage.TheActiveReaderWindowIsInvalid);
-        }
-
-        desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-        rootSwitcher = new SessionRootSwitchCoordinator<WindowRoot>(
-            ActivateWindow(window, ready.ServiceProviderHost, desktop), new WindowLifecycle(this, desktop));
-        startupWindowRetired = true;
-        window.Show();
-        startupWindow.Close();
-        LogWindowReady();
-    }
-
-    private void ShowStartupFailure(IClassicDesktopStyleApplicationLifetime desktop, Window startupWindow, string message)
-    {
-        desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
-        try
-        {
-            var failureWindow = DesktopComposition.CreateStartupFailureWindow(message);
-            desktop.MainWindow = failureWindow;
-            failureWindow.Show();
-            RetireStartupWindow(startupWindow);
-        }
-        catch (Exception exception)
-        {
-            LogWindowPromotionFailure(exception);
-            RetireStartupWindow(startupWindow);
-            desktop.Shutdown(1);
-        }
-    }
-
-    private void RetireStartupWindow(Window startupWindow)
-    {
-        startupWindowRetired = true;
-        try
-        {
-            startupWindow.Close();
-        }
-        catch (Exception exception)
-        {
-            LogWindowPromotionFailure(exception);
-        }
-    }
-
-    private async Task DiscardReadyWindowAsync(DesktopStartupResultBase<Window>.Ready ready)
-    {
-        var window = ready.Window;
-        window.Closed -= OnMainWindowClosed;
-        serviceProviderHosts.Remove(window);
-        windowClosedCompletions.Remove(window);
-        replacementWindows.Remove(window);
-        if (ReferenceEquals(activeWindow, window))
-        {
-            activeWindow = null;
-        }
-
-        rootSwitcher = null;
-
-        try
-        {
-            await ready.ServiceProviderHost.DisposeAsync();
-        }
-        catch (Exception exception)
-        {
-            LogShutdownFailure(exception);
-        }
-
-        try
-        {
-            window.Close();
-        }
-        catch (Exception exception)
-        {
-            LogShutdownFailure(exception);
-        }
-
-        LogStartupDiscarded();
-    }
-
-    private async Task<WindowRoot> CreateCandidateRootAsync(
-        string databasePath,
-        CancellationToken cancellationToken = default)
-    {
-        var startup = await composition.OpenBookAsync(databasePath, cancellationToken);
+        var startup = composition.OpenBook(databasePath);
         if (startup is DesktopStartupResultBase<MainWindow>.Failed failure)
         {
             throw DescribeStartupFailure(new InvalidOperationException(failure.Message));
@@ -295,7 +89,7 @@ public partial class App : Avalonia.Application
             ?? throw new InvalidOperationException(ErrorMessage.DatabaseSwitchingIsNotAvailable);
 
         await rootSwitcher.SwitchAsync(
-            _ => CreateCandidateRootAsync(databasePath),
+            _ => Task.FromResult(CreateCandidateRoot(databasePath)),
             cancellationToken);
     }
 

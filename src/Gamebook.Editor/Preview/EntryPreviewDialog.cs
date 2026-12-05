@@ -38,7 +38,6 @@ public sealed class EntryPreviewDialog : Window
                 paragraphs[index],
                 preview.Palette,
                 name => dialog.Close(new EditorNavigationIntentBase.OpenCharacter(name)),
-                preview.Syntax,
                 index < preview.Paragraphs.Length ? preview.Paragraphs[index] : null));
         }
 
@@ -53,7 +52,6 @@ public sealed class EntryPreviewDialog : Window
             {
                 ChoiceText = $"Edit target: {choice.Text}",
                 Palette = preview.Palette,
-                Syntax = preview.Syntax,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 IsEnabled = choice.Target is not null,
             };

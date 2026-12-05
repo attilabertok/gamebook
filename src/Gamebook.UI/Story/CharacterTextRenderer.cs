@@ -8,19 +8,18 @@ namespace Gamebook.UI.Story;
 public static class CharacterTextRenderer
 {
     public static void Append(InlineCollection inlines, string text, Action<string>? openCharacter = null)
-        => Append(inlines, text, CharacterPalette.Empty, openCharacter, MentionSyntax.Legacy);
+        => Append(inlines, text, CharacterPalette.Empty, openCharacter);
 
     public static void Append(
         InlineCollection inlines,
         string text,
         CharacterPalette palette,
-        Action<string>? openCharacter = null,
-        MentionSyntax syntax = MentionSyntax.Legacy)
+        Action<string>? openCharacter = null)
     {
         ArgumentNullException.ThrowIfNull(inlines);
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(palette);
-        var rendered = CharacterMentionParser.RenderTextWithSourceOffsets(text, syntax);
+        var rendered = CharacterMentionParser.RenderTextWithSourceOffsets(text);
         _ = AppendParagraphLine(
             inlines,
             rendered.Text,

@@ -54,7 +54,7 @@ public sealed class ChoiceMentionTests
     {
         using var fixture = new ReaderFixture(opening, ending);
         fixture.Inject<ICharacterSource>(new FakeCharacterSource(character));
-        fixture.Inject<MentionSyntax>(MentionSyntax.Legacy);
+
         fixture.Store.SetPersistedStart(opening.Id);
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
@@ -92,7 +92,7 @@ public sealed class ChoiceMentionTests
         };
         using var fixture = new ReaderFixture(aliasedOpening, ending);
         fixture.Inject<ICharacterSource>(new FakeCharacterSource(character));
-        fixture.Inject<MentionSyntax>(MentionSyntax.Aliases);
+
         fixture.Store.SetPersistedStart(aliasedOpening.Id);
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
@@ -135,7 +135,7 @@ public sealed class ChoiceMentionTests
         var entry = opening with { Paragraphs = [new Paragraph(malformed)], Choices = [] };
         using var fixture = new ReaderFixture(entry);
         fixture.Inject<ICharacterSource>(new FakeCharacterSource(character, ivo));
-        fixture.Inject<MentionSyntax>(MentionSyntax.Aliases);
+
         fixture.Store.SetPersistedStart(entry.Id);
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
@@ -178,7 +178,7 @@ public sealed class ChoiceMentionTests
         var entry = opening with { Paragraphs = [new Paragraph(paragraphText)], Choices = [] };
         using var fixture = new ReaderFixture(entry);
         fixture.Inject<ICharacterSource>(new FakeCharacterSource(character, ivo));
-        fixture.Inject<MentionSyntax>(MentionSyntax.Aliases);
+
         fixture.Store.SetPersistedStart(entry.Id);
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
@@ -223,7 +223,6 @@ public sealed class ChoiceMentionTests
             var preview = new EntryPreview([], [new PreviewChoice(opening.Choices[0].Text, ending.Id)], [])
             {
                 Palette = new CharacterPalette([character]),
-                Syntax = MentionSyntax.Legacy,
             };
             var result = dialog.ShowNavigationAsync(owner, preview, TestContext.Current.CancellationToken);
             ReadAndActivateChoice(dialog, "Edit target: ");
@@ -250,7 +249,6 @@ public sealed class ChoiceMentionTests
             var preview = new EntryPreview([$"Unsaved: @[{character.Name.Value}](the captain)"], [], [])
             {
                 Palette = new CharacterPalette([character]),
-                Syntax = MentionSyntax.Aliases,
             };
             var result = dialog.ShowNavigationAsync(owner, preview, TestContext.Current.CancellationToken);
             Dispatcher.UIThread.RunJobs();
@@ -290,7 +288,7 @@ public sealed class ChoiceMentionTests
         var store = new FakeGamebookStore(entry);
         store.Characters.Add(character);
         store.Characters.Add(ivo);
-        var editorFixture = new EditorFixture(store, mentionSyntax: MentionSyntax.Aliases);
+        var editorFixture = new EditorFixture(store);
         var editor = editorFixture.Create<EntryEditorViewModel>();
         await editor.LoadAsync(entry.Id, TestContext.Current.CancellationToken);
         var preview = await editor.CreatePreviewAsync(TestContext.Current.CancellationToken);
@@ -332,7 +330,7 @@ public sealed class ChoiceMentionTests
         var store = new FakeGamebookStore(entry);
         store.Characters.Add(character);
         store.Characters.Add(ivo);
-        var editor = new EditorFixture(store, mentionSyntax: MentionSyntax.Aliases).Create<EntryEditorViewModel>();
+        var editor = new EditorFixture(store).Create<EntryEditorViewModel>();
         await editor.LoadAsync(entry.Id, TestContext.Current.CancellationToken);
         var preview = await editor.CreatePreviewAsync(TestContext.Current.CancellationToken);
         preview.Paragraphs.Should().Equal(savedParagraph);
@@ -383,7 +381,7 @@ public sealed class ChoiceMentionTests
         var store = new FakeGamebookStore(entry);
         store.Characters.Add(mira);
         store.Characters.Add(ivo);
-        var editorFixture = new EditorFixture(store, mentionSyntax: MentionSyntax.Aliases);
+        var editorFixture = new EditorFixture(store);
         var editor = editorFixture.Create<EntryEditorViewModel>();
         await editor.LoadAsync(entry.Id, TestContext.Current.CancellationToken);
 
@@ -424,7 +422,6 @@ public sealed class ChoiceMentionTests
                 [])
             {
                 Palette = new CharacterPalette([character]),
-                Syntax = MentionSyntax.Aliases,
             };
             var result = dialog.ShowNavigationAsync(owner, preview, TestContext.Current.CancellationToken);
             ReadAndActivateChoice(dialog, "Edit target: ", "Edit target: the captain", "the captain", "Edit target: the captain");
@@ -457,7 +454,6 @@ public sealed class ChoiceMentionTests
                 [[new PreviewLine(null, $"@[{character.Name.Value}](a", null), new PreviewLine(null, $"@[{ivo.Name.Value}])", null)]])
             {
                 Palette = new CharacterPalette([character, ivo]),
-                Syntax = MentionSyntax.Aliases,
             };
             var result = dialog.ShowNavigationAsync(owner, preview, TestContext.Current.CancellationToken);
             Dispatcher.UIThread.RunJobs();
@@ -484,7 +480,7 @@ public sealed class ChoiceMentionTests
     [AvaloniaFact]
     public async Task Playtest_renders_mentions_and_follows_the_choice()
     {
-        var model = new PlaytestViewModel([opening, ending], new CharacterPalette([character]), MentionSyntax.Legacy);
+        var model = new PlaytestViewModel([opening, ending], new CharacterPalette([character]));
         await model.StartAsync(opening.Id, TestContext.Current.CancellationToken);
         var owner = new Window();
         var dialog = new PlaytestDialog();
@@ -508,7 +504,7 @@ public sealed class ChoiceMentionTests
     {
         var alias = $"@[{character.Name.Value}](the captain)";
         var aliasedOpening = opening with { Paragraphs = [new Paragraph(alias)] };
-        var model = new PlaytestViewModel([aliasedOpening, ending], new CharacterPalette([character]), MentionSyntax.Aliases);
+        var model = new PlaytestViewModel([aliasedOpening, ending], new CharacterPalette([character]));
         await model.StartAsync(aliasedOpening.Id, TestContext.Current.CancellationToken);
         var owner = new Window();
         var dialog = new PlaytestDialog();
@@ -550,7 +546,7 @@ public sealed class ChoiceMentionTests
         var store = new FakeGamebookStore(entry);
         store.Characters.Add(character);
         store.Characters.Add(ivo);
-        var editorFixture = new EditorFixture(store, mentionSyntax: MentionSyntax.Aliases);
+        var editorFixture = new EditorFixture(store);
         var editor = editorFixture.Create<EditorWorkspaceViewModel>();
         var playtestResult = await editor.CreatePlaytestAsync(TestContext.Current.CancellationToken);
         var model = playtestResult.Match(
@@ -592,7 +588,7 @@ public sealed class ChoiceMentionTests
         var ivo = fixtureData.Create<Character>();
         var malformed = $"@[{character.Name.Value}](a\n@[{ivo.Name.Value}])";
         var entry = opening with { Paragraphs = [new Paragraph(malformed)], Choices = [] };
-        var model = new PlaytestViewModel([entry], new CharacterPalette([character, ivo]), MentionSyntax.Aliases);
+        var model = new PlaytestViewModel([entry], new CharacterPalette([character, ivo]));
         await model.StartAsync(entry.Id, TestContext.Current.CancellationToken);
         var owner = new Window();
         var dialog = new PlaytestDialog();
@@ -629,7 +625,7 @@ public sealed class ChoiceMentionTests
         {
             Choices = [new Choice($"Visit @[{character.Name.Value}](the captain)", ending.Id)],
         };
-        var model = new PlaytestViewModel([aliasedOpening, ending], new CharacterPalette([character]), MentionSyntax.Aliases);
+        var model = new PlaytestViewModel([aliasedOpening, ending], new CharacterPalette([character]));
         await model.StartAsync(aliasedOpening.Id, TestContext.Current.CancellationToken);
         var owner = new Window();
         var dialog = new PlaytestDialog();

@@ -42,8 +42,7 @@ public static class GamebookValidation
     public static ImmutableArray<ValidationIssue> Validate(
         EntryId startEntryId,
         ImmutableArray<Entry> entries,
-        ImmutableArray<Character> characters = default,
-        MentionSyntax syntax = MentionSyntax.Legacy)
+        ImmutableArray<Character> characters = default)
     {
         GamebookValidationGuards.ValidateEntryId(startEntryId, nameof(startEntryId));
         GamebookValidationGuards.ValidateEntries(entries, nameof(entries));
@@ -56,7 +55,7 @@ public static class GamebookValidation
         var inboundReferences = BuildInboundReferenceSet(entryMap);
         var issues = ImmutableArray.CreateBuilder<ValidationIssue>();
 
-        AddEntryLocalIssues(entryMap, knownSpeakers, issues, syntax);
+        AddEntryLocalIssues(entryMap, knownSpeakers, issues);
         AddGraphIssues(startEntryId, entryMap, reachable, inboundReferences, issues);
 
         return issues.ToImmutable();
@@ -65,13 +64,12 @@ public static class GamebookValidation
     private static void AddEntryLocalIssues(
         ImmutableDictionary<EntryId, Entry> entryMap,
         HashSet<string> knownSpeakers,
-        ImmutableArray<ValidationIssue>.Builder issues,
-        MentionSyntax syntax)
+        ImmutableArray<ValidationIssue>.Builder issues)
     {
         foreach (var entry in OrderEntries(entryMap.Values))
         {
             AddInvalidChoiceIssues(entry, entryMap, issues);
-            AddUnknownSpeakerIssues(entry, knownSpeakers, issues, syntax);
+            AddUnknownSpeakerIssues(entry, knownSpeakers, issues);
 
             if (entry.Paragraphs.IsEmpty)
             {
@@ -125,12 +123,11 @@ public static class GamebookValidation
     private static void AddUnknownSpeakerIssues(
         Entry entry,
         HashSet<string> knownSpeakers,
-        ImmutableArray<ValidationIssue>.Builder issues,
-        MentionSyntax syntax)
+        ImmutableArray<ValidationIssue>.Builder issues)
     {
         var reported = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var name in entry.Paragraphs.SelectMany(paragraph => CharacterMentionParser.Find(paragraph.Text, syntax)).Select(mention => mention.Name).Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var name in entry.Paragraphs.SelectMany(paragraph => CharacterMentionParser.Find(paragraph.Text)).Select(mention => mention.Name).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             if (!knownSpeakers.Contains(name))
             {

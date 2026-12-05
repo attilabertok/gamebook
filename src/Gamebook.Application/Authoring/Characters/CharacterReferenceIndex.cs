@@ -7,13 +7,10 @@ public sealed record CharacterReferenceIndex(ImmutableArray<CharacterReference> 
 {
     public static CharacterReferenceIndex Empty { get; } = new([]);
 
-    public static CharacterReferenceIndex Build(IEnumerable<Entry> entries) =>
-        Build(entries, MentionSyntax.Legacy);
-
-    public static CharacterReferenceIndex Build(IEnumerable<Entry> entries, MentionSyntax syntax) => new(
+    public static CharacterReferenceIndex Build(IEnumerable<Entry> entries) => new(
         [.. entries.OrderBy(entry => entry.Id.Format(), StringComparer.Ordinal)
             .SelectMany(entry => entry.Paragraphs.SelectMany((paragraph, paragraphIndex) =>
-                ReferencesForParagraph(entry.Id, paragraphIndex, paragraph.Text, syntax)))]);
+                ReferencesForParagraph(entry.Id, paragraphIndex, paragraph.Text)))]);
 
     public ImmutableArray<CharacterReference> ForName(string name) =>
         [.. References.Where(reference => string.Equals(reference.CharacterName, name, StringComparison.OrdinalIgnoreCase))];
@@ -29,13 +26,12 @@ public sealed record CharacterReferenceIndex(ImmutableArray<CharacterReference> 
     private static ImmutableArray<CharacterReference> ReferencesForParagraph(
         EntryId entryId,
         int paragraphIndex,
-        string text,
-        MentionSyntax syntax)
+        string text)
     {
         var normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
         var lines = normalized.Split('\n');
         var (renderedText, mentions, sourceToRenderedOffsets) =
-            CharacterMentionParser.RenderTextWithSourceOffsets(normalized, syntax);
+            CharacterMentionParser.RenderTextWithSourceOffsets(normalized);
         var renderedLines = renderedText.Split('\n');
         var references = ImmutableArray.CreateBuilder<CharacterReference>();
         var mentionIndex = 0;

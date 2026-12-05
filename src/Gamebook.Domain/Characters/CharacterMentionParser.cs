@@ -13,27 +13,22 @@ public static class CharacterMentionParser
     }
 
     public static ImmutableArray<CharacterMentionOccurrence> Find(string text) =>
-        Find(text, MentionSyntax.Legacy);
-
-    public static ImmutableArray<CharacterMentionOccurrence> Find(string text, MentionSyntax syntax) =>
-        [.. Scan(text, syntax)
+        [.. Scan(text)
             .Where(token => token.Kind == TokenKind.Mention)
             .Select(token => token.Occurrence!)];
 
-    public static string RenderText(string text) => RenderText(text, MentionSyntax.Legacy);
-
-    public static string RenderText(string text, MentionSyntax syntax)
+    public static string RenderText(string text)
     {
-        var tokens = Scan(text, syntax);
+        var tokens = Scan(text);
         return RenderText(text, tokens, null);
     }
 
     public static (
         string Text,
         ImmutableArray<CharacterMentionOccurrence> Mentions,
-        ImmutableArray<int> SourceToRenderedOffsets) RenderTextWithSourceOffsets(string text, MentionSyntax syntax)
+        ImmutableArray<int> SourceToRenderedOffsets) RenderTextWithSourceOffsets(string text)
     {
-        var tokens = Scan(text, syntax);
+        var tokens = Scan(text);
         var sourceToRenderedOffsets = new int[text.Length + 1];
         var rendered = RenderText(text, tokens, sourceToRenderedOffsets);
         var mentions = tokens
@@ -47,11 +42,8 @@ public static class CharacterMentionParser
     }
 
     public static (string Text, int Count) Rename(string text, string oldName, string newName)
-        => Rename(text, oldName, newName, MentionSyntax.Legacy);
-
-    public static (string Text, int Count) Rename(string text, string oldName, string newName, MentionSyntax syntax)
     {
-        var tokens = Scan(text, syntax);
+        var tokens = Scan(text);
         var rewritten = new StringBuilder(text.Length);
         var count = 0;
         foreach (var token in tokens)
@@ -78,9 +70,6 @@ public static class CharacterMentionParser
 
     internal static (string Text, int Count) Rename(string text, CharacterReferenceRename rename) =>
         Rename(text, rename.From.Value, rename.To.Value);
-
-    internal static (string Text, int Count) Rename(string text, CharacterReferenceRename rename, MentionSyntax syntax) =>
-        Rename(text, rename.From.Value, rename.To.Value, syntax);
 
     private static string RenderText(
         string text,
@@ -143,52 +132,9 @@ public static class CharacterMentionParser
         return rendered.ToString();
     }
 
-    private static ImmutableArray<ScannedToken> Scan(string text, MentionSyntax syntax)
+    private static ImmutableArray<ScannedToken> Scan(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        if (syntax is not MentionSyntax.Legacy and not MentionSyntax.Aliases)
-        {
-            throw new ArgumentOutOfRangeException(nameof(syntax));
-        }
-
-        return syntax == MentionSyntax.Aliases
-            ? ScanAliases(text)
-            : ScanLegacy(text);
-    }
-
-    private static ImmutableArray<ScannedToken> ScanLegacy(string text)
-    {
-        var tokens = ImmutableArray.CreateBuilder<ScannedToken>();
-        var textIndex = 0;
-        var literalStart = 0;
-        while (textIndex < text.Length)
-        {
-            if (!TryReadLegacyMention(text, textIndex, out var token, out var nextIndex))
-            {
-                textIndex = nextIndex;
-                continue;
-            }
-
-            if (literalStart < textIndex)
-            {
-                tokens.Add(new ScannedToken(literalStart, textIndex - literalStart, TokenKind.Literal));
-            }
-
-            tokens.Add(token);
-            textIndex += token.Length;
-            literalStart = textIndex;
-        }
-
-        if (literalStart < text.Length)
-        {
-            tokens.Add(new ScannedToken(literalStart, text.Length - literalStart, TokenKind.Literal));
-        }
-
-        return tokens.ToImmutable();
-    }
-
-    private static ImmutableArray<ScannedToken> ScanAliases(string text)
-    {
         var candidates = new List<MentionCandidate>();
         var aliasCandidates = new List<MentionCandidate>();
         var mentionStarts = new List<int>();
@@ -324,51 +270,6 @@ public static class CharacterMentionParser
         }
 
         return tokens.ToImmutable();
-    }
-
-    private static bool TryReadLegacyMention(
-        string text,
-        int start,
-        out ScannedToken token,
-        out int nextIndex)
-    {
-        token = default;
-        nextIndex = start + 1;
-        if (text[start] != '@')
-        {
-            return false;
-        }
-
-        var escaped = start + 1 < text.Length && text[start + 1] == '@';
-        var bracketStart = start + (escaped ? 2 : 1);
-        if (bracketStart >= text.Length || text[bracketStart] != '[')
-        {
-            return false;
-        }
-
-        var nameStart = bracketStart + 1;
-        var closeBracket = nameStart;
-        while (closeBracket < text.Length &&
-            text[closeBracket] is not '[' and not ']' and not '\r' and not '\n')
-        {
-            closeBracket++;
-        }
-
-        if (closeBracket == nameStart || closeBracket >= text.Length || text[closeBracket] != ']')
-        {
-            return false;
-        }
-
-        var length = closeBracket - start + 1;
-        var name = text[nameStart..closeBracket];
-        var occurrence = escaped ? null : new CharacterMentionOccurrence(name, start, length);
-        token = new ScannedToken(
-            start,
-            length,
-            escaped ? TokenKind.Escaped : TokenKind.Mention,
-            occurrence);
-        nextIndex = start + length;
-        return true;
     }
 
     private static bool IsMentionStart(string text, int index) =>

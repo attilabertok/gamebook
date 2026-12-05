@@ -53,8 +53,7 @@ public sealed class CharacterTextRendererTests
             inlines,
             $"@[{character.Name.Value}](the captain)",
             new CharacterPalette([character]),
-            calls.Add,
-            MentionSyntax.Aliases);
+            calls.Add);
 
         var button = block.Inlines!.OfType<InlineUIContainer>().Single().Child.Should().BeAssignableTo<Button>().Which;
         button.Content.Should().Be("the captain");
@@ -80,7 +79,7 @@ public sealed class CharacterTextRendererTests
     }
 
     [AvaloniaFact]
-    public void Explicit_legacy_syntax_keeps_alias_like_suffix_as_literal_text()
+    public void Unaliased_mentions_remain_interactive()
     {
         var fixture = new GamebookFixture();
         var character = fixture.Create<Character>();
@@ -89,14 +88,12 @@ public sealed class CharacterTextRendererTests
         var calls = new List<string>();
         CharacterTextRenderer.Append(
             inlines,
-            $"@[{character.Name.Value}](the captain)",
+            $"@[{character.Name.Value}]",
             new CharacterPalette([character]),
-            calls.Add,
-            MentionSyntax.Legacy);
+            calls.Add);
 
         var link = inlines.OfType<InlineUIContainer>().Single().Child.Should().BeAssignableTo<Button>().Which;
         link.Content.Should().Be(character.Name.Value);
-        inlines.OfType<Run>().Select(run => run.Text).Should().Contain("(the captain)");
         link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         calls.Should().Equal(character.Name.Value);
     }
@@ -109,7 +106,7 @@ public sealed class CharacterTextRendererTests
         var block = new TextBlock();
         var inlines = block.Inlines!;
         var calls = new List<string>();
-        CharacterTextRenderer.Append(inlines, source, CharacterPalette.Empty, calls.Add, MentionSyntax.Aliases);
+        CharacterTextRenderer.Append(inlines, source, CharacterPalette.Empty, calls.Add);
 
         inlines.OfType<InlineUIContainer>().Should().BeEmpty();
         var plainRun = inlines.OfType<Run>().Single(run => run.Text == visibleText);

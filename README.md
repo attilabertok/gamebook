@@ -174,6 +174,15 @@ default text colour, and validation reports an unknown-speaker warning for it. T
 reader reloads the characters whenever reading starts or restarts, so editor changes
 appear after Home/restart.
 
+Use `@[Mira]` in prose or a choice to mention a character. Use
+`@[Mira](the captain)` to display an alias while retaining Mira as the target
+for colours and navigation. In prose, validation, references and renames also
+use the bracketed name; choice labels are not included in those operations.
+Alias text must be non-empty, single-line and contain no parentheses;
+whitespace is preserved.
+Escape a mention with `@@[Mira]` or `@@[Mira](the captain)` to display it
+literally. Malformed aliases remain literal instead of creating partial references.
+
 ## Feature flags
 
 The reader and editor each read registered `GAMEBOOK_FEATURE_<NAME>` variables once at startup. Flags default to off in Debug and Release. Both apps accept `true` or `false` in any letter case, ignoring surrounding whitespace. A malformed setting disables that flag and logs its name. Unregistered variables have no effect. A running app keeps its settings when you switch books. Restart it from the configured shell to pick up changes.
@@ -185,16 +194,6 @@ $env:GAMEBOOK_FEATURE_CHOICE_LAYOUT = 'true'
 dotnet run --project .\src\Gamebook.Editor
 # To restore the default for later launches
 Remove-Item Env:\GAMEBOOK_FEATURE_CHOICE_LAYOUT
-```
-
-The reader and editor temporarily register `CHARACTER_MENTION_ALIASES` for GBT-004. Aliased mentions render the supplied display text and use the bracketed character name for references and navigation. Enable the opt-in from PowerShell before starting either app:
-
-```powershell
-$env:GAMEBOOK_FEATURE_CHARACTER_MENTION_ALIASES = 'true'
-dotnet run --project .\src\Gamebook.Desktop
-# Or: dotnet run --project .\src\Gamebook.Editor
-# To restore legacy mention syntax for later launches
-Remove-Item Env:\GAMEBOOK_FEATURE_CHARACTER_MENTION_ALIASES
 ```
 
 The following example will enable `BOOK_METADATA` **once the metadata feature registers it**. Use the same shell to launch either app.

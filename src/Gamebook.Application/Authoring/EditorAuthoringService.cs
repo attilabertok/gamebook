@@ -12,13 +12,10 @@ namespace Gamebook.Application.Authoring;
 
 public sealed partial class EditorAuthoringService(
     IGamebookStore gamebookStore,
-    IGamebookStartEntryStore startEntryStore,
-    MentionSyntax mentionSyntax = MentionSyntax.Legacy) : IEntryWriter
+    IGamebookStartEntryStore startEntryStore) : IEntryWriter
 {
     private readonly IGamebookStore gamebookStore = gamebookStore ?? throw new ArgumentNullException(nameof(gamebookStore));
     private readonly IGamebookStartEntryStore startEntryStore = startEntryStore ?? throw new ArgumentNullException(nameof(startEntryStore));
-
-    public MentionSyntax MentionSyntax { get; } = mentionSyntax;
 
     public Task<Result<Entry, EditorErrorBase>> SaveEntryAsync(SaveEntryCommand command, CancellationToken cancellationToken = default)
     {
@@ -63,7 +60,7 @@ public sealed partial class EditorAuthoringService(
         string? newName,
         CancellationToken cancellationToken = default) =>
         ParseCharacterName(newName).Match(
-            onSuccess: characterName => gamebookStore.RenameCharacter(new CharacterReferenceRename(name, characterName, MentionSyntax), cancellationToken),
+            onSuccess: characterName => gamebookStore.RenameCharacter(new CharacterReferenceRename(name, characterName), cancellationToken),
             onFailure: error => Task.FromResult(Result<int, EditorErrorBase>.Failure(error)));
 
     public Task<Result<int, EditorErrorBase>> DeleteCharacterAsync(CharacterName name, CancellationToken cancellationToken = default) =>
@@ -73,7 +70,7 @@ public sealed partial class EditorAuthoringService(
         gamebookStore.CountCharacterLines(name, cancellationToken);
 
     public async Task<Result<CharacterReferenceIndex, EditorErrorBase>> LoadCharacterReferencesAsync(CancellationToken cancellationToken = default) =>
-        (await gamebookStore.LoadEntries(cancellationToken)).Map(entries => CharacterReferenceIndex.Build(entries, MentionSyntax));
+        (await gamebookStore.LoadEntries(cancellationToken)).Map(entries => CharacterReferenceIndex.Build(entries));
 
     public async Task<Result<CharacterUsageCounts, EditorErrorBase>> LoadCharacterUsageAsync(CharacterName name, CancellationToken cancellationToken = default) =>
         (await LoadCharacterReferencesAsync(cancellationToken)).Map(index => index.UsageFor(name.Value));
@@ -156,7 +153,7 @@ public sealed partial class EditorAuthoringService(
         ImmutableArray<Entry> entries,
         CancellationToken cancellationToken = default) =>
         (await gamebookStore.LoadCharacters(cancellationToken))
-            .Map(characters => GamebookValidation.Validate(startEntryId, entries, characters, MentionSyntax));
+            .Map(characters => GamebookValidation.Validate(startEntryId, entries, characters));
 
     private async Task<Result<Option<EntryId>, EditorErrorBase>> LoadStartEntryAsync(CancellationToken cancellationToken = default) =>
         MapStartEntryResult(await startEntryStore.LoadStartEntry(cancellationToken));
