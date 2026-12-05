@@ -239,11 +239,11 @@ Document the invocation, expected output paths, Release configuration, and the f
 
 **Reliability review follow-up verification**
 
-- Clean alpha: a clean disposable full clone packaged `0.1.0-alpha.234` at `eb7cd24a2a2fa2e891be672f2e89c48ea5b3f342`; both archives had valid contents and matching informational metadata. A sibling sentinel survived.
-- Clean stable: a separate clean full clone tagged `v1.0.0` produced exactly the two `1.0.0` archives; both informational versions matched tagged commit `b658a93b0fec0bcd4cb6c6b900a98f90272b7caa`.
+- Clean alpha: the committed clean checkout packaged `0.1.0-alpha.234` at `d0d33753273a385af66a432b3eb25043763c1c2a`; both archives had valid contents and matching informational metadata. A rerun replaced the prior pair and preserved a sibling sentinel.
+- Clean stable: a disposable full clone of that commit tagged `v1.0.0` produced exactly the two `1.0.0` archives; both informational versions matched tagged commit `d0d33753273a385af66a432b3eb25043763c1c2a`, and the tag/actual checkout tags remained unchanged.
 - Dirty preflight: an untracked-file clone failed with the commit-correspondence message before publishing; no release directory or script temp directory was created.
 - Lock collision: holding the matching repository/version mutex made the clean clone fail clearly before publishing; no artifacts or temp directory remained.
-- Second-placement rollback: injected Editor placement failure exited nonzero with no success message. SHA-256 checks confirmed both prior archives were restored byte-for-byte, the sibling sentinel remained, the temp directory was removed, and the mutex was released.
+- Second-placement rollback: injected Editor placement failure exited nonzero with no success message. SHA-256 checks confirmed both prior archives were restored byte-for-byte; a second run with no prior archives confirmed newly created ZIPs were removed. The sibling sentinel remained, temp directories were removed, and the mutex was released.
 - Cleanup failures: a harness injected a Desktop publish failure plus failures in temp removal and `Pop-Location`. The output retained the publish error and surfaced both cleanup errors; both cleanup paths ran and the mutex was released. The harness removed its deliberately retained temp directory.
 
 ## Chunk 4: Evaluate and document git-cliff
