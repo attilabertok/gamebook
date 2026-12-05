@@ -83,63 +83,46 @@ public sealed class FeatureFlagCompositionTests
         (await FeatureFlagCompositionFixture.IsExampleEnabledAsync(replacement.ServiceProvider!)).Should().BeTrue();
     }
 
-    [AvaloniaTheory]
-    [InlineData(null, false)]
-    [InlineData("false", false)]
-    [InlineData("true", true)]
-    public async Task Editor_applies_captured_choice_layout_before_startup_and_book_replacement(
-        string? setting,
-        bool expectedEnabled)
+    [AvaloniaFact]
+    public async Task Editor_choice_actions_work_after_startup_and_book_replacement()
     {
-        var currentSetting = setting;
-        var composition = new EditorComposition(() => CaptureChoiceLayout(currentSetting));
+        var composition = new EditorComposition(() => Capture("true"));
         using var directory = new FeatureFlagCompositionFixture();
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
         var startup = composition.StartDefaultBook(directory.Path).Should().BeOfType<EditorStartupResultBase<Avalonia.Controls.Window>.Ready>().Which;
         await using var initialHost = startup.ServiceProviderHost;
         var initialWindow = startup.Window.Should().BeOfType<Gamebook.Editor.Workspace.MainWindow>().Which;
-        var initialProvider = startup.ServiceProvider!.GetRequiredService<IFeatureDefinitionProvider>();
         var initialEditor = initialWindow.DataContext.Should().BeOfType<Gamebook.Editor.Workspace.MainWindowViewModel>().Which.EntryEditor;
         var initialView = initialWindow.FindControl<EntryEditorView>("EntryEditor")!;
         var addButton = initialView.FindControl<Button>("AddChoiceButton")!;
         Gamebook.Editor.Workspace.MainWindow? replacementWindow = null;
         try
         {
-            addButton.IsEnabled.Should().BeFalse("the feature decision must be resolved before Add is interactive");
-            addButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            initialEditor.Choices.Should().BeEmpty("the direct click handler is guarded while the setting is unresolved");
-
             initialWindow.SizeToContent = SizeToContent.Manual;
             initialWindow.Width = 960;
             initialWindow.Height = 640;
             initialWindow.Show();
             await initialWindow.PrepareForDatabaseReplacementAsync(TestContext.Current.CancellationToken);
-            (await FeatureFlagCompositionFixture.IsChoiceLayoutEnabledAsync(startup.ServiceProvider!)).Should().Be(expectedEnabled);
-            initialView.IsChoiceLayoutEnabled().Should().Be(expectedEnabled);
-            AssertEditorChoiceLayout(initialWindow, expectedEnabled);
             addButton.IsEnabled.Should().BeTrue();
-            if (expectedEnabled)
-            {
-                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-                Dispatcher.UIThread.RunJobs();
-                initialWindow.UpdateLayout();
-                var emptyAddPoint = addButton.TranslatePoint(
-                    new Point(addButton.Bounds.Width / 2, addButton.Bounds.Height / 2),
-                    initialWindow)!.Value;
-                initialWindow.MouseMove(emptyAddPoint);
-                initialWindow.MouseDown(emptyAddPoint, MouseButton.Left);
-                initialWindow.MouseUp(emptyAddPoint, MouseButton.Left);
-                Dispatcher.UIThread.RunJobs();
-                initialWindow.UpdateLayout();
-                initialEditor.Choices.Should().ContainSingle("the enabled Add action must work with an empty draft");
-                initialView.GetVisualDescendants().OfType<TextBox>()
-                    .Should().Contain(box => box.Name == "ChoiceTextBox"
-                        && ReferenceEquals(box.DataContext, initialEditor.Choices[0])
-                        && box.IsFocused);
-                initialEditor.NewEntry();
-                Dispatcher.UIThread.RunJobs();
-            }
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            initialWindow.UpdateLayout();
+            var emptyAddPoint = addButton.TranslatePoint(
+                new Point(addButton.Bounds.Width / 2, addButton.Bounds.Height / 2),
+                initialWindow)!.Value;
+            initialWindow.MouseMove(emptyAddPoint);
+            initialWindow.MouseDown(emptyAddPoint, MouseButton.Left);
+            initialWindow.MouseUp(emptyAddPoint, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            initialWindow.UpdateLayout();
+            initialEditor.Choices.Should().ContainSingle("Add must work with an empty draft");
+            initialView.GetVisualDescendants().OfType<TextBox>()
+                .Should().Contain(box => box.Name == "ChoiceTextBox"
+                    && ReferenceEquals(box.DataContext, initialEditor.Choices[0])
+                    && box.IsFocused);
+            initialEditor.NewEntry();
+            Dispatcher.UIThread.RunJobs();
 
             var editorWindowViewModel = initialWindow.DataContext.Should().BeOfType<Gamebook.Editor.Workspace.MainWindowViewModel>().Which;
             var entryToEdit = editorWindowViewModel.SearchResults.First();
@@ -170,71 +153,59 @@ public sealed class FeatureFlagCompositionTests
                     && ReferenceEquals(button.DataContext, secondChoice))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             initialEditor.Choices[0].Should().BeSameAs(secondChoice, "reorder actions must still operate on the shared draft collection");
-            if (expectedEnabled)
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            initialWindow.UpdateLayout();
+            initialWindow.FindControl<TabControl>("WorkspaceTabs")!.SelectedIndex.Should().Be(0);
+            initialWindow.GetVisualDescendants().Should().Contain(addButton);
+            TopLevel.GetTopLevel(addButton).Should().BeSameAs(initialWindow);
+            var mousePoint = addButton.TranslatePoint(
+                new Point(addButton.Bounds.Width / 2, addButton.Bounds.Height / 2),
+                initialWindow)!.Value;
+            initialWindow.MouseMove(mousePoint);
+            initialWindow.MouseDown(mousePoint, MouseButton.Left);
+            initialWindow.MouseUp(mousePoint, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            initialWindow.UpdateLayout();
+            initialEditor.Choices.Should().HaveCount(initialChoiceCount + 1, "mouse activation must add one choice through the composed editor");
+
+            addButton.Focus().Should().BeTrue();
+            initialWindow.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            initialWindow.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            Dispatcher.UIThread.RunJobs();
+            initialWindow.UpdateLayout();
+            initialEditor.Choices.Should().HaveCount(initialChoiceCount + 2, "keyboard activation must use the same composed editor action");
+            initialView.GetVisualDescendants().OfType<TextBox>()
+                .Should().Contain(box => box.Name == "ChoiceTextBox"
+                    && ReferenceEquals(box.DataContext, initialEditor.Choices[initialEditor.Choices.Count - 1])
+                    && box.IsFocused);
+
+            for (var index = 0; index < 16; index++)
             {
+                initialEditor.AddChoice().Text = $"Additional choice {index}";
+            }
+
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            initialWindow.UpdateLayout();
+            var layoutHost = initialView.FindControl<Control>("LayoutHost")!;
+            var choicesViewport = initialView.FindControl<ScrollViewer>("ChoiceListViewport")!;
+            var choicesHeader = initialView.FindControl<Control>("ChoicesHeader")!;
+            choicesViewport.Extent.Height.Should().BeGreaterThan(choicesViewport.Viewport.Height);
+            var headerPosition = choicesHeader.TranslatePoint(default, layoutHost)!.Value;
+            var addPosition = addButton.TranslatePoint(default, layoutHost)!.Value;
+
+            foreach (var offset in new[] { 0d, choicesViewport.ScrollBarMaximum.Y / 2, choicesViewport.ScrollBarMaximum.Y })
+            {
+                choicesViewport.Offset = new Vector(0, offset);
                 AvaloniaHeadlessPlatform.ForceRenderTimerTick();
                 Dispatcher.UIThread.RunJobs();
                 initialWindow.UpdateLayout();
-                initialWindow.FindControl<TabControl>("WorkspaceTabs")!.SelectedIndex.Should().Be(0);
-                initialWindow.GetVisualDescendants().Should().Contain(addButton);
-                TopLevel.GetTopLevel(addButton).Should().BeSameAs(initialWindow);
-                var mousePoint = addButton.TranslatePoint(
-                    new Point(addButton.Bounds.Width / 2, addButton.Bounds.Height / 2),
-                    initialWindow)!.Value;
-                initialWindow.MouseMove(mousePoint);
-                initialWindow.MouseDown(mousePoint, MouseButton.Left);
-                initialWindow.MouseUp(mousePoint, MouseButton.Left);
-                Dispatcher.UIThread.RunJobs();
-                initialWindow.UpdateLayout();
-                initialEditor.Choices.Should().HaveCount(initialChoiceCount + 1, "mouse activation must add one choice through the composed editor");
 
-                addButton.Focus().Should().BeTrue();
-                initialWindow.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-                initialWindow.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-                Dispatcher.UIThread.RunJobs();
-                initialWindow.UpdateLayout();
-                initialEditor.Choices.Should().HaveCount(initialChoiceCount + 2, "keyboard activation must use the same composed editor action");
-                initialView.GetVisualDescendants().OfType<TextBox>()
-                    .Should().Contain(box => box.Name == "ChoiceTextBox"
-                        && ReferenceEquals(box.DataContext, initialEditor.Choices[initialEditor.Choices.Count - 1])
-                        && box.IsFocused);
-            }
-            else
-            {
-                addButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Dispatcher.UIThread.RunJobs();
-                initialEditor.Choices.Should().HaveCount(initialChoiceCount + 1, "the legacy Add handler must remain functional");
-            }
-
-            if (expectedEnabled)
-            {
-                for (var index = 0; index < 16; index++)
-                {
-                    initialEditor.AddChoice().Text = $"Additional choice {index}";
-                }
-
-                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-                Dispatcher.UIThread.RunJobs();
-                initialWindow.UpdateLayout();
-                var responsiveHost = initialView.FindControl<Control>("ResponsiveLayoutHost")!;
-                var choicesViewport = initialView.FindControl<ScrollViewer>("ChoiceListViewport")!;
-                var choicesHeader = initialView.FindControl<Control>("ChoicesHeader")!;
-                choicesViewport.Extent.Height.Should().BeGreaterThan(choicesViewport.Viewport.Height);
-                var headerPosition = choicesHeader.TranslatePoint(default, responsiveHost)!.Value;
-                var addPosition = addButton.TranslatePoint(default, responsiveHost)!.Value;
-
-                foreach (var offset in new[] { 0d, choicesViewport.ScrollBarMaximum.Y / 2, choicesViewport.ScrollBarMaximum.Y })
-                {
-                    choicesViewport.Offset = new Vector(0, offset);
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-                    Dispatcher.UIThread.RunJobs();
-                    initialWindow.UpdateLayout();
-
-                    choicesHeader.IsEffectivelyVisible.Should().BeTrue();
-                    addButton.IsEffectivelyVisible.Should().BeTrue();
-                    choicesHeader.TranslatePoint(default, responsiveHost)!.Value.Should().Be(headerPosition);
-                    addButton.TranslatePoint(default, responsiveHost)!.Value.Should().Be(addPosition);
-                }
+                choicesHeader.IsEffectivelyVisible.Should().BeTrue();
+                addButton.IsEffectivelyVisible.Should().BeTrue();
+                choicesHeader.TranslatePoint(default, layoutHost)!.Value.Should().Be(headerPosition);
+                addButton.TranslatePoint(default, layoutHost)!.Value.Should().Be(addPosition);
             }
 
             while (initialEditor.Choices.Count > initialChoiceCount)
@@ -294,16 +265,11 @@ public sealed class FeatureFlagCompositionTests
             initialEditor.Prose.Should().Be(unsavedDraft);
             initialEditor.HasUnsavedChanges.Should().BeTrue();
 
-            currentSetting = expectedEnabled ? "false" : "true";
             var replacement = composition.OpenBook(directory.SelectedBookPath).Should().BeOfType<EditorStartupResultBase<Gamebook.Editor.Workspace.MainWindow>.Ready>().Which;
             replacementWindow = replacement.Window!;
             await using var replacementHost = replacement.ServiceProviderHost;
             await replacementWindow.PrepareForDatabaseReplacementAsync(TestContext.Current.CancellationToken);
 
-            replacement.ServiceProvider!.GetRequiredService<IFeatureDefinitionProvider>().Should().BeSameAs(initialProvider);
-            (await FeatureFlagCompositionFixture.IsChoiceLayoutEnabledAsync(replacement.ServiceProvider)).Should().Be(expectedEnabled);
-            replacementWindow.FindControl<EntryEditorView>("EntryEditor")!.IsChoiceLayoutEnabled().Should().Be(expectedEnabled);
-            AssertEditorChoiceLayout(replacementWindow, expectedEnabled);
             replacementWindow.DataContext.Should().BeOfType<Gamebook.Editor.Workspace.MainWindowViewModel>()
                 .Which.SearchResults.Should().ContainSingle().Which.Id.Should().Be(selectedEntry.Id);
         }
@@ -363,20 +329,4 @@ public sealed class FeatureFlagCompositionTests
     private static EnvironmentFeatureDefinitionProvider Capture(string setting) => new(
         [new FeatureFlagDefinition("EXAMPLE")],
         key => key == "GAMEBOOK_FEATURE_EXAMPLE" ? setting : null);
-
-    private static EnvironmentFeatureDefinitionProvider CaptureChoiceLayout(string? setting) => new(
-        [new FeatureFlagDefinition("EXAMPLE"), new FeatureFlagDefinition("CHOICE_LAYOUT")],
-        key => key switch
-        {
-            "GAMEBOOK_FEATURE_EXAMPLE" => "true",
-            "GAMEBOOK_FEATURE_CHOICE_LAYOUT" => setting,
-            _ => null,
-        });
-
-    private static void AssertEditorChoiceLayout(Gamebook.Editor.Workspace.MainWindow window, bool expectedEnabled)
-    {
-        var view = window.FindControl<EntryEditorView>("EntryEditor")!;
-        view.FindControl<Control>("LegacyLayoutHost")!.IsVisible.Should().Be(!expectedEnabled);
-        view.FindControl<Control>("ResponsiveLayoutHost")!.IsVisible.Should().Be(expectedEnabled);
-    }
 }

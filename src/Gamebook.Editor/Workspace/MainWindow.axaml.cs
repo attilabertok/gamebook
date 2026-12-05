@@ -15,7 +15,6 @@ using Gamebook.Editor.Navigation;
 using Gamebook.Editor.Navigation.EntryBrowser;
 using Gamebook.Editor.TargetSelection;
 using Gamebook.UI.Windowing;
-using Microsoft.FeatureManagement;
 
 namespace Gamebook.Editor.Workspace;
 
@@ -34,7 +33,6 @@ public partial class MainWindow : Window
     private readonly EditorDatabaseReplacementCloseAuthorization databaseReplacementCloseAuthorization;
     private readonly IClassicDesktopStyleApplicationLifetime? desktopLifetime;
     private readonly EditorSaveCoordinator saveCoordinator;
-    private IVariantFeatureManager? featureManager;
     private Task? shutdownTask;
     private Task? closeConfirmationTask;
     private bool allowCloseAfterShutdown;
@@ -132,7 +130,6 @@ public partial class MainWindow : Window
         WindowSizing.FitMainWindowContentToAvailableScreen(this);
         this.viewModel.AttachNavigation(this.editorNavigationService);
         DataContext = this.viewModel;
-        EntryEditor.SetChoiceLayoutPending();
         EntryEditor.TargetPickerRequested += EntryEditor_TargetPickerRequested;
         EntryEditor.ProseHelpRequested += EntryEditor_ProseHelpRequested;
         EntryEditor.CharacterNamesProvider = () => this.viewModel.Characters.Items.Select(item => item.Name.Value);
@@ -148,9 +145,6 @@ public partial class MainWindow : Window
         ? DraftState.Unsaved
         : DraftState.Clean;
 
-    internal void ConfigureFeatureManager(IVariantFeatureManager manager) =>
-        featureManager = manager ?? throw new ArgumentNullException(nameof(manager));
-
     internal void SetDatabaseSwitcher(Func<string, CancellationToken, Task> switchDatabaseAsync) =>
         this.switchDatabaseAsync = switchDatabaseAsync ?? throw new ArgumentNullException(nameof(switchDatabaseAsync));
 
@@ -160,10 +154,6 @@ public partial class MainWindow : Window
         {
             return;
         }
-
-        var choiceLayoutEnabled = featureManager is not null
-            && await featureManager.IsEnabledAsync("CHOICE_LAYOUT", cancellationToken);
-        EntryEditor.ConfigureChoiceLayout(choiceLayoutEnabled);
 
         var loaded = await editorNavigationService.ReloadAsync(
             ReloadEntriesAsync,

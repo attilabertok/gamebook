@@ -92,7 +92,6 @@ public sealed partial class EditorComposition
     private static MainWindow ConfigureMainWindow(IServiceProvider serviceProvider)
     {
         var window = serviceProvider.GetRequiredService<MainWindow>();
-        window.ConfigureFeatureManager(serviceProvider.GetRequiredService<IVariantFeatureManager>());
         return window;
     }
 

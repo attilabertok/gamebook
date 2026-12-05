@@ -26,9 +26,6 @@ internal sealed class FeatureFlagCompositionFixture : IDisposable
     public static ValueTask<bool> IsExampleEnabledAsync(IServiceProvider services) =>
         services.GetRequiredService<IVariantFeatureManager>().IsEnabledAsync("EXAMPLE", TestContext.Current.CancellationToken);
 
-    public static ValueTask<bool> IsChoiceLayoutEnabledAsync(IServiceProvider services) =>
-        services.GetRequiredService<IVariantFeatureManager>().IsEnabledAsync("CHOICE_LAYOUT", TestContext.Current.CancellationToken);
-
     public async Task<Entry> CreateMentionBookAsync(CancellationToken cancellationToken = default)
     {
         await using var services = EditorComposition.CreateServiceProviderForDatabase(SelectedBookPath);

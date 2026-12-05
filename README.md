@@ -187,14 +187,7 @@ literally. Malformed aliases remain literal instead of creating partial referenc
 
 The reader and editor each read registered `GAMEBOOK_FEATURE_<NAME>` variables once at startup. Flags default to off in Debug and Release. Both apps accept `true` or `false` in any letter case, ignoring surrounding whitespace. A malformed setting disables that flag and logs its name. Unregistered variables have no effect. A running app keeps its settings when you switch books. Restart it from the configured shell to pick up changes.
 
-The editor temporarily registers `CHOICE_LAYOUT` for the GBT-008 rollout. Enable the responsive choice editor from PowerShell, then launch or restart the editor from the same shell:
-
-```powershell
-$env:GAMEBOOK_FEATURE_CHOICE_LAYOUT = 'true'
-dotnet run --project .\src\Gamebook.Editor
-# To restore the default for later launches
-Remove-Item Env:\GAMEBOOK_FEATURE_CHOICE_LAYOUT
-```
+The editor currently registers no feature flags.
 
 The following example will enable `BOOK_METADATA` **once the metadata feature registers it**. Use the same shell to launch either app.
 

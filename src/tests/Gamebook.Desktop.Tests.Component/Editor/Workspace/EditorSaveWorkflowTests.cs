@@ -19,12 +19,10 @@ using Gamebook.Editor.Dialogs;
 using Gamebook.Editor.Drafts;
 using Gamebook.Editor.Entries;
 using Gamebook.Editor.Workspace;
-using Gamebook.UI.FeatureFlags;
 using Gamebook.UI.Operations;
 using Gamebook.UI.Windowing;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.FeatureManagement;
 
 namespace Gamebook.Desktop.Tests.Component.Editor.Workspace;
 
@@ -278,8 +276,6 @@ public sealed class EditorSaveWorkflowTests
             var fixture = new EditorFixture(store);
             var entry = fixture.Create<Entry>();
             store.Replace(entry);
-            var featureManager = CreateChoiceLayoutFeatureManager();
-            fixture.Inject(featureManager);
             var model = fixture.Create<MainWindowViewModel>();
             fixture.Inject(model);
             var lifetime = new WindowOperationLifetime();
@@ -293,7 +289,6 @@ public sealed class EditorSaveWorkflowTests
             var theme = new FluentTheme();
             Avalonia.Application.Current!.Styles.Add(theme);
             var window = fixture.Create<MainWindow>();
-            window.ConfigureFeatureManager(featureManager);
             window.Show();
             await window.PrepareForDatabaseReplacementAsync(TestContext.Current.CancellationToken);
             await model.SelectEntryAsync(entry.Id, TestContext.Current.CancellationToken);
@@ -324,12 +319,6 @@ public sealed class EditorSaveWorkflowTests
 
             Lifetime.Dispose();
             Avalonia.Application.Current!.Styles.Remove(theme);
-        }
-
-        private static IVariantFeatureManager CreateChoiceLayoutFeatureManager()
-        {
-            var definitions = new EnvironmentFeatureDefinitionProvider([new("CHOICE_LAYOUT")], _ => "false");
-            return new FeatureManager(definitions, new FeatureManagementOptions());
         }
     }
 

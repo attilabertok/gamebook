@@ -18,8 +18,6 @@ public partial class EntryEditorView : UserControl
 
     private Option<MentionCompletionSpan> mentionSpan;
     private TextPresenter? preeditPresenter;
-    private bool choiceLayoutEnabled;
-    private bool choiceLayoutInitialized = true;
     private long choiceAddRequestId;
 
     public EntryEditorView()
@@ -86,42 +84,13 @@ public partial class EntryEditorView : UserControl
         });
     }
 
-    internal bool IsChoiceLayoutEnabled() => choiceLayoutEnabled;
-
-    internal void SetChoiceLayoutPending()
-    {
-        choiceLayoutInitialized = false;
-        AddChoiceButton.IsEnabled = false;
-    }
-
-    internal void ConfigureChoiceLayout(bool enabled)
-    {
-        if (enabled && !choiceLayoutEnabled)
-        {
-            LegacyContent.Children.Remove(UpperContent);
-            LegacyContent.Children.Remove(ChoicesHeading);
-            LegacyContent.Children.Remove(ChoicesControl);
-            LegacyContent.Children.Remove(AddChoiceButton);
-            UpperContentPresenter.Content = UpperContent;
-            ChoicesHeader.Children.Add(ChoicesHeading);
-            ChoicesHeader.Children.Add(AddChoiceButton);
-            ChoicesContentPresenter.Content = ChoicesControl;
-        }
-
-        choiceLayoutEnabled = enabled;
-        choiceLayoutInitialized = true;
-        AddChoiceButton.IsEnabled = true;
-        LegacyLayoutHost.IsVisible = !enabled;
-        ResponsiveLayoutHost.IsVisible = enabled;
-    }
-
     private static bool IsChoiceControl(Control control, ChoiceDraftViewModel? choice, string name) =>
         ReferenceEquals(control.DataContext, choice) && control.Name == name;
 
     private static bool IsCaretOrSelectionChange(AvaloniaProperty property) =>
         property == TextBox.CaretIndexProperty || property == TextBox.SelectionStartProperty || property == TextBox.SelectionEndProperty;
 
-    private void ResponsiveLayoutHost_SizeChanged(object? sender, SizeChangedEventArgs e) =>
+    private void LayoutHost_SizeChanged(object? sender, SizeChangedEventArgs e) =>
         ChoiceListViewport.MaxHeight = Math.Max(0, (e.NewSize.Height / 2) - ChoicesHeader.Bounds.Height);
 
     private void LocationField_TemplateApplied(object? sender, TemplateAppliedEventArgs e)
@@ -273,11 +242,11 @@ public partial class EntryEditorView : UserControl
 
     private void AddChoiceButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (choiceLayoutInitialized && DataContext is EntryEditorViewModel editor)
+        if (DataContext is EntryEditorViewModel editor)
         {
             var choice = editor.AddChoice();
             var requestId = ++choiceAddRequestId;
-            QueueChoiceFocus(editor, choice, requestId, choiceLayoutEnabled, 0);
+            QueueChoiceFocus(editor, choice, requestId, 0);
         }
     }
 
@@ -285,7 +254,6 @@ public partial class EntryEditorView : UserControl
         EntryEditorViewModel editor,
         ChoiceDraftViewModel choice,
         long requestId,
-        bool reveal,
         int retry)
     {
         Dispatcher.UIThread.Post(
@@ -306,17 +274,13 @@ public partial class EntryEditorView : UserControl
                 {
                     if (retry < MaximumChoiceFocusRetries)
                     {
-                        QueueChoiceFocus(editor, choice, requestId, reveal, retry + 1);
+                        QueueChoiceFocus(editor, choice, requestId, retry + 1);
                     }
 
                     return;
                 }
 
-                if (reveal)
-                {
-                    textBox.BringIntoView();
-                }
-
+                textBox.BringIntoView();
                 textBox.Focus();
             },
             DispatcherPriority.Background);

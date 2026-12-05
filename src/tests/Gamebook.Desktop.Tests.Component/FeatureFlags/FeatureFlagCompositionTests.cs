@@ -9,23 +9,17 @@ namespace Gamebook.Desktop.Tests.Component.FeatureFlags;
 [Collection(nameof(AvaloniaTestCollection))]
 public sealed class FeatureFlagCompositionTests
 {
-    [Theory]
-    [InlineData("false", false)]
-    [InlineData("true", true)]
-    public async Task Production_providers_capture_choice_layout_and_leave_unregistered_features_disabled(
-        string setting,
-        bool expectedEnabled)
+    [Fact]
+    public async Task Production_providers_leave_unregistered_features_disabled()
     {
         using var directory = new FeatureFlagCompositionFixture();
-        static EnvironmentFeatureDefinitionProvider Capture(string value) =>
-            new(FeatureFlagRegistry.Definitions, name => name == "GAMEBOOK_FEATURE_CHOICE_LAYOUT" ? value : null);
-        await using var reader = new DesktopComposition(() => Capture(setting)).BuildDefaultProvider(directory.Path);
-        await using var editor = new EditorComposition(() => Capture(setting)).BuildDefaultProvider(directory.Path);
+        static EnvironmentFeatureDefinitionProvider Capture() =>
+            new(FeatureFlagRegistry.Definitions, name => name == "GAMEBOOK_FEATURE_EXAMPLE" ? "true" : null);
+        await using var reader = new DesktopComposition(Capture).BuildDefaultProvider(directory.Path);
+        await using var editor = new EditorComposition(Capture).BuildDefaultProvider(directory.Path);
 
-        FeatureFlagRegistry.Definitions.Select(definition => definition.Name).Should().ContainSingle().Which.Should().Be("CHOICE_LAYOUT");
+        FeatureFlagRegistry.Definitions.Should().BeEmpty();
         (await FeatureFlagCompositionFixture.IsExampleEnabledAsync(reader)).Should().BeFalse();
         (await FeatureFlagCompositionFixture.IsExampleEnabledAsync(editor)).Should().BeFalse();
-        (await FeatureFlagCompositionFixture.IsChoiceLayoutEnabledAsync(reader)).Should().Be(expectedEnabled);
-        (await FeatureFlagCompositionFixture.IsChoiceLayoutEnabledAsync(editor)).Should().Be(expectedEnabled);
     }
 }

@@ -14,9 +14,7 @@ using Gamebook.Domain.Entries;
 using Gamebook.Editor.Drafts;
 using Gamebook.Editor.Entries;
 using Gamebook.Editor.Workspace;
-using Gamebook.UI.FeatureFlags;
 using Gamebook.UI.Windowing;
-using Microsoft.FeatureManagement;
 using EditorWindow = Gamebook.Editor.Workspace.MainWindow;
 
 namespace Gamebook.Desktop.Tests.Component.Editor.Workspace;
@@ -31,8 +29,6 @@ public sealed class EditorLayoutTests(ITestOutputHelper output)
     public async Task Toolbar_and_footer_keep_entry_actions_reachable(int width, int height)
     {
         var fixture = new EditorFixture();
-        var featureManager = CreateChoiceLayoutFeatureManager("false");
-        fixture.Inject(featureManager);
         var entry = fixture.Create<Entry>();
         fixture.Store.Replace(entry);
         var model = fixture.Create<MainWindowViewModel>();
@@ -44,7 +40,6 @@ public sealed class EditorLayoutTests(ITestOutputHelper output)
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
         var window = fixture.Create<EditorWindow>();
-        window.ConfigureFeatureManager(featureManager);
         try
         {
             window.Show();
@@ -137,8 +132,6 @@ public sealed class EditorLayoutTests(ITestOutputHelper output)
     public async Task Responsive_choice_header_and_footer_remain_reachable(int width, int height)
     {
         var fixture = new EditorFixture();
-        var featureManager = CreateChoiceLayoutFeatureManager("true");
-        fixture.Inject(featureManager);
         using var lifetime = new WindowOperationLifetime();
         fixture.Inject<IWindowOperationLifetime>(lifetime);
         fixture.Inject<IEditorDraftConfirmationService>(fixture.Create<EditorDraftConfirmationService>());
@@ -148,7 +141,6 @@ public sealed class EditorLayoutTests(ITestOutputHelper output)
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
         var window = fixture.Create<EditorWindow>();
-        window.ConfigureFeatureManager(featureManager);
         try
         {
             window.Show();
@@ -175,7 +167,6 @@ public sealed class EditorLayoutTests(ITestOutputHelper output)
             var header = editor.FindControl<StackPanel>("ChoicesHeader")!;
             var add = editor.FindControl<Button>("AddChoiceButton")!;
             var choices = editor.FindControl<ScrollViewer>("ChoiceListViewport")!;
-            editor.IsChoiceLayoutEnabled().Should().BeTrue();
             choices.Extent.Height.Should().BeGreaterThan(choices.Viewport.Height);
             choices.Offset = new Vector(0, choices.ScrollBarMaximum.Y);
             Dispatcher.UIThread.RunJobs();
@@ -200,12 +191,6 @@ public sealed class EditorLayoutTests(ITestOutputHelper output)
             await lifetime.ShutdownAsync();
             Avalonia.Application.Current!.Styles.Remove(theme);
         }
-    }
-
-    private static IVariantFeatureManager CreateChoiceLayoutFeatureManager(string setting)
-    {
-        var definitions = new EnvironmentFeatureDefinitionProvider([new("CHOICE_LAYOUT")], _ => setting);
-        return new FeatureManager(definitions, new FeatureManagementOptions());
     }
 
     private static string CommandName(Button button) =>

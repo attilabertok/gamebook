@@ -124,7 +124,6 @@ public sealed class EntryEditorViewTests
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
         var view = new EntryEditorView { DataContext = model };
-        view.ConfigureChoiceLayout(true);
         var window = new Window
         {
             Content = view,
@@ -139,8 +138,8 @@ public sealed class EntryEditorViewTests
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
 
-            var layout = view.FindControl<Control>("ResponsiveLayoutHost");
-            layout.Should().NotBeNull("the enabled flag selects the responsive layout");
+            var layout = view.FindControl<Control>("LayoutHost");
+            layout.Should().NotBeNull();
             var header = view.FindControl<Control>("ChoicesHeader");
             var add = view.FindControl<Button>("AddChoiceButton");
             var choices = view.FindControl<ScrollViewer>("ChoiceListViewport");
@@ -198,7 +197,6 @@ public sealed class EntryEditorViewTests
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
         var view = new EntryEditorView { DataContext = model };
-        view.ConfigureChoiceLayout(true);
         var window = new Window
         {
             Content = view,
@@ -260,7 +258,6 @@ public sealed class EntryEditorViewTests
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
         var view = new EntryEditorView { DataContext = model };
-        view.ConfigureChoiceLayout(true);
         var window = new Window
         {
             Content = view,
@@ -323,7 +320,6 @@ public sealed class EntryEditorViewTests
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
         var view = new EntryEditorView { DataContext = model };
-        view.ConfigureChoiceLayout(true);
         var window = new Window
         {
             Content = view,
@@ -401,7 +397,6 @@ public sealed class EntryEditorViewTests
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
         var view = new EntryEditorView { DataContext = model };
-        view.ConfigureChoiceLayout(true);
         var window = new Window
         {
             Content = view,
@@ -458,7 +453,6 @@ public sealed class EntryEditorViewTests
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
         var view = new EntryEditorView { DataContext = model };
-        view.ConfigureChoiceLayout(true);
         var window = new Window
         {
             Content = view,
@@ -515,7 +509,6 @@ public sealed class EntryEditorViewTests
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
         var view = new EntryEditorView { DataContext = model };
-        view.ConfigureChoiceLayout(true);
         var window = new Window
         {
             Content = view,
@@ -556,7 +549,6 @@ public sealed class EntryEditorViewTests
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
         var view = new EntryEditorView { DataContext = model };
-        view.ConfigureChoiceLayout(true);
         var window = new Window { Content = view, Width = 640, Height = 480 };
         try
         {
@@ -592,7 +584,6 @@ public sealed class EntryEditorViewTests
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
         var view = new EntryEditorView { DataContext = model };
-        view.ConfigureChoiceLayout(true);
         var window = new Window { Content = view, Width = 640, Height = 480 };
         try
         {
@@ -624,7 +615,6 @@ public sealed class EntryEditorViewTests
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
         var view = new EntryEditorView { DataContext = model };
-        view.ConfigureChoiceLayout(true);
         var window = new Window { Content = view, Width = 640, Height = 480 };
         try
         {
@@ -654,7 +644,6 @@ public sealed class EntryEditorViewTests
         var theme = new FluentTheme();
         Avalonia.Application.Current!.Styles.Add(theme);
         var view = new EntryEditorView { DataContext = model };
-        view.ConfigureChoiceLayout(true);
         var window = new Window { Content = view, Width = 640, Height = 480 };
         try
         {
