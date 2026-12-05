@@ -15,16 +15,9 @@ internal sealed class HostPhaseWaiter(Func<int?> exitCode, TimeSpan overallBudge
         {
             // Observe the exit before the condition so a state reached just before exiting is not reported as missing.
             var exited = exitCode();
-            if (condition())
-            {
-                return;
-            }
+            var reached = condition();
 
-            if (exited is not null)
-            {
-                throw new InvalidOperationException($"Host exited with code {exited} before {description}");
-            }
-
+            // Deadlines are absolute: a state reached after them is a failure, not a late success.
             if (overall.Elapsed >= overallBudget)
             {
                 throw new TimeoutException($"Test budget of {overallBudget} was exhausted while waiting for {description}");
@@ -35,7 +28,32 @@ internal sealed class HostPhaseWaiter(Func<int?> exitCode, TimeSpan overallBudge
                 throw new TimeoutException($"Timed out after {phaseTimeout} waiting for {description}");
             }
 
+            if (reached)
+            {
+                return;
+            }
+
+            if (exited is not null)
+            {
+                throw new InvalidOperationException($"Host exited with code {exited} before {description}");
+            }
+
             await Task.Delay(25, cancellationToken);
+        }
+    }
+
+    // Fixed pauses count against the same budget as the waits.
+    public async Task PauseAsync(TimeSpan duration, CancellationToken cancellationToken)
+    {
+        await Task.Delay(duration, cancellationToken);
+        EnsureWithinBudget();
+    }
+
+    public void EnsureWithinBudget()
+    {
+        if (overall.Elapsed >= overallBudget)
+        {
+            throw new TimeoutException($"Test budget of {overallBudget} was exhausted");
         }
     }
 }

@@ -7,14 +7,14 @@ namespace Gamebook.Desktop.Tests.Acceptance.FeatureFlags;
 // shared headless test session cannot survive a real lifetime shutdown. Only the process started here is touched.
 public class StartupLifetimeProcessTests : IDisposable
 {
-    // Startup (database creation, migration, JIT) is CPU-bound and slows under machine load, so it gets a generous
-    // wall-clock phase deadline. Phases that only react to a marker are bounded tightly. The whole test is bounded by
+    // Startup (database creation, migration, JIT) took about 5 s on an idle machine; whether load explains the earlier
+    // timeouts is unproven, so it gets a generous wall-clock phase deadline. Phases that only react to a marker are bounded tightly. The whole test is bounded by
     // TestBudget, and the host is told to wait longer than that so the parent always reports the failure first.
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan ResponsiveTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan TestBudget = TimeSpan.FromMinutes(3);
-    private static readonly TimeSpan HostMarkerTimeout = TestBudget + TimeSpan.FromMinutes(1);
     private readonly string controlDirectory = Path.Combine(AppContext.BaseDirectory, "lifetime-" + Guid.NewGuid().ToString("N"));
+    private TimeSpan hostMarkerTimeout = TestBudget + TimeSpan.FromMinutes(1);
     private Process? host;
     private HostPhaseWaiter? waiter;
 
@@ -33,6 +33,19 @@ public class StartupLifetimeProcessTests : IDisposable
         await WaitForExitAsync();
 
         host!.ExitCode.Should().Be(0);
+        waiter!.EnsureWithinBudget();
+    }
+
+    [Fact]
+    public async Task An_abandoned_host_exits_through_its_watchdog()
+    {
+        hostMarkerTimeout = TimeSpan.FromSeconds(3);
+        StartHost("reader");
+        await WaitForMarkerAsync("init-started", StartupTimeout);
+
+        await WaitForExitAsync();
+
+        host!.ExitCode.Should().Be(3);
     }
 
     [Theory]
@@ -48,7 +61,7 @@ public class StartupLifetimeProcessTests : IDisposable
         Mark("close");
         await WaitForMarkerAsync("close-processed", ResponsiveTimeout);
         await WaitForMarkerAsync("dispose-started", ResponsiveTimeout);
-        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        await waiter!.PauseAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         host!.HasExited.Should().BeFalse("host disposal has not completed");
 
         Mark("dispose-release");
@@ -56,6 +69,7 @@ public class StartupLifetimeProcessTests : IDisposable
 
         host.ExitCode.Should().Be(0);
         ReadEvents().Should().NotContain("1003");
+        waiter!.EnsureWithinBudget();
     }
 
     public void Dispose()
@@ -110,7 +124,7 @@ public class StartupLifetimeProcessTests : IDisposable
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        foreach (var argument in new[] { HostAssemblyPath(), application, controlDirectory, $"marker-timeout={(int)HostMarkerTimeout.TotalSeconds}" }.Concat(modes))
+        foreach (var argument in new[] { HostAssemblyPath(), application, controlDirectory, $"marker-timeout={(int)hostMarkerTimeout.TotalSeconds}" }.Concat(modes))
         {
             startInfo.ArgumentList.Add(argument);
         }
@@ -123,7 +137,7 @@ public class StartupLifetimeProcessTests : IDisposable
     private async Task AssertProviderDisposalIsAwaitedAsync()
     {
         await WaitForMarkerAsync("probe-dispose-started", ResponsiveTimeout);
-        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        await waiter!.PauseAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         host!.HasExited.Should().BeFalse("service provider disposal has not completed");
         ReadEvents().Should().NotContain("1003");
         File.Exists(Path.Combine(controlDirectory, "probe-disposed")).Should().BeFalse();

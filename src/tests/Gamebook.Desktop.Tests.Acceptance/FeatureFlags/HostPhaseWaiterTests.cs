@@ -51,4 +51,44 @@ public class HostPhaseWaiterTests
 
         (await act.Should().ThrowAsync<TimeoutException>()).WithMessage("Test budget*readiness");
     }
+
+    [Fact]
+    public async Task A_state_reached_after_the_phase_deadline_is_a_failure()
+    {
+        var waiter = new HostPhaseWaiter(() => null, Long);
+
+        var act = () => waiter.WaitAsync(
+            () =>
+            {
+                Thread.Sleep(Short * 2);
+                return true;
+            },
+            "readiness",
+            Short,
+            TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<TimeoutException>()).WithMessage("Timed out after*readiness");
+    }
+
+    [Fact]
+    public async Task A_state_reached_in_a_later_phase_after_the_budget_is_exhausted_is_a_failure()
+    {
+        var waiter = new HostPhaseWaiter(() => null, Short);
+        await waiter.WaitAsync(() => true, "first phase", Long, TestContext.Current.CancellationToken);
+        await Task.Delay(Short * 2, TestContext.Current.CancellationToken);
+
+        var act = () => waiter.WaitAsync(() => true, "second phase", Long, TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<TimeoutException>()).WithMessage("Test budget*second phase");
+    }
+
+    [Fact]
+    public async Task A_fixed_pause_counts_against_the_budget()
+    {
+        var waiter = new HostPhaseWaiter(() => null, Short);
+
+        var act = () => waiter.PauseAsync(Short * 2, TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<TimeoutException>();
+    }
 }

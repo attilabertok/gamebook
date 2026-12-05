@@ -16,9 +16,10 @@ namespace Gamebook.Desktop.Tests.LifetimeHost;
 // creating the "release" and "close" marker files; the host reports progress through marker files and events.log.
 // Optional modes: "probe-disposal" registers a provider-owned service whose disposal waits for "probe-release";
 // "hold-disposal" keeps host disposal pending (through a tracked window operation) until the
-// "dispose-release" marker exists. "marker-timeout=<seconds>" bounds every wait on the parent; the parent passes a value\n// beyond its own deadline so that the parent, not this host, decides and reports a stalled run. The host writes\n// "close-processed" once the main window close request has been handled, so the parent can tell a close-driven exit.
+// "dispose-release" marker exists. "marker-timeout=<seconds>" bounds the host lifetime (a watchdog exits with code 3); the parent passes a value\n// beyond its own deadline so that the parent, not this host, decides and reports a stalled run. The host writes\n// "close-processed" once the main window close request has been handled, so the parent can tell a close-driven exit.
 internal static class Program
 {
+    private const int WatchdogExitCode = 3;
     private static TimeSpan markerTimeout = TimeSpan.FromMinutes(5);
 
     public static int Main(string[] args)
@@ -31,6 +32,8 @@ internal static class Program
         {
             markerTimeout = TimeSpan.FromSeconds(int.Parse(timeoutMode["marker-timeout=".Length..]));
         }
+
+        StartWatchdog();
 
         var baseDirectory = Path.Combine(controlDirectory, "base");
         Directory.CreateDirectory(baseDirectory);
@@ -82,6 +85,15 @@ internal static class Program
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = true })
             .StartWithClassicDesktopLifetime([]);
     }
+
+    // Bounds the whole host lifetime, including every wait on the parent, so an orphaned host cannot outlive a dead runner.
+    private static void StartWatchdog() =>
+        new Thread(() =>
+        {
+            Thread.Sleep(markerTimeout);
+            Environment.Exit(WatchdogExitCode);
+        })
+        { IsBackground = true }.Start();
 
     private static async Task HoldDisposalAsync(string controlDirectory, CancellationToken shutdownToken)
     {
