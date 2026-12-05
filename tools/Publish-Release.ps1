@@ -1,5 +1,31 @@
 $ErrorActionPreference = 'Stop'
 
+function Test-ReleaseArchive {
+    param([string]$ArchivePath)
+
+    if (-not (Test-Path -LiteralPath $ArchivePath -PathType Leaf)) {
+        return $false
+    }
+
+    try {
+        $archiveFile = Get-Item -LiteralPath $ArchivePath
+        if ($archiveFile.Length -eq 0) {
+            return $false
+        }
+
+        $archive = [System.IO.Compression.ZipFile]::OpenRead($ArchivePath)
+        try {
+            return $archive.Entries.Count -gt 0
+        }
+        finally {
+            $archive.Dispose()
+        }
+    }
+    catch {
+        return $false
+    }
+}
+
 $repositoryRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $gitRootOutput = & git -C $repositoryRoot rev-parse --show-toplevel
 $gitRootExitCode = $LASTEXITCODE
@@ -56,16 +82,50 @@ try {
         throw "Publishing Gamebook.Editor failed (dotnet exited with code $editorPublishExitCode)."
     }
 
-    Compress-Archive -Path (Join-Path $desktopPublishPath '*') -DestinationPath $stagingDesktopArchive -CompressionLevel Optimal
-    Compress-Archive -Path (Join-Path $editorPublishPath '*') -DestinationPath $stagingEditorArchive -CompressionLevel Optimal
+    try {
+        Compress-Archive -Path (Join-Path $desktopPublishPath '*') -DestinationPath $stagingDesktopArchive -CompressionLevel Optimal
+    }
+    catch {
+        throw "Creating the Desktop archive failed: $($_.Exception.Message)"
+    }
+    if (-not (Test-ReleaseArchive -ArchivePath $stagingDesktopArchive)) {
+        throw "Creating the Desktop archive failed: '$stagingDesktopArchive' is missing, empty, or not a valid ZIP."
+    }
+
+    try {
+        Compress-Archive -Path (Join-Path $editorPublishPath '*') -DestinationPath $stagingEditorArchive -CompressionLevel Optimal
+    }
+    catch {
+        throw "Creating the Editor archive failed: $($_.Exception.Message)"
+    }
+    if (-not (Test-ReleaseArchive -ArchivePath $stagingEditorArchive)) {
+        throw "Creating the Editor archive failed: '$stagingEditorArchive' is missing, empty, or not a valid ZIP."
+    }
 
     $releaseDirectory = Join-Path (Join-Path $repositoryRoot 'release') $semVer
     New-Item -ItemType Directory -Path $releaseDirectory -Force | Out-Null
 
     $desktopArchive = Join-Path $releaseDirectory "Gamebook.Desktop-$semVer.zip"
     $editorArchive = Join-Path $releaseDirectory "Gamebook.Editor-$semVer.zip"
-    Move-Item -LiteralPath $stagingDesktopArchive -Destination $desktopArchive -Force
-    Move-Item -LiteralPath $stagingEditorArchive -Destination $editorArchive -Force
+    try {
+        Move-Item -LiteralPath $stagingDesktopArchive -Destination $desktopArchive -Force
+    }
+    catch {
+        throw "Placing the Desktop archive failed: $($_.Exception.Message)"
+    }
+    if (-not (Test-ReleaseArchive -ArchivePath $desktopArchive)) {
+        throw "Placing the Desktop archive failed: '$desktopArchive' is missing, empty, or not a valid ZIP."
+    }
+
+    try {
+        Move-Item -LiteralPath $stagingEditorArchive -Destination $editorArchive -Force
+    }
+    catch {
+        throw "Placing the Editor archive failed: $($_.Exception.Message)"
+    }
+    if (-not (Test-ReleaseArchive -ArchivePath $editorArchive)) {
+        throw "Placing the Editor archive failed: '$editorArchive' is missing, empty, or not a valid ZIP."
+    }
 }
 finally {
     if ($temporaryRootCreated) {
