@@ -97,6 +97,22 @@ values. Maintainers publish releases by tagging the chosen release commit
 to `v1.0.0` is maintainer-controlled. Product versions are independent of the
 SQLite schema version and do not trigger database migrations.
 
+Package both applications from any working directory with:
+
+```powershell
+pwsh -NoProfile -File .\tools\Publish-Release.ps1
+```
+
+When running outside the repository root, pass the script's full path; it
+resolves the repository root from its own location.
+
+The command calculates `SemVer` with the repository's local GitVersion tool,
+publishes Desktop and Editor in Release configuration, and writes
+`release\<SemVer>\Gamebook.Desktop-<SemVer>.zip` and
+`release\<SemVer>\Gamebook.Editor-<SemVer>.zip`. Re-running replaces only those
+two archives. Packaging does not create or move Git tags and does not generate
+release notes; notes are handled separately.
+
 ## Run the desktop apps
 
 ### Reader

@@ -193,19 +193,19 @@ Code-review follow-up: prevent a second SDK-added source revision (SDK `11.0.100
 - Modify: `.gitignore`
 - Modify: `README.md`
 
-- [ ] **Step 1: Implement version discovery and preflight checks**
+- [x] **Step 1: Implement version discovery and preflight checks**
 
 The script must run from any current directory by resolving the repository root from `$PSScriptRoot`. Require a cleanly calculated GitVersion result and use its `SemVer`; fail before publishing if the working directory is not a Git checkout or version calculation fails. Do not infer the version from a project file or manually supplied value.
 
-- [ ] **Step 2: Publish into isolated temporary directories**
+- [x] **Step 2: Publish into isolated temporary directories**
 
 Publish Desktop and Editor in Release configuration to separate, uniquely named temporary output folders. Check `$LASTEXITCODE` after every native command and throw a project-specific error on failure. Do not continue to archive the other app after a publish failure.
 
-- [ ] **Step 3: Create only the two versioned archives**
+- [x] **Step 3: Create only the two versioned archives**
 
 Create `release\<SemVer>` under the repository root. Compress each publish folder's contents to its corresponding archive. Re-running for the same SemVer may replace those two archive files only; do not delete the version directory or unrelated files. Clean only the script's unique temporary publish directory in `finally`.
 
-- [ ] **Step 4: Ignore and exercise generated output**
+- [x] **Step 4: Ignore and exercise generated output**
 
 Add `/release/` to the root `.gitignore`. Run the script on the current alpha history and assert:
 
@@ -215,13 +215,22 @@ Add `/release/` to the root `.gitignore`. Run the script on the current alpha hi
 - Re-running replaces the named ZIPs without removing an unrelated sentinel file in the same version directory.
 - A failed publish or archive operation exits non-zero and does not report a successful release.
 
-- [ ] **Step 5: Exercise a tagged stable package**
+- [x] **Step 5: Exercise a tagged stable package**
 
 Run the packaging script from a disposable full clone tagged `v1.0.0`. Assert its output directory and archive names use exactly `1.0.0`; the tag remains unchanged. Never create or move tags from `Publish-Release.ps1`.
 
-- [ ] **Step 6: Document the packaging command**
+- [x] **Step 6: Document the packaging command**
 
 Document the invocation, expected output paths, Release configuration, and the fact that packaging does not create tags or release notes. Commit the packaging script, ignore rule, and documentation together.
+
+**Task 3 verification record**
+
+- SDK: .NET SDK 11.0.100 (publishing the solution's `net10.0` applications).
+- Alpha: `pwsh -NoProfile -File D:\dev\gamebook\.worktrees\versioning\tools\Publish-Release.ps1`, launched with the current directory set to the system temp directory. GitVersion returned `0.1.0-alpha.230`; both expected archives were created and contained their app executable, assembly, dependency/runtime config, runtime files, and published license content. Child-process metadata inspection confirmed both informational versions exactly matched `0.1.0-alpha.230+Branch.feature-versioned-release.Sha.ae734ec46d22e0227692d0197c722f6856c1903b`, with the SemVer and full SHA each present once.
+- Repeatability: reran the command with `release\0.1.0-alpha.230\task3-sentinel.txt` present; both named archives were replaced and the sentinel survived.
+- Failure handling: in a disposable full clone, temporarily removed the Desktop project file and ran the command. It exited 1 with the Desktop-specific failure, produced no success message, and created no release artifacts.
+- Stable: full disposable clone tagged `v1.0.0`; archives were named exactly `Gamebook.Desktop-1.0.0.zip` and `Gamebook.Editor-1.0.0.zip` under `release\1.0.0`. Both assemblies reported `1.0.0+Branch.feature-versioned-release.Sha.ae734ec46d22e0227692d0197c722f6856c1903b`; the tag remained on the clone's HEAD and actual checkout tags were unchanged. Clone and verification folders were removed.
+- The packaging command never creates/moves tags or generates notes. Git-cliff evaluation remains in Task 4.
 
 ## Chunk 4: Evaluate and document git-cliff
 

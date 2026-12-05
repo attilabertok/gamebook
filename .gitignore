@@ -7,5 +7,6 @@
 bin/
 obj/
 data/
+/release/
 /.tmp/
 /TestResults/
