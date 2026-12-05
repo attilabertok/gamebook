@@ -58,5 +58,20 @@ public partial class CharacterMentionParserTests
             renamed.Text.Should().Be("[Ada]: @[Ada]( captain )");
             renamed.Count.Should().Be(2);
         }
+
+        [Fact]
+        public void Should_ParseSpeakerAndMentionRenamesFromTheOriginalSource()
+        {
+            const string original = "@[Bob](open\n[Ann]: @[Ann](nested))";
+            var rename = new CharacterReferenceRename(
+                CharacterName.Create("Ann").Match(name => name, error => throw new InvalidOperationException(error.ToString())),
+                CharacterName.Create("A)").Match(name => name, error => throw new InvalidOperationException(error.ToString())),
+                MentionSyntax.Aliases);
+
+            var renamed = rename.Apply(original);
+
+            renamed.Text.Should().Be("@[Bob](open\n[A)]: @[Ann](nested))");
+            renamed.Count.Should().Be(1);
+        }
     }
 }

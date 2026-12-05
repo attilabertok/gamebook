@@ -46,7 +46,8 @@ public sealed record CharacterReferenceIndex(ImmutableArray<CharacterReference> 
             var lineEnd = lineStart + lineText.Length;
             var location = new CharacterReferenceLocation(entryId, paragraphIndex, lineIndex);
             var line = SpeakerTagParser.Parse(lineText)[0];
-            var display = SpeakerTagParser.Parse(renderedLines[lineIndex])[0].Text;
+            var displayStart = line.Speaker is null ? 0 : lineText.Length - line.Text.Length;
+            var display = renderedLines[lineIndex][displayStart..];
             var excerpt = display.Length > 120 ? display[..117] + "…" : display;
 
             if (line.Speaker is { } speaker)

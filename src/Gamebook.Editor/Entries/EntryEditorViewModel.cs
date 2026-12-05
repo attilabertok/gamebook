@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using System.Text;
 using Gamebook.Application.Authoring;
 using Gamebook.Application.Authoring.Entries;
 using Gamebook.Application.Authoring.Errors;
@@ -29,6 +30,7 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
     private string scene = string.Empty;
     private string code = string.Empty;
     private string prose = string.Empty;
+    private ImmutableArray<string> savedParagraphTexts = [];
     private bool suppressUnsavedChangeTracking;
     private SaveEntryCommand savedDraft = new(new EntryDraftIdentity(string.Empty, string.Empty, string.Empty, string.Empty), string.Empty, []);
     private long loadVersion;
@@ -190,8 +192,15 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
     public void ApplyCharacterRename(CharacterReferenceRename rename)
     {
         var previousState = CurrentDraftState;
-        savedDraft = savedDraft with { Text = RenameParagraphs(savedDraft.Text, rename) };
-        SetProperty(ref prose, RenameParagraphs(Prose, rename), nameof(Prose));
+        var currentProse = Prose;
+        var proseWasEdited = !string.Equals(currentProse, savedDraft.Text, StringComparison.Ordinal);
+        savedParagraphTexts = [.. savedParagraphTexts.Select(paragraph => rename.Apply(paragraph).Text)];
+        var savedText = EntryDraftParser.FormatParagraphs([.. savedParagraphTexts.Select(paragraph => new Paragraph(paragraph))]);
+        savedDraft = savedDraft with { Text = savedText };
+        var rewrittenProse = proseWasEdited
+            ? RenameDraftParagraphsPreservingLayout(currentProse, rename)
+            : savedText;
+        SetProperty(ref prose, rewrittenProse, nameof(Prose));
         RevalidateFields();
         NotifyDirtyStateChange(previousState);
     }
@@ -206,6 +215,7 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
         try
         {
             CurrentEntryId = null;
+            savedParagraphTexts = [];
             IsExistingEntry = false;
             IsPlaceholder = false;
             SetProperty(ref act, context.Act.Match(id => id.Value, () => string.Empty), nameof(Act));
@@ -422,18 +432,57 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
     private static bool DraftsMatch(SaveEntryCommand left, SaveEntryCommand right) =>
         left.Identity == right.Identity && left.Text == right.Text && left.Choices.SequenceEqual(right.Choices);
 
-    private static string RenameParagraphs(string text, CharacterReferenceRename rename)
+    private static string RenameDraftParagraphsPreservingLayout(string text, CharacterReferenceRename rename)
     {
-        var rewrittenParagraphs = ImmutableArray.CreateBuilder<Paragraph>();
-        var changed = false;
-        foreach (var paragraph in EntryDraftParser.ParseParagraphs(text))
+        var rewritten = new StringBuilder(text.Length);
+        var cursor = 0;
+        var paragraphStart = -1;
+        var paragraphEnd = -1;
+        var lineStart = 0;
+
+        while (lineStart < text.Length)
         {
-            var (rewritten, count) = rename.Apply(paragraph.Text);
-            changed |= count > 0;
-            rewrittenParagraphs.Add(new Paragraph(rewritten));
+            var lineEnd = lineStart;
+            while (lineEnd < text.Length && text[lineEnd] is not '\r' and not '\n')
+            {
+                lineEnd++;
+            }
+
+            var nextLine = lineEnd;
+            if (nextLine < text.Length)
+            {
+                nextLine += text[nextLine] == '\r' && nextLine + 1 < text.Length && text[nextLine + 1] == '\n' ? 2 : 1;
+            }
+
+            if (string.IsNullOrWhiteSpace(text[lineStart..lineEnd]))
+            {
+                AppendRewrittenParagraph();
+                paragraphStart = -1;
+            }
+            else
+            {
+                paragraphStart = paragraphStart < 0 ? lineStart : paragraphStart;
+                paragraphEnd = lineEnd;
+            }
+
+            lineStart = nextLine;
         }
 
-        return changed ? EntryDraftParser.FormatParagraphs(rewrittenParagraphs.ToImmutable()) : text;
+        AppendRewrittenParagraph();
+        rewritten.Append(text, cursor, text.Length - cursor);
+        return rewritten.ToString();
+
+        void AppendRewrittenParagraph()
+        {
+            if (paragraphStart < 0)
+            {
+                return;
+            }
+
+            rewritten.Append(text, cursor, paragraphStart - cursor);
+            rewritten.Append(rename.Apply(text[paragraphStart..paragraphEnd]).Text);
+            cursor = paragraphEnd;
+        }
     }
 
     private void LoadExistingEntry(Entry entry)
@@ -443,6 +492,7 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
         try
         {
             CurrentEntryId = entry.Id;
+            savedParagraphTexts = [.. entry.Paragraphs.Select(paragraph => paragraph.Text)];
             IsExistingEntry = true;
             IsPlaceholder = entry.Paragraphs.IsEmpty;
             SetProperty(ref act, entry.Id.Act.Value, nameof(Act));

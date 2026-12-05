@@ -51,6 +51,18 @@ public static partial class SpeakerTagParser
     internal static (string Text, int Count) Rename(string text, CharacterReferenceRename rename) =>
         Rename(text, rename.From.Value, rename.To.Value);
 
+    internal static ImmutableArray<(int Start, int Length)> FindRenameSpans(
+        string text,
+        CharacterReferenceRename rename)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(rename);
+
+        return [.. Tag().Matches(text)
+            .Where(match => string.Equals(match.Groups[1].Value, rename.From.Value, StringComparison.OrdinalIgnoreCase))
+            .Select(match => (Start: match.Groups[1].Index, Length: match.Groups[1].Length))];
+    }
+
     [GeneratedRegex(@"^\[([^\]\r\n]+)\]:[ ]?", RegexOptions.Multiline)]
     private static partial Regex Tag();
 

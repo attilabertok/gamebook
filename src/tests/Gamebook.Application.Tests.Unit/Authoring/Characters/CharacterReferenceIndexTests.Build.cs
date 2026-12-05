@@ -84,5 +84,17 @@ public partial class CharacterReferenceIndexTests
                     CharacterReferenceKind.Mention,
                     "@[Bob](captain)) and the captain"));
         }
+
+        [Fact]
+        public void Should_KeepAliasTextThatLooksLikeASpeakerTagInTheExcerpt()
+        {
+            var entry = CreateEntry("1", paragraphs: [new Paragraph("@[Mira]([Ann]: hi)")]);
+
+            var reference = CharacterReferenceIndex.Build([entry], MentionSyntax.Aliases)
+                .ForName("Mira")
+                .Should().ContainSingle().Which;
+
+            reference.Excerpt.Should().Be("[Ann]: hi");
+        }
     }
 }

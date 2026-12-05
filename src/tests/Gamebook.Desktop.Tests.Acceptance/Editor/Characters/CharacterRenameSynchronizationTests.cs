@@ -77,4 +77,90 @@ public sealed class CharacterRenameSynchronizationTests
         model.SearchResults.Should().ContainSingle()
             .Which.SearchContent.Should().Be(string.Join(Environment.NewLine, expectedParagraphs));
     }
+
+    [Fact]
+    public async Task Rename_preserves_whitespace_and_dirty_state_in_an_edited_draft()
+    {
+        const string savedText = "@[Ann]";
+        const string editedText = "@[Ann]\n\n ";
+        var dialogs = new RecordingDialogService { Answer = true };
+        var fixture = new EditorFixture(dialogs: dialogs);
+        var character = CharacterName.Create("Ann").Match(name => name, _ => throw new InvalidOperationException());
+        var target = CharacterName.Create("Ada").Match(name => name, _ => throw new InvalidOperationException());
+        var entry = fixture.Create<Entry>() with { Paragraphs = [new Paragraph(savedText)] };
+        fixture.Store.Characters.Add(new Character(character, NameColor.Default));
+        fixture.Store.Replace(entry);
+        var model = fixture.Create<MainWindowViewModel>();
+        await model.RefreshTreeAsync(TestContext.Current.CancellationToken);
+        await model.SelectEntryAsync(entry.Id, TestContext.Current.CancellationToken);
+        await model.Characters.RefreshAsync(TestContext.Current.CancellationToken);
+        model.EntryEditor.Prose = editedText;
+        model.EntryEditor.IsDirty.Should().BeTrue();
+
+        (await model.Characters.RenameAsync(model.Characters.Items.Single(), target.Value, TestContext.Current.CancellationToken)).Should().BeTrue();
+
+        model.EntryEditor.Prose.Should().Be("@[Ada]\n\n ");
+        model.EntryEditor.IsDirty.Should().BeTrue();
+        dialogs.RenameConfirmations.Should().Equal(1);
+    }
+
+    [Fact]
+    public async Task Rename_uses_the_saved_paragraph_boundary_when_prose_contains_blank_lines()
+    {
+        const string original = "@[Bob](open\n\n@[Ann](nested))";
+        var dialogs = new RecordingDialogService { Answer = true };
+        var fixture = new EditorFixture(dialogs: dialogs, mentionSyntax: MentionSyntax.Aliases);
+        var character = CharacterName.Create("Ann").Match(name => name, _ => throw new InvalidOperationException());
+        var target = CharacterName.Create("Ada").Match(name => name, _ => throw new InvalidOperationException());
+        var entry = fixture.Create<Entry>() with { Paragraphs = [new Paragraph(original)] };
+        fixture.Store.Characters.Add(new Character(character, NameColor.Default));
+        fixture.Store.Replace(entry);
+        var model = fixture.Create<MainWindowViewModel>();
+        await model.RefreshTreeAsync(TestContext.Current.CancellationToken);
+        await model.SelectEntryAsync(entry.Id, TestContext.Current.CancellationToken);
+        await model.Characters.RefreshAsync(TestContext.Current.CancellationToken);
+        model.EntryEditor.Prose.Should().Be(original);
+        model.EntryEditor.IsDirty.Should().BeFalse();
+
+        (await model.Characters.RenameAsync(model.Characters.Items.Single(), target.Value, TestContext.Current.CancellationToken)).Should().BeTrue();
+
+        dialogs.RenameConfirmations.Should().Equal(0);
+        model.EntryEditor.Prose.Should().Be(original);
+        model.EntryEditor.IsDirty.Should().BeFalse();
+        var saved = await fixture.Store.LoadEntry(entry.Id, TestContext.Current.CancellationToken);
+        saved.Match(
+            onSuccess: loaded => loaded.Paragraphs.Select(paragraph => paragraph.Text).Should().Equal(original),
+            onFailure: error => throw new InvalidOperationException(error.ToString()));
+    }
+
+    [Fact]
+    public async Task Rename_uses_editor_paragraph_boundaries_for_genuinely_edited_prose()
+    {
+        const string savedText = "@[Bob](open\n\n@[Ann](nested))";
+        const string editedText = "@[Bob](open\n\n@[Ann](nested)) draft edit";
+        const string expectedDraft = "@[Bob](open\n\n@[Ada](nested)) draft edit";
+        var dialogs = new RecordingDialogService { Answer = true };
+        var fixture = new EditorFixture(dialogs: dialogs, mentionSyntax: MentionSyntax.Aliases);
+        var character = CharacterName.Create("Ann").Match(name => name, _ => throw new InvalidOperationException());
+        var target = CharacterName.Create("Ada").Match(name => name, _ => throw new InvalidOperationException());
+        var entry = fixture.Create<Entry>() with { Paragraphs = [new Paragraph(savedText)] };
+        fixture.Store.Characters.Add(new Character(character, NameColor.Default));
+        fixture.Store.Replace(entry);
+        var model = fixture.Create<MainWindowViewModel>();
+        await model.RefreshTreeAsync(TestContext.Current.CancellationToken);
+        await model.SelectEntryAsync(entry.Id, TestContext.Current.CancellationToken);
+        await model.Characters.RefreshAsync(TestContext.Current.CancellationToken);
+        model.EntryEditor.Prose = editedText;
+        model.EntryEditor.IsDirty.Should().BeTrue();
+
+        (await model.Characters.RenameAsync(model.Characters.Items.Single(), target.Value, TestContext.Current.CancellationToken)).Should().BeTrue();
+
+        dialogs.RenameConfirmations.Should().Equal(0);
+        model.EntryEditor.Prose.Should().Be(expectedDraft);
+        model.EntryEditor.IsDirty.Should().BeTrue();
+        var saved = await fixture.Store.LoadEntry(entry.Id, TestContext.Current.CancellationToken);
+        saved.Match(
+            onSuccess: loaded => loaded.Paragraphs.Select(paragraph => paragraph.Text).Should().Equal(savedText),
+            onFailure: error => throw new InvalidOperationException(error.ToString()));
+    }
 }

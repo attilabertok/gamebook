@@ -9,7 +9,7 @@ public sealed record EntrySearchItem(EntryId Id, string Excerpt, bool IsPlacehol
 {
     public const int MaximumExcerptLength = 120;
 
-    public ImmutableArray<string> ParagraphTexts { get; init; } = default;
+    public ImmutableArray<string> ParagraphTexts { get; private init; } = default;
 
     public string Identity => Id.FormatForDisplay();
 

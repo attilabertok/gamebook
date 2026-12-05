@@ -363,6 +363,26 @@ public sealed class EfGamebookStoreTests
     }
 
     [Fact]
+    public async Task RenameCharacter_does_not_rewrite_a_nested_target_inside_a_malformed_multiline_alias()
+    {
+        using var database = new SqliteTestDatabase(nameof(RenameCharacter_does_not_rewrite_a_nested_target_inside_a_malformed_multiline_alias));
+        await MigrateAsync(database);
+        var store = new EfGamebookStore(database.CreateFactory());
+        const string text = "@[Bob](open\n\n@[Ann](nested))";
+        var entry = CreateEntry("1", [new Paragraph(text)]);
+        AssertSuccess(await store.CreateEntryIfAbsent(entry, TestContext.Current.CancellationToken));
+        AssertSuccess(await store.AddCharacter(CreateCharacter("Ann", "#FF0000"), TestContext.Current.CancellationToken));
+
+        var count = AssertSuccess(await store.RenameCharacter(
+            new CharacterReferenceRename(CreateName("Ann"), CreateName("Anna"), MentionSyntax.Aliases),
+            TestContext.Current.CancellationToken));
+
+        count.Should().Be(0);
+        AssertSuccess(await store.LoadEntry(entry.Id, TestContext.Current.CancellationToken))
+            .Paragraphs[0].Text.Should().Be(text);
+    }
+
+    [Fact]
     public async Task RenameCharacter_onto_existing_name_fails_without_touching_paragraphs()
     {
         using var database = new SqliteTestDatabase(nameof(RenameCharacter_onto_existing_name_fails_without_touching_paragraphs));
