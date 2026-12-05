@@ -96,5 +96,17 @@ public partial class CharacterReferenceIndexTests
 
             reference.Excerpt.Should().Be("[Ann]: hi");
         }
+
+        [Fact]
+        public void Should_MapTheSpeakerPrefixToTheRenderedExcerptWhenItContainsAMention()
+        {
+            var entry = CreateEntry("1", paragraphs: [new Paragraph("[@[Ann]: hi")]);
+
+            var reference = CharacterReferenceIndex.Build([entry])
+                .ForName("@[Ann")
+                .Should().ContainSingle().Which;
+
+            reference.Excerpt.Should().Be("hi");
+        }
     }
 }

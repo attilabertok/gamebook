@@ -63,13 +63,13 @@ public static partial class SpeakerTagParser
             .Select(match => (Start: match.Groups[1].Index, Length: match.Groups[1].Length))];
     }
 
-    [GeneratedRegex(@"^\[([^\]\r\n]+)\]:[ ]?", RegexOptions.Multiline)]
+    [GeneratedRegex(@"(?:\A|(?<=[\r\n]))\[([^\]\r\n]+)\]:[ ]?", RegexOptions.Multiline)]
     private static partial Regex Tag();
 
     private static IEnumerable<string> MatchedNames(string text) =>
         Tag().Matches(text).Select(match => match.Groups[1].Value);
 
-    private static string[] SplitLines(string text) => text.Split(["\r\n", "\n"], StringSplitOptions.None);
+    private static string[] SplitLines(string text) => text.Split(["\r\n", "\n", "\r"], StringSplitOptions.None);
 
     private static StoryLine ParseLine(string line)
     {

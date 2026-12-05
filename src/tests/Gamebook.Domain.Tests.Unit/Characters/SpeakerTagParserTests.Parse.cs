@@ -38,6 +38,7 @@ public partial class SpeakerTagParserTests
         [Theory]
         [InlineData("[Ann]: a\n[Bob]: b\nplain")]
         [InlineData("[Ann]: a\r\n[Bob]: b\r\nplain")]
+        [InlineData("[Ann]: a\r[Bob]: b\rplain")]
         public void Should_ParseEachLine_When_TaggedDialogueAndNarrationShareAParagraph(string text)
         {
             SpeakerTagParser.Parse(text).Should().Equal(

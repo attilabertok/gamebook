@@ -163,4 +163,36 @@ public sealed class CharacterRenameSynchronizationTests
             onSuccess: loaded => loaded.Paragraphs.Select(paragraph => paragraph.Text).Should().Equal(savedText),
             onFailure: error => throw new InvalidOperationException(error.ToString()));
     }
+
+    [Fact]
+    public async Task Rename_updates_a_speaker_after_a_carriage_return_and_saves_the_dirty_draft()
+    {
+        const string original = "Intro\r[Ann]: hi";
+        const string edited = "Intro\r[Ann]: hi!";
+        const string renamed = "Intro\r[Ada]: hi!";
+        var dialogs = new RecordingDialogService { Answer = true };
+        var fixture = new EditorFixture(dialogs: dialogs);
+        var character = CharacterName.Create("Ann").Match(name => name, _ => throw new InvalidOperationException());
+        var target = CharacterName.Create("Ada").Match(name => name, _ => throw new InvalidOperationException());
+        var entry = fixture.Create<Entry>() with { Paragraphs = [new Paragraph(original)] };
+        fixture.Store.Characters.Add(new Character(character, NameColor.Default));
+        fixture.Store.Replace(entry);
+        var model = fixture.Create<MainWindowViewModel>();
+        await model.RefreshTreeAsync(TestContext.Current.CancellationToken);
+        await model.SelectEntryAsync(entry.Id, TestContext.Current.CancellationToken);
+        await model.Characters.RefreshAsync(TestContext.Current.CancellationToken);
+        model.EntryEditor.Prose = edited;
+        model.EntryEditor.IsDirty.Should().BeTrue();
+
+        (await model.Characters.RenameAsync(model.Characters.Items.Single(), target.Value, TestContext.Current.CancellationToken)).Should().BeTrue();
+
+        dialogs.RenameConfirmations.Should().Equal(1);
+        model.EntryEditor.Prose.Should().Be(renamed);
+        model.EntryEditor.IsDirty.Should().BeTrue();
+        (await model.SaveAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
+        var saved = await fixture.Store.LoadEntry(entry.Id, TestContext.Current.CancellationToken);
+        saved.Match(
+            onSuccess: loaded => loaded.Paragraphs.Select(paragraph => paragraph.Text).Should().Equal("Intro\n[Ada]: hi!"),
+            onFailure: error => throw new InvalidOperationException(error.ToString()));
+    }
 }

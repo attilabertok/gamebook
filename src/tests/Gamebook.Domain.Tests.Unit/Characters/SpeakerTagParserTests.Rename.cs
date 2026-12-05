@@ -24,5 +24,14 @@ public partial class SpeakerTagParserTests
             text.Should().Be("x [Ann]: a");
             count.Should().Be(0);
         }
+
+        [Fact]
+        public void Should_RenameSpeakerTagsAfterACarriageReturn()
+        {
+            var (text, count) = SpeakerTagParser.Rename("Intro\r[Ann]: hi", "Ann", "Anna");
+
+            text.Should().Be("Intro\r[Anna]: hi");
+            count.Should().Be(1);
+        }
     }
 }
