@@ -26,6 +26,58 @@ function Test-ReleaseArchive {
     }
 }
 
+function Get-ReleasePromotionMutexName {
+    param(
+        [string]$RepositoryRoot,
+        [string]$SemVer
+    )
+
+    $hasher = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $identity = "$([System.IO.Path]::GetFullPath($RepositoryRoot).ToUpperInvariant())|$SemVer"
+        $token = [Convert]::ToHexString($hasher.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($identity)))
+    }
+    finally {
+        $hasher.Dispose()
+    }
+
+    return "Local\GamebookReleasePromotion-$token"
+}
+
+function Restore-PreviousReleaseArchive {
+    param(
+        [string]$ArchivePath,
+        [string]$BackupPath,
+        [string]$Description,
+        [bool]$PreviouslyExisted,
+        [System.Collections.Generic.List[string]]$RollbackErrors
+    )
+
+    try {
+        if ($PreviouslyExisted) {
+            Copy-Item -LiteralPath $BackupPath -Destination $ArchivePath -Force -ErrorAction Stop
+            $backupHash = (Get-FileHash -LiteralPath $BackupPath -Algorithm SHA256 -ErrorAction Stop).Hash
+            $restoredHash = (Get-FileHash -LiteralPath $ArchivePath -Algorithm SHA256 -ErrorAction Stop).Hash
+            if ($restoredHash -ne $backupHash) {
+                throw 'Restored archive contents do not match the saved copy.'
+            }
+        }
+        elseif (Test-Path -LiteralPath $ArchivePath) {
+            if (-not (Test-Path -LiteralPath $ArchivePath -PathType Leaf)) {
+                throw 'The target exists but is not a file, so it was not removed.'
+            }
+
+            Remove-Item -LiteralPath $ArchivePath -Force -ErrorAction Stop
+            if (Test-Path -LiteralPath $ArchivePath) {
+                throw 'The newly created archive still exists after removal.'
+            }
+        }
+    }
+    catch {
+        $RollbackErrors.Add("$Description rollback failed: $($_.Exception.Message)")
+    }
+}
+
 $repositoryRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $gitRootOutput = & git -C $repositoryRoot rev-parse --show-toplevel
 $gitRootExitCode = $LASTEXITCODE
@@ -42,10 +94,25 @@ if (-not [string]::Equals($gitRoot, $resolvedRepositoryRoot, [System.StringCompa
 $temporaryRoot = Join-Path ([System.IO.Path]::GetTempPath()) "Gamebook-Release-$([guid]::NewGuid().ToString('N'))"
 $temporaryRootCreated = $false
 $locationPushed = $false
+$promotionMutex = $null
+$promotionMutexOwned = $false
+$primaryError = $null
+$cleanupErrors = [System.Collections.Generic.List[string]]::new()
 
 try {
     Push-Location -LiteralPath $repositoryRoot
     $locationPushed = $true
+
+    $workingTreeStatus = @(& git -C $repositoryRoot status --porcelain --untracked-files=all)
+    $gitStatusExitCode = $LASTEXITCODE
+    if ($gitStatusExitCode -ne 0) {
+        throw "Cannot verify the working tree is clean (git status exited with code $gitStatusExitCode)."
+    }
+
+    if ($workingTreeStatus.Count -gt 0) {
+        $statusDetails = $workingTreeStatus -join [Environment]::NewLine
+        throw "Cannot package from a dirty working tree. Commit or remove all tracked and untracked changes so release artifacts correspond to the reported commit. git status reported: $statusDetails"
+    }
 
     $semVerOutput = & dotnet gitversion --show-variable SemVer
     $gitVersionExitCode = $LASTEXITCODE
@@ -56,6 +123,19 @@ try {
     $semVer = ($semVerOutput -join '').Trim()
     if ([string]::IsNullOrWhiteSpace($semVer) -or $semVer -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') {
         throw "GitVersion returned an invalid SemVer value: '$semVer'."
+    }
+
+    $mutexName = Get-ReleasePromotionMutexName -RepositoryRoot $repositoryRoot -SemVer $semVer
+    $promotionMutex = [System.Threading.Mutex]::new($false, $mutexName)
+    try {
+        $promotionMutexOwned = $promotionMutex.WaitOne(0)
+    }
+    catch [System.Threading.AbandonedMutexException] {
+        $promotionMutexOwned = $true
+    }
+
+    if (-not $promotionMutexOwned) {
+        throw "Another release packaging process owns the promotion lock for '$semVer' in '$repositoryRoot'. Try again after that process finishes."
     }
 
     New-Item -ItemType Directory -Path $temporaryRoot | Out-Null
@@ -83,7 +163,7 @@ try {
     }
 
     try {
-        Compress-Archive -Path (Join-Path $desktopPublishPath '*') -DestinationPath $stagingDesktopArchive -CompressionLevel Optimal
+        Compress-Archive -Path (Join-Path $desktopPublishPath '*') -DestinationPath $stagingDesktopArchive -CompressionLevel Optimal -ErrorAction Stop
     }
     catch {
         throw "Creating the Desktop archive failed: $($_.Exception.Message)"
@@ -93,7 +173,7 @@ try {
     }
 
     try {
-        Compress-Archive -Path (Join-Path $editorPublishPath '*') -DestinationPath $stagingEditorArchive -CompressionLevel Optimal
+        Compress-Archive -Path (Join-Path $editorPublishPath '*') -DestinationPath $stagingEditorArchive -CompressionLevel Optimal -ErrorAction Stop
     }
     catch {
         throw "Creating the Editor archive failed: $($_.Exception.Message)"
@@ -107,34 +187,147 @@ try {
 
     $desktopArchive = Join-Path $releaseDirectory "Gamebook.Desktop-$semVer.zip"
     $editorArchive = Join-Path $releaseDirectory "Gamebook.Editor-$semVer.zip"
-    try {
-        Move-Item -LiteralPath $stagingDesktopArchive -Destination $desktopArchive -Force
+    $desktopBackup = Join-Path $temporaryRoot 'Previous-Gamebook.Desktop.zip'
+    $editorBackup = Join-Path $temporaryRoot 'Previous-Gamebook.Editor.zip'
+    $desktopPreviouslyExisted = Test-Path -LiteralPath $desktopArchive
+    $editorPreviouslyExisted = Test-Path -LiteralPath $editorArchive
+
+    if ($desktopPreviouslyExisted -and -not (Test-Path -LiteralPath $desktopArchive -PathType Leaf)) {
+        throw "Cannot replace Desktop archive: '$desktopArchive' exists but is not a file."
     }
-    catch {
-        throw "Placing the Desktop archive failed: $($_.Exception.Message)"
-    }
-    if (-not (Test-ReleaseArchive -ArchivePath $desktopArchive)) {
-        throw "Placing the Desktop archive failed: '$desktopArchive' is missing, empty, or not a valid ZIP."
+    if ($editorPreviouslyExisted -and -not (Test-Path -LiteralPath $editorArchive -PathType Leaf)) {
+        throw "Cannot replace Editor archive: '$editorArchive' exists but is not a file."
     }
 
+    if ($desktopPreviouslyExisted) {
+        try {
+            $desktopOriginalHash = (Get-FileHash -LiteralPath $desktopArchive -Algorithm SHA256 -ErrorAction Stop).Hash
+            Copy-Item -LiteralPath $desktopArchive -Destination $desktopBackup -ErrorAction Stop
+            $desktopBackupHash = (Get-FileHash -LiteralPath $desktopBackup -Algorithm SHA256 -ErrorAction Stop).Hash
+            if ($desktopBackupHash -ne $desktopOriginalHash) {
+                throw 'Backup contents do not match the existing archive.'
+            }
+        }
+        catch {
+            throw "Could not preserve the previous Desktop archive '$desktopArchive': $($_.Exception.Message)"
+        }
+    }
+    if ($editorPreviouslyExisted) {
+        try {
+            $editorOriginalHash = (Get-FileHash -LiteralPath $editorArchive -Algorithm SHA256 -ErrorAction Stop).Hash
+            Copy-Item -LiteralPath $editorArchive -Destination $editorBackup -ErrorAction Stop
+            $editorBackupHash = (Get-FileHash -LiteralPath $editorBackup -Algorithm SHA256 -ErrorAction Stop).Hash
+            if ($editorBackupHash -ne $editorOriginalHash) {
+                throw 'Backup contents do not match the existing archive.'
+            }
+        }
+        catch {
+            throw "Could not preserve the previous Editor archive '$editorArchive': $($_.Exception.Message)"
+        }
+    }
+
+    $rollbackErrors = [System.Collections.Generic.List[string]]::new()
     try {
-        Move-Item -LiteralPath $stagingEditorArchive -Destination $editorArchive -Force
+        try {
+            Move-Item -LiteralPath $stagingDesktopArchive -Destination $desktopArchive -Force -ErrorAction Stop
+        }
+        catch {
+            throw "Placing the Desktop archive failed: $($_.Exception.Message)"
+        }
+        if (-not (Test-ReleaseArchive -ArchivePath $desktopArchive)) {
+            throw "Placing the Desktop archive failed: '$desktopArchive' is missing, empty, or not a valid ZIP."
+        }
+
+        try {
+            Move-Item -LiteralPath $stagingEditorArchive -Destination $editorArchive -Force -ErrorAction Stop
+        }
+        catch {
+            throw "Placing the Editor archive failed: $($_.Exception.Message)"
+        }
+        if (-not (Test-ReleaseArchive -ArchivePath $editorArchive)) {
+            throw "Placing the Editor archive failed: '$editorArchive' is missing, empty, or not a valid ZIP."
+        }
     }
     catch {
-        throw "Placing the Editor archive failed: $($_.Exception.Message)"
-    }
-    if (-not (Test-ReleaseArchive -ArchivePath $editorArchive)) {
-        throw "Placing the Editor archive failed: '$editorArchive' is missing, empty, or not a valid ZIP."
+        $promotionError = $_.Exception
+        Restore-PreviousReleaseArchive -ArchivePath $desktopArchive -BackupPath $desktopBackup -Description 'Desktop archive' -PreviouslyExisted $desktopPreviouslyExisted -RollbackErrors $rollbackErrors
+        Restore-PreviousReleaseArchive -ArchivePath $editorArchive -BackupPath $editorBackup -Description 'Editor archive' -PreviouslyExisted $editorPreviouslyExisted -RollbackErrors $rollbackErrors
+
+        if ($rollbackErrors.Count -gt 0) {
+            throw [System.InvalidOperationException]::new(
+                "Archive promotion failed: $($promotionError.Message) Rollback errors: $($rollbackErrors -join ' ')",
+                $promotionError
+            )
+        }
+
+        throw [System.InvalidOperationException]::new(
+            "Archive promotion failed: $($promotionError.Message) The previous named archive pair was restored; newly created names without a prior file were removed.",
+            $promotionError
+        )
     }
 }
+catch {
+    $primaryError = $_
+}
 finally {
-    if ($temporaryRootCreated) {
-        Remove-Item -LiteralPath $temporaryRoot -Recurse -Force -ErrorAction Stop
+    try {
+        if ($temporaryRootCreated) {
+            try {
+                Remove-Item -LiteralPath $temporaryRoot -Recurse -Force -ErrorAction Stop
+            }
+            catch {
+                $cleanupErrors.Add("Temporary publish directory cleanup failed for '$temporaryRoot': $($_.Exception.Message)")
+            }
+        }
+    }
+    finally {
+        try {
+            if ($promotionMutexOwned) {
+                try {
+                    $promotionMutex.ReleaseMutex()
+                }
+                catch {
+                    $cleanupErrors.Add("Promotion lock release failed: $($_.Exception.Message)")
+                }
+                finally {
+                    $promotionMutexOwned = $false
+                }
+            }
+        }
+        finally {
+            try {
+                if ($null -ne $promotionMutex) {
+                    $promotionMutex.Dispose()
+                }
+            }
+            catch {
+                $cleanupErrors.Add("Promotion lock disposal failed: $($_.Exception.Message)")
+            }
+            finally {
+                if ($locationPushed) {
+                    try {
+                        Pop-Location
+                    }
+                    catch {
+                        $cleanupErrors.Add("Working-directory restoration failed: $($_.Exception.Message)")
+                    }
+                }
+            }
+        }
+    }
+}
+
+if ($null -ne $primaryError -or $cleanupErrors.Count -gt 0) {
+    $errorMessages = [System.Collections.Generic.List[string]]::new()
+    if ($null -ne $primaryError) {
+        $errorMessages.Add("Release packaging failed: $($primaryError.Exception.Message)")
+    }
+    foreach ($cleanupError in $cleanupErrors) {
+        $errorMessages.Add($cleanupError)
     }
 
-    if ($locationPushed) {
-        Pop-Location
-    }
+    $innerException = if ($null -ne $primaryError) { $primaryError.Exception } else { $null }
+    throw [System.InvalidOperationException]::new(($errorMessages -join ' '), $innerException)
 }
 
 Write-Output "Release $semVer packaged:"

@@ -48,9 +48,14 @@ history serve separate purposes.
 Provide a repeatable PowerShell command that publishes both apps in Release
 configuration and creates `Gamebook.Desktop-<SemVer>.zip` and
 `Gamebook.Editor-<SemVer>.zip` under `release/<SemVer>/`. The command uses the
-version from the current Git history, does not create or move tags, and does
-not generate release notes. Re-running it for the same version replaces only
-the two named archives. Generated release output is ignored by Git.
+version from the current Git history and requires a clean working tree,
+including no untracked files, so packaged artifacts correspond to the reported
+commit. It does not create or move tags and does not generate release notes.
+Re-running it for the same version replaces only the two named archives.
+Promotion is serialized per repository and version; the existing named archive
+pair is backed up and restored if either replacement or its validation fails.
+Unrelated files in the release directory are preserved. Generated release
+output is ignored by Git.
 
 ## Release notes
 
@@ -64,11 +69,14 @@ generate notes.
 
 ## Error handling and verification
 
-Fail packaging explicitly if version calculation, either publish, or archive
-creation fails; do not produce success-shaped partial releases. Test GitVersion
-rules against disposable full Git histories, including untagged existing
-history, multiple features, breaking markers, neutral merges, post-release
-fixes, and stable tags. Verify both built and published assemblies contain the
-expected SemVer and commit. Exercise the archive command for prerelease and
-tagged stable commits, and confirm the archives contain the corresponding
-publish outputs. Release tags belong to the maintainer.
+Fail packaging explicitly if version calculation, either publish, archive
+creation, archive validation, or archive placement fails; do not produce
+success-shaped partial releases. Always release the promotion lock and restore
+the caller's working directory, preserving the primary failure if cleanup
+also fails. Test GitVersion rules against disposable full Git histories,
+including untagged existing history, multiple features, breaking markers,
+neutral merges, post-release fixes, and stable tags. Verify both built and
+published assemblies contain the expected SemVer and commit. Exercise the
+archive command for prerelease and tagged stable commits, dirty working trees,
+lock collisions, and failed promotion rollback; confirm the archives contain
+the corresponding publish outputs. Release tags belong to the maintainer.

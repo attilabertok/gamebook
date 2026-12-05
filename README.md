@@ -113,6 +113,12 @@ publishes Desktop and Editor in Release configuration, and writes
 two archives. Packaging does not create or move Git tags and does not generate
 release notes; notes are handled separately.
 
+Packaging requires a clean working tree, including no untracked files, so the
+published binaries correspond to the reported commit. Promotion is locked per
+repository and version. If either archive cannot be placed or validated, the
+previous named archive pair is restored (or newly created names are removed);
+other files in the version directory are left untouched.
+
 ## Run the desktop apps
 
 ### Reader

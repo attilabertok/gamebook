@@ -192,10 +192,11 @@ Code-review follow-up: prevent a second SDK-added source revision (SDK `11.0.100
 - Create: `tools/Publish-Release.ps1`
 - Modify: `.gitignore`
 - Modify: `README.md`
+- Modify: `docs/superpowers/specs/2026-12-04-gitversion-design.md`
 
 - [x] **Step 1: Implement version discovery and preflight checks**
 
-The script must run from any current directory by resolving the repository root from `$PSScriptRoot`. Require a cleanly calculated GitVersion result and use its `SemVer`; fail before publishing if the working directory is not a Git checkout or version calculation fails. Do not infer the version from a project file or manually supplied value.
+The script must run from any current directory by resolving the repository root from `$PSScriptRoot`. Require `git status --porcelain --untracked-files=all` to be empty before publishing so artifacts correspond to the reported commit. Require a cleanly calculated GitVersion result and use its `SemVer`; fail before publishing if the working directory is not a Git checkout or version calculation fails. Do not infer the version from a project file or manually supplied value.
 
 - [x] **Step 2: Publish into isolated temporary directories**
 
@@ -203,7 +204,7 @@ Publish Desktop and Editor in Release configuration to separate, uniquely named 
 
 - [x] **Step 3: Create only the two versioned archives**
 
-Create `release\<SemVer>` under the repository root. Compress each publish folder's contents to its corresponding archive. Re-running for the same SemVer may replace those two archive files only; do not delete the version directory or unrelated files. Clean only the script's unique temporary publish directory in `finally`.
+Create `release\<SemVer>` under the repository root. Compress each publish folder's contents to a non-empty, valid ZIP before promotion. Serialize promotion per repository/version. Back up the existing named pair and restore it if either final placement or validation fails; if a name had no prior archive, remove any newly created file on rollback. Re-running may replace those two archive files only; preserve unrelated files. Clean only the script's unique temporary publish directory in `finally`, restore the caller's working directory, and retain primary failures while surfacing cleanup or rollback errors.
 
 - [x] **Step 4: Ignore and exercise generated output**
 
@@ -214,6 +215,9 @@ Add `/release/` to the root `.gitignore`. Run the script on the current alpha hi
 - Both archives' app assemblies contain the calculated SemVer and current full commit ID.
 - Re-running replaces the named ZIPs without removing an unrelated sentinel file in the same version directory.
 - A failed publish or archive operation exits non-zero and does not report a successful release.
+- Dirty tracked or untracked work fails before publishing and creates no release output.
+- A second archive-placement failure restores the prior pair, preserves a sibling sentinel, emits no success message, and cleans temporary files.
+- A same-version lock collision fails clearly without modifying release output.
 
 - [x] **Step 5: Exercise a tagged stable package**
 
@@ -232,6 +236,15 @@ Document the invocation, expected output paths, Release configuration, and the f
 - Archive-failure follow-up: in a disposable clone, a harness made `Compress-Archive` return without creating ZIPs. The script reported an actionable Desktop archive-creation failure, exited nonzero, emitted no success message, created no release output, and removed its temp publish directory. A second harness made `Move-Item` return without placing archives; the explicit final-placement check failed with no ZIP output or success message, and the temp publish directory was removed.
 - Stable: full disposable clone tagged `v1.0.0`; archives were named exactly `Gamebook.Desktop-1.0.0.zip` and `Gamebook.Editor-1.0.0.zip` under `release\1.0.0`. Both assemblies reported `1.0.0+Branch.feature-versioned-release.Sha.ae734ec46d22e0227692d0197c722f6856c1903b`; the tag remained on the clone's HEAD and actual checkout tags were unchanged. Clone and verification folders were removed.
 - The packaging command never creates/moves tags or generates notes. Git-cliff evaluation remains in Task 4.
+
+**Reliability review follow-up verification**
+
+- Clean alpha: a clean disposable full clone packaged `0.1.0-alpha.234` at `eb7cd24a2a2fa2e891be672f2e89c48ea5b3f342`; both archives had valid contents and matching informational metadata. A sibling sentinel survived.
+- Clean stable: a separate clean full clone tagged `v1.0.0` produced exactly the two `1.0.0` archives; both informational versions matched tagged commit `b658a93b0fec0bcd4cb6c6b900a98f90272b7caa`.
+- Dirty preflight: an untracked-file clone failed with the commit-correspondence message before publishing; no release directory or script temp directory was created.
+- Lock collision: holding the matching repository/version mutex made the clean clone fail clearly before publishing; no artifacts or temp directory remained.
+- Second-placement rollback: injected Editor placement failure exited nonzero with no success message. SHA-256 checks confirmed both prior archives were restored byte-for-byte, the sibling sentinel remained, the temp directory was removed, and the mutex was released.
+- Cleanup failures: a harness injected a Desktop publish failure plus failures in temp removal and `Pop-Location`. The output retained the publish error and surfaced both cleanup errors; both cleanup paths ran and the mutex was released. The harness removed its deliberately retained temp directory.
 
 ## Chunk 4: Evaluate and document git-cliff
 
