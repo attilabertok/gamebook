@@ -82,15 +82,19 @@ public sealed partial class EditorComposition
         return new EditorComposition(captureFeatureFlags).BuildDefaultProviderAsync(baseDirectory);
     }
 
-    internal Task<EditorStartupResultBase<Window>> StartDefaultBookAsync(string baseDirectory) =>
+    internal Task<EditorStartupResultBase<Window>> StartDefaultBookAsync(
+        string baseDirectory,
+        CancellationToken cancellationToken = default) =>
         StartBookAsync(
-            () => BuildDefaultProviderAsync(baseDirectory),
+            () => BuildDefaultProviderAsync(baseDirectory, cancellationToken),
             InitializeDatabase,
             serviceProvider => (Window)ConfigureMainWindow(serviceProvider));
 
-    internal Task<EditorStartupResultBase<MainWindow>> OpenBookAsync(string databasePath) =>
+    internal Task<EditorStartupResultBase<MainWindow>> OpenBookAsync(
+        string databasePath,
+        CancellationToken cancellationToken = default) =>
         StartBookAsync(
-            () => BuildBookProviderAsync(databasePath),
+            () => BuildBookProviderAsync(databasePath, cancellationToken),
             static _ => { },
             ConfigureMainWindow);
 
@@ -157,7 +161,9 @@ public sealed partial class EditorComposition
         }
     }
 
-    private async Task<ServiceProvider> BuildDefaultProviderAsync(string baseDirectory)
+    private async Task<ServiceProvider> BuildDefaultProviderAsync(
+        string baseDirectory,
+        CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(baseDirectory);
 
@@ -166,15 +172,18 @@ public sealed partial class EditorComposition
             ?? throw new InvalidOperationException("Could not determine the editor data directory.");
         Directory.CreateDirectory(dataDirectory);
 
-        return await BuildBookProviderAsync(databasePath);
+        return await BuildBookProviderAsync(databasePath, cancellationToken);
     }
 
-    private async Task<ServiceProvider> BuildBookProviderAsync(string databasePath)
+    private async Task<ServiceProvider> BuildBookProviderAsync(
+        string databasePath,
+        CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
 
         var capturedFeatureFlags = featureFlags.Value;
-        var capturedMentionSyntax = await mentionSyntax.Value;
+        var capturedMentionSyntax = await mentionSyntax.Value.WaitAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         var connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ConnectionString;
         var services = new ServiceCollection();
         services.AddSingleton(RecentBooks);

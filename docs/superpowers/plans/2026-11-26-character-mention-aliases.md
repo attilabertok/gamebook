@@ -98,6 +98,8 @@
 
 On 2026-12-05, follow-up review found synchronous waits in startup, per-book syntax reevaluation, and missing host-level choice actions. Both app startup paths now await feature resolution without blocking and cache `MentionSyntax` once for the composition lifetime. A mutable provider test changes the same captured provider after startup and proves both applications keep the original syntax after opening another book. The host acceptance now activates the reader’s composed choice, checks its selected transcript and raw saved text, activates the preview’s Edit target action, and follows the playtest choice. All three alias settings pass: unset, explicit `false`, and `true`.
 
+The subsequent lifecycle review found that an asynchronous framework callback could return before any main window was assigned. Reader and editor now assign a startup-progress window synchronously, then explicitly show either the ready window or the failure dialog when startup completes. An application-exit cancellation cancels the caller’s wait on pending feature resolution and prevents late window promotion; a ready host returned after cancellation is disposed. Acceptance tests invoke each actual app callback with a delayed provider and cover delayed success, delayed failure, and shutdown before provider completion. The typed composition startup test also asserts `Ready` and disposes its host.
+
 - **Unset / false:** Reader, preview, and playtest rendered `@[Mira](the captain)` as `Mira(the captain)`. The escaped mention remained literal; the malformed `@[Missing]()` followed legacy rendering/reference behavior, contributed one reference excerpt, and produced one unknown-character validation issue. Renaming Mira to Ada saved `@[Ada](the captain)` while leaving the escaped and malformed source unchanged. Reader and preview/playtest targets resolved Mira with the configured character color; preview and playtest keyboard activation opened Mira.
 - **True:** Reader, preview, and playtest displayed `the captain`. The escaped mention remained literal; malformed `@[Missing]()` remained literal, contributed no reference, and produced no unknown-character validation issue. The Mira index excerpt was `the captain`; saved rename preserved the alias and left escaped/malformed source unchanged. Reader and preview/playtest targets resolved Mira with the configured character color; preview and playtest keyboard activation opened Mira.
 
@@ -105,11 +107,13 @@ Verification:
 
 | Command | Result |
 | --- | --- |
-| `$env:GAMEBOOK_FEATURE_CHARACTER_MENTION_ALIASES = 'true'; dotnet test src/tests/Gamebook.Desktop.Tests.Component --filter 'FullyQualifiedName~FeatureFlagCompositionTests'` | Passed 1; environment restored by test |
-| `dotnet test src/tests/Gamebook.Desktop.Tests.Component` | Passed 399 |
-| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~FeatureFlagCompositionTests'` | Passed 12 (including unset/false/true host cases and asynchronous-startup/cache checks) |
-| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~FeatureFlagCompositionTests|FullyQualifiedName~DefaultDatabaseStartupTests|FullyQualifiedName~CharacterRenameSynchronizationTests|FullyQualifiedName~ChoiceMentionTests|FullyQualifiedName~EditorPlaytestTests'` | Passed 51 |
-| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance` | Passed 144 |
+| `$env:GAMEBOOK_FEATURE_CHARACTER_MENTION_ALIASES = 'true'; $env:GAMEBOOK_FEATURE_CHOICE_LAYOUT = 'true'; dotnet test src/tests/Gamebook.Desktop.Tests.Component --filter 'FullyQualifiedName~FeatureFlagCompositionTests'` | Passed 2; both external variables restored |
+| `dotnet test src/tests/Gamebook.Desktop.Tests.Component` | Passed 400 |
+| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~FeatureFlagCompositionTests'` | Passed 18 (unset/false/true host states, cached syntax, delayed startup success/failure, and shutdown cancellation) |
+| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~App_shows_the_ready_or_failure_window_after_async_startup|FullyQualifiedName~App_does_not_show_a_late_window_after_shutdown_during_startup|FullyQualifiedName~Startup_awaits_asynchronous_feature_definition_resolution'` | Passed 8 for both reader and editor |
+| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance --filter 'FullyQualifiedName~FeatureFlagCompositionTests|FullyQualifiedName~DefaultDatabaseStartupTests|FullyQualifiedName~CharacterRenameSynchronizationTests|FullyQualifiedName~ChoiceMentionTests|FullyQualifiedName~EditorPlaytestTests'` | Passed 57 |
+| `dotnet test src/tests/Gamebook.Desktop.Tests.Acceptance` | Passed 150 |
+| `dotnet test Gamebook.slnx --no-build --no-restore` | Passed 952 across all solution test projects |
 | `dotnet test src/tests/Gamebook.Domain.Tests.Unit --filter 'FullyQualifiedName~CharacterMentionParserTests'` | Passed 27 |
 | `dotnet test src/tests/Gamebook.Application.Tests.Unit --filter 'FullyQualifiedName~CharacterReferenceIndexTests|FullyQualifiedName~GamebookValidationTests'` | Passed 24 |
 | `dotnet test src/tests/Gamebook.Infrastructure.Tests.Component --filter 'FullyQualifiedName~EfGamebookStoreTests'` | Passed 22 |

@@ -16,10 +16,11 @@ public partial class App
     {
     }
 
-    internal App(DesktopComposition composition, ILogger<App> applicationLogger)
+    internal App(DesktopComposition composition, ILogger<App> applicationLogger, string? startupBaseDirectory = null)
     {
         this.composition = composition;
         this.applicationLogger = applicationLogger;
+        this.startupBaseDirectory = startupBaseDirectory ?? AppContext.BaseDirectory;
     }
 
     internal static void Run(string[] args) =>

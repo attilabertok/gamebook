@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Documents;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -37,6 +38,7 @@ using Gamebook.UI.FeatureFlags;
 using Gamebook.UI.Story;
 using Gamebook.UI.Windowing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.FeatureManagement;
 using MainWindow = Gamebook.Desktop.Reading.MainWindow;
 
@@ -274,19 +276,148 @@ public sealed class FeatureFlagCompositionTests
     {
         using var directory = new FeatureFlagCompositionFixture();
         var definitions = new MutableFeatureDefinitionProvider("true", blockFirstLookup: true);
-        Task startupTask = application switch
+        Task<DesktopStartupResultBase<Window>>? readerStartup = null;
+        Task<EditorStartupResultBase<Window>>? editorStartup = null;
+        if (application == ApplicationKind.Reader)
         {
-            ApplicationKind.Reader => new DesktopComposition(() => definitions)
-                .StartDefaultBookAsync(directory.Path),
-            ApplicationKind.Editor => new EditorComposition(() => definitions)
-                .StartDefaultBookAsync(directory.Path),
-            _ => throw new ArgumentOutOfRangeException(nameof(application)),
-        };
+            readerStartup = new DesktopComposition(() => definitions).StartDefaultBookAsync(directory.Path);
+        }
+        else
+        {
+            editorStartup = new EditorComposition(() => definitions).StartDefaultBookAsync(directory.Path);
+        }
 
         await definitions.FirstLookupStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
+        Task startupTask = readerStartup is not null ? readerStartup : editorStartup!;
         startupTask.IsCompleted.Should().BeFalse();
         definitions.ReleaseFirstLookup();
+        if (readerStartup is not null)
+        {
+            var ready = (await readerStartup.WaitAsync(TestContext.Current.CancellationToken))
+                .Should().BeOfType<DesktopStartupResultBase<Window>.Ready>().Which;
+            await using var host = ready.ServiceProviderHost;
+        }
+        else
+        {
+            var ready = (await editorStartup!.WaitAsync(TestContext.Current.CancellationToken))
+                .Should().BeOfType<EditorStartupResultBase<Window>.Ready>().Which;
+            await using var host = ready.ServiceProviderHost;
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ApplicationKind.Reader, false)]
+    [InlineData(ApplicationKind.Editor, false)]
+    [InlineData(ApplicationKind.Reader, true)]
+    [InlineData(ApplicationKind.Editor, true)]
+    public async Task App_shows_the_ready_or_failure_window_after_async_startup(
+        ApplicationKind application,
+        bool failResolution)
+    {
+        using var directory = new FeatureFlagCompositionFixture();
+        var definitions = new MutableFeatureDefinitionProvider(
+            "true",
+            blockFirstLookup: true,
+            failure: failResolution ? new InvalidOperationException("Feature definitions failed.") : null);
+        var lifetime = new SafeDesktopStyleApplicationLifetime
+        {
+            ShutdownMode = ShutdownMode.OnLastWindowClose,
+        };
+        Avalonia.Application app = application switch
+        {
+            ApplicationKind.Reader => new Gamebook.Desktop.Startup.App(
+                new DesktopComposition(() => definitions),
+                NullLogger<Gamebook.Desktop.Startup.App>.Instance,
+                directory.Path),
+            ApplicationKind.Editor => new Gamebook.Editor.Startup.App(
+                new EditorComposition(() => definitions),
+                NullLogger<Gamebook.Editor.Startup.App>.Instance,
+                directory.Path),
+            _ => throw new ArgumentOutOfRangeException(nameof(application)),
+        };
+        app.ApplicationLifetime = lifetime;
+
+        app.OnFrameworkInitializationCompleted();
+        var startupWindow = lifetime.MainWindow;
+        startupWindow.Should().NotBeNull();
+        startupWindow!.Show();
+        await definitions.FirstLookupStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
+        var startupTask = GetAppStartupTask(app);
+        startupTask.IsCompleted.Should().BeFalse();
+
+        definitions.ReleaseFirstLookup();
         await startupTask.WaitAsync(TestContext.Current.CancellationToken);
+
+        var activeWindow = lifetime.MainWindow;
+        activeWindow.Should().NotBeNull();
+        var shownWindow = activeWindow!;
+        shownWindow.Should().NotBeSameAs(startupWindow);
+        shownWindow.IsVisible.Should().BeTrue();
+        startupWindow.IsVisible.Should().BeFalse();
+        if (failResolution)
+        {
+            shownWindow.Should().BeOfType<Gamebook.UI.Dialogs.MessageDialog>();
+        }
+        else
+        {
+            shownWindow.GetType().Should().Be(application == ApplicationKind.Reader
+                ? typeof(MainWindow)
+                : typeof(Gamebook.Editor.Workspace.MainWindow));
+        }
+
+        shownWindow.Close();
+        if (failResolution)
+        {
+            lifetime.Shutdown();
+        }
+
+        await lifetime.ShutdownCalled.Task.WaitAsync(TestContext.Current.CancellationToken);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ApplicationKind.Reader)]
+    [InlineData(ApplicationKind.Editor)]
+    public async Task App_does_not_show_a_late_window_after_shutdown_during_startup(ApplicationKind application)
+    {
+        using var directory = new FeatureFlagCompositionFixture();
+        var definitions = new MutableFeatureDefinitionProvider("true", blockFirstLookup: true);
+        var lifetime = new SafeDesktopStyleApplicationLifetime
+        {
+            ShutdownMode = ShutdownMode.OnLastWindowClose,
+        };
+        Avalonia.Application app = application switch
+        {
+            ApplicationKind.Reader => new Gamebook.Desktop.Startup.App(
+                new DesktopComposition(() => definitions),
+                NullLogger<Gamebook.Desktop.Startup.App>.Instance,
+                directory.Path),
+            ApplicationKind.Editor => new Gamebook.Editor.Startup.App(
+                new EditorComposition(() => definitions),
+                NullLogger<Gamebook.Editor.Startup.App>.Instance,
+                directory.Path),
+            _ => throw new ArgumentOutOfRangeException(nameof(application)),
+        };
+        app.ApplicationLifetime = lifetime;
+
+        app.OnFrameworkInitializationCompleted();
+        var startupWindow = lifetime.MainWindow;
+        startupWindow.Should().NotBeNull();
+        startupWindow!.Show();
+        await definitions.FirstLookupStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
+        var startupTask = GetAppStartupTask(app);
+        startupTask.IsCompleted.Should().BeFalse();
+
+        lifetime.RaiseExit();
+        lifetime.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        startupWindow.Close();
+        lifetime.Shutdown();
+        await startupTask.WaitAsync(TestContext.Current.CancellationToken);
+        definitions.ReleaseFirstLookup();
+        await definitions.FirstLookupCompleted.Task.WaitAsync(TestContext.Current.CancellationToken);
+        Dispatcher.UIThread.RunJobs();
+
+        lifetime.MainWindow.Should().BeSameAs(startupWindow);
+        startupWindow.IsVisible.Should().BeFalse();
     }
 
     [AvaloniaFact]
@@ -771,6 +902,13 @@ public sealed class FeatureFlagCompositionTests
         }
     }
 
+    private static Task GetAppStartupTask(Avalonia.Application app) => app switch
+    {
+        Gamebook.Desktop.Startup.App reader => reader.StartupTask,
+        Gamebook.Editor.Startup.App editor => editor.StartupTask,
+        _ => throw new ArgumentOutOfRangeException(nameof(app)),
+    };
+
     private static EnvironmentFeatureDefinitionProvider Capture(string setting) => new(
         [new FeatureFlagDefinition("EXAMPLE")],
         _ => setting);
@@ -795,13 +933,19 @@ public sealed class FeatureFlagCompositionTests
     {
         private readonly TaskCompletionSource firstLookupStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource firstLookupRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource firstLookupCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly bool blockFirstLookup;
+        private readonly Exception? failure;
         private int lookupCount;
 
-        public MutableFeatureDefinitionProvider(string? value, bool blockFirstLookup = false)
+        public MutableFeatureDefinitionProvider(
+            string? value,
+            bool blockFirstLookup = false,
+            Exception? failure = null)
         {
             Value = value;
             this.blockFirstLookup = blockFirstLookup;
+            this.failure = failure;
             if (!blockFirstLookup)
             {
                 firstLookupRelease.TrySetResult();
@@ -811,6 +955,8 @@ public sealed class FeatureFlagCompositionTests
         public string? Value { get; set; }
 
         public TaskCompletionSource FirstLookupStarted => firstLookupStarted;
+
+        public TaskCompletionSource FirstLookupCompleted => firstLookupCompleted;
 
         public void ReleaseFirstLookup() => firstLookupRelease.TrySetResult();
 
@@ -827,13 +973,21 @@ public sealed class FeatureFlagCompositionTests
                 await firstLookupRelease.Task;
             }
 
+            if (failure is not null)
+            {
+                firstLookupCompleted.TrySetResult();
+                throw failure;
+            }
+
             var enabled = string.Equals(Value, "true", StringComparison.OrdinalIgnoreCase);
-            return new FeatureDefinition
+            var result = new FeatureDefinition
             {
                 Name = featureName,
                 Status = enabled ? FeatureStatus.Conditional : FeatureStatus.Disabled,
                 EnabledFor = enabled ? [new FeatureFilterConfiguration { Name = "AlwaysOn" }] : [],
             };
+            firstLookupCompleted.TrySetResult();
+            return result;
         }
 
         public async IAsyncEnumerable<FeatureDefinition> GetAllFeatureDefinitionsAsync()
@@ -861,5 +1015,40 @@ public sealed class FeatureFlagCompositionTests
         }
 
         public void Dispose() => application.Styles.Remove(style);
+    }
+
+    private sealed class SafeDesktopStyleApplicationLifetime :
+        ClassicDesktopStyleApplicationLifetime,
+        IClassicDesktopStyleApplicationLifetime
+    {
+        private readonly TaskCompletionSource shutdownCalled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private EventHandler<ControlledApplicationLifetimeExitEventArgs>? exit;
+
+        event EventHandler<ControlledApplicationLifetimeExitEventArgs>? IControlledApplicationLifetime.Exit
+        {
+            add => exit += value;
+            remove => exit -= value;
+        }
+
+        public TaskCompletionSource ShutdownCalled => shutdownCalled;
+
+        public void RaiseExit() =>
+            exit?.Invoke(this, new ControlledApplicationLifetimeExitEventArgs(0));
+
+        public new void Shutdown(int exitCode = 0)
+        {
+            _ = exitCode;
+            shutdownCalled.TrySetResult();
+        }
+
+        void IControlledApplicationLifetime.Shutdown(int exitCode) => Shutdown(exitCode);
+
+        public new bool TryShutdown(int exitCode = 0)
+        {
+            Shutdown(exitCode);
+            return true;
+        }
+
+        bool IClassicDesktopStyleApplicationLifetime.TryShutdown(int exitCode) => TryShutdown(exitCode);
     }
 }

@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Gamebook.Application.BookSwitching;
 using Gamebook.Editor.Workspace;
@@ -13,40 +14,112 @@ public partial class App : Avalonia.Application
     private readonly Dictionary<Window, ServiceProviderHost> serviceProviderHosts = [];
     private readonly Dictionary<Window, TaskCompletionSource> windowClosedCompletions = [];
     private readonly HashSet<Window> replacementWindows = [];
+    private readonly CancellationTokenSource startupCancellation = new();
+    private readonly string startupBaseDirectory;
     private Window? activeWindow;
     private SessionRootSwitchCoordinator<WindowRoot>? rootSwitcher;
+
+    internal Task StartupTask { get; private set; } = Task.CompletedTask;
 
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
     }
 
-    public override async void OnFrameworkInitializationCompleted()
+    public override void OnFrameworkInitializationCompleted()
     {
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        var desktop = ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
+        Window? startupWindow = null;
+        if (desktop is not null)
         {
-            var startup = await composition.StartDefaultBookAsync(AppContext.BaseDirectory);
-
-            if (startup is EditorStartupResultBase<Window>.Ready { Window: MainWindow window } ready)
-            {
-                desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-                rootSwitcher = new SessionRootSwitchCoordinator<WindowRoot>(
-                    ActivateWindow(window, ready.ServiceProviderHost, desktop), new WindowLifecycle(this, desktop));
-                LogWindowReady();
-            }
-            else
-            {
-                desktop.MainWindow = EditorComposition.CreateStartupFailureWindow(
-                    startup is EditorStartupResultBase<Window>.Failed failed ? failed.Message : "The editor could not start.");
-            }
+            startupWindow = CreateStartupProgressWindow();
+            desktop.MainWindow = startupWindow;
+            desktop.Exit += (_, _) => CancelPendingStartup();
         }
 
         base.OnFrameworkInitializationCompleted();
+
+        if (desktop is not null)
+        {
+            StartupTask = CompleteStartupAsync(desktop, startupWindow!);
+        }
     }
 
-    private async Task<WindowRoot> CreateCandidateRootAsync(string databasePath)
+    internal void CancelPendingStartup() => startupCancellation.Cancel();
+
+    private static Window CreateStartupProgressWindow() => new()
     {
-        var startup = await composition.OpenBookAsync(databasePath);
+        Title = "Gamebook Editor",
+        Width = 360,
+        Height = 120,
+        CanResize = false,
+        WindowStartupLocation = WindowStartupLocation.CenterScreen,
+        Content = new TextBlock
+        {
+            Text = "Starting Gamebook Editor…",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        },
+    };
+
+    private async Task CompleteStartupAsync(IClassicDesktopStyleApplicationLifetime desktop, Window startupWindow)
+    {
+        EditorStartupResultBase<Window> startup;
+        try
+        {
+            startup = await composition.StartDefaultBookAsync(startupBaseDirectory, startupCancellation.Token);
+        }
+        catch (Exception exception)
+        {
+            startup = new EditorStartupResultBase<Window>.Failed(exception.GetBaseException().Message);
+        }
+
+        if (startupCancellation.IsCancellationRequested)
+        {
+            if (startup is EditorStartupResultBase<Window>.Ready cancelled)
+            {
+                try
+                {
+                    await cancelled.ServiceProviderHost.DisposeAsync();
+                }
+                catch (Exception exception)
+                {
+                    LogShutdownFailure(exception);
+                }
+                finally
+                {
+                    cancelled.Window.Close();
+                }
+            }
+
+            return;
+        }
+
+        if (startup is EditorStartupResultBase<Window>.Ready { Window: MainWindow window } ready)
+        {
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            rootSwitcher = new SessionRootSwitchCoordinator<WindowRoot>(
+                ActivateWindow(window, ready.ServiceProviderHost, desktop), new WindowLifecycle(this, desktop));
+            startupWindow.Close();
+            window.Show();
+            LogWindowReady();
+            return;
+        }
+
+        var failure = startup is EditorStartupResultBase<Window>.Failed failed
+            ? failed.Message
+            : "The editor could not start.";
+        var failureWindow = EditorComposition.CreateStartupFailureWindow(failure);
+        desktop.MainWindow = failureWindow;
+        failureWindow.Show();
+        startupWindow.Close();
+    }
+
+    private async Task<WindowRoot> CreateCandidateRootAsync(
+        string databasePath,
+        CancellationToken cancellationToken = default)
+    {
+        var startup = await composition.OpenBookAsync(databasePath, cancellationToken);
         if (startup is EditorStartupResultBase<MainWindow>.Failed failed)
         {
             throw DescribeStartupFailure(new InvalidOperationException(

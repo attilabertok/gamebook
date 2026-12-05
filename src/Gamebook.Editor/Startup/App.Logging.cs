@@ -14,10 +14,11 @@ public partial class App
     {
     }
 
-    internal App(EditorComposition composition, ILogger<App> applicationLogger)
+    internal App(EditorComposition composition, ILogger<App> applicationLogger, string? startupBaseDirectory = null)
     {
         this.composition = composition;
         this.applicationLogger = applicationLogger;
+        this.startupBaseDirectory = startupBaseDirectory ?? AppContext.BaseDirectory;
     }
 
     private static InvalidOperationException DescribeStartupFailure(InvalidOperationException exception) =>
