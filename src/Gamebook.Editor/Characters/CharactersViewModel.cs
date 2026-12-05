@@ -19,22 +19,23 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
     private readonly EditorAuthoringService authoringService;
     private readonly IDialogService dialogService;
     private readonly ObservableCollection<CharacterItemViewModel> items = [];
+    private readonly CharacterReferenceLoadCoordinator referenceLoadCoordinator;
     private string errorMessage = string.Empty;
     private string newName = string.Empty;
     private bool isBusy;
     private CharacterItemViewModel? selected;
-    private CharacterReferenceIndex referenceIndex = CharacterReferenceIndex.Empty;
-    private long referenceVersion;
-    private long loadedReferenceVersion = -1;
     private string searchText = string.Empty;
     private CharacterReferenceFilter selectedReferenceFilter;
-    private ReferenceLoadState referenceLoadState;
 
     public CharactersViewModel(EditorAuthoringService authoringService, IDialogService dialogService, ILogger<CharactersViewModel>? logger = null)
     {
         this.authoringService = authoringService ?? throw new ArgumentNullException(nameof(authoringService));
         this.dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
         this.logger = ResolveLogger(logger);
+        referenceLoadCoordinator = new(
+            this.authoringService.LoadCharacterReferencesAsync,
+            NotifyReferences,
+            error => ErrorMessage = FormatError(error));
         Items = new ReadOnlyObservableCollection<CharacterItemViewModel>(items);
     }
 
@@ -103,7 +104,7 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
 
     public IEnumerable<CharacterItemViewModel> FilteredItems => Items.Where(item => item.Name.Value.Contains(SearchText, StringComparison.OrdinalIgnoreCase));
 
-    public bool IsReferenceIndexStale => referenceVersion != loadedReferenceVersion;
+    public bool IsReferenceIndexStale => referenceLoadCoordinator.IsStale;
 
     public bool HasSelectedCharacter => Selected is not null;
 
@@ -123,7 +124,7 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
         }
     }
 
-    public string ReferenceStatus => referenceLoadState switch
+    public string ReferenceStatus => referenceLoadCoordinator.State switch
     {
         ReferenceLoadState.Loading => "Loading references…",
         ReferenceLoadState.Failed => "Could not load references. Use Refresh to retry.",
@@ -133,21 +134,22 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
     };
 
     public ImmutableArray<CharacterSceneReferences> ReferenceScenes => Selected is { } item
-        ? CharacterReferencesViewModel.Group(referenceIndex.ForName(item.Name.Value).Where(MatchesReferenceFilter))
+        ? CharacterReferencesViewModel.Group(referenceLoadCoordinator.Index.ForName(item.Name.Value).Where(MatchesReferenceFilter))
         : [];
 
     public string ReferenceSummary => CharacterReferencesViewModel.Summarize(ReferenceScenes);
 
-    public bool HasNoReferences => referenceLoadState == ReferenceLoadState.Ready && ReferenceScenes.IsEmpty;
+    public bool HasNoReferences => referenceLoadCoordinator.State == ReferenceLoadState.Ready && ReferenceScenes.IsEmpty;
 
     public void InvalidateReferences()
     {
-        Interlocked.Increment(ref referenceVersion);
+        referenceLoadCoordinator.Invalidate();
         OnPropertyChanged(nameof(IsReferenceIndexStale));
         OnPropertyChanged(nameof(ReferenceStatus));
     }
 
-    public Task<bool> RefreshReferencesAsync(CancellationToken cancellationToken = default) => RunExclusiveAsync(() => LoadReferencesAsync(cancellationToken));
+    public Task<bool> RefreshReferencesAsync(CancellationToken cancellationToken = default) =>
+        RunExclusiveAsync(() => referenceLoadCoordinator.LoadAsync(cancellationToken));
 
     public Task<bool> EnsurePendingColourAsync(Window? owner, CancellationToken cancellationToken = default) =>
         ResolvePendingColourAsync(owner, DiscardColour, cancellationToken);
@@ -407,51 +409,8 @@ public sealed partial class CharactersViewModel : INotifyPropertyChanged
         Selected = items.FirstOrDefault(item => item.Name.Equals(selectedName));
         NotifyHistory();
         OnPropertyChanged(nameof(FilteredItems));
-        await LoadReferencesAsync(cancellationToken);
+        await referenceLoadCoordinator.LoadAsync(cancellationToken);
         return true;
-    }
-
-    private async Task<bool> LoadReferencesAsync(CancellationToken cancellationToken = default)
-    {
-        referenceLoadState = ReferenceLoadState.Loading;
-        NotifyReferences();
-        try
-        {
-            var version = Volatile.Read(ref referenceVersion);
-            var result = await authoringService.LoadCharacterReferencesAsync(cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            return result.Match(
-                index =>
-                {
-                    if (version != Volatile.Read(ref referenceVersion))
-                    {
-                        referenceLoadState = ReferenceLoadState.NotLoaded;
-                        NotifyReferences();
-                        return false;
-                    }
-
-                    referenceIndex = index;
-                    loadedReferenceVersion = version;
-                    referenceLoadState = ReferenceLoadState.Ready;
-                    NotifyReferences();
-                    return true;
-                },
-                error =>
-                {
-                    ErrorMessage = FormatError(error);
-                    referenceLoadState = ReferenceLoadState.Failed;
-                    NotifyReferences();
-                    return false;
-                });
-        }
-        finally
-        {
-            if (referenceLoadState == ReferenceLoadState.Loading)
-            {
-                referenceLoadState = ReferenceLoadState.NotLoaded;
-                NotifyReferences();
-            }
-        }
     }
 
     private void NotifyReferences()

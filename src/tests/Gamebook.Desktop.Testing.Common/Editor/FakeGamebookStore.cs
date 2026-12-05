@@ -30,6 +30,8 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
 
     public Result<Unit, EditorErrorBase>? SaveResult { get; init; }
 
+    public EditorErrorBase? LoadEntriesFailure { get; set; }
+
     public List<Character> Characters { get; } = [];
 
     public void Replace(params Entry[] entries)
@@ -165,7 +167,9 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
             await delayedEntriesLoadReleased!.Task.WaitAsync(cancellationToken);
         }
 
-        return Result<ImmutableArray<Entry>, EditorErrorBase>.Success(entries);
+        return LoadEntriesFailure is { } error
+            ? Result<ImmutableArray<Entry>, EditorErrorBase>.Failure(error)
+            : Result<ImmutableArray<Entry>, EditorErrorBase>.Success(entries);
     }
 
     public Task<Result<ImmutableArray<Character>, EditorErrorBase>> LoadCharacters(CancellationToken cancellationToken = default) =>
