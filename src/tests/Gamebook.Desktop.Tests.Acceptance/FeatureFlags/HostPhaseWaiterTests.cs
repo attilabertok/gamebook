@@ -93,4 +93,18 @@ public class HostPhaseWaiterTests
 
         await act.Should().ThrowAsync<TimeoutException>();
     }
+
+    [Fact]
+    public async Task A_pause_equal_to_a_fractional_millisecond_budget_always_fails()
+    {
+        var budget = TimeSpan.FromTicks(15_000);
+        for (var attempt = 0; attempt < 50; attempt++)
+        {
+            var waiter = new HostPhaseWaiter(() => null, budget);
+
+            var act = () => waiter.PauseAsync(budget, TestContext.Current.CancellationToken);
+
+            await act.Should().ThrowAsync<TimeoutException>();
+        }
+    }
 }

@@ -42,13 +42,20 @@ internal sealed class HostPhaseWaiter(Func<int?> exitCode, TimeSpan overallBudge
         }
     }
 
-    // Fixed pauses count against the same budget as the waits.
+    // Fixed pauses count against the same budget. A pause that reaches the budget always fails, even if the timer
+    // wakes marginally early (Task.Delay truncates fractional milliseconds), so no clock comparison decides it.
     public async Task PauseAsync(TimeSpan duration, CancellationToken cancellationToken)
     {
         var remaining = overallBudget - overall.Elapsed;
+        var exhaustsBudget = duration >= remaining;
         if (remaining > TimeSpan.Zero)
         {
-            await Task.Delay(duration < remaining ? duration : remaining, cancellationToken);
+            await Task.Delay(exhaustsBudget ? remaining : duration, cancellationToken);
+        }
+
+        if (exhaustsBudget)
+        {
+            throw new TimeoutException($"Test budget of {overallBudget} was exhausted by a pause of {duration}");
         }
 
         EnsureWithinBudget();
