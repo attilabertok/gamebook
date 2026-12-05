@@ -24,6 +24,7 @@ namespace Gamebook.Desktop.Startup;
 internal sealed partial class DesktopComposition
 {
     private readonly Lazy<IFeatureDefinitionProvider> featureFlags;
+    private readonly Action<IServiceProvider> databaseInitializer;
     private readonly Lazy<Task<MentionSyntax>> mentionSyntax;
 
     internal RecentBookHistory RecentBooks { get; }
@@ -81,7 +82,7 @@ internal sealed partial class DesktopComposition
         CancellationToken cancellationToken = default) =>
         StartBookAsync(
             () => BuildDefaultProviderAsync(baseDirectory, cancellationToken),
-            InitializeDatabase,
+            databaseInitializer,
             static Window (serviceProvider) => serviceProvider.GetRequiredService<MainWindow>());
 
     internal Task<DesktopStartupResultBase<MainWindow>> OpenBookAsync(
@@ -117,8 +118,10 @@ internal sealed partial class DesktopComposition
 
         try
         {
-            serviceProvider = await createServiceProvider();
-            initializeDatabase(serviceProvider);
+            // Provider construction and database initialization block, so keep them off the UI thread.
+            var created = await Task.Run(createServiceProvider);
+            serviceProvider = created;
+            await Task.Run(() => initializeDatabase(created));
             var window = resolveMainWindow(serviceProvider);
             var windowLifetime = serviceProvider.GetRequiredService<IWindowOperationLifetime>();
             LogStartupCompleted();

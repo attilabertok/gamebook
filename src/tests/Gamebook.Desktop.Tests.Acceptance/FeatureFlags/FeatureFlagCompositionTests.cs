@@ -38,6 +38,7 @@ using Gamebook.UI.FeatureFlags;
 using Gamebook.UI.Story;
 using Gamebook.UI.Windowing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.FeatureManagement;
 using MainWindow = Gamebook.Desktop.Reading.MainWindow;
@@ -418,6 +419,114 @@ public sealed class FeatureFlagCompositionTests
 
         lifetime.MainWindow.Should().BeSameAs(startupWindow);
         startupWindow.IsVisible.Should().BeFalse();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ApplicationKind.Reader)]
+    [InlineData(ApplicationKind.Editor)]
+    public async Task App_starts_composition_off_the_ui_thread_only_after_the_startup_window_is_shown(
+        ApplicationKind application)
+    {
+        using var directory = new FeatureFlagCompositionFixture();
+        var definitions = new MutableFeatureDefinitionProvider("true");
+        var lifetime = new SafeDesktopStyleApplicationLifetime { ShutdownMode = ShutdownMode.OnLastWindowClose };
+        var app = CreateApp(application, definitions, directory.Path, new StartupEventRecorder(), lifetime);
+
+        app.OnFrameworkInitializationCompleted();
+        var startupWindow = lifetime.MainWindow!;
+        definitions.CaptureCount.Should().Be(0);
+        definitions.FirstLookupStarted.Task.IsCompleted.Should().BeFalse();
+
+        startupWindow.Show();
+        await GetAppStartupTask(app).WaitAsync(TestContext.Current.CancellationToken);
+
+        definitions.CapturedOnUiThread.Should().BeFalse();
+        definitions.LookedUpOnUiThread.Should().BeFalse();
+        lifetime.MainWindow!.IsVisible.Should().BeTrue();
+        lifetime.MainWindow.Close();
+        await lifetime.ShutdownCalled.Task.WaitAsync(TestContext.Current.CancellationToken);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ApplicationKind.Reader)]
+    [InlineData(ApplicationKind.Editor)]
+    public async Task App_discards_the_ready_host_when_the_startup_window_is_closed_during_database_initialization(
+        ApplicationKind application)
+    {
+        using var directory = new FeatureFlagCompositionFixture();
+        var definitions = new MutableFeatureDefinitionProvider("true");
+        var events = new StartupEventRecorder();
+        var initialization = new BlockingDatabaseInitialization(application);
+        var lifetime = new SafeDesktopStyleApplicationLifetime { ShutdownMode = ShutdownMode.OnLastWindowClose };
+        var app = CreateApp(application, definitions, directory.Path, events, lifetime, initialization.Initialize);
+
+        app.OnFrameworkInitializationCompleted();
+        var startupWindow = lifetime.MainWindow!;
+        startupWindow.Show();
+        await initialization.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
+        initialization.RanOnUiThread.Should().BeFalse();
+
+        startupWindow.Close();
+        initialization.Release();
+        await GetAppStartupTask(app).WaitAsync(TestContext.Current.CancellationToken);
+
+        events.Ids.Should().Contain(StartupEventRecorder.StartupDiscarded);
+        lifetime.MainWindow.Should().BeSameAs(startupWindow);
+        startupWindow.IsVisible.Should().BeFalse();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ApplicationKind.Reader)]
+    [InlineData(ApplicationKind.Editor)]
+    public async Task App_discards_the_ready_host_and_shows_failure_when_promotion_fails(
+        ApplicationKind application)
+    {
+        using var directory = new FeatureFlagCompositionFixture();
+        var definitions = new MutableFeatureDefinitionProvider("true");
+        var events = new StartupEventRecorder();
+        var lifetime = new SafeDesktopStyleApplicationLifetime
+        {
+            ShutdownMode = ShutdownMode.OnLastWindowClose,
+            FailingMainWindowAssignments = [2],
+        };
+        var app = CreateApp(application, definitions, directory.Path, events, lifetime);
+
+        app.OnFrameworkInitializationCompleted();
+        var startupWindow = lifetime.MainWindow!;
+        startupWindow.Show();
+        await GetAppStartupTask(app).WaitAsync(TestContext.Current.CancellationToken);
+
+        events.Ids.Should().Contain(StartupEventRecorder.PromotionFailed)
+            .And.Contain(StartupEventRecorder.StartupDiscarded);
+        lifetime.MainWindow.Should().BeOfType<Gamebook.UI.Dialogs.MessageDialog>();
+        lifetime.MainWindow!.IsVisible.Should().BeTrue();
+        startupWindow.IsVisible.Should().BeFalse();
+        lifetime.MainWindow.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ApplicationKind.Reader)]
+    [InlineData(ApplicationKind.Editor)]
+    public async Task App_requests_shutdown_when_neither_the_ready_nor_the_failure_window_can_be_shown(
+        ApplicationKind application)
+    {
+        using var directory = new FeatureFlagCompositionFixture();
+        var definitions = new MutableFeatureDefinitionProvider("true");
+        var events = new StartupEventRecorder();
+        var lifetime = new SafeDesktopStyleApplicationLifetime
+        {
+            ShutdownMode = ShutdownMode.OnLastWindowClose,
+            FailingMainWindowAssignments = [2, 3],
+        };
+        var app = CreateApp(application, definitions, directory.Path, events, lifetime);
+
+        app.OnFrameworkInitializationCompleted();
+        lifetime.MainWindow!.Show();
+        await GetAppStartupTask(app).WaitAsync(TestContext.Current.CancellationToken);
+
+        events.Ids.Should().Contain(StartupEventRecorder.StartupDiscarded);
+        await lifetime.ShutdownCalled.Task.WaitAsync(TestContext.Current.CancellationToken);
+        lifetime.ShutdownExitCode.Should().Be(1);
     }
 
     [AvaloniaFact]
@@ -902,6 +1011,30 @@ public sealed class FeatureFlagCompositionTests
         }
     }
 
+    private static Avalonia.Application CreateApp(
+        ApplicationKind application,
+        MutableFeatureDefinitionProvider definitions,
+        string baseDirectory,
+        StartupEventRecorder events,
+        SafeDesktopStyleApplicationLifetime lifetime,
+        Action<IServiceProvider>? initializeDatabase = null)
+    {
+        Avalonia.Application app = application switch
+        {
+            ApplicationKind.Reader => new Gamebook.Desktop.Startup.App(
+                new DesktopComposition(() => definitions.Capture(), initializeDatabase),
+                events.For<Gamebook.Desktop.Startup.App>(),
+                baseDirectory),
+            ApplicationKind.Editor => new Gamebook.Editor.Startup.App(
+                new EditorComposition(() => definitions.Capture(), initializeDatabase),
+                events.For<Gamebook.Editor.Startup.App>(),
+                baseDirectory),
+            _ => throw new ArgumentOutOfRangeException(nameof(application)),
+        };
+        app.ApplicationLifetime = lifetime;
+        return app;
+    }
+
     private static Task GetAppStartupTask(Avalonia.Application app) => app switch
     {
         Gamebook.Desktop.Startup.App reader => reader.StartupTask,
@@ -937,6 +1070,7 @@ public sealed class FeatureFlagCompositionTests
         private readonly bool blockFirstLookup;
         private readonly Exception? failure;
         private int lookupCount;
+        private int captureCount;
 
         public MutableFeatureDefinitionProvider(
             string? value,
@@ -954,11 +1088,24 @@ public sealed class FeatureFlagCompositionTests
 
         public string? Value { get; set; }
 
+        public int CaptureCount => captureCount;
+
+        public bool? CapturedOnUiThread { get; private set; }
+
+        public bool? LookedUpOnUiThread { get; private set; }
+
         public TaskCompletionSource FirstLookupStarted => firstLookupStarted;
 
         public TaskCompletionSource FirstLookupCompleted => firstLookupCompleted;
 
         public void ReleaseFirstLookup() => firstLookupRelease.TrySetResult();
+
+        public MutableFeatureDefinitionProvider Capture()
+        {
+            Interlocked.Increment(ref captureCount);
+            CapturedOnUiThread ??= Dispatcher.UIThread.CheckAccess();
+            return this;
+        }
 
         public async Task<FeatureDefinition?> GetFeatureDefinitionAsync(string featureName)
         {
@@ -967,6 +1114,7 @@ public sealed class FeatureFlagCompositionTests
                 return null;
             }
 
+            LookedUpOnUiThread ??= Dispatcher.UIThread.CheckAccess();
             if (blockFirstLookup && Interlocked.Increment(ref lookupCount) == 1)
             {
                 firstLookupStarted.TrySetResult();
@@ -1000,6 +1148,77 @@ public sealed class FeatureFlagCompositionTests
         }
     }
 
+    private sealed class BlockingDatabaseInitialization(ApplicationKind application)
+    {
+        private readonly ManualResetEventSlim release = new();
+
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public bool? RanOnUiThread { get; private set; }
+
+        public void Release() => release.Set();
+
+        public void Initialize(IServiceProvider serviceProvider)
+        {
+            if (application == ApplicationKind.Reader)
+            {
+                DesktopComposition.InitializeDatabase(serviceProvider);
+            }
+            else
+            {
+                EditorComposition.InitializeDatabase(serviceProvider);
+            }
+
+            RanOnUiThread = Dispatcher.UIThread.CheckAccess();
+            Started.TrySetResult();
+            release.Wait(TimeSpan.FromSeconds(30));
+        }
+    }
+
+    private sealed class StartupEventRecorder
+    {
+        public const int PromotionFailed = 1004;
+        public const int StartupDiscarded = 1005;
+
+        private readonly List<int> ids = [];
+
+        public int[] Ids
+        {
+            get
+            {
+                lock (ids)
+                {
+                    return [.. ids];
+                }
+            }
+        }
+
+        public ILogger<T> For<T>() => new Recorder<T>(this);
+
+        private void Record(int id)
+        {
+            lock (ids)
+            {
+                ids.Add(id);
+            }
+        }
+
+        private sealed class Recorder<T>(StartupEventRecorder owner) : ILogger<T>
+        {
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(
+                LogLevel logLevel,
+                EventId eventId,
+                TState state,
+                Exception? exception,
+                Func<TState, Exception?, string> formatter) => owner.Record(eventId.Id);
+        }
+    }
+
     private sealed class ApplicationThemeScope : IDisposable
     {
         private readonly Avalonia.Application application;
@@ -1023,6 +1242,7 @@ public sealed class FeatureFlagCompositionTests
     {
         private readonly TaskCompletionSource shutdownCalled = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private EventHandler<ControlledApplicationLifetimeExitEventArgs>? exit;
+        private int mainWindowAssignments;
 
         event EventHandler<ControlledApplicationLifetimeExitEventArgs>? IControlledApplicationLifetime.Exit
         {
@@ -1032,12 +1252,30 @@ public sealed class FeatureFlagCompositionTests
 
         public TaskCompletionSource ShutdownCalled => shutdownCalled;
 
+        public int ShutdownExitCode { get; private set; }
+
+        public int[] FailingMainWindowAssignments { get; init; } = [];
+
+        Window? IClassicDesktopStyleApplicationLifetime.MainWindow
+        {
+            get => MainWindow;
+            set
+            {
+                if (FailingMainWindowAssignments.Contains(++mainWindowAssignments))
+                {
+                    throw new InvalidOperationException("The window could not be activated.");
+                }
+
+                MainWindow = value;
+            }
+        }
+
         public void RaiseExit() =>
             exit?.Invoke(this, new ControlledApplicationLifetimeExitEventArgs(0));
 
         public new void Shutdown(int exitCode = 0)
         {
-            _ = exitCode;
+            ShutdownExitCode = exitCode;
             shutdownCalled.TrySetResult();
         }
 

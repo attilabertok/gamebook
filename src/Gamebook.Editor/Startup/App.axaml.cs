@@ -16,10 +16,13 @@ public partial class App : Avalonia.Application
     private readonly HashSet<Window> replacementWindows = [];
     private readonly CancellationTokenSource startupCancellation = new();
     private readonly string startupBaseDirectory;
+    private readonly TaskCompletionSource startupCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private bool startupBegun;
+    private bool startupWindowRetired;
     private Window? activeWindow;
     private SessionRootSwitchCoordinator<WindowRoot>? rootSwitcher;
 
-    internal Task StartupTask { get; private set; } = Task.CompletedTask;
+    internal Task StartupTask => startupCompletion.Task;
 
     public override void Initialize()
     {
@@ -28,24 +31,36 @@ public partial class App : Avalonia.Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        var desktop = ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
-        Window? startupWindow = null;
-        if (desktop is not null)
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            startupWindow = CreateStartupProgressWindow();
+            var startupWindow = CreateStartupProgressWindow();
             desktop.MainWindow = startupWindow;
             desktop.Exit += (_, _) => CancelPendingStartup();
+            startupWindow.Opened += (_, _) => BeginStartup(desktop, startupWindow);
+            startupWindow.Closed += (_, _) =>
+            {
+                if (!startupWindowRetired)
+                {
+                    CancelPendingStartup();
+                }
+            };
+        }
+        else
+        {
+            startupCompletion.TrySetResult();
         }
 
         base.OnFrameworkInitializationCompleted();
-
-        if (desktop is not null)
-        {
-            StartupTask = CompleteStartupAsync(desktop, startupWindow!);
-        }
     }
 
-    internal void CancelPendingStartup() => startupCancellation.Cancel();
+    internal void CancelPendingStartup()
+    {
+        startupCancellation.Cancel();
+        if (!startupBegun)
+        {
+            startupCompletion.TrySetResult();
+        }
+    }
 
     private static Window CreateStartupProgressWindow() => new()
     {
@@ -61,6 +76,35 @@ public partial class App : Avalonia.Application
             VerticalAlignment = VerticalAlignment.Center,
         },
     };
+
+    private void BeginStartup(IClassicDesktopStyleApplicationLifetime desktop, Window startupWindow)
+    {
+        if (startupBegun || startupCancellation.IsCancellationRequested)
+        {
+            return;
+        }
+
+        startupBegun = true;
+        _ = RunStartupAsync(desktop, startupWindow);
+    }
+
+    private async Task RunStartupAsync(IClassicDesktopStyleApplicationLifetime desktop, Window startupWindow)
+    {
+        try
+        {
+            await CompleteStartupAsync(desktop, startupWindow);
+        }
+        catch (Exception exception)
+        {
+            LogWindowPromotionFailure(exception);
+            RetireStartupWindow(startupWindow);
+            desktop.Shutdown(1);
+        }
+        finally
+        {
+            startupCompletion.TrySetResult();
+        }
+    }
 
     private async Task CompleteStartupAsync(IClassicDesktopStyleApplicationLifetime desktop, Window startupWindow)
     {
@@ -78,41 +122,113 @@ public partial class App : Avalonia.Application
         {
             if (startup is EditorStartupResultBase<Window>.Ready cancelled)
             {
-                try
-                {
-                    await cancelled.ServiceProviderHost.DisposeAsync();
-                }
-                catch (Exception exception)
-                {
-                    LogShutdownFailure(exception);
-                }
-                finally
-                {
-                    cancelled.Window.Close();
-                }
+                await DiscardReadyWindowAsync(cancelled);
             }
 
             return;
         }
 
-        if (startup is EditorStartupResultBase<Window>.Ready { Window: MainWindow window } ready)
+        if (startup is EditorStartupResultBase<Window>.Ready ready)
         {
-            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            rootSwitcher = new SessionRootSwitchCoordinator<WindowRoot>(
-                ActivateWindow(window, ready.ServiceProviderHost, desktop), new WindowLifecycle(this, desktop));
-            startupWindow.Close();
-            window.Show();
-            LogWindowReady();
-            return;
+            try
+            {
+                PromoteStartupWindow(desktop, startupWindow, ready);
+                return;
+            }
+            catch (Exception exception)
+            {
+                LogWindowPromotionFailure(exception);
+                await DiscardReadyWindowAsync(ready);
+                startup = new EditorStartupResultBase<Window>.Failed(exception.GetBaseException().Message);
+            }
         }
 
-        var failure = startup is EditorStartupResultBase<Window>.Failed failed
-            ? failed.Message
-            : "The editor could not start.";
-        var failureWindow = EditorComposition.CreateStartupFailureWindow(failure);
-        desktop.MainWindow = failureWindow;
-        failureWindow.Show();
+        ShowStartupFailure(desktop, startupWindow, ((EditorStartupResultBase<Window>.Failed)startup).Message);
+    }
+
+    private void PromoteStartupWindow(
+        IClassicDesktopStyleApplicationLifetime desktop,
+        Window startupWindow,
+        EditorStartupResultBase<Window>.Ready ready)
+    {
+        if (ready.Window is not MainWindow window)
+        {
+            throw new InvalidOperationException("The editor could not start.");
+        }
+
+        desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        rootSwitcher = new SessionRootSwitchCoordinator<WindowRoot>(
+            ActivateWindow(window, ready.ServiceProviderHost, desktop), new WindowLifecycle(this, desktop));
+        startupWindowRetired = true;
+        window.Show();
         startupWindow.Close();
+        LogWindowReady();
+    }
+
+    private void ShowStartupFailure(IClassicDesktopStyleApplicationLifetime desktop, Window startupWindow, string message)
+    {
+        desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
+        try
+        {
+            var failureWindow = EditorComposition.CreateStartupFailureWindow(message);
+            desktop.MainWindow = failureWindow;
+            failureWindow.Show();
+            RetireStartupWindow(startupWindow);
+        }
+        catch (Exception exception)
+        {
+            LogWindowPromotionFailure(exception);
+            RetireStartupWindow(startupWindow);
+            desktop.Shutdown(1);
+        }
+    }
+
+    private void RetireStartupWindow(Window startupWindow)
+    {
+        startupWindowRetired = true;
+        try
+        {
+            startupWindow.Close();
+        }
+        catch (Exception exception)
+        {
+            LogWindowPromotionFailure(exception);
+        }
+    }
+
+    private async Task DiscardReadyWindowAsync(EditorStartupResultBase<Window>.Ready ready)
+    {
+        var window = ready.Window;
+        window.Closed -= OnMainWindowClosed;
+        serviceProviderHosts.Remove(window);
+        windowClosedCompletions.Remove(window);
+        replacementWindows.Remove(window);
+        if (ReferenceEquals(activeWindow, window))
+        {
+            activeWindow = null;
+        }
+
+        rootSwitcher = null;
+
+        try
+        {
+            await ready.ServiceProviderHost.DisposeAsync();
+        }
+        catch (Exception exception)
+        {
+            LogShutdownFailure(exception);
+        }
+
+        try
+        {
+            window.Close();
+        }
+        catch (Exception exception)
+        {
+            LogShutdownFailure(exception);
+        }
+
+        LogStartupDiscarded();
     }
 
     private async Task<WindowRoot> CreateCandidateRootAsync(

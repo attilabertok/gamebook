@@ -40,4 +40,10 @@ public partial class App
 
     [LoggerMessage(EventId = 1003, Level = LogLevel.Error, Message = "Application resources could not be released during shutdown")]
     private partial void LogShutdownFailure(Exception exception);
+
+    [LoggerMessage(EventId = 1004, Level = LogLevel.Error, Message = "The application window could not be shown during startup")]
+    private partial void LogWindowPromotionFailure(Exception exception);
+
+    [LoggerMessage(EventId = 1005, Level = LogLevel.Information, Message = "Startup host discarded")]
+    private partial void LogStartupDiscarded();
 }

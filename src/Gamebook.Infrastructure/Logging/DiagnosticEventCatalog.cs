@@ -9,6 +9,8 @@ internal static class DiagnosticEventCatalog
         (1001, "Application window ready"),
         (1002, "Book activated: {BookId}"),
         (1003, "Application resources could not be released during shutdown"),
+        (1004, "The application window could not be shown during startup"),
+        (1005, "Startup host discarded"),
         (1010, "Application services initialized"),
         (1011, "Application services could not initialize"),
         (1012, "Application startup cleanup failed"),

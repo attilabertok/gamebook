@@ -11,13 +11,19 @@ public sealed partial class EditorComposition
     private readonly ApplicationLogHost logging;
     private readonly ILogger<EditorComposition> logger;
 
-    internal EditorComposition(Func<IFeatureDefinitionProvider> captureFeatureFlags)
-        : this(ApplicationLogHost.Silent, captureFeatureFlags)
+    internal EditorComposition(
+        Func<IFeatureDefinitionProvider> captureFeatureFlags,
+        Action<IServiceProvider>? initializeDatabase = null)
+        : this(ApplicationLogHost.Silent, captureFeatureFlags, initializeDatabase)
     {
     }
 
-    internal EditorComposition(ApplicationLogHost logging, Func<IFeatureDefinitionProvider>? captureFeatureFlags = null)
+    internal EditorComposition(
+        ApplicationLogHost logging,
+        Func<IFeatureDefinitionProvider>? captureFeatureFlags = null,
+        Action<IServiceProvider>? initializeDatabase = null)
     {
+        databaseInitializer = initializeDatabase ?? InitializeDatabase;
         this.logging = logging;
         logger = logging.LoggerFactory.CreateLogger<EditorComposition>();
         RecentBooks = new RecentBookHistory(RecentBookApplication.Editor, logging.LoggerFactory.CreateLogger<RecentBookHistory>());

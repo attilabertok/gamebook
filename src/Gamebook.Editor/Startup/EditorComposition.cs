@@ -27,6 +27,7 @@ namespace Gamebook.Editor.Startup;
 public sealed partial class EditorComposition
 {
     private readonly Lazy<IFeatureDefinitionProvider> featureFlags;
+    private readonly Action<IServiceProvider> databaseInitializer;
     private readonly Lazy<Task<MentionSyntax>> mentionSyntax;
 
     internal RecentBookHistory RecentBooks { get; }
@@ -87,7 +88,7 @@ public sealed partial class EditorComposition
         CancellationToken cancellationToken = default) =>
         StartBookAsync(
             () => BuildDefaultProviderAsync(baseDirectory, cancellationToken),
-            InitializeDatabase,
+            databaseInitializer,
             serviceProvider => (Window)ConfigureMainWindow(serviceProvider));
 
     internal Task<EditorStartupResultBase<MainWindow>> OpenBookAsync(
@@ -130,8 +131,10 @@ public sealed partial class EditorComposition
 
         try
         {
-            serviceProvider = await createServiceProvider();
-            initializeDatabase(serviceProvider);
+            // Provider construction and database initialization block, so keep them off the UI thread.
+            var created = await Task.Run(createServiceProvider);
+            serviceProvider = created;
+            await Task.Run(() => initializeDatabase(created));
             var window = resolveMainWindow(serviceProvider);
             var windowLifetime = serviceProvider.GetRequiredService<IWindowOperationLifetime>();
             LogStartupCompleted();
