@@ -82,3 +82,10 @@ Verified 2026-12-05 with .NET SDK 11.0.100. A separate actual-window save-and-ne
 | Acceptance navigation filter above, current implementation | Passed: 19, failed: 0. |
 | `dotnet build Gamebook.slnx --nologo` | Succeeded: 0 warnings, 0 errors. |
 | `dotnet test Gamebook.slnx --nologo` | Passed: 964, failed: 0, skipped: 0 across all solution test projects. |
+
+Cancellation-test cleanup follow-up: the save-start, cancellation, shutdown and
+editing-lock waits are bounded to 10 seconds, and `finally` releases the fake
+save before harness shutdown. Temporarily making the cancellable fake ignore
+its token produced the expected `TimeoutException` and the test process exited
+without hanging; the fake was restored. The component characterization filter
+then passed: 38, failed: 0.
