@@ -4,7 +4,12 @@
 
 **Goal:** Extract the editor's preview transformation without changing preview or draft behavior.
 
-**Architecture:** An internal static projection receives the current prose, ordered choice drafts and non-null palette and returns the same `EntryPreview`. Character loading and failure translation remain in the view model and happen before reading the draft.
+**Architecture:** An internal static projection receives resolved paragraph texts, ordered choice drafts and a non-null palette and returns the same `EntryPreview`. Character loading and failure translation remain in the view model and happen before reading the draft.
+
+**GBT-004 adaptation:** The view model must retain its existing decision between
+saved paragraph boundaries and parsing edited prose. Passing resolved paragraphs
+instead of raw prose preserves malformed multiline alias source context in clean
+previews and when saving, without changing edited-draft behavior.
 
 **Tech Stack:** .NET 10, xUnit v3, FluentAssertions, Avalonia editor view models.
 
@@ -22,10 +27,10 @@
 
 ### Task 1: Capture the current public behavior
 
-- [ ] Set GBT-010 to **In progress** in the ledger and update its review date. No flag is needed for an internal behavior-preserving extraction.
-- [ ] Extend `DeleteAndPreviewTests` before extraction. With unsaved prose `[Ann]: Hello` and `[Unknown]: Hi`, an explicit palette containing Ann, and two choices in a known order (one without a target), assert exact `Paragraphs`, `Choices`, nested `Lines` speaker/text/color values and `Palette`. Assert unknown speaker color is null, default/null palette is `CharacterPalette.Empty`, empty prose has no paragraphs or lines, and the draft remains dirty.
-- [ ] Add a deterministic delayed character-load test for `CreatePreviewAsync`: begin loading, change prose and choices while blocked, release the load, and assert the resulting preview reflects the later draft and loaded palette. Add an expected `LoadCharacters` failure test asserting the same exception/error behavior as today. Extend the fake with `TaskCompletionSource` controls and a configurable load result only if necessary; never use timing sleeps.
-- [ ] Run:
+- [x] Set GBT-010 to **In progress** in the ledger and update its review date. No flag is needed for an internal behavior-preserving extraction.
+- [x] Extend `DeleteAndPreviewTests` before extraction. With unsaved prose `[Ann]: Hello` and `[Unknown]: Hi`, an explicit palette containing Ann, and two choices in a known order (one without a target), assert exact `Paragraphs`, `Choices`, nested `Lines` speaker/text/color values and `Palette`. Assert unknown speaker color is null, default/null palette is `CharacterPalette.Empty`, empty prose has no paragraphs or lines, and the draft remains dirty.
+- [x] Add a deterministic delayed character-load test for `CreatePreviewAsync`: begin loading, change prose and choices while blocked, release the load, and assert the resulting preview reflects the later draft and loaded palette. Add an expected `LoadCharacters` failure test asserting the same exception/error behavior as today. Extend the fake with `TaskCompletionSource` controls and a configurable load result only if necessary; never use timing sleeps.
+- [x] Run:
 
   ```powershell
   dotnet test src\tests\Gamebook.Desktop.Tests.Component\Gamebook.Desktop.Tests.Component.csproj --filter "FullyQualifiedName~DeleteAndPreviewTests|FullyQualifiedName~EntryEditorViewModelTests|FullyQualifiedName~ChoiceEditingTests" --nologo
@@ -36,15 +41,22 @@
 
 ### Task 2: Extract projection
 
-- [ ] Add an internal static `EntryPreviewProjection.Create` taking `string prose`, `IEnumerable<ChoiceDraftViewModel> choices` and `CharacterPalette palette`. Move the current paragraph parsing, ordered `PreviewChoice` mapping, speaker line/color mapping and palette assignment into it unchanged.
-- [ ] Replace only `CreatePreview`'s transformation body with the projection call after `palette ??= CharacterPalette.Empty`. Keep `CreatePreviewAsync` loading characters first and calling `CreatePreview` afterward; do not capture prose or choices before its await. Do not alter draft events, load versions or error translation.
-- [ ] Rerun both commands from Task 1. Expected: all pass without changes to the assertions.
+- [x] Add an internal static `EntryPreviewProjection.Create` taking resolved paragraph texts, `IEnumerable<ChoiceDraftViewModel> choices` and `CharacterPalette palette`. Move the ordered `PreviewChoice` mapping, speaker line/color mapping and palette assignment into it unchanged; retain paragraph resolution in the view model.
+- [x] Replace only `CreatePreview`'s transformation body with the projection call after `palette ??= CharacterPalette.Empty`. Keep `CreatePreviewAsync` loading characters first and calling `CreatePreview` afterward; do not capture prose or choices before its await. Do not alter draft events, load versions or error translation.
+- [x] Rerun both commands from Task 1. Expected: all pass without changes to the assertions.
 
 ### Task 3: Verify and record
 
-- [ ] Run `dotnet build Gamebook.slnx --nologo` and `dotnet test Gamebook.slnx --nologo`. Record actual results, test counts and SDK version below.
-- [ ] Mark GBT-010 **Complete** only after all acceptance checks pass; update the ledger date and link this record. If blocked, record the reason instead. Commit only this focused slice and its evidence if authorized, with the Copilot co-author trailer.
+- [x] Run `dotnet build Gamebook.slnx --nologo` and `dotnet test Gamebook.slnx --nologo`. Record actual results, test counts and SDK version below.
+- [x] Mark GBT-010 **Complete** only after all acceptance checks pass; update the ledger date and link this record. If blocked, record the reason instead. Commit only this focused slice and its evidence if authorized, with the Copilot co-author trailer.
 
 ## Verification record
 
-Not implemented or verified.
+2026-12-05, Windows, .NET SDK 11.0.100:
+
+- Task 1 component filter: **29 passed** both before and after extraction.
+- Task 1 unit filter: **1 passed** both before and after extraction.
+- Acceptance filter `FullyQualifiedName~Draft_preview|FullyQualifiedName~Actual_draft_preview|FullyQualifiedName~Aliases_work_in_reader_preview`: **9 passed**, including the saved malformed multiline alias preview/save/reload case.
+- `dotnet build Gamebook.slnx --nologo`: succeeded, **0 warnings, 0 errors**.
+- First `dotnet test Gamebook.slnx --nologo`: **946 passed, 2 failed**; reader and editor startup lifetime tests timed out waiting for event 1001 while another independent solution test run was active. Cause not established. The isolated `StartupLifetimeProcessTests` filter subsequently passed **4 of 4**.
+- Repeated `dotnet test Gamebook.slnx --nologo`: **948 passed, 0 failed, 0 skipped** (Domain unit 106, Application component 28, Application unit 46, Infrastructure unit 12, Infrastructure component 160, Desktop unit 48, Desktop component 403, Desktop acceptance 145).

@@ -20,6 +20,8 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
     private TaskCompletionSource? delayedSaveReleased;
     private TaskCompletionSource? delayedEntriesLoadStarted;
     private TaskCompletionSource? delayedEntriesLoadReleased;
+    private TaskCompletionSource? delayedCharactersLoadStarted;
+    private TaskCompletionSource? delayedCharactersLoadReleased;
     private int delayNextEntriesLoad;
 
     public List<Entry> SavedEntries { get; } = [];
@@ -31,6 +33,8 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
     public Result<Unit, EditorErrorBase>? SaveResult { get; init; }
 
     public EditorErrorBase? LoadEntriesFailure { get; set; }
+
+    public EditorErrorBase? LoadCharactersFailure { get; set; }
 
     public List<Character> Characters { get; } = [];
 
@@ -75,6 +79,20 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
 
     public void ReleaseDelayedEntriesLoad() =>
         (delayedEntriesLoadReleased ?? throw new InvalidOperationException("No delayed entries load was configured."))
+        .TrySetResult();
+
+    public void DelayCharactersLoad()
+    {
+        delayedCharactersLoadStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        delayedCharactersLoadReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    public Task WaitForDelayedCharactersLoadToStartAsync(CancellationToken cancellationToken = default) =>
+        (delayedCharactersLoadStarted ?? throw new InvalidOperationException("No delayed characters load was configured."))
+        .Task.WaitAsync(cancellationToken);
+
+    public void ReleaseDelayedCharactersLoad() =>
+        (delayedCharactersLoadReleased ?? throw new InvalidOperationException("No delayed characters load was configured."))
         .TrySetResult();
 
     public void DelaySave()
@@ -172,9 +190,19 @@ internal sealed class FakeGamebookStore(params Entry[] entries) : IGamebookStore
             : Result<ImmutableArray<Entry>, EditorErrorBase>.Success(entries);
     }
 
-    public Task<Result<ImmutableArray<Character>, EditorErrorBase>> LoadCharacters(CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result<ImmutableArray<Character>, EditorErrorBase>.Success(
-            [.. Characters.OrderBy(character => character.Name.Value, StringComparer.OrdinalIgnoreCase)]));
+    public async Task<Result<ImmutableArray<Character>, EditorErrorBase>> LoadCharacters(CancellationToken cancellationToken = default)
+    {
+        if (delayedCharactersLoadStarted is not null && delayedCharactersLoadReleased is not null)
+        {
+            delayedCharactersLoadStarted.TrySetResult();
+            await delayedCharactersLoadReleased.Task.WaitAsync(cancellationToken);
+        }
+
+        return LoadCharactersFailure is { } error
+            ? Result<ImmutableArray<Character>, EditorErrorBase>.Failure(error)
+            : Result<ImmutableArray<Character>, EditorErrorBase>.Success(
+                [.. Characters.OrderBy(character => character.Name.Value, StringComparer.OrdinalIgnoreCase)]);
+    }
 
     public Task<Result<Unit, EditorErrorBase>> AddCharacter(Character character, CancellationToken cancellationToken = default)
     {

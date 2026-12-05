@@ -300,21 +300,7 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
             ? savedParagraphTexts
             : EntryDraftParser.ParseParagraphs(Prose).Select(paragraph => paragraph.Text).ToImmutableArray();
 
-        return new EntryPreview(
-            paragraphs,
-            [
-                .. choices
-                    .Select(choice => new PreviewChoice(choice.Text, choice.Target))
-            ],
-            [
-                .. paragraphs.Select(paragraph => SpeakerTagParser
-                    .Parse(paragraph)
-                    .Select(line => new PreviewLine(line.Speaker, line.Text, palette.Resolve(line.Speaker)))
-                    .ToImmutableArray())
-            ])
-        {
-            Palette = palette,
-        };
+        return EntryPreviewProjection.Create(paragraphs, choices, palette);
     }
 
     public ChoiceDraftViewModel AddChoice()
