@@ -92,7 +92,7 @@
                     </Button>
                 </StackPanel>
             </ScrollViewer>
-            <Grid x:Name="ResponsiveLayoutHost" IsVisible="False" RowDefinitions="*,Auto,*" RowSpacing="8">
+            <Grid x:Name="ResponsiveLayoutHost" IsVisible="False" RowDefinitions="*,Auto,Auto" RowSpacing="8" SizeChanged="ResponsiveLayoutHost_SizeChanged">
                 <ScrollViewer x:Name="UpperFormViewport" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <Border Margin="0,0,12,0">
                         <ContentPresenter x:Name="UpperContentPresenter" />
@@ -100,7 +100,7 @@
                 </ScrollViewer>
                 <StackPanel x:Name="ChoicesHeader" Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,0,12,0" VerticalAlignment="Center" />
                 <ScrollViewer x:Name="ChoiceListViewport" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <Border Margin="0,0,12,12">
+                    <Border Margin="0,0,12,0">
                         <ContentPresenter x:Name="ChoicesContentPresenter" />
                     </Border>
                 </ScrollViewer>

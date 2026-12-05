@@ -121,6 +121,9 @@ public partial class EntryEditorView : UserControl
     private static bool IsCaretOrSelectionChange(AvaloniaProperty property) =>
         property == TextBox.CaretIndexProperty || property == TextBox.SelectionStartProperty || property == TextBox.SelectionEndProperty;
 
+    private void ResponsiveLayoutHost_SizeChanged(object? sender, SizeChangedEventArgs e) =>
+        ChoiceListViewport.MaxHeight = Math.Max(0, (e.NewSize.Height / 2) - ChoicesHeader.Bounds.Height);
+
     private void LocationField_TemplateApplied(object? sender, TemplateAppliedEventArgs e)
     {
         if (sender is AutoCompleteBox field)
