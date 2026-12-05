@@ -56,7 +56,8 @@ previews and when saving, without changing edited-draft behavior.
 
 - Task 1 component filter: **29 passed** both before and after extraction.
 - Task 1 unit filter: **1 passed** both before and after extraction.
-- Acceptance filter `FullyQualifiedName~Draft_preview|FullyQualifiedName~Actual_draft_preview|FullyQualifiedName~Aliases_work_in_reader_preview`: **9 passed**, including the saved malformed multiline alias preview/save/reload case.
+- `dotnet test src\tests\Gamebook.Desktop.Tests.Acceptance\Gamebook.Desktop.Tests.Acceptance.csproj --filter "FullyQualifiedName~Draft_preview|FullyQualifiedName~Actual_draft_preview|FullyQualifiedName~Aliases_work_in_reader_preview" --nologo`: **9 passed**.
+- `dotnet test src\tests\Gamebook.Desktop.Tests.Acceptance\Gamebook.Desktop.Tests.Acceptance.csproj --filter "FullyQualifiedName=Gamebook.Desktop.Tests.Acceptance.Choices.ChoiceMentionTests.Choice_only_save_and_reload_preserve_preview_paragraph_and_reference_semantics" --nologo`: **1 passed**; verifies saved malformed multiline alias preview, choice-only save and reload.
 - `dotnet build Gamebook.slnx --nologo`: succeeded, **0 warnings, 0 errors**.
 - First `dotnet test Gamebook.slnx --nologo`: **946 passed, 2 failed**; reader and editor startup lifetime tests timed out waiting for event 1001 while another independent solution test run was active. Cause not established. The isolated `StartupLifetimeProcessTests` filter subsequently passed **4 of 4**.
 - Repeated `dotnet test Gamebook.slnx --nologo`: **948 passed, 0 failed, 0 skipped** (Domain unit 106, Application component 28, Application unit 46, Infrastructure unit 12, Infrastructure component 160, Desktop unit 48, Desktop component 403, Desktop acceptance 145).
