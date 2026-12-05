@@ -9,9 +9,34 @@ calculation:
     main:
       label: alpha
       increment: None
+      mode: ContinuousDelivery
+    develop:
+      label: alpha
+      increment: None
+      mode: ContinuousDelivery
     feature:
       label: alpha
       increment: None
       mode: ContinuousDelivery
       prevent-increment:
         when-current-commit-tagged: true
+    release:
+      label: alpha
+      increment: None
+      mode: ContinuousDelivery
+    pull-request:
+      label: alpha
+      increment: None
+      mode: ContinuousDelivery
+    hotfix:
+      label: alpha
+      increment: None
+      mode: ContinuousDelivery
+    support:
+      label: alpha
+      increment: None
+      mode: ContinuousDelivery
+    unknown:
+      label: alpha
+      increment: None
+      mode: ContinuousDelivery

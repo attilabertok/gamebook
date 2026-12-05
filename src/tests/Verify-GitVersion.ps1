@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $policyPath = if ($PolicyFilePath) { (Resolve-Path $PolicyFilePath).Path } else { $null }
-$fixtureRoot = Join-Path $repositoryRoot ('.gitversion-fixture-' + [guid]::NewGuid().ToString('N'))
+$fixtureRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('gamebook-gitversion-fixture-' + [guid]::NewGuid().ToString('N'))
 $fixtureCreated = $false
 
 function Invoke-Git {
@@ -140,6 +140,17 @@ try {
     Add-Commit $branch 'docs: document behavior'
     $second = Assert-Alpha $branch '0.2.0' 'Feature branch subsequent build'
     if ($second -le $first) { throw 'Feature branch prerelease number did not increase.' }
+
+    foreach ($branchName in @('bugfix/sample', 'release/1.0', 'hotfix/sample', 'topic/sample', 'develop', 'pull/42', 'support/1.x')) {
+        $branch = New-Fixture ('branch-' + ($branchName -replace '[^a-zA-Z0-9-]', '-'))
+        Invoke-Git $branch @('checkout', '-b', $branchName)
+        $null = Assert-Alpha $branch '0.1.0' "Branch $branchName"
+        Add-Commit $branch 'feat: add branch behavior'
+        $first = Assert-Alpha $branch '0.1.0' "Branch $branchName feature"
+        Add-Commit $branch 'docs: document branch behavior'
+        $second = Assert-Alpha $branch '0.1.0' "Branch $branchName subsequent build"
+        if ($second -le $first) { throw "Prerelease number did not increase on branch $branchName." }
+    }
 
     Write-Host 'All GitVersion policy assertions passed.'
 }

@@ -91,7 +91,7 @@ Expected: the policy assertions expose the first default-policy mismatch and the
 
 - [x] **Step 4: Add the minimal root GitVersion configuration**
 
-Create `GitVersion.yml` for continuous delivery with `0.1.0` as the initial target, numbered `alpha` prereleases, `v` tag prefix, tag-on-HEAD stability, and the agreed patch/minor/breaking increment rules. Configure commit-message incrementing so neutral commits cannot cancel an earlier pending bump. Keep branch rules limited to the repository's `main` workflow unless the fixture proves another rule is required.
+Create `GitVersion.yml` for continuous delivery with `0.1.0` as the initial target, numbered `alpha` prereleases, `v` tag prefix, tag-on-HEAD stability, and the agreed patch/minor/breaking increment rules. Configure commit-message incrementing so neutral commits cannot cancel an earlier pending bump. The fixture proves GitVersion's default labels are wrong on several branch types, so override labels/modes for built-in release, development, hotfix, support, pull-request, feature and unknown branches to keep every untagged build on `alpha.N` without changing the commit-message bump policy.
 
 - [x] **Step 5: Run all fixture cases with the policy**
 
@@ -101,7 +101,7 @@ Run:
 pwsh -NoProfile -File .\src\tests\Verify-GitVersion.ps1 -PolicyFilePath .\GitVersion.yml
 ```
 
-Expected: all assertions pass, including tag precedence, numeric alpha progression, multiline footer parsing, and merge preservation.
+Expected: all assertions pass, including tag precedence, numeric alpha progression on `main`, feature, release, hotfix, support, pull-request and unknown branches, multiline footer parsing, and merge preservation. The fixture root is created under the system temporary directory and removed in `finally`.
 
 - [x] **Step 6: Verify the current repository and commit the policy**
 
