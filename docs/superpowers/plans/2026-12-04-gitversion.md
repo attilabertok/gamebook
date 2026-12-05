@@ -282,7 +282,8 @@ Add the recommended git-cliff version/install reference, rationale, configuratio
 **Task 4 verification record**
 
 - `git-cliff --version`: 2.14.2. The README links to official installation guidance and documents `git-cliff <from>..<to> --config .\cliff.toml`.
-- `git-cliff --unreleased --config .\cliff.toml` produced Features and Bug Fixes from the existing untagged history. It skipped four non-Conventional commits (the initial commit, a merge commit, and two historical commit subjects without a type); documentation, tests, refactors, and maintenance-only commits were omitted.
+- `git-cliff --unreleased --config .\cliff.toml` produced Features and Bug Fixes from the existing untagged history before the Task 4 commit. It skipped four non-Conventional commits (the initial commit, a merge commit, and two historical commit subjects without a type); documentation, tests, refactors, and maintenance-only commits were omitted.
+- After Task 4 commit `6e280ea`, rerunning against the current history still produced only Features and Bug Fixes; documentation, test, refactor, and maintenance-only commits remained omitted.
 - `pwsh -NoProfile -File .\src\tests\Verify-GitCliff.ps1` passed with a disposable history tagged `v0.1.0`, `v0.2.0-rc.1`, and `v0.2.0`. The explicit prerelease range included feature/fix/performance/revert groups and both `!`-marked and footer breaking changes while omitting neutral docs/test/refactor commits. The prerelease-to-stable range emitted the stable version heading and only its own feature/fix commits.
 
 ## Final acceptance and feature-ledger updates
@@ -291,8 +292,8 @@ Add the recommended git-cliff version/install reference, rationale, configuratio
 - [x] Run `dotnet build Gamebook.slnx` and `dotnet test Gamebook.slnx --no-build`; Task 2 records the successful build and test results against baseline.
 - [x] Run `tools\Publish-Release.ps1` for the current alpha and a disposable stable tag; Task 3 records archive contents and assembly metadata verification.
 - [x] Verify `cliff.toml` against the real history and disposable tag range; Task 4 verification record contains the passing runs.
-- [ ] Update both versioning entries in `docs/feature-ledger.md` to Complete only after all corresponding acceptance checks pass. Record the review date and link this plan's verification record.
-- [ ] Commit the verification record and ledger update. Do not delete the worktree until the branch is integrated or the user requests cleanup.
+- [x] Update both versioning entries in `docs/feature-ledger.md` to Complete after all corresponding acceptance checks passed. The ledger review date is 2026-12-05 and both entries link to this plan.
+- [x] Commit the final verification record and ledger update. Retain the worktree until the branch is integrated or the user requests cleanup.
 
 ## Baseline and verification record
 
