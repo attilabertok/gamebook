@@ -16,6 +16,7 @@ public static class ReaderStoryProjection
                 item.IsChoice,
                 [.. item.Lines.Select(line => new StoryLineViewModel(line.Speaker, line.Text, palette.Resolve(line.Speaker)))])
             {
+                SourceText = item.Text,
                 Palette = palette,
                 Syntax = syntax,
             })],

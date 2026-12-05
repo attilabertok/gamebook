@@ -12,6 +12,37 @@ public static partial class SpeakerTagParser
         return [.. SplitLines(text).Select(ParseLine)];
     }
 
+    public static ImmutableArray<(StoryLine Line, int SourceStart)> ParseWithOffsets(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var lines = ImmutableArray.CreateBuilder<(StoryLine Line, int SourceStart)>();
+        var lineStart = 0;
+        while (lineStart <= text.Length)
+        {
+            var lineEnd = lineStart;
+            while (lineEnd < text.Length && text[lineEnd] is not '\r' and not '\n')
+            {
+                lineEnd++;
+            }
+
+            var line = text[lineStart..lineEnd];
+            var match = Tag().Match(line);
+            lines.Add(match.Success
+                ? (Line: new StoryLine(match.Groups[1].Value, line[match.Length..]), SourceStart: lineStart + match.Length)
+                : (Line: new StoryLine(null, line), SourceStart: lineStart));
+
+            if (lineEnd == text.Length)
+            {
+                break;
+            }
+
+            lineStart = lineEnd + (text[lineEnd] == '\r' && lineEnd + 1 < text.Length && text[lineEnd + 1] == '\n' ? 2 : 1);
+        }
+
+        return lines.ToImmutable();
+    }
+
     public static (string Text, int Count) Rename(string text, string oldName, string newName)
     {
         ArgumentNullException.ThrowIfNull(text);

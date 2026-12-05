@@ -296,7 +296,9 @@ public sealed partial class EntryEditorViewModel : INotifyPropertyChanged
     public EntryPreview CreatePreview(CharacterPalette? palette = null)
     {
         palette ??= CharacterPalette.Empty;
-        var paragraphs = EntryDraftParser.ParseParagraphs(Prose).Select(paragraph => paragraph.Text).ToImmutableArray();
+        var paragraphs = string.Equals(Prose, savedDraft.Text, StringComparison.Ordinal)
+            ? savedParagraphTexts
+            : EntryDraftParser.ParseParagraphs(Prose).Select(paragraph => paragraph.Text).ToImmutableArray();
 
         return new EntryPreview(
             paragraphs,

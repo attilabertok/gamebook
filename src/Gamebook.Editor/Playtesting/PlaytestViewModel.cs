@@ -47,6 +47,8 @@ public sealed class PlaytestViewModel : INotifyPropertyChanged
     public ImmutableArray<ImmutableArray<PreviewLine>> Story =>
         [.. controller.State.Current.Story.Select(item => item.Lines.Select(line => new PreviewLine(line.Speaker, line.Text, palette.Resolve(line.Speaker))).ToImmutableArray())];
 
+    public ImmutableArray<string> StorySourceTexts => [.. controller.State.Current.Story.Select(item => item.Text)];
+
     public Task<bool> StartAsync(EntryId id, CancellationToken cancellationToken = default) => LoadAsync(id, new StartReading(id), cancellationToken);
 
     public Task<bool> FollowAsync(EntryId id, CancellationToken cancellationToken = default) => LoadAsync(id, new FollowEntry(id), cancellationToken);

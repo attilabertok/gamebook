@@ -93,6 +93,24 @@ public sealed class EditorPlaytestTests
     }
 
     [Fact]
+    public async Task Draft_preview_preserves_saved_paragraph_boundaries_until_prose_changes()
+    {
+        var fixture = new GamebookFixture();
+        var savedParagraph = "@[Mira](a\n\n@[Ivo])";
+        var entry = fixture.Create<Entry>() with { Paragraphs = [new Paragraph(savedParagraph)] };
+        var store = new FakeGamebookStore(entry);
+        var editor = new EditorFixture(store, mentionSyntax: MentionSyntax.Aliases).Create<EntryEditorViewModel>();
+        await editor.LoadAsync(entry.Id, TestContext.Current.CancellationToken);
+
+        var unchangedPreview = await editor.CreatePreviewAsync(TestContext.Current.CancellationToken);
+
+        unchangedPreview.Paragraphs.Should().Equal(savedParagraph);
+        editor.Prose = "First edited paragraph\n\nSecond edited paragraph";
+        var editedPreview = await editor.CreatePreviewAsync(TestContext.Current.CancellationToken);
+        editedPreview.Paragraphs.Should().Equal("First edited paragraph", "Second edited paragraph");
+    }
+
+    [Fact]
     public async Task Saved_playtest_entry_point_uses_the_authoring_session_syntax()
     {
         var fixture = new GamebookFixture();

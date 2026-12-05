@@ -11,13 +11,15 @@ public static class StoryParagraphRenderer
         ImmutableArray<StoryLinePresentation> lines,
         CharacterPalette palette,
         Action<string>? openCharacter = null,
-        MentionSyntax syntax = MentionSyntax.Legacy)
+        MentionSyntax syntax = MentionSyntax.Legacy,
+        string? sourceText = null)
     {
         ArgumentNullException.ThrowIfNull(inlines);
         ArgumentNullException.ThrowIfNull(palette);
-        var paragraphText = string.Join("\n", lines.Select(line => line.Text));
+        var paragraphText = sourceText ?? string.Join("\n", lines.Select(line => line.Text));
         var rendered = CharacterMentionParser.RenderTextWithSourceOffsets(paragraphText, syntax);
-        var sourceStart = 0;
+        var sourceLines = SpeakerTagParser.ParseWithOffsets(paragraphText);
+        var nextSourceStart = 0;
         var mentionIndex = 0;
         foreach (var (line, index) in lines.Select((line, index) => (Line: line, Index: index)))
         {
@@ -27,6 +29,11 @@ public static class StoryParagraphRenderer
             }
 
             AppendSpeaker(inlines, line);
+            var sourceStart = index < sourceLines.Length &&
+                sourceLines[index].Line.Speaker == line.Speaker &&
+                sourceLines[index].Line.Text == line.Text
+                    ? sourceLines[index].SourceStart
+                    : nextSourceStart;
             var sourceEnd = sourceStart + line.Text.Length;
             mentionIndex = CharacterTextRenderer.AppendParagraphLine(
                 inlines,
@@ -38,7 +45,7 @@ public static class StoryParagraphRenderer
                 mentionIndex,
                 palette,
                 openCharacter);
-            sourceStart = sourceEnd + 1;
+            nextSourceStart = sourceEnd + 1;
         }
     }
 

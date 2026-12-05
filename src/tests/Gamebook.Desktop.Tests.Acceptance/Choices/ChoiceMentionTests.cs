@@ -14,14 +14,17 @@ using Avalonia.VisualTree;
 using FluentAssertions;
 using Gamebook.Application.Reading;
 using Gamebook.Desktop.StoryPresentation;
+using Gamebook.Desktop.Testing.Common.Editor;
 using Gamebook.Desktop.Testing.Common.Reading;
 using Gamebook.Domain.Characters;
 using Gamebook.Domain.Entries;
+using Gamebook.Editor.Entries;
 using Gamebook.Editor.Navigation;
 using Gamebook.Editor.Playtesting;
 using Gamebook.Editor.Preview;
 using Gamebook.Testing.Common;
 using Gamebook.UI.Story;
+using EditorWorkspaceViewModel = Gamebook.Editor.Workspace.MainWindowViewModel;
 using MainWindowViewModel = Gamebook.Desktop.Reading.MainWindowViewModel;
 
 namespace Gamebook.Desktop.Tests.Acceptance.Choices;
@@ -164,6 +167,51 @@ public sealed class ChoiceMentionTests
     }
 
     [AvaloniaFact]
+    public async Task Reader_scans_the_original_paragraph_before_stripping_speaker_tags()
+    {
+        var fixtureData = new GamebookFixture();
+        var ivo = fixtureData.Create<Character>() with
+        {
+            Name = CharacterName.Create("Ivo").Match(static name => name, static _ => throw new InvalidOperationException()),
+        };
+        var paragraphText = $"@[{character.Name.Value}](a\n[Bob)]: @[{ivo.Name.Value}](captain))";
+        var entry = opening with { Paragraphs = [new Paragraph(paragraphText)], Choices = [] };
+        using var fixture = new ReaderFixture(entry);
+        fixture.Inject<ICharacterSource>(new FakeCharacterSource(character, ivo));
+        fixture.Inject<MentionSyntax>(MentionSyntax.Aliases);
+        fixture.Store.SetPersistedStart(entry.Id);
+        var theme = new FluentTheme();
+        Avalonia.Application.Current!.Styles.Add(theme);
+        var window = fixture.CreateWindow();
+        try
+        {
+            await window.PrepareForDatabaseReplacementAsync(TestContext.Current.CancellationToken);
+            window.SizeToContent = SizeToContent.Manual;
+            window.Width = 640;
+            window.Height = 480;
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            var paragraph = window.GetVisualDescendants().OfType<StoryTextBlock>()
+                .Single(block => !block.Item!.IsChoice && block.Item.Lines.Length == 2);
+            var inlines = paragraph.Inlines!;
+            var runs = inlines.OfType<Run>().Where(run => !string.IsNullOrEmpty(run.Text)).ToArray();
+            runs.Select(run => run.Text).Should().Equal($"@[{character.Name.Value}](a", "[Bob)]: ", "captain", ")");
+            runs.Single(run => run.Text == "captain").Foreground.Should().BeOfType<SolidColorBrush>().Which.Color
+                .Should().Be(Color.FromRgb(ivo.Color.R, ivo.Color.G, ivo.Color.B));
+            inlines.Text.Should().Contain("captain").And.NotContain($"@[{ivo.Name.Value}]");
+            ControlAutomationPeer.CreatePeerForElement(paragraph)!.GetName().Should().Contain(ivo.Name.Value);
+        }
+        finally
+        {
+            await fixture.Lifetime.ShutdownAsync();
+            window.Close();
+            Avalonia.Application.Current.Styles.Remove(theme);
+        }
+    }
+
+    [AvaloniaFact]
     public async Task Draft_preview_renders_mentions_and_edits_the_choice_target()
     {
         var owner = new Window();
@@ -224,6 +272,88 @@ public sealed class ChoiceMentionTests
             (await result.WaitAsync(TestContext.Current.CancellationToken)).Match(
                 intent => intent.Should().BeOfType<EditorNavigationIntentBase.OpenCharacter>().Which.Name,
                 () => throw new InvalidOperationException()).Should().Be(character.Name.Value);
+        }
+        finally
+        {
+            dialog.Close();
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Actual_draft_preview_opens_a_mention_after_a_speaker_tag_closes_a_malformed_alias()
+    {
+        var fixtureData = new GamebookFixture();
+        var ivo = fixtureData.Create<Character>();
+        var paragraphText = $"@[{character.Name.Value}](a\n[Bob)]: @[{ivo.Name.Value}](captain))";
+        var entry = opening with { Paragraphs = [new Paragraph(paragraphText)], Choices = [] };
+        var store = new FakeGamebookStore(entry);
+        store.Characters.Add(character);
+        store.Characters.Add(ivo);
+        var editorFixture = new EditorFixture(store, mentionSyntax: MentionSyntax.Aliases);
+        var editor = editorFixture.Create<EntryEditorViewModel>();
+        await editor.LoadAsync(entry.Id, TestContext.Current.CancellationToken);
+        var preview = await editor.CreatePreviewAsync(TestContext.Current.CancellationToken);
+
+        var owner = new Window();
+        var dialog = new EntryPreviewDialog();
+        dialog.Styles.Add(new FluentTheme());
+        owner.Show();
+        try
+        {
+            var result = dialog.ShowNavigationAsync(owner, preview, TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+            dialog.UpdateLayout();
+            var link = dialog.GetVisualDescendants().OfType<Button>()
+                .Single(button => AccessibleName(button) == ivo.Name.Value);
+            link.Content.Should().Be("captain");
+            link.Focus().Should().BeTrue();
+            dialog.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, null);
+            dialog.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, null);
+            Dispatcher.UIThread.RunJobs();
+            (await result.WaitAsync(TestContext.Current.CancellationToken)).Match(
+                intent => intent.Should().BeOfType<EditorNavigationIntentBase.OpenCharacter>().Which.Name,
+                () => throw new InvalidOperationException()).Should().Be(ivo.Name.Value);
+        }
+        finally
+        {
+            dialog.Close();
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Actual_draft_preview_keeps_a_saved_multiline_alias_literal_without_creating_an_action()
+    {
+        var fixtureData = new GamebookFixture();
+        var ivo = fixtureData.Create<Character>();
+        var savedParagraph = $"@[{character.Name.Value}](a\n\n@[{ivo.Name.Value}])";
+        var entry = opening with { Paragraphs = [new Paragraph(savedParagraph)], Choices = [] };
+        var store = new FakeGamebookStore(entry);
+        store.Characters.Add(character);
+        store.Characters.Add(ivo);
+        var editor = new EditorFixture(store, mentionSyntax: MentionSyntax.Aliases).Create<EntryEditorViewModel>();
+        await editor.LoadAsync(entry.Id, TestContext.Current.CancellationToken);
+        var preview = await editor.CreatePreviewAsync(TestContext.Current.CancellationToken);
+        preview.Paragraphs.Should().Equal(savedParagraph);
+
+        var owner = new Window();
+        var dialog = new EntryPreviewDialog();
+        dialog.Styles.Add(new FluentTheme());
+        owner.Show();
+        try
+        {
+            var result = dialog.ShowNavigationAsync(owner, preview, TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+            dialog.UpdateLayout();
+            dialog.GetVisualDescendants().OfType<Button>()
+                .Should().NotContain(button => AccessibleName(button) == ivo.Name.Value);
+            var containsLiteralMention = dialog.GetVisualDescendants().OfType<TextBlock>()
+                .Select(block => block.Inlines?.Text)
+                .Any(text => text?.Contains($"@[{ivo.Name.Value}])", StringComparison.Ordinal) == true);
+            containsLiteralMention.Should().BeTrue();
+            dialog.Close();
+            _ = await result.WaitAsync(TestContext.Current.CancellationToken);
         }
         finally
         {
@@ -355,6 +485,51 @@ public sealed class ChoiceMentionTests
             (await result.WaitAsync(TestContext.Current.CancellationToken)).Match(
                 intent => intent.Should().BeOfType<EditorNavigationIntentBase.OpenCharacter>().Which.Name,
                 () => throw new InvalidOperationException()).Should().Be(character.Name.Value);
+        }
+        finally
+        {
+            dialog.Close();
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Actual_saved_playtest_opens_a_mention_after_a_speaker_tag_closes_a_malformed_alias()
+    {
+        var fixtureData = new GamebookFixture();
+        var ivo = fixtureData.Create<Character>();
+        var paragraphText = $"@[{character.Name.Value}](a\n[Bob)]: @[{ivo.Name.Value}](captain))";
+        var entry = opening with { Paragraphs = [new Paragraph(paragraphText)], Choices = [] };
+        var store = new FakeGamebookStore(entry);
+        store.Characters.Add(character);
+        store.Characters.Add(ivo);
+        var editorFixture = new EditorFixture(store, mentionSyntax: MentionSyntax.Aliases);
+        var editor = editorFixture.Create<EditorWorkspaceViewModel>();
+        var playtestResult = await editor.CreatePlaytestAsync(TestContext.Current.CancellationToken);
+        var model = playtestResult.Match(
+            static value => value,
+            static _ => throw new InvalidOperationException("The saved playtest could not be created."));
+        await model.StartAsync(entry.Id, TestContext.Current.CancellationToken);
+
+        var owner = new Window();
+        var dialog = new PlaytestDialog();
+        dialog.Styles.Add(new FluentTheme());
+        owner.Show();
+        try
+        {
+            var result = dialog.ShowNavigationAsync(owner, model, TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+            dialog.UpdateLayout();
+            var link = dialog.GetVisualDescendants().OfType<Button>()
+                .Single(button => AccessibleName(button) == ivo.Name.Value);
+            link.Content.Should().Be("captain");
+            link.Focus().Should().BeTrue();
+            dialog.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, null);
+            dialog.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, null);
+            Dispatcher.UIThread.RunJobs();
+            (await result.WaitAsync(TestContext.Current.CancellationToken)).Match(
+                intent => intent.Should().BeOfType<EditorNavigationIntentBase.OpenCharacter>().Which.Name,
+                () => throw new InvalidOperationException()).Should().Be(ivo.Name.Value);
         }
         finally
         {

@@ -48,6 +48,16 @@ public partial class SpeakerTagParserTests
         }
 
         [Fact]
+        public void Should_PreserveSourceOffsetsAfterSpeakerTagsAndCrLf()
+        {
+            const string text = "@[Mira](a\r\n[Bob)]: @[Ivo](captain))";
+
+            SpeakerTagParser.ParseWithOffsets(text).Should().Equal(
+                (new StoryLine(null, "@[Mira](a"), 0),
+                (new StoryLine("Bob)", "@[Ivo](captain))"), 19));
+        }
+
+        [Fact]
         public void Should_KeepEmptyLines()
         {
             SpeakerTagParser.Parse(string.Empty).Should().Equal(new StoryLine(null, string.Empty));

@@ -125,13 +125,16 @@ public sealed class PlaytestDialog : Window
         back.IsEnabled = model.CanGoBack;
         forward.IsEnabled = model.CanGoForward;
         story.Children.Clear();
-        foreach (var paragraph in model.Story)
+        var paragraphs = model.Story;
+        var sourceTexts = model.StorySourceTexts;
+        for (var index = 0; index < paragraphs.Length; index++)
         {
             story.Children.Add(PreviewParagraphRenderer.Create(
-                paragraph,
+                paragraphs[index],
                 model.Palette,
                 name => Close(new EditorNavigationIntentBase.OpenCharacter(name)),
-                model.Syntax));
+                model.Syntax,
+                index < sourceTexts.Length ? sourceTexts[index] : null));
         }
 
         choices.Children.Clear();

@@ -31,13 +31,15 @@ public sealed class EntryPreviewDialog : Window
 
         content.Children.Add(new TextBlock { Text = "Current draft, including unsaved changes. Use Edit target to leave the preview and edit another entry.", TextWrapping = TextWrapping.Wrap });
 
-        foreach (var paragraph in GetParagraphLines(preview))
+        var paragraphs = GetParagraphLines(preview).ToArray();
+        for (var index = 0; index < paragraphs.Length; index++)
         {
             content.Children.Add(PreviewParagraphRenderer.Create(
-                paragraph,
+                paragraphs[index],
                 preview.Palette,
                 name => dialog.Close(new EditorNavigationIntentBase.OpenCharacter(name)),
-                preview.Syntax));
+                preview.Syntax,
+                index < preview.Paragraphs.Length ? preview.Paragraphs[index] : null));
         }
 
         if (!preview.Choices.IsEmpty)

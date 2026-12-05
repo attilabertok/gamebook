@@ -46,10 +46,10 @@ public sealed class StoryTextBlock : TextBlock
                 inlines,
                 [.. item.Lines.Select(line => new StoryLinePresentation(line.Speaker, line.Text, line.Color))],
                 item.Palette,
-                syntax: item.Syntax);
+                syntax: item.Syntax,
+                sourceText: item.SourceText);
 
-            var paragraphText = string.Join("\n", item.Lines.Select(line => line.Text));
-            var targets = CharacterMentionParser.Find(paragraphText, item.Syntax)
+            var targets = CharacterMentionParser.Find(item.SourceText, item.Syntax)
                 .Where(mention => mention.Alias is not null && item.Palette.Resolve(mention.Name) is not null)
                 .Select(mention => mention.Name);
             var accessibleName = string.Join(" ", new[] { inlines.Text }.Concat(targets));
