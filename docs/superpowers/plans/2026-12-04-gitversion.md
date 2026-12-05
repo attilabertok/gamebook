@@ -124,15 +124,15 @@ Expected: current untagged history reports `0.1.0-alpha.N`. Commit `GitVersion.y
 - Modify: `README.md`
 - Modify: `docs/feature-ledger.md`
 
-- [ ] **Step 1: Record the current assembly metadata**
+- [x] **Step 1: Record the current assembly metadata**
 
 Inspect the existing Desktop and Editor Debug assemblies' `AssemblyVersion`, `FileVersion`, and `AssemblyInformationalVersion` before changing build configuration. Use PowerShell reflection and record the values here so verification distinguishes the new GitVersion behavior from defaults.
 
-- [ ] **Step 2: Add the centrally managed MSBuild package**
+- [x] **Step 2: Add the centrally managed MSBuild package**
 
 Add `GitVersion.MsBuild` version `7.0.1` to `Directory.Packages.props`. In `Directory.Build.props`, add a conditional private `PackageReference` only when `MSBuildProjectName` is `Gamebook.Desktop` or `Gamebook.Editor`. Do not apply GitVersion to libraries or tests.
 
-- [ ] **Step 3: Build both apps and inspect embedded values**
+- [x] **Step 3: Build both apps and inspect embedded values**
 
 Run:
 
@@ -143,19 +143,19 @@ dotnet build .\src\Gamebook.Editor\Gamebook.Editor.csproj --configuration Releas
 
 Use PowerShell reflection on `bin\Gamebook.Desktop\Release\net10.0\Gamebook.Desktop.dll` and `bin\Gamebook.Editor\Release\net10.0\Gamebook.Editor.dll`. Assert that each `AssemblyInformationalVersion` begins with the GitVersion `SemVer` followed by `+`, contains the full `git rev-parse HEAD` value, and matches the other app.
 
-- [ ] **Step 4: Publish both apps and repeat the metadata check**
+- [x] **Step 4: Publish both apps and repeat the metadata check**
 
 Publish each app to a distinct temporary directory with `dotnet publish --configuration Release --output <path>`. Inspect the published app assemblies with the same assertions. Remove only the unique temporary directory created by this check.
 
-- [ ] **Step 5: Verify stable-tag behavior in a disposable full clone**
+- [x] **Step 5: Verify stable-tag behavior in a disposable full clone**
 
-Create a disposable full clone of the fixture repository, tag its current commit `v1.0.0`, build and publish both apps, and assert both report exact SemVer `1.0.0` plus the tagged commit ID. Do not tag the Gamebook checkout.
+After committing the app integration, make a full disposable clone of the Gamebook repository at that commit, tag the clone's HEAD `v1.0.0`, build and publish both apps there, and assert both report exact SemVer `1.0.0` plus the tagged commit ID. Copying or tagging only the policy fixture would not verify the app assemblies. Do not tag the Gamebook checkout.
 
-- [ ] **Step 6: Document the release policy**
+- [x] **Step 6: Document the release policy**
 
 Update the README with examples of `fix`, `feat`, scoped breaking markers and `BREAKING CHANGE:` footers; show how to inspect GitVersion and assembly metadata; explain `vX.Y.Z` tags and the maintainer-controlled 1.0 transition. State that product versions do not migrate SQLite schemas.
 
-- [ ] **Step 7: Build and test the solution**
+- [x] **Step 7: Build and test the solution**
 
 Run:
 
@@ -165,6 +165,17 @@ dotnet test Gamebook.slnx --no-build
 ```
 
 Expected: build succeeds. Compare suite results with the baseline recorded below; do not broaden this task into unrelated baseline failures. Update the ledger only after the release acceptance evidence is available. Commit the app integration and README separately from the policy fixture.
+
+Task 2 verification (SDK `11.0.100`):
+
+- Pre-change Debug baseline recorded above for both apps.
+- App integration commit: `91769f7b336c691c13695491bc18ca7ac90efb0f`. The calculated SemVer was `0.1.0-alpha.228`; GitVersion reported informational version `0.1.0-alpha.228+Branch.feature-versioned-release.Sha.91769f7b336c691c13695491bc18ca7ac90efb0f`.
+- `dotnet build .\src\Gamebook.Desktop\Gamebook.Desktop.csproj --configuration Release` and the matching Editor command both succeeded. The Release build assemblies had matching informational version `0.1.0-alpha.228+Branch.feature-versioned-release.Sha.91769f7b336c691c13695491bc18ca7ac90efb0f.91769f7b336c691c13695491bc18ca7ac90efb0f`. Each starts with SemVer plus `+` and contains the full commit.
+- Both apps published in Release to distinct unique output directories. The two published DLLs had the same matching informational version as the build assemblies; the assertions passed.
+- A `--no-local` full clone at the app integration commit was tagged `v1.0.0` only in the clone. GitVersion calculated exact SemVer `1.0.0`. Both built and published apps reported `1.0.0+Branch.feature-versioned-release.Sha.91769f7b336c691c13695491bc18ca7ac90efb0f.91769f7b336c691c13695491bc18ca7ac90efb0f`; the full clone commit was present throughout. The actual worktree remained untagged.
+- `dotnet build Gamebook.slnx`: succeeded, 0 warnings and 0 errors.
+- `dotnet test Gamebook.slnx --no-build`: 834 passed and 2 failed, the same two unrelated `GamebookDatabaseCreatorTests` failures as baseline. No unrelated code or tests were changed.
+- Verified `GitVersion.MsBuild/7.0.1` is present in Desktop and Editor assets and absent from Domain, Infrastructure, and a unit-test project's assets.
 
 ## Chunk 3: Produce versioned release archives
 
@@ -245,6 +256,13 @@ Baseline worktree: `.worktrees/versioning`, branch `feature/versioned-release`, 
 Baseline command: `dotnet test Gamebook.slnx` with .NET SDK `11.0.100`.
 
 Baseline result: projects built successfully; 834 tests passed and 2 failed in `Gamebook.Infrastructure.Tests.Component`, both in `GamebookDatabaseCreatorTests` (`Create_builds_a_migrated_editor_database_with_configuration_and_no_sample_entries` and `Create_removes_private_temp_artifacts_when_initialization_fails_after_migration`). The failures reproduce before release implementation and are outside this task; do not modify their behavior as part of versioning work.
+
+Task 2 Debug assembly baseline, recorded before changing build configuration with .NET SDK `11.0.100`:
+
+| App | AssemblyVersion | AssemblyFileVersion | AssemblyInformationalVersion |
+| --- | --- | --- | --- |
+| Desktop | `1.0.0.0` | `1.0.0.0` | `1.0.0+773cb5f8da525089a6fcd976a0eb0ee1fe6d21bb` |
+| Editor | `1.0.0.0` | `1.0.0.0` | `1.0.0+773cb5f8da525089a6fcd976a0eb0ee1fe6d21bb` |
 
 Task 1 default-policy check: `pwsh -NoProfile -File .\src\tests\Verify-GitVersion.ps1` failed at the first untagged feature: expected `0.1.0-alpha.N`, got `0.0.1-2`.
 

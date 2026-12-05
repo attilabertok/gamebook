@@ -54,6 +54,49 @@ To validate that stale legacy project-local `bin` or `obj` sources cannot re-ent
 powershell -ExecutionPolicy Bypass -File .\src\tests\Verify-LegacyProjectArtifacts.ps1
 ```
 
+## Product versions
+
+The reader and editor use GitVersion to derive one product version from Git
+history. Use Conventional Commit messages to request version changes:
+
+```text
+fix(reader): correct back navigation
+feat(editor): add entry search
+feat(reader)!: change the saved-book format
+```
+
+Breaking changes can also use a multiline footer:
+
+```text
+refactor(storage): replace the entry persistence contract
+
+BREAKING CHANGE: custom entry sources must implement the new contract.
+```
+
+Inspect the calculated version and the complete informational value with the
+local GitVersion tool:
+
+```powershell
+dotnet tool restore
+dotnet gitversion --show-variable SemVer
+dotnet gitversion --show-variable InformationalVersion
+```
+
+After a Release build, inspect the embedded assembly metadata with PowerShell:
+
+```powershell
+$path = '.\bin\Gamebook.Desktop\Release\net10.0\Gamebook.Desktop.dll'
+$assembly = [Reflection.Assembly]::LoadFrom((Resolve-Path $path))
+$assembly.GetCustomAttributes([Reflection.AssemblyInformationalVersionAttribute], $false).InformationalVersion
+```
+
+The assembly informational version includes the calculated SemVer and source
+commit. The reader and editor built from the same commit should report matching
+values. Maintainers publish releases by tagging the chosen release commit
+`vX.Y.Z`; a build of that tag reports the exact stable `X.Y.Z`. The transition
+to `v1.0.0` is maintainer-controlled. Product versions are independent of the
+SQLite schema version and do not trigger database migrations.
+
 ## Run the desktop apps
 
 ### Reader
