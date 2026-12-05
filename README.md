@@ -121,6 +121,25 @@ Windows sessions per repository and version. If either archive cannot be placed
 or validated, the previous named archive pair is restored (or newly created
 names are removed); other files in the version directory are left untouched.
 
+## Release notes
+
+Release notes are generated separately from app versioning and packaging with
+[git-cliff](https://git-cliff.org/). The configuration was evaluated with
+git-cliff 2.14.2; install using the
+[official instructions](https://git-cliff.org/docs/installation/) and verify
+the installed version with `git-cliff --version`.
+
+The root `cliff.toml` groups features, fixes, performance changes, and breaking
+changes while omitting neutral documentation, test, refactor, and maintenance
+commits. Generate notes for an explicit tag range:
+
+```powershell
+git-cliff v0.1.0..v0.2.0 --config .\cliff.toml
+```
+
+git-cliff does not calculate Gamebook versions, create or move tags, or run as
+part of release packaging.
+
 ## Run the desktop apps
 
 ### Reader

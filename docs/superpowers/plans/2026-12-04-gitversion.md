@@ -22,6 +22,7 @@
 | `Directory.Build.props` | Apply GitVersion only to `Gamebook.Desktop` and `Gamebook.Editor`, privately. |
 | `src/tests/Verify-GitVersion.ps1` | Create disposable Git histories and assert policy behavior with GitVersion.Tool. |
 | `src/tests/Verify-ReleasePackaging.ps1` | Verify packaging lock collisions and immutable source-snapshot behavior with a disposable fixture. |
+| `src/tests/Verify-GitCliff.ps1` | Verify git-cliff grouping, breaking changes, neutral-commit filtering, and prerelease/stable tag ranges. |
 | `tools/Publish-Release.ps1` | Publish both apps and create only the two versioned ZIPs for the calculated SemVer. |
 | `.gitignore` | Exclude generated root `release/` output. |
 | `cliff.toml` | Keep notes grouping/filtering separate from version calculation and packaging. |
@@ -251,6 +252,7 @@ Document the invocation, expected output paths, Release configuration, and the f
 - Regression harness: `pwsh -NoProfile -File .\src\tests\Verify-ReleasePackaging.ps1` verifies dirty preflight, cross-process same-version lock collision, persistent source-edit and branch-movement rejection before promotion, and that a temporary source edit during Desktop publish cannot affect the Editor archive built from the immutable snapshot.
 - Second-placement rollback: injected Editor placement failure exited nonzero with no success message. SHA-256 checks confirmed both prior archives were restored byte-for-byte; a second run with no prior archives confirmed newly created ZIPs were removed. The sibling sentinel remained, temp directories were removed, and the mutex was released.
 - Cleanup failures: a harness injected a Desktop publish failure plus failures in temp removal and `Pop-Location`. The output retained the publish error and surfaced both cleanup errors; both cleanup paths ran and the mutex was released. The harness removed its deliberately retained temp directory.
+- Final snapshot verification at `bb6e9d2693eccf648e18110febb77911d0b3bfa6`: the clean checkout packaged `0.1.0-alpha.236`; both archives' informational versions were exactly `0.1.0-alpha.236+Branch.feature-versioned-release.Sha.bb6e9d2693eccf648e18110febb77911d0b3bfa6`. A disposable full clone of the same commit, tagged `v1.0.0`, packaged exact `1.0.0` archives with matching commit metadata in both apps. The clone and extracted assemblies were removed.
 
 ## Chunk 4: Evaluate and document git-cliff
 
@@ -258,30 +260,37 @@ Document the invocation, expected output paths, Release configuration, and the f
 
 **Files:**
 - Create: `cliff.toml`
+- Create: `src/tests/Verify-GitCliff.ps1`
 - Modify: `README.md`
 
-- [ ] **Step 1: Evaluate existing commit history**
+- [x] **Step 1: Evaluate existing commit history**
 
-Run `git-cliff --version`, then generate notes over the existing tagged/untagged range using the proposed configuration. Record the exact tool version and inspect whether feature, fix, breaking-change, and neutral commit behavior matches the approved policy.
+Run `git-cliff --version`, then generate notes over the existing untagged history (the implementation checkout has no release tags) using the proposed configuration. Record the exact tool version and inspect whether feature, fix, breaking-change, and neutral commit behavior matches the approved policy.
 
-- [ ] **Step 2: Verify a disposable tag range**
+- [x] **Step 2: Verify a disposable tag range**
 
-Use the GitVersion fixture's disposable repository with at least two tags, a feature, a fix, a breaking refactor, and docs/tests-only commits. Generate notes for an explicit `<from>..<to>` range and verify user-relevant grouping, breaking-change inclusion, neutral-commit omission, and prerelease/stable tag handling.
+Use a disposable repository with at least two tags, a feature, a fix, a breaking refactor, and docs/tests-only commits. Generate notes for an explicit `<from>..<to>` range and verify user-relevant grouping, breaking-change inclusion, neutral-commit omission, and prerelease/stable tag handling.
 
-- [ ] **Step 3: Add only the required notes configuration**
+- [x] **Step 3: Add only the required notes configuration**
 
 Add `cliff.toml` with Conventional Commit parsing and the agreed grouping/filtering. Do not configure it to calculate or mutate product versions, create tags, or run from the packaging script.
 
-- [ ] **Step 4: Document recommendation and command**
+- [x] **Step 4: Document recommendation and command**
 
 Add the recommended git-cliff version/install reference, rationale, configuration boundary, and a concise command such as `git-cliff <from>..<to> --config cliff.toml`. State that notes are generated separately from archives. Commit configuration and README as a focused unit.
+
+**Task 4 verification record**
+
+- `git-cliff --version`: 2.14.2. The README links to official installation guidance and documents `git-cliff <from>..<to> --config .\cliff.toml`.
+- `git-cliff --unreleased --config .\cliff.toml` produced Features and Bug Fixes from the existing untagged history. It skipped four non-Conventional commits (the initial commit, a merge commit, and two historical commit subjects without a type); documentation, tests, refactors, and maintenance-only commits were omitted.
+- `pwsh -NoProfile -File .\src\tests\Verify-GitCliff.ps1` passed with a disposable history tagged `v0.1.0`, `v0.2.0-rc.1`, and `v0.2.0`. The explicit prerelease range included feature/fix/performance/revert groups and both `!`-marked and footer breaking changes while omitting neutral docs/test/refactor commits. The prerelease-to-stable range emitted the stable version heading and only its own feature/fix commits.
 
 ## Final acceptance and feature-ledger updates
 
 - [x] Run `pwsh -NoProfile -File .\src\tests\Verify-GitVersion.ps1 -PolicyFilePath .\GitVersion.yml`; Task 1 verification record contains the passing run.
 - [x] Run `dotnet build Gamebook.slnx` and `dotnet test Gamebook.slnx --no-build`; Task 2 records the successful build and test results against baseline.
 - [x] Run `tools\Publish-Release.ps1` for the current alpha and a disposable stable tag; Task 3 records archive contents and assembly metadata verification.
-- [ ] Verify `cliff.toml` against the real history and disposable tag range.
+- [x] Verify `cliff.toml` against the real history and disposable tag range; Task 4 verification record contains the passing runs.
 - [ ] Update both versioning entries in `docs/feature-ledger.md` to Complete only after all corresponding acceptance checks pass. Record the review date and link this plan's verification record.
 - [ ] Commit the verification record and ledger update. Do not delete the worktree until the branch is integrated or the user requests cleanup.
 
